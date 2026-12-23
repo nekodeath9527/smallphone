@@ -1,0 +1,246 @@
+/**
+ * 消息管理（只读）的视图模型。
+ *
+ * 数据源：`state.modules.messages.records`（task-3 的 StoredMessage[]，按 id 升序稳定排序）。
+ * 字段（以 ui-shell 回复为准）：
+ *   { id, kind: 'private'|'group', conversationName, sender, text, quotedId, quotedIds,
+ *     quotedSender, mentions, mentionedNames, dateTime, time, floor, roleCode }
+ *
+ * 本文件只读取并整理为显示行；不修改 records，也不提供删除/编辑。
+ */
+
+export interface MessageManagerRow {
+  key: string;
+  id: string;
+  kindLabel: string;
+  conversation: string;
+  sender: string;
+  timeLabel: string;
+  summary: string;
+  fullText: string;
+}
+
+export interface MessageManagerViewModel {
+  total: number;
+  rows: MessageManagerRow[];
+  hasMore: boolean;
+  readable: boolean;
+}
+
+type UnknownRecord = Record<string, unknown>;
+
+const SUMMARY_LIMIT = 72;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function pick(record: UnknownRecord, keys: readonly string[]): string {
+  for (const key of keys) {
+    const value = text(record[key]);
+    if (value) return value;
+  }
+  return '';
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+/** 从 18 位编号里兜底取时间：4 位楼层 + YYMMDDHHMMSS + 2 位角色码。 */
+function decodeIdTime(id: string): { dateTime: string; time: string; timeMs: number } | null {
+  const match = /^[0-9A-F]{4}(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})[0-9A-F]{2}$/.exec(id);
+  if (!match) return null;
+  const year = 2000 + Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+
+  const date = new Date(year, month - 1, day, hour, minute, second);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day ||
+    !Number.isFinite(date.getTime())
+  ) {
+    return null;
+  }
+
+  const clock = `${pad2(hour)}:${pad2(minute)}${second === 0 ? '' : `:${pad2(second)}`}`;
+  return {
+    dateTime: `${year}-${pad2(month)}-${pad2(day)} ${pad2(hour)}:${pad2(minute)}:${pad2(second)}`,
+    time: clock,
+    timeMs: date.getTime(),
+  };
+}
+
+function parseDateTimeMs(value: string): number {
+  const match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(value.trim());
+  if (!match) return 0;
+  const ms = new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+    Number(match[6] ?? '0'),
+  ).getTime();
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function numericMs(value: unknown): number {
+  let numeric = Number.NaN;
+  if (typeof value === 'number') numeric = value;
+  else if (typeof value === 'string' && /^\d{10,13}$/.test(value.trim())) numeric = Number(value.trim());
+  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+  // 10 位按秒处理；13 位按毫秒处理。
+  return numeric < 1e12 ? numeric * 1000 : numeric;
+}
+
+function formatMs(ms: number): string {
+  const date = new Date(ms);
+  if (!Number.isFinite(date.getTime())) return '';
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function timeFromDateTime(value: string): string {
+  const match = /[ T](\d{1,2}:\d{2}(?::\d{2})?)/.exec(value);
+  return match ? match[1]! : '';
+}
+
+function summarize(raw: string): { summary: string; fullText: string } {
+  const collapsed = raw.replace(/\s+/g, ' ').trim();
+  if (!collapsed) return { summary: '（无正文）', fullText: '' };
+  const chars = Array.from(collapsed);
+  const summary = chars.length > SUMMARY_LIMIT ? `${chars.slice(0, SUMMARY_LIMIT).join('')}…` : collapsed;
+  return { summary, fullText: collapsed };
+}
+
+interface PreparedRow extends MessageManagerRow {
+  sortMs: number;
+  order: number;
+}
+
+function normalizeRecord(raw: unknown, index: number): PreparedRow | null {
+  if (typeof raw === 'string') {
+    const { summary, fullText } = summarize(raw);
+    return {
+      key: `row-${index}`,
+      id: '',
+      kindLabel: '',
+      conversation: '未命名会话',
+      sender: '',
+      timeLabel: '时间未知',
+      summary,
+      fullText,
+      sortMs: 0,
+      order: index,
+    };
+  }
+  if (!isRecord(raw)) return null;
+
+  const id = pick(raw, ['id', 'messageId', 'msgId']);
+  const kindRaw = pick(raw, ['kind', 'conversationKind', 'type']);
+  const kindLabel = kindRaw === 'group' ? '群聊' : kindRaw === 'private' ? '私聊' : '';
+  const conversation =
+    pick(raw, ['conversationName', 'conversation', 'chatName', 'groupName', 'targetName', 'target']) ||
+    '未命名会话';
+  const sender = pick(raw, ['sender', 'senderName', 'nickname', 'speaker', 'from']);
+  const body = pick(raw, ['text', 'content', 'body', 'message', 'raw']);
+  const decoded = decodeIdTime(id);
+
+  const dateTimeField = pick(raw, ['dateTime', 'datetime', 'sentDateTime', 'sentAt']).replace('T', ' ');
+  const timeField = pick(raw, ['time', 'sentTime']);
+  const numeric = numericMs(raw.timestamp ?? raw.createdAt ?? raw.sentAt ?? raw.at ?? raw.ts);
+
+  let sortMs = 0;
+  if (dateTimeField) sortMs = parseDateTimeMs(dateTimeField);
+  if (!sortMs && numeric) sortMs = numeric;
+  if (!sortMs && decoded) sortMs = decoded.timeMs;
+
+  let timeLabel = '';
+  if (dateTimeField) {
+    const datePart = dateTimeField.slice(0, 10);
+    const hasDate = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(datePart);
+    if (hasDate) {
+      const clock = timeField || decoded?.time || timeFromDateTime(dateTimeField);
+      timeLabel = clock ? `${datePart} ${clock}` : dateTimeField;
+    } else {
+      timeLabel = timeField && dateTimeField !== timeField ? `${dateTimeField} ${timeField}` : dateTimeField;
+    }
+  } else if (decoded) {
+    timeLabel = `${decoded.dateTime.slice(0, 10)} ${timeField || decoded.time}`;
+  } else if (numeric) {
+    timeLabel = formatMs(numeric);
+  } else if (timeField) {
+    timeLabel = timeField;
+  }
+  if (!timeLabel) timeLabel = '时间未知';
+
+  const { summary, fullText } = summarize(body);
+
+  return {
+    key: `${id || 'row'}-${index}`,
+    id,
+    kindLabel,
+    conversation,
+    sender,
+    timeLabel,
+    summary,
+    fullText,
+    sortMs,
+    order: index,
+  };
+}
+
+function extractRecords(moduleState: unknown): { list: unknown[]; readable: boolean } {
+  if (moduleState === null || moduleState === undefined) return { list: [], readable: true };
+  if (Array.isArray(moduleState)) return { list: moduleState, readable: true };
+  if (!isRecord(moduleState)) return { list: [], readable: false };
+
+  const records = moduleState.records;
+  if (records === null || records === undefined) return { list: [], readable: true };
+  if (Array.isArray(records)) return { list: records, readable: true };
+  // 正常是数组；若旧/外部数据是「id -> 记录」的对象，也按只读列表兼容。
+  if (isRecord(records)) return { list: Object.values(records), readable: true };
+  return { list: [], readable: false };
+}
+
+export function buildMessageManagerViewModel(moduleState: unknown, limit = 50): MessageManagerViewModel {
+  const { list, readable } = extractRecords(moduleState);
+  const total = list.length;
+  if (!readable || total === 0) return { total, rows: [], hasMore: false, readable };
+
+  const prepared: PreparedRow[] = [];
+  for (let index = 0; index < list.length; index++) {
+    const row = normalizeRecord(list[index], index);
+    if (row) prepared.push(row);
+  }
+
+  // 最近的消息排在最上面；时间相同或缺失时，后写入的排在前面。
+  prepared.sort((left, right) => {
+    if (left.sortMs !== right.sortMs) return right.sortMs - left.sortMs;
+    return right.order - left.order;
+  });
+
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 50;
+  const rows: MessageManagerRow[] = prepared.slice(0, safeLimit).map(row => ({
+    key: row.key,
+    id: row.id,
+    kindLabel: row.kindLabel,
+    conversation: row.conversation,
+    sender: row.sender,
+    timeLabel: row.timeLabel,
+    summary: row.summary,
+    fullText: row.fullText,
+  }));
+
+  return { total, rows, hasMore: prepared.length > safeLimit, readable: true };
+}
