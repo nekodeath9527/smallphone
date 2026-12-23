@@ -7054,7 +7054,7 @@ const Uh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
       return ((k = (m = (h = E.state) == null ? void 0 : h.settings) == null ? void 0 : m.enabledModules) == null ? void 0 : k.prompts) !== !1;
     }), l = /* @__PURE__ */ Ae(!0), f = /* @__PURE__ */ Ae("idle");
     xs(() => {
-      l.value = Hh(), qa({ referenceLimit: t.value });
+      l.value = Hh(), qa();
     });
     function d() {
       const h = E.state;
@@ -7436,7 +7436,7 @@ const pg = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
   icon: "🌐",
   order: 150,
   component: Yg
-}, Wg = "0.1.0-alpha.1", Gg = {
+}, Wg = "0.1.0", Gg = {
   version: Wg
 }, nr = Gg.version, Jg = {
   class: "sp-settings",
