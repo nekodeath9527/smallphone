@@ -108,3 +108,9 @@ GitHub 的 `main`；也可以用 `node tools/serve-plugin-repo.mjs --port 11551`
 - 只从手机总账移除，不改酒馆聊天；编号写入 `state.modules.messages.ignoredIds` 墓碑并保存，
   回扫/刷新/同楼层重捕获都不会复活；重新生成的新消息正常入库。
 - 被删消息的引用条走既有兜底：`回复 X：原消息未找到（编号）`；未读角标同步更新。
+
+## 消息管理搜索与筛选（0.1.1 · 模拟试玩后补）
+
+- `buildMessageManagerViewModel(state, limit, { query, kind: 'all'|'private'|'group', unreadOnly })`
+  支持按正文 / 会话名 / 发言人 / 消息编号搜索（大小写不敏感）、类型与只看未读筛选；`total` 为总账条数、`matched` 为筛选后条数。
+- 消息管理页提供搜索框、类型 chips、只看未读复选框、清除筛选与无匹配空态；未读记录有红色「未读」标签。
