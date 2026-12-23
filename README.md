@@ -114,3 +114,10 @@ GitHub 的 `main`；也可以用 `node tools/serve-plugin-repo.mjs --port 11551`
 - `buildMessageManagerViewModel(state, limit, { query, kind: 'all'|'private'|'group', unreadOnly })`
   支持按正文 / 会话名 / 发言人 / 消息编号搜索（大小写不敏感）、类型与只看未读筛选；`total` 为总账条数、`matched` 为筛选后条数。
 - 消息管理页提供搜索框、类型 chips、只看未读复选框、清除筛选与无匹配空态；未读记录有红色「未读」标签。
+
+## 日历 v1 · 聊天日历（0.1.1 · 模拟试玩后补）
+
+- `src/modules/calendar/view-model.ts` 纯函数：`buildCalendarViewModel(moduleState, { today, viewYear, viewMonth, selectedDate, kind })`
+  生成 6×7 月历（周日开头、真实前后月日期、今天/选中标记、每天私聊/群聊计数与总数）、选中日当天记录（时间升序）。
+- `View.vue`：全部/私聊/群聊筛选、翻月、点日期查看当天聊天记录、空态；只读真实消息总账。
+- 旧版日历里的 AI 日程/事件格式尚未定义，本版不显示日程也不伪造；后续定义格式后再接日程层。
