@@ -126,3 +126,8 @@ GitHub 的 `main`；也可以用 `node tools/serve-plugin-repo.mjs --port 11551`
 
 - `src/modules/settings/view-model.ts` 纯函数：`buildUserFields` / `buildContactRows` / `buildGroupRows` / `buildLibrary` / `formatRoleCode`。
 - 设置页用户数据、角色数据、头像背景库、音乐库、表情包库五行可点击展开/收起，只读显示角色卡真实数据（联系人 internal id / 角色码、群成员、缩略图、字体当前使用标记、完整音乐与表情清单）；模块开关逻辑不变。
+
+## 全部已读（0.1.1 · 模拟试玩后补）
+
+- `markAllConversationsRead()`：清掉全部记录的 unread 标记并保存，返回清除条数；只改未读，不动消息。
+- 会话列表右上角在有未读时显示「全部已读」按钮（`data-sp-test="mark-all-read"`），无未读时保持相机图标。

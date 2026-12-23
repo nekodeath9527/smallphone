@@ -1,5 +1,5 @@
-const rn = globalThis;
-typeof rn.process > "u" ? rn.process = { env: { NODE_ENV: "production" } } : rn.process.env === void 0 ? rn.process.env = { NODE_ENV: "production" } : rn.process.env.NODE_ENV === void 0 && (rn.process.env.NODE_ENV = "production");
+const an = globalThis;
+typeof an.process > "u" ? an.process = { env: { NODE_ENV: "production" } } : an.process.env === void 0 ? an.process.env = { NODE_ENV: "production" } : an.process.env.NODE_ENV === void 0 && (an.process.env.NODE_ENV = "production");
 /**
 * @vue/shared v3.5.48
 * (c) 2018-present Yuxi (Evan) You and Vue contributors
@@ -12,22 +12,22 @@ function er(e) {
   return (n) => n in t;
 }
 const ge = {}, Gt = [], xt = () => {
-}, Pi = () => !1, Do = (e) => e.charCodeAt(0) === 111 && e.charCodeAt(1) === 110 && // uppercase letter
-(e.charCodeAt(2) > 122 || e.charCodeAt(2) < 97), Po = (e) => e.startsWith("onUpdate:"), Ae = Object.assign, tr = (e, t) => {
+}, Pi = () => !1, Po = (e) => e.charCodeAt(0) === 111 && e.charCodeAt(1) === 110 && // uppercase letter
+(e.charCodeAt(2) > 122 || e.charCodeAt(2) < 97), Lo = (e) => e.startsWith("onUpdate:"), Ae = Object.assign, tr = (e, t) => {
   const n = e.indexOf(t);
   n > -1 && e.splice(n, 1);
-}, Pl = Object.prototype.hasOwnProperty, ne = (e, t) => Pl.call(e, t), W = Array.isArray, Ot = (e) => bn(e) === "[object Map]", un = (e) => bn(e) === "[object Set]", Ar = (e) => bn(e) === "[object Date]", X = (e) => typeof e == "function", we = (e) => typeof e == "string", yt = (e) => typeof e == "symbol", ce = (e) => e !== null && typeof e == "object", Li = (e) => (ce(e) || X(e)) && X(e.then) && X(e.catch), Fi = Object.prototype.toString, bn = (e) => Fi.call(e), Ll = (e) => bn(e).slice(8, -1), Hi = (e) => bn(e) === "[object Object]", nr = (e) => we(e) && e !== "NaN" && e[0] !== "-" && "" + parseInt(e, 10) === e, En = /* @__PURE__ */ er(
+}, Pl = Object.prototype.hasOwnProperty, ne = (e, t) => Pl.call(e, t), W = Array.isArray, Ot = (e) => bn(e) === "[object Map]", hn = (e) => bn(e) === "[object Set]", Ar = (e) => bn(e) === "[object Date]", X = (e) => typeof e == "function", we = (e) => typeof e == "string", yt = (e) => typeof e == "symbol", ce = (e) => e !== null && typeof e == "object", Li = (e) => (ce(e) || X(e)) && X(e.then) && X(e.catch), Fi = Object.prototype.toString, bn = (e) => Fi.call(e), Ll = (e) => bn(e).slice(8, -1), Hi = (e) => bn(e) === "[object Object]", nr = (e) => we(e) && e !== "NaN" && e[0] !== "-" && "" + parseInt(e, 10) === e, En = /* @__PURE__ */ er(
   // the leading comma is intentional so empty string "" is also included
   ",key,ref,ref_for,ref_key,onVnodeBeforeMount,onVnodeMounted,onVnodeBeforeUpdate,onVnodeUpdated,onVnodeBeforeUnmount,onVnodeUnmounted"
-), Fl = 1e4, Lo = (e) => {
+), Fl = 1e4, Fo = (e) => {
   let t = /* @__PURE__ */ Object.create(null), n = 0;
   return ((o) => {
     const s = t[o];
     return s !== void 0 ? s : (++n > Fl && (t = /* @__PURE__ */ Object.create(null), n = 1), t[o] = e(o));
   });
-}, Hl = /-\w/g, Pe = /* @__PURE__ */ Lo((e) => e.replace(Hl, (t) => t.slice(1).toUpperCase())), Bl = /\B([A-Z])/g, on = /* @__PURE__ */ Lo(
+}, Hl = /-\w/g, Le = /* @__PURE__ */ Fo((e) => e.replace(Hl, (t) => t.slice(1).toUpperCase())), Bl = /\B([A-Z])/g, sn = /* @__PURE__ */ Fo(
   (e) => e.replace(Bl, "-$1").toLowerCase()
-), Fo = /* @__PURE__ */ Lo((e) => e.charAt(0).toUpperCase() + e.slice(1)), Zo = /* @__PURE__ */ Lo((e) => e ? `on${Fo(e)}` : ""), mt = (e, t) => !Object.is(e, t), co = (e, ...t) => {
+), Ho = /* @__PURE__ */ Fo((e) => e.charAt(0).toUpperCase() + e.slice(1)), Zo = /* @__PURE__ */ Fo((e) => e ? `on${Ho(e)}` : ""), mt = (e, t) => !Object.is(e, t), fo = (e, ...t) => {
   for (let n = 0; n < e.length; n++)
     e[n](...t);
 }, Bi = (e, t, n, o = !1) => {
@@ -42,7 +42,7 @@ const ge = {}, Gt = [], xt = () => {
   return isNaN(t) ? e : t;
 };
 let Er;
-const Ho = () => Er || (Er = typeof globalThis < "u" ? globalThis : typeof self < "u" ? self : typeof window < "u" ? window : typeof global < "u" ? global : {});
+const Bo = () => Er || (Er = typeof globalThis < "u" ? globalThis : typeof self < "u" ? self : typeof window < "u" ? window : typeof global < "u" ? global : {});
 function ye(e) {
   if (W(e)) {
     const t = {};
@@ -108,7 +108,7 @@ function Mr(e, t, n) {
 }
 function Jl(e, t, n) {
   let o = Ot(e), s = Ot(t);
-  if (o || s || (o = un(e), s = un(t), o || s))
+  if (o || s || (o = hn(e), s = hn(t), o || s))
     return o && s ? Mr(e, t, n) : !1;
   const r = Object.keys(e).length, i = Object.keys(t).length;
   if (r !== i)
@@ -145,7 +145,7 @@ const qi = (e) => !!(e && e.__v_isRef === !0), k = (e) => we(e) ? e : e == null 
     (n, [o, s], r) => (n[es(o, r) + " =>"] = s, n),
     {}
   )
-} : un(t) ? {
+} : hn(t) ? {
   [`Set(${t.size})`]: [...t.values()].map((n) => es(n))
 } : yt(t) ? es(t) : ce(t) && !W(t) && !Hi(t) ? String(t) : t, es = (e, t = "") => {
   var n;
@@ -474,10 +474,10 @@ const xs = /* @__PURE__ */ new WeakMap(), Zt = /* @__PURE__ */ Symbol(
   ""
 ), ys = /* @__PURE__ */ Symbol(
   ""
-), hn = /* @__PURE__ */ Symbol(
+), gn = /* @__PURE__ */ Symbol(
   ""
 );
-function ze(e, t, n) {
+function Ne(e, t, n) {
   if (st && me) {
     let o = xs.get(e);
     o || xs.set(e, o = /* @__PURE__ */ new Map());
@@ -499,12 +499,12 @@ function Ct(e, t, n, o, s, r) {
   else {
     const c = W(e), f = c && nr(n);
     if (c && n === "length") {
-      const d = Number(o);
-      i.forEach((p, h) => {
-        (h === "length" || h === hn || !yt(h) && h >= d) && a(p);
+      const p = Number(o);
+      i.forEach((h, d) => {
+        (d === "length" || d === gn || !yt(d) && d >= p) && a(h);
       });
     } else
-      switch ((n !== void 0 || i.has(void 0)) && a(i.get(n)), f && a(i.get(hn)), t) {
+      switch ((n !== void 0 || i.has(void 0)) && a(i.get(n)), f && a(i.get(gn)), t) {
         case "add":
           c ? f && a(i.get("length")) : (a(i.get(Zt)), Ot(e) && a(i.get(ys)));
           break;
@@ -518,12 +518,12 @@ function Ct(e, t, n, o, s, r) {
   }
   rr();
 }
-function an(e) {
+function ln(e) {
   const t = /* @__PURE__ */ ee(e);
-  return t === e || (ze(t, "iterate", hn), /* @__PURE__ */ Je(e)) ? t : /* @__PURE__ */ rt(e) ? /* @__PURE__ */ Mt(e) ? t.map((n) => Dt(Ze(n))) : t.map(Dt) : t.map(Ze);
+  return t === e || (Ne(t, "iterate", gn), /* @__PURE__ */ Je(e)) ? t : /* @__PURE__ */ rt(e) ? /* @__PURE__ */ Mt(e) ? t.map((n) => Dt(Ze(n))) : t.map(Dt) : t.map(Ze);
 }
-function Bo(e) {
-  return ze(e = /* @__PURE__ */ ee(e), "iterate", hn), e;
+function Vo(e) {
+  return Ne(e = /* @__PURE__ */ ee(e), "iterate", gn), e;
 }
 const ec = (e) => Dt(Ze(e));
 function St(e) {
@@ -535,8 +535,8 @@ const tc = {
     return ns(this, Symbol.iterator, St(this));
   },
   concat(...e) {
-    return an(this).concat(
-      ...e.map((t) => W(t) ? an(t) : t)
+    return ln(this).concat(
+      ...e.map((t) => W(t) ? ln(t) : t)
     );
   },
   entries() {
@@ -595,7 +595,7 @@ const tc = {
     return os(this, "indexOf", e);
   },
   join(e) {
-    return an(this).join(e);
+    return ln(this).join(e);
   },
   // keys() iterator only reads `length`, no optimization required
   lastIndexOf(...e) {
@@ -627,13 +627,13 @@ const tc = {
     return kn(this, "splice", e);
   },
   toReversed() {
-    return an(this).toReversed();
+    return ln(this).toReversed();
   },
   toSorted(e) {
-    return an(this).toSorted(e);
+    return ln(this).toSorted(e);
   },
   toSpliced(...e) {
-    return an(this).toSpliced(...e);
+    return ln(this).toSpliced(...e);
   },
   unshift(...e) {
     return kn(this, "unshift", e);
@@ -643,7 +643,7 @@ const tc = {
   }
 };
 function ns(e, t, n) {
-  const o = Bo(e), s = o[t], r = s.call(o);
+  const o = Vo(e), s = o[t], r = s.call(o);
   if (o !== e && !/* @__PURE__ */ Je(e)) {
     if (r[Symbol.toStringTag] === "Array Iterator") {
       const i = Object.create(Object.getPrototypeOf(r));
@@ -671,42 +671,42 @@ function Ir(e, t) {
 }
 const oa = Array.prototype;
 function kt(e, t, n, o, s, r) {
-  const i = Bo(e), a = i !== e && !/* @__PURE__ */ Je(e), c = i[t];
+  const i = Vo(e), a = i !== e && !/* @__PURE__ */ Je(e), c = i[t];
   if (c !== oa[t]) {
-    const p = c.apply(e, r);
-    return a ? Ze(p) : p;
+    const h = c.apply(e, r);
+    return a ? Ze(h) : h;
   }
   let f = n;
   if (i !== e)
     if (a) {
-      const p = St(e);
-      f = function(h, m) {
-        return n.call(this, p(h), m, e);
+      const h = St(e);
+      f = function(d, u) {
+        return n.call(this, h(d), u, e);
       };
-    } else n.length > 2 && (f = function(p, h) {
-      return n.call(this, p, h, e);
+    } else n.length > 2 && (f = function(h, d) {
+      return n.call(this, h, d, e);
     });
-  const d = c.call(i, f, o);
-  return a && s ? s(d) : d;
+  const p = c.call(i, f, o);
+  return a && s ? s(p) : p;
 }
 function Rr(e, t, n, o) {
-  const s = Bo(e), r = s !== e && !/* @__PURE__ */ Je(e);
+  const s = Vo(e), r = s !== e && !/* @__PURE__ */ Je(e);
   let i = n, a = !1;
   if (s !== e)
     if (r) {
       const f = St(e);
-      a = o.length === 0, i = function(d, p, h) {
-        return a && (a = !1, d = f(d)), n.call(this, d, f(p), h, e);
+      a = o.length === 0, i = function(p, h, d) {
+        return a && (a = !1, p = f(p)), n.call(this, p, f(h), d, e);
       };
-    } else n.length > 3 && (i = function(f, d, p) {
-      return n.call(this, f, d, p, e);
+    } else n.length > 3 && (i = function(f, p, h) {
+      return n.call(this, f, p, h, e);
     });
   const c = s[t](i, ...o);
   return a ? St(e)(c) : c;
 }
 function os(e, t, n) {
   const o = /* @__PURE__ */ ee(e);
-  ze(o, "iterate", hn);
+  Ne(o, "iterate", gn);
   const s = o[t](...n);
   return (s === -1 || s === !1) && /* @__PURE__ */ fr(n[0]) ? (n[0] = /* @__PURE__ */ ee(n[0]), o[t](...n)) : s;
 }
@@ -721,7 +721,7 @@ const nc = /* @__PURE__ */ er("__proto__,__v_isRef,__isVue"), sa = /* @__PURE__ 
 function oc(e) {
   yt(e) || (e = String(e));
   const t = /* @__PURE__ */ ee(this);
-  return ze(t, "has", e), t.hasOwnProperty(e);
+  return Ne(t, "has", e), t.hasOwnProperty(e);
 }
 class ra {
   constructor(t = !1, n = !1) {
@@ -754,11 +754,11 @@ class ra {
       // if this is a proxy wrapping a ref, return methods using the raw ref
       // as receiver so that we don't have to call `toRaw` on the ref in all
       // its class methods
-      /* @__PURE__ */ Ne(t) ? t : o
+      /* @__PURE__ */ Ie(t) ? t : o
     );
-    if ((yt(n) ? sa.has(n) : nc(n)) || (s || ze(t, "get", n), r))
+    if ((yt(n) ? sa.has(n) : nc(n)) || (s || Ne(t, "get", n), r))
       return a;
-    if (/* @__PURE__ */ Ne(a)) {
+    if (/* @__PURE__ */ Ie(a)) {
       const c = i && nr(n) ? a : a.value;
       return s && ce(c) ? /* @__PURE__ */ vs(c) : c;
     }
@@ -774,14 +774,14 @@ class ia extends ra {
     const i = W(t) && nr(n);
     if (!this._isShallow) {
       const f = /* @__PURE__ */ rt(r);
-      if (!/* @__PURE__ */ Je(o) && !/* @__PURE__ */ rt(o) && (r = /* @__PURE__ */ ee(r), o = /* @__PURE__ */ ee(o)), !i && /* @__PURE__ */ Ne(r) && !/* @__PURE__ */ Ne(o))
+      if (!/* @__PURE__ */ Je(o) && !/* @__PURE__ */ rt(o) && (r = /* @__PURE__ */ ee(r), o = /* @__PURE__ */ ee(o)), !i && /* @__PURE__ */ Ie(r) && !/* @__PURE__ */ Ie(o))
         return f || (r.value = o), !0;
     }
     const a = i ? Number(n) < t.length : ne(t, n), c = Reflect.set(
       t,
       n,
       o,
-      /* @__PURE__ */ Ne(t) ? t : s
+      /* @__PURE__ */ Ie(t) ? t : s
     );
     return t === /* @__PURE__ */ ee(s) && c && (a ? mt(o, r) && Ct(t, "set", n, o) : Ct(t, "add", n, o)), c;
   }
@@ -793,10 +793,10 @@ class ia extends ra {
   }
   has(t, n) {
     const o = Reflect.has(t, n);
-    return (!yt(n) || !sa.has(n)) && ze(t, "has", n), o;
+    return (!yt(n) || !sa.has(n)) && Ne(t, "has", n), o;
   }
   ownKeys(t) {
-    return ze(
+    return Ne(
       t,
       "iterate",
       W(t) ? "length" : Zt
@@ -815,11 +815,11 @@ class sc extends ra {
   }
 }
 const rc = /* @__PURE__ */ new ia(), ic = /* @__PURE__ */ new sc(), ac = /* @__PURE__ */ new ia(!0);
-const bs = (e) => e, to = (e) => Reflect.getPrototypeOf(e);
+const bs = (e) => e, no = (e) => Reflect.getPrototypeOf(e);
 function lc(e, t, n) {
   return function(...o) {
-    const s = this.__v_raw, r = /* @__PURE__ */ ee(s), i = Ot(r), a = e === "entries" || e === Symbol.iterator && i, c = e === "keys" && i, f = s[e](...o), d = n ? bs : t ? Dt : Ze;
-    return !t && ze(
+    const s = this.__v_raw, r = /* @__PURE__ */ ee(s), i = Ot(r), a = e === "entries" || e === Symbol.iterator && i, c = e === "keys" && i, f = s[e](...o), p = n ? bs : t ? Dt : Ze;
+    return !t && Ne(
       r,
       "iterate",
       c ? ys : Zt
@@ -829,17 +829,17 @@ function lc(e, t, n) {
       {
         // iterator protocol
         next() {
-          const { value: p, done: h } = f.next();
-          return h ? { value: p, done: h } : {
-            value: a ? [d(p[0]), d(p[1])] : d(p),
-            done: h
+          const { value: h, done: d } = f.next();
+          return d ? { value: h, done: d } : {
+            value: a ? [p(h[0]), p(h[1])] : p(h),
+            done: d
           };
         }
       }
     );
   };
 }
-function no(e) {
+function oo(e) {
   return function(...t) {
     return e === "delete" ? !1 : e === "clear" ? void 0 : this;
   };
@@ -848,8 +848,8 @@ function cc(e, t) {
   const n = {
     get(s) {
       const r = this.__v_raw, i = /* @__PURE__ */ ee(r), a = /* @__PURE__ */ ee(s);
-      e || (mt(s, a) && ze(i, "get", s), ze(i, "get", a));
-      const { has: c } = to(i), f = t ? bs : e ? Dt : Ze;
+      e || (mt(s, a) && Ne(i, "get", s), Ne(i, "get", a));
+      const { has: c } = no(i), f = t ? bs : e ? Dt : Ze;
       if (c.call(i, s))
         return f(r.get(s));
       if (c.call(i, a))
@@ -858,39 +858,39 @@ function cc(e, t) {
     },
     get size() {
       const s = this.__v_raw;
-      return !e && ze(/* @__PURE__ */ ee(s), "iterate", Zt), s.size;
+      return !e && Ne(/* @__PURE__ */ ee(s), "iterate", Zt), s.size;
     },
     has(s) {
       const r = this.__v_raw, i = /* @__PURE__ */ ee(r), a = /* @__PURE__ */ ee(s);
-      return e || (mt(s, a) && ze(i, "has", s), ze(i, "has", a)), s === a ? r.has(s) : r.has(s) || r.has(a);
+      return e || (mt(s, a) && Ne(i, "has", s), Ne(i, "has", a)), s === a ? r.has(s) : r.has(s) || r.has(a);
     },
     forEach(s, r) {
       const i = this, a = i.__v_raw, c = /* @__PURE__ */ ee(a), f = t ? bs : e ? Dt : Ze;
-      return !e && ze(c, "iterate", Zt), a.forEach((d, p) => s.call(r, f(d), f(p), i));
+      return !e && Ne(c, "iterate", Zt), a.forEach((p, h) => s.call(r, f(p), f(h), i));
     }
   };
   return Ae(
     n,
     e ? {
-      add: no("add"),
-      set: no("set"),
-      delete: no("delete"),
-      clear: no("clear")
+      add: oo("add"),
+      set: oo("set"),
+      delete: oo("delete"),
+      clear: oo("clear")
     } : {
       add(s) {
-        const r = /* @__PURE__ */ ee(this), i = to(r), a = /* @__PURE__ */ ee(s), c = !t && !/* @__PURE__ */ Je(s) && !/* @__PURE__ */ rt(s) ? a : s;
+        const r = /* @__PURE__ */ ee(this), i = no(r), a = /* @__PURE__ */ ee(s), c = !t && !/* @__PURE__ */ Je(s) && !/* @__PURE__ */ rt(s) ? a : s;
         return i.has.call(r, c) || mt(s, c) && i.has.call(r, s) || mt(a, c) && i.has.call(r, a) || (r.add(c), Ct(r, "add", c, c)), this;
       },
       set(s, r) {
         !t && !/* @__PURE__ */ Je(r) && !/* @__PURE__ */ rt(r) && (r = /* @__PURE__ */ ee(r));
-        const i = /* @__PURE__ */ ee(this), { has: a, get: c } = to(i);
+        const i = /* @__PURE__ */ ee(this), { has: a, get: c } = no(i);
         let f = a.call(i, s);
         f || (s = /* @__PURE__ */ ee(s), f = a.call(i, s));
-        const d = c.call(i, s);
-        return i.set(s, r), f ? mt(r, d) && Ct(i, "set", s, r) : Ct(i, "add", s, r), this;
+        const p = c.call(i, s);
+        return i.set(s, r), f ? mt(r, p) && Ct(i, "set", s, r) : Ct(i, "add", s, r), this;
       },
       delete(s) {
-        const r = /* @__PURE__ */ ee(this), { has: i, get: a } = to(r);
+        const r = /* @__PURE__ */ ee(this), { has: i, get: a } = no(r);
         let c = i.call(r, s);
         c || (s = /* @__PURE__ */ ee(s), c = i.call(r, s)), a && a.call(r, s);
         const f = r.delete(s);
@@ -1016,7 +1016,7 @@ function mc(e) {
 }
 const Ze = (e) => ce(e) ? /* @__PURE__ */ Gn(e) : e, Dt = (e) => ce(e) ? /* @__PURE__ */ vs(e) : e;
 // @__NO_SIDE_EFFECTS__
-function Ne(e) {
+function Ie(e) {
   return e ? e.__v_isRef === !0 : !1;
 }
 // @__NO_SIDE_EFFECTS__
@@ -1024,7 +1024,7 @@ function le(e) {
   return xc(e, !1);
 }
 function xc(e, t) {
-  return /* @__PURE__ */ Ne(e) ? e : new yc(e, t);
+  return /* @__PURE__ */ Ie(e) ? e : new yc(e, t);
 }
 class yc {
   constructor(t, n) {
@@ -1039,13 +1039,13 @@ class yc {
   }
 }
 function re(e) {
-  return /* @__PURE__ */ Ne(e) ? e.value : e;
+  return /* @__PURE__ */ Ie(e) ? e.value : e;
 }
 const bc = {
   get: (e, t, n) => t === "__v_raw" ? e : re(Reflect.get(e, t, n)),
   set: (e, t, n, o) => {
     const s = e[t];
-    return /* @__PURE__ */ Ne(s) && !/* @__PURE__ */ Ne(n) ? (s.value = n, !0) : Reflect.set(e, t, n, o);
+    return /* @__PURE__ */ Ie(s) && !/* @__PURE__ */ Ie(n) ? (s.value = n, !0) : Reflect.set(e, t, n, o);
   }
 };
 function fa(e) {
@@ -1076,46 +1076,46 @@ function wc(e, t, n = !1) {
   let o, s;
   return X(e) ? o = e : (o = e.get, s = e.set), new vc(o, s, n);
 }
-const oo = {}, bo = /* @__PURE__ */ new WeakMap();
+const so = {}, vo = /* @__PURE__ */ new WeakMap();
 let qt;
 function _c(e, t = !1, n = qt) {
   if (n) {
-    let o = bo.get(n);
-    o || bo.set(n, o = []), o.push(e);
+    let o = vo.get(n);
+    o || vo.set(n, o = []), o.push(e);
   }
 }
 function kc(e, t, n = ge) {
-  const { immediate: o, deep: s, once: r, scheduler: i, augmentJob: a, call: c, onStop: f } = n, d = (V) => s ? V : /* @__PURE__ */ Je(V) || s === !1 || s === 0 ? pt(V, 1) : pt(V);
-  let p, h, m, g, w = !1, x = !1;
-  if (/* @__PURE__ */ Ne(e) ? (h = () => e.value, w = /* @__PURE__ */ Je(e)) : /* @__PURE__ */ Mt(e) ? (h = () => d(e), w = !0) : W(e) ? (x = !0, w = e.some((V) => /* @__PURE__ */ Mt(V) || /* @__PURE__ */ Je(V)), h = () => e.map((V) => {
-    if (/* @__PURE__ */ Ne(V))
+  const { immediate: o, deep: s, once: r, scheduler: i, augmentJob: a, call: c, onStop: f } = n, p = (V) => s ? V : /* @__PURE__ */ Je(V) || s === !1 || s === 0 ? pt(V, 1) : pt(V);
+  let h, d, u, m, w = !1, x = !1;
+  if (/* @__PURE__ */ Ie(e) ? (d = () => e.value, w = /* @__PURE__ */ Je(e)) : /* @__PURE__ */ Mt(e) ? (d = () => p(e), w = !0) : W(e) ? (x = !0, w = e.some((V) => /* @__PURE__ */ Mt(V) || /* @__PURE__ */ Je(V)), d = () => e.map((V) => {
+    if (/* @__PURE__ */ Ie(V))
       return V.value;
     if (/* @__PURE__ */ Mt(V))
-      return d(V);
+      return p(V);
     if (X(V))
       return c ? c(V, 2) : V();
-  })) : X(e) ? t ? h = c ? () => c(e, 2) : e : h = () => {
-    if (m) {
+  })) : X(e) ? t ? d = c ? () => c(e, 2) : e : d = () => {
+    if (u) {
       bt();
       try {
-        m();
+        u();
       } finally {
         vt();
       }
     }
     const V = qt;
-    qt = p;
+    qt = h;
     try {
-      return c ? c(e, 3, [g]) : e(g);
+      return c ? c(e, 3, [m]) : e(m);
     } finally {
       qt = V;
     }
-  } : h = xt, t && s) {
-    const V = h, L = s === !0 ? 1 / 0 : s;
-    h = () => pt(V(), x ? L + 1 : L);
+  } : d = xt, t && s) {
+    const V = d, L = s === !0 ? 1 / 0 : s;
+    d = () => pt(V(), x ? L + 1 : L);
   }
   const _ = Wi(), A = () => {
-    p.stop(), _ && _.active && tr(_.effects, p);
+    h.stop(), _ && _.active && tr(_.effects, h);
   };
   let S = !1;
   if (r && t) {
@@ -1129,21 +1129,21 @@ function kc(e, t, n = ge) {
       }
     };
   }
-  let B = x ? new Array(e.length).fill(oo) : oo;
+  let B = x ? new Array(e.length).fill(so) : so;
   const Q = (V) => {
-    if (!(S || !(p.flags & 1) || !p.dirty && !V))
+    if (!(S || !(h.flags & 1) || !h.dirty && !V))
       if (t) {
-        const L = p.run();
+        const L = h.run();
         if (V || s || w || (x ? L.some((G, ve) => mt(G, B[ve])) : mt(L, B))) {
           const G = qt;
           bt();
           try {
-            m && m(), qt = p;
+            u && u(), qt = h;
             const ve = [
               L,
               // pass undefined as the old value when it's changed for the first time
-              B === oo ? void 0 : x && B[0] === oo ? [] : B,
-              g
+              B === so ? void 0 : x && B[0] === so ? [] : B,
+              m
             ];
             B = L, c ? c(t, 3, ve) : (
               // @ts-expect-error
@@ -1154,38 +1154,38 @@ function kc(e, t, n = ge) {
           }
         }
       } else
-        p.run();
+        h.run();
   };
-  return a && a(Q), p = new Gi(h), p.scheduler = i ? () => i(Q, !1) : Q, g = (V) => _c(V, !1, p), m = p.onStop = () => {
-    const V = bo.get(p);
+  return a && a(Q), h = new Gi(d), h.scheduler = i ? () => i(Q, !1) : Q, m = (V) => _c(V, !1, h), u = h.onStop = () => {
+    const V = vo.get(h);
     if (V) {
       if (c)
         c(V, 4);
       else
         for (const L of V) L();
-      bo.delete(p);
+      vo.delete(h);
     }
-  }, f && (p.onStop = () => {
-    m(), f();
-  }), t ? o ? Q(!0) : B = p.run() : i ? i(Q.bind(null, !0), !0) : p.run(), A.pause = p.pause.bind(p), A.resume = p.resume.bind(p), A.stop = A, A;
+  }, f && (h.onStop = () => {
+    u(), f();
+  }), t ? o ? Q(!0) : B = h.run() : i ? i(Q.bind(null, !0), !0) : h.run(), A.pause = h.pause.bind(h), A.resume = h.resume.bind(h), A.stop = A, A;
 }
 function pt(e, t = 1 / 0, n) {
   if (t <= 0 || !ce(e) || e.__v_skip || (n = n || /* @__PURE__ */ new Map(), (n.get(e) || 0) >= t))
     return e;
-  if (n.set(e, t), t--, /* @__PURE__ */ Ne(e))
+  if (n.set(e, t), t--, /* @__PURE__ */ Ie(e))
     pt(e.value, t, n);
   else if (W(e))
     if (/* @__PURE__ */ Mt(e) && !/* @__PURE__ */ rt(e) && !/* @__PURE__ */ Je(e)) {
       const o = /* @__PURE__ */ ee(e);
-      ze(o, "iterate", hn);
+      Ne(o, "iterate", gn);
       for (let s = 0; s < o.length; s++) {
         const r = o[s];
-        pt(/* @__PURE__ */ Ne(r) ? r : Ze(r), t, n);
+        pt(/* @__PURE__ */ Ie(r) ? r : Ze(r), t, n);
       }
     } else
       for (let o = 0; o < e.length; o++)
         pt(e[o], t, n);
-  else if (un(e) || Ot(e))
+  else if (hn(e) || Ot(e))
     e.forEach((o) => {
       pt(o, t, n);
     });
@@ -1207,14 +1207,14 @@ function Jn(e, t, n, o) {
   try {
     return o ? e(...o) : e();
   } catch (s) {
-    Vo(s, t, n);
+    Uo(s, t, n);
   }
 }
 function it(e, t, n, o) {
   if (X(e)) {
     const s = Jn(e, t, n, o);
     return s && Li(s) && s.catch((r) => {
-      Vo(r, t, n, void 0, !0);
+      Uo(r, t, n, void 0, !0);
     }), s;
   }
   if (W(e)) {
@@ -1224,18 +1224,18 @@ function it(e, t, n, o) {
     return s;
   }
 }
-function Vo(e, t, n, o = !0, s = !1) {
+function Uo(e, t, n, o = !0, s = !1) {
   const r = t ? t.vnode : null, { errorHandler: i, throwUnhandledErrorInProduction: a } = t && t.appContext.config || ge;
   if (t) {
     let c = t.parent;
-    const f = t.proxy, d = `https://vuejs.org/error-reference/#runtime-${n}`;
+    const f = t.proxy, p = `https://vuejs.org/error-reference/#runtime-${n}`;
     for (; c; ) {
-      const p = c.ec;
-      if (p && !c.isUnmounted && // Async failures may outlive stopped scopes whose unmount effects
+      const h = c.ec;
+      if (h && !c.isUnmounted && // Async failures may outlive stopped scopes whose unmount effects
       // are deferred or discarded by Suspense.
       (!s || c.scope.active)) {
-        for (let h = 0; h < p.length; h++)
-          if (p[h](e, f, d) === !1)
+        for (let d = 0; d < h.length; d++)
+          if (h[d](e, f, p) === !1)
             return;
       }
       c = c.parent;
@@ -1244,7 +1244,7 @@ function Vo(e, t, n, o = !0, s = !1) {
       bt(), Jn(i, null, 10, [
         e,
         f,
-        d
+        p
       ]), vt();
       return;
     }
@@ -1256,49 +1256,49 @@ function $c(e, t, n, o = !0, s = !1) {
     throw e;
   console.error(e);
 }
-const je = [];
+const De = [];
 let ot = -1;
 const ut = [];
-let Nt = null, ln = 0;
+let Nt = null, cn = 0;
 const da = /* @__PURE__ */ Promise.resolve();
-let vo = null;
-function cn(e) {
-  const t = vo || da;
+let wo = null;
+function fn(e) {
+  const t = wo || da;
   return e ? t.then(this ? e.bind(this) : e) : t;
 }
 function Sc(e) {
-  let t = ot + 1, n = je.length;
+  let t = ot + 1, n = De.length;
   for (; t < n; ) {
-    const o = t + n >>> 1, s = je[o], r = Bn(s);
+    const o = t + n >>> 1, s = De[o], r = Bn(s);
     r < e || r === e && s.flags & 2 ? t = o + 1 : n = o;
   }
   return t;
 }
 function dr(e) {
   if (!(e.flags & 1)) {
-    const t = Bn(e), n = je[je.length - 1];
+    const t = Bn(e), n = De[De.length - 1];
     !n || // fast path when the job id is larger than the tail
-    !(e.flags & 2) && t >= Bn(n) ? je.push(e) : je.splice(Sc(t), 0, e), e.flags |= 1, pa();
+    !(e.flags & 2) && t >= Bn(n) ? De.push(e) : De.splice(Sc(t), 0, e), e.flags |= 1, pa();
   }
 }
 function pa() {
-  vo || (vo = da.then(ga));
+  wo || (wo = da.then(ga));
 }
 function Cc(e) {
   if (!W(e))
-    Nt && e.id === -1 ? Nt.splice(ln + 1, 0, e) : e.flags & 1 || (ut.push(e), e.flags |= 1);
+    Nt && e.id === -1 ? Nt.splice(cn + 1, 0, e) : e.flags & 1 || (ut.push(e), e.flags |= 1);
   else
     for (let t = 0; t < e.length; t++)
       ut.push(e[t]);
   pa();
 }
 function ua(e, t, n, o = ot + 1) {
-  for (; o < je.length; o++) {
-    const s = je[o];
+  for (; o < De.length; o++) {
+    const s = De[o];
     if (s && s.flags & 2) {
       if (e && s.id !== e.uid || t !== void 0 && !(s.id >= t))
         continue;
-      je.splice(o, 1), o = e ? o - 1 : ot, s.flags & 4 && (s.flags &= -2), s(), s.flags & 4 || (s.flags &= -2);
+      De.splice(o, 1), o = e ? o - 1 : ot, s.flags & 4 && (s.flags &= -2), s(), s.flags & 4 || (s.flags &= -2);
     }
   }
 }
@@ -1318,11 +1318,11 @@ function ha(e, t, n = 0) {
         Nt.push(r[i]);
       return;
     }
-    for (Nt = r, ln = 0; ln < Nt.length; ln++) {
-      const i = Nt[ln];
+    for (Nt = r, cn = 0; cn < Nt.length; cn++) {
+      const i = Nt[cn];
       i.flags & 4 && (i.flags &= -2), i.flags & 8 || i(), i.flags &= -2;
     }
-    Nt = null, ln = 0;
+    Nt = null, cn = 0;
   }
 }
 let ss = !1;
@@ -1342,8 +1342,8 @@ function Ac(e, t) {
 const Bn = (e) => e.id == null ? e.flags & 2 ? -1 : 1 / 0 : e.id;
 function ga(e) {
   try {
-    for (ot = 0; ot < je.length; ot++) {
-      const t = je[ot];
+    for (ot = 0; ot < De.length; ot++) {
+      const t = De[ot];
       t && !(t.flags & 8) && (t.flags & 4 && (t.flags &= -2), Jn(
         t,
         t.i,
@@ -1351,15 +1351,15 @@ function ga(e) {
       ), t.flags & 4 || (t.flags &= -2));
     }
   } finally {
-    for (; ot < je.length; ot++) {
-      const t = je[ot];
+    for (; ot < De.length; ot++) {
+      const t = De[ot];
       t && (t.flags &= -2);
     }
-    ot = -1, je.length = 0, ha(), vo = null, (je.length || ut.length) && ga();
+    ot = -1, De.length = 0, ha(), wo = null, (De.length || ut.length) && ga();
   }
 }
 let Ke = null, ma = null;
-function wo(e) {
+function _o(e) {
   const t = Ke;
   return Ke = e, ma = e && e.type.__scopeId || null, t;
 }
@@ -1367,23 +1367,23 @@ function Ec(e, t = Ke, n) {
   if (!t || e._n)
     return e;
   const o = (...s) => {
-    o._d && So(-1);
-    const r = wo(t), i = en.length;
+    o._d && Co(-1);
+    const r = _o(t), i = en.length;
     let a;
     try {
       a = e(...s);
     } finally {
       for (let c = en.length; c > i; c--) Ha();
-      wo(r), o._d && So(1);
+      _o(r), o._d && Co(1);
     }
     return a;
   };
   return o._n = !0, o._c = !0, o._d = !0, o;
 }
-function _o(e, t) {
+function ko(e, t) {
   if (Ke === null)
     return e;
-  const n = Wo(Ke), o = e.dirs || (e.dirs = []);
+  const n = Go(Ke), o = e.dirs || (e.dirs = []);
   for (let s = 0; s < t.length; s++) {
     const r = t[s];
     let i = r[0];
@@ -1427,23 +1427,23 @@ function Bt(e, t, n, o) {
   }
 }
 function Mc(e, t) {
-  if (Ie) {
-    let n = Ie.provides;
-    const o = Ie.parent && Ie.parent.provides;
-    o === n && (n = Ie.provides = Object.create(o)), n[e] = t;
+  if (Re) {
+    let n = Re.provides;
+    const o = Re.parent && Re.parent.provides;
+    o === n && (n = Re.provides = Object.create(o)), n[e] = t;
   }
 }
-function fo(e, t, n = !1) {
+function po(e, t, n = !1) {
   const o = Ef();
-  if (o || dn) {
-    let s = dn ? dn._context.provides : o ? o.parent == null || o.ce ? o.vnode.appContext && o.vnode.appContext.provides : o.parent.provides : void 0;
+  if (o || pn) {
+    let s = pn ? pn._context.provides : o ? o.parent == null || o.ce ? o.vnode.appContext && o.vnode.appContext.provides : o.parent.provides : void 0;
     if (s && e in s)
       return s[e];
     if (arguments.length > 1)
       return n && X(t) ? t.call(o && o.proxy) : t;
   }
 }
-const Tc = /* @__PURE__ */ Symbol.for("v-scx"), zc = () => fo(Tc);
+const Tc = /* @__PURE__ */ Symbol.for("v-scx"), zc = () => po(Tc);
 function Xe(e, t, n) {
   return xa(e, t, n);
 }
@@ -1452,41 +1452,41 @@ function xa(e, t, n = ge) {
   let f;
   if (Kn) {
     if (r === "sync") {
-      const g = zc();
-      f = g.__watcherHandles || (g.__watcherHandles = []);
+      const m = zc();
+      f = m.__watcherHandles || (m.__watcherHandles = []);
     } else if (!c) {
-      const g = () => {
+      const m = () => {
       };
-      return g.stop = xt, g.resume = xt, g.pause = xt, g;
+      return m.stop = xt, m.resume = xt, m.pause = xt, m;
     }
   }
-  let d = Ie, p;
-  if (d && Wi() !== d.scope)
-    if (d.scope.active) {
-      const g = d.scope.run(() => new Ki());
-      g.run(
+  let p = Re, h;
+  if (p && Wi() !== p.scope)
+    if (p.scope.active) {
+      const m = p.scope.run(() => new Ki());
+      m.run(
         () => Xl(
           () => (
             // deferred: the watchers this unmount stops still report to the owner
             Promise.resolve().then(() => {
-              d = null, p && (p.i = null);
+              p = null, h && (h.i = null);
             })
           )
         )
-      ), a.onStop = () => g.stop();
+      ), a.onStop = () => m.stop();
     } else
-      d = null;
-  a.call = (g, w, x) => it(g, d, w, x);
-  let h = !1;
-  r === "post" ? a.scheduler = (g) => {
-    g.i = d, Oe(g, d && d.suspense);
-  } : r !== "sync" && (h = !0, a.scheduler = (g, w) => {
-    w ? g() : dr(g);
-  }), a.augmentJob = (g) => {
-    p = g, t && (g.flags |= 4), h && (g.flags |= 2, d && (g.id = d.uid, g.i = d));
+      p = null;
+  a.call = (m, w, x) => it(m, p, w, x);
+  let d = !1;
+  r === "post" ? a.scheduler = (m) => {
+    m.i = p, je(m, p && p.suspense);
+  } : r !== "sync" && (d = !0, a.scheduler = (m, w) => {
+    w ? m() : dr(m);
+  }), a.augmentJob = (m) => {
+    h = m, t && (m.flags |= 4), d && (m.flags |= 2, p && (m.id = p.uid, m.i = p));
   };
-  const m = kc(e, t, a);
-  return Kn && (f ? f.push(m) : c && m()), m;
+  const u = kc(e, t, a);
+  return Kn && (f ? f.push(u) : c && u()), u;
 }
 function Nc(e, t, n) {
   const o = this.proxy, s = we(e) ? e.includes(".") ? ya(o, e) : () => o[e] : e.bind(o, o);
@@ -1504,7 +1504,7 @@ function ya(e, t) {
     return o;
   };
 }
-const Ic = /* @__PURE__ */ Symbol("_vte"), Uo = (e) => e.__isTeleport, rs = /* @__PURE__ */ Symbol("_leaveCb");
+const Ic = /* @__PURE__ */ Symbol("_vte"), qo = (e) => e.__isTeleport, rs = /* @__PURE__ */ Symbol("_leaveCb");
 function Rc(e) {
   let t = e[0];
   if (e.length > 1) {
@@ -1518,7 +1518,7 @@ function Rc(e) {
 }
 function ba(e) {
   if (!pr(e))
-    return Uo(e.type) && e.children ? Rc(e.children) : e;
+    return qo(e.type) && e.children ? Rc(e.children) : e;
   if (e.component)
     return e.component.subTree;
   const { shapeFlag: t, children: n } = e;
@@ -1534,7 +1534,7 @@ function zn(e, t) {
     e.transition = t;
     const n = e.component.subTree;
     zn(
-      Uo(n.type) && ba(n) || n,
+      qo(n.type) && ba(n) || n,
       t
     );
   } else if (e.shapeFlag & 128) {
@@ -1574,7 +1574,7 @@ function Or(e, t) {
   let n;
   return !!((n = Object.getOwnPropertyDescriptor(e, t)) && !n.configurable);
 }
-const ko = /* @__PURE__ */ new WeakMap();
+const $o = /* @__PURE__ */ new WeakMap();
 function Nn(e, t, n, o, s = !1) {
   if (W(e)) {
     e.forEach(
@@ -1592,51 +1592,51 @@ function Nn(e, t, n, o, s = !1) {
     o.shapeFlag & 512 && o.type.__asyncResolved && o.component.subTree.component && Nn(e, t, n, o.component.subTree);
     return;
   }
-  const r = o.shapeFlag & 4 ? Wo(o.component) : o.el, i = s ? null : r, { i: a, r: c } = e, f = t && t.r, d = a.refs === ge ? a.refs = {} : a.refs, p = a.setupState, h = /* @__PURE__ */ ee(p), m = p === ge ? Pi : (w) => Or(d, w) ? !1 : ne(h, w), g = (w, x) => !(x && Or(d, x));
+  const r = o.shapeFlag & 4 ? Go(o.component) : o.el, i = s ? null : r, { i: a, r: c } = e, f = t && t.r, p = a.refs === ge ? a.refs = {} : a.refs, h = a.setupState, d = /* @__PURE__ */ ee(h), u = h === ge ? Pi : (w) => Or(p, w) ? !1 : ne(d, w), m = (w, x) => !(x && Or(p, x));
   if (f != null && f !== c) {
     if (jr(t), we(f))
-      d[f] = null, m(f) && (p[f] = null);
-    else if (/* @__PURE__ */ Ne(f)) {
+      p[f] = null, u(f) && (h[f] = null);
+    else if (/* @__PURE__ */ Ie(f)) {
       const w = t;
-      g(f, w.k) && (f.value = null), w.k && (d[w.k] = null);
+      m(f, w.k) && (f.value = null), w.k && (p[w.k] = null);
     }
   }
   if (X(c))
-    Jn(c, a, 12, [i, d]);
+    Jn(c, a, 12, [i, p]);
   else {
-    const w = we(c), x = /* @__PURE__ */ Ne(c);
+    const w = we(c), x = /* @__PURE__ */ Ie(c);
     if (w || x) {
       const _ = () => {
         if (e.f) {
-          const A = w ? m(c) ? p[c] : d[c] : g() || !e.k ? c.value : d[e.k];
+          const A = w ? u(c) ? h[c] : p[c] : m() || !e.k ? c.value : p[e.k];
           if (s)
             W(A) && tr(A, r);
           else if (W(A))
             A.includes(r) || A.push(r);
           else if (w)
-            d[c] = [r], m(c) && (p[c] = d[c]);
+            p[c] = [r], u(c) && (h[c] = p[c]);
           else {
             const S = [r];
-            g(c, e.k) && (c.value = S), e.k && (d[e.k] = S);
+            m(c, e.k) && (c.value = S), e.k && (p[e.k] = S);
           }
-        } else w ? (d[c] = i, m(c) && (p[c] = i)) : x && (g(c, e.k) && (c.value = i), e.k && (d[e.k] = i));
+        } else w ? (p[c] = i, u(c) && (h[c] = i)) : x && (m(c, e.k) && (c.value = i), e.k && (p[e.k] = i));
       };
       if (i) {
         const A = () => {
-          _(), ko.delete(e);
+          _(), $o.delete(e);
         };
-        A.id = -1, ko.set(e, A), Oe(A, n);
+        A.id = -1, $o.set(e, A), je(A, n);
       } else
         jr(e), _();
     }
   }
 }
 function jr(e) {
-  const t = ko.get(e);
-  t && (t.flags |= 8, ko.delete(e));
+  const t = $o.get(e);
+  t && (t.flags |= 8, $o.delete(e));
 }
-Ho().requestIdleCallback;
-Ho().cancelIdleCallback;
+Bo().requestIdleCallback;
+Bo().cancelIdleCallback;
 const In = (e) => !!e.type.__asyncLoader, pr = (e) => e.type.__isKeepAlive;
 function Oc(e, t) {
   _a(e, "a", t);
@@ -1644,7 +1644,7 @@ function Oc(e, t) {
 function wa(e, t) {
   _a(e, "da", t);
 }
-function _a(e, t, n = Ie) {
+function _a(e, t, n = Re) {
   const o = e.__wdc || (e.__wdc = () => {
     let s = n;
     for (; s; ) {
@@ -1674,7 +1674,7 @@ function jc(e, t, n, o) {
   );
   r.flags = 16;
 }
-function Vn(e, t, n = Ie, o = !1) {
+function Vn(e, t, n = Re, o = !1) {
   if (n) {
     const s = n[e] || (n[e] = []), r = t.__weh || (t.__weh = (...i) => {
       bt();
@@ -1684,16 +1684,16 @@ function Vn(e, t, n = Ie, o = !1) {
     return o ? s.unshift(r) : s.push(r), r;
   }
 }
-const Tt = (e) => (t, n = Ie) => {
+const Tt = (e) => (t, n = Re) => {
   (!Kn || e === "sp") && Vn(e, (...o) => t(...o), n);
-}, Dc = Tt("bm"), qo = Tt("m"), Pc = Tt(
+}, Dc = Tt("bm"), Yo = Tt("m"), Pc = Tt(
   "bu"
 ), Lc = Tt("u"), Xn = Tt(
   "bum"
 ), Fc = Tt("um"), Hc = Tt(
   "sp"
 ), Bc = Tt("rtg"), Vc = Tt("rtc");
-function Uc(e, t = Ie) {
+function Uc(e, t = Re) {
   Vn("ec", e, t);
 }
 const qc = "components", ka = /* @__PURE__ */ Symbol.for("v-ndc");
@@ -1701,7 +1701,7 @@ function Yc(e) {
   return we(e) ? Kc(qc, e, !1) || e : e || ka;
 }
 function Kc(e, t, n = !0, o = !1) {
-  const s = Ke || Ie;
+  const s = Ke || Re;
   if (s) {
     const r = s.type;
     {
@@ -1709,7 +1709,7 @@ function Kc(e, t, n = !0, o = !1) {
         r,
         !1
       );
-      if (a && (a === t || a === Pe(t) || a === Fo(Pe(t))))
+      if (a && (a === t || a === Le(t) || a === Ho(Le(t))))
         return r;
     }
     const i = (
@@ -1722,7 +1722,7 @@ function Kc(e, t, n = !0, o = !1) {
   }
 }
 function Dr(e, t) {
-  return e && (e[t] || e[Pe(t)] || e[Fo(Pe(t))]);
+  return e && (e[t] || e[Le(t)] || e[Ho(Le(t))]);
 }
 function se(e, t, n, o) {
   let s;
@@ -1730,11 +1730,11 @@ function se(e, t, n, o) {
   if (i || we(e)) {
     const a = i && /* @__PURE__ */ Mt(e);
     let c = !1, f = !1;
-    a && (c = !/* @__PURE__ */ Je(e), f = /* @__PURE__ */ rt(e), e = Bo(e)), s = new Array(e.length);
-    for (let d = 0, p = e.length; d < p; d++)
-      s[d] = t(
-        c ? f ? Dt(Ze(e[d])) : Ze(e[d]) : e[d],
-        d,
+    a && (c = !/* @__PURE__ */ Je(e), f = /* @__PURE__ */ rt(e), e = Vo(e)), s = new Array(e.length);
+    for (let p = 0, h = e.length; p < h; p++)
+      s[p] = t(
+        c ? f ? Dt(Ze(e[p])) : Ze(e[p]) : e[p],
+        p,
         void 0,
         r
       );
@@ -1756,15 +1756,15 @@ function se(e, t, n, o) {
       const a = Object.keys(e);
       s = new Array(a.length);
       for (let c = 0, f = a.length; c < f; c++) {
-        const d = a[c];
-        s[c] = t(e[d], d, c, r);
+        const p = a[c];
+        s[c] = t(e[p], p, c, r);
       }
     }
   else
     s = [];
   return s;
 }
-const _s = (e) => e ? qa(e) ? Wo(e) : _s(e.parent) : null, Rn = (
+const _s = (e) => e ? qa(e) ? Go(e) : _s(e.parent) : null, Rn = (
   // Move PURE marker to new line to workaround compiler discarding it
   // due to type annotation
   /* @__PURE__ */ Ae(/* @__PURE__ */ Object.create(null), {
@@ -1783,7 +1783,7 @@ const _s = (e) => e ? qa(e) ? Wo(e) : _s(e.parent) : null, Rn = (
     $forceUpdate: (e) => e.f || (e.f = () => {
       dr(e.update);
     }),
-    $nextTick: (e) => e.n || (e.n = cn.bind(e.proxy)),
+    $nextTick: (e) => e.n || (e.n = fn.bind(e.proxy)),
     $watch: (e) => Nc.bind(e)
   })
 ), is = (e, t) => e !== ge && !e.__isScriptSetup && ne(e, t), Wc = {
@@ -1792,9 +1792,9 @@ const _s = (e) => e ? qa(e) ? Wo(e) : _s(e.parent) : null, Rn = (
       return !0;
     const { ctx: n, setupState: o, data: s, props: r, accessCache: i, type: a, appContext: c } = e;
     if (t[0] !== "$") {
-      const h = i[t];
-      if (h !== void 0)
-        switch (h) {
+      const d = i[t];
+      if (d !== void 0)
+        switch (d) {
           case 1:
             return o[t];
           case 2:
@@ -1817,21 +1817,21 @@ const _s = (e) => e ? qa(e) ? Wo(e) : _s(e.parent) : null, Rn = (
       }
     }
     const f = Rn[t];
-    let d, p;
+    let p, h;
     if (f)
-      return t === "$attrs" && ze(e.attrs, "get", ""), f(e);
+      return t === "$attrs" && Ne(e.attrs, "get", ""), f(e);
     if (
       // css module (injected by vue-loader)
-      (d = a.__cssModules) && (d = d[t])
+      (p = a.__cssModules) && (p = p[t])
     )
-      return d;
+      return p;
     if (n !== ge && ne(n, t))
       return i[t] = 4, n[t];
     if (
       // global properties
-      p = c.config.globalProperties, ne(p, t)
+      h = c.config.globalProperties, ne(h, t)
     )
-      return p[t];
+      return h[t];
   },
   set({ _: e }, t, n) {
     const { data: o, setupState: s, ctx: r } = e;
@@ -1866,11 +1866,11 @@ function Gc(e) {
     provide: c,
     inject: f,
     // lifecycle
-    created: d,
-    beforeMount: p,
-    mounted: h,
-    beforeUpdate: m,
-    updated: g,
+    created: p,
+    beforeMount: h,
+    mounted: d,
+    beforeUpdate: u,
+    updated: m,
     activated: w,
     deactivated: x,
     beforeDestroy: _,
@@ -1901,7 +1901,7 @@ function Gc(e) {
   }
   if (ks = !0, r)
     for (const ae in r) {
-      const fe = r[ae], wt = X(fe) ? fe.bind(n, n) : X(fe.get) ? fe.get.bind(n, n) : xt, lt = !X(fe) && X(fe.set) ? fe.set.bind(n) : xt, Ve = H({
+      const fe = r[ae], wt = X(fe) ? fe.bind(n, n) : X(fe.get) ? fe.get.bind(n, n) : xt, lt = !X(fe) && X(fe.set) ? fe.set.bind(n) : xt, Ve = F({
         get: wt,
         set: lt
       });
@@ -1921,11 +1921,11 @@ function Gc(e) {
       Mc(fe, ae[fe]);
     });
   }
-  d && Lr(d, e, "c");
+  p && Lr(p, e, "c");
   function _e(ae, fe) {
     W(fe) ? fe.forEach((wt) => ae(wt.bind(n))) : fe && ae(fe.bind(n));
   }
-  if (_e(Dc, p), _e(qo, h), _e(Pc, m), _e(Lc, g), _e(Oc, w), _e(wa, x), _e(Uc, G), _e(Vc, V), _e(Bc, L), _e(Xn, A), _e(Fc, B), _e(Hc, ve), W(oe))
+  if (_e(Dc, h), _e(Yo, d), _e(Pc, u), _e(Lc, m), _e(Oc, w), _e(wa, x), _e(Uc, G), _e(Vc, V), _e(Bc, L), _e(Xn, A), _e(Fc, B), _e(Hc, ve), W(oe))
     if (oe.length) {
       const ae = e.exposed || (e.exposed = {});
       oe.forEach((fe) => {
@@ -1943,11 +1943,11 @@ function Jc(e, t, n = xt) {
   for (const o in e) {
     const s = e[o];
     let r;
-    ce(s) ? "default" in s ? r = fo(
+    ce(s) ? "default" in s ? r = po(
       s.from || o,
       s.default,
       !0
-    ) : r = fo(s.from || o) : r = fo(s), /* @__PURE__ */ Ne(r) ? Object.defineProperty(t, o, {
+    ) : r = po(s.from || o) : r = po(s), /* @__PURE__ */ Ie(r) ? Object.defineProperty(t, o, {
       enumerable: !0,
       configurable: !0,
       get: () => r.value,
@@ -1985,13 +1985,13 @@ function Sa(e) {
   } = e.appContext, a = r.get(t);
   let c;
   return a ? c = a : !s.length && !n && !o ? c = t : (c = {}, s.length && s.forEach(
-    (f) => $o(c, f, i, !0)
-  ), $o(c, t, i)), ce(t) && r.set(t, c), c;
+    (f) => So(c, f, i, !0)
+  ), So(c, t, i)), ce(t) && r.set(t, c), c;
 }
-function $o(e, t, n, o = !1) {
+function So(e, t, n, o = !1) {
   const { mixins: s, extends: r } = t;
-  r && $o(e, r, n, !0), s && s.forEach(
-    (i) => $o(e, i, n, !0)
+  r && So(e, r, n, !0), s && s.forEach(
+    (i) => So(e, i, n, !0)
   );
   for (const i in t)
     if (!(o && i === "expose")) {
@@ -2008,20 +2008,20 @@ const Xc = {
   methods: Cn,
   computed: Cn,
   // lifecycle
-  beforeCreate: Re,
-  created: Re,
-  beforeMount: Re,
-  mounted: Re,
-  beforeUpdate: Re,
-  updated: Re,
-  beforeDestroy: Re,
-  beforeUnmount: Re,
-  destroyed: Re,
-  unmounted: Re,
-  activated: Re,
-  deactivated: Re,
-  errorCaptured: Re,
-  serverPrefetch: Re,
+  beforeCreate: Oe,
+  created: Oe,
+  beforeMount: Oe,
+  mounted: Oe,
+  beforeUpdate: Oe,
+  updated: Oe,
+  beforeDestroy: Oe,
+  beforeUnmount: Oe,
+  destroyed: Oe,
+  unmounted: Oe,
+  activated: Oe,
+  deactivated: Oe,
+  errorCaptured: Oe,
+  serverPrefetch: Oe,
   // assets
   components: Cn,
   directives: Cn,
@@ -2051,7 +2051,7 @@ function $s(e) {
   }
   return e;
 }
-function Re(e, t) {
+function Oe(e, t) {
   return e ? [...new Set([].concat(e, t))] : t;
 }
 function Cn(e, t) {
@@ -2069,7 +2069,7 @@ function Zc(e, t) {
   if (!t) return e;
   const n = Ae(/* @__PURE__ */ Object.create(null), e);
   for (const o in t)
-    n[o] = Re(e[o], t[o]);
+    n[o] = Oe(e[o], t[o]);
   return n;
 }
 function Ca() {
@@ -2110,28 +2110,28 @@ function tf(e, t) {
       get config() {
         return r.config;
       },
-      set config(d) {
+      set config(p) {
       },
-      use(d, ...p) {
-        return i.has(d) || (d && X(d.install) ? (i.add(d), d.install(f, ...p)) : X(d) && (i.add(d), d(f, ...p))), f;
+      use(p, ...h) {
+        return i.has(p) || (p && X(p.install) ? (i.add(p), p.install(f, ...h)) : X(p) && (i.add(p), p(f, ...h))), f;
       },
-      mixin(d) {
-        return r.mixins.includes(d) || r.mixins.push(d), f;
+      mixin(p) {
+        return r.mixins.includes(p) || r.mixins.push(p), f;
       },
-      component(d, p) {
-        return p ? (r.components[d] = p, f) : r.components[d];
+      component(p, h) {
+        return h ? (r.components[p] = h, f) : r.components[p];
       },
-      directive(d, p) {
-        return p ? (r.directives[d] = p, f) : r.directives[d];
+      directive(p, h) {
+        return h ? (r.directives[p] = h, f) : r.directives[p];
       },
-      mount(d, p, h) {
+      mount(p, h, d) {
         if (!c) {
-          const m = f._ceVNode || ke(o, s);
-          return m.appContext = r, h === !0 ? h = "svg" : h === !1 && (h = void 0), e(m, d, h), c = !0, f._container = d, d.__vue_app__ = f, Wo(m.component);
+          const u = f._ceVNode || ke(o, s);
+          return u.appContext = r, d === !0 ? d = "svg" : d === !1 && (d = void 0), e(u, p, d), c = !0, f._container = p, p.__vue_app__ = f, Go(u.component);
         }
       },
-      onUnmount(d) {
-        a.push(d);
+      onUnmount(p) {
+        a.push(p);
       },
       unmount() {
         c && (it(
@@ -2140,33 +2140,33 @@ function tf(e, t) {
           16
         ), e(null, f._container), delete f._container.__vue_app__);
       },
-      provide(d, p) {
-        return r.provides[d] = p, f;
+      provide(p, h) {
+        return r.provides[p] = h, f;
       },
-      runWithContext(d) {
-        const p = dn;
-        dn = f;
+      runWithContext(p) {
+        const h = pn;
+        pn = f;
         try {
-          return d();
+          return p();
         } finally {
-          dn = p;
+          pn = h;
         }
       }
     };
     return f;
   };
 }
-let dn = null;
-const nf = (e, t) => t === "modelValue" || t === "model-value" ? e.modelModifiers : e[`${t}Modifiers`] || e[`${Pe(t)}Modifiers`] || e[`${on(t)}Modifiers`];
+let pn = null;
+const nf = (e, t) => t === "modelValue" || t === "model-value" ? e.modelModifiers : e[`${t}Modifiers`] || e[`${Le(t)}Modifiers`] || e[`${sn(t)}Modifiers`];
 function of(e, t, ...n) {
   if (e.isUnmounted) return;
   const o = e.vnode.props || ge;
   let s = n;
   const r = t.startsWith("update:"), i = r && nf(o, t.slice(7));
-  i && (i.trim && (s = n.map((d) => we(d) ? d.trim() : d)), i.number && (s = s.map(or)));
+  i && (i.trim && (s = n.map((p) => we(p) ? p.trim() : p)), i.number && (s = s.map(or)));
   let a, c = o[a = Zo(t)] || // also try camelCase event handler (#2249)
-  o[a = Zo(Pe(t))];
-  !c && r && (c = o[a = Zo(on(t))]), c && it(
+  o[a = Zo(Le(t))];
+  !c && r && (c = o[a = Zo(sn(t))]), c && it(
     c,
     e,
     6,
@@ -2195,15 +2195,15 @@ function Aa(e, t, n = !1) {
   let i = {}, a = !1;
   if (!X(e)) {
     const c = (f) => {
-      const d = Aa(f, t, !0);
-      d && (a = !0, Ae(i, d));
+      const p = Aa(f, t, !0);
+      p && (a = !0, Ae(i, p));
     };
     !n && t.mixins.length && t.mixins.forEach(c), e.extends && c(e.extends), e.mixins && e.mixins.forEach(c);
   }
   return !r && !a ? (ce(e) && o.set(e, null), null) : (W(r) ? r.forEach((c) => i[c] = null) : Ae(i, r), ce(e) && o.set(e, i), i);
 }
-function Yo(e, t) {
-  return !e || !Do(t) ? !1 : (t = t.slice(2), t = t === "Once" ? t : t.replace(/Once$/, ""), ne(e, t[0].toLowerCase() + t.slice(1)) || ne(e, on(t)) || ne(e, t));
+function Ko(e, t) {
+  return !e || !Po(t) ? !1 : (t = t.slice(2), t = t === "Once" ? t : t.replace(/Once$/, ""), ne(e, t[0].toLowerCase() + t.slice(1)) || ne(e, sn(t)) || ne(e, t));
 }
 function Br(e) {
   const {
@@ -2216,13 +2216,13 @@ function Br(e) {
     attrs: a,
     emit: c,
     render: f,
-    renderCache: d,
-    props: p,
-    data: h,
-    setupState: m,
-    ctx: g,
+    renderCache: p,
+    props: h,
+    data: d,
+    setupState: u,
+    ctx: m,
     inheritAttrs: w
-  } = e, x = wo(e);
+  } = e, x = _o(e);
   let _, A;
   try {
     if (n.shapeFlag & 4) {
@@ -2231,41 +2231,41 @@ function Br(e) {
         f.call(
           Q,
           B,
-          d,
           p,
-          m,
           h,
-          g
+          u,
+          d,
+          m
         )
       ), A = a;
     } else {
       const B = t;
       _ = ht(
         B.length > 1 ? B(
-          p,
+          h,
           { attrs: a, slots: i, emit: c }
         ) : B(
-          p,
+          h,
           null
         )
       ), A = t.props ? a : rf(a);
     }
   } catch (B) {
-    en.length = 0, Vo(B, e, 1), _ = ke(at);
+    en.length = 0, Uo(B, e, 1), _ = ke(at);
   }
   let S = _;
   if (A && w !== !1) {
     const B = Object.keys(A), { shapeFlag: Q } = S;
-    B.length && Q & 7 && (r && B.some(Po) && (A = af(
+    B.length && Q & 7 && (r && B.some(Lo) && (A = af(
       A,
       r
-    )), S = gn(S, A, !1, !0));
+    )), S = mn(S, A, !1, !0));
   }
-  if (n.dirs && (S = gn(S, null, !1, !0), S.dirs = S.dirs ? S.dirs.concat(n.dirs) : n.dirs), n.transition) {
-    const B = Uo(S.type) && ba(S) || S;
+  if (n.dirs && (S = mn(S, null, !1, !0), S.dirs = S.dirs ? S.dirs.concat(n.dirs) : n.dirs), n.transition) {
+    const B = qo(S.type) && ba(S) || S;
     zn(B, n.transition);
   }
-  return _ = S, wo(x), _;
+  return _ = S, _o(x), _;
 }
 function Ea(e, t = !0) {
   let n;
@@ -2285,12 +2285,12 @@ function Ea(e, t = !0) {
 const rf = (e) => {
   let t;
   for (const n in e)
-    (n === "class" || n === "style" || Do(n)) && ((t || (t = {}))[n] = e[n]);
+    (n === "class" || n === "style" || Po(n)) && ((t || (t = {}))[n] = e[n]);
   return t;
 }, af = (e, t) => {
   const n = {};
   for (const o in e)
-    (!Po(o) || !(o.slice(9) in t)) && (n[o] = e[o]);
+    (!Lo(o) || !(o.slice(9) in t)) && (n[o] = e[o]);
   return n;
 };
 function lf(e, t, n) {
@@ -2303,10 +2303,10 @@ function lf(e, t, n) {
     if (c & 16)
       return o ? Vr(o, i, f) : !!i;
     if (c & 8) {
-      const d = t.dynamicProps;
-      for (let p = 0; p < d.length; p++) {
-        const h = d[p];
-        if (Ma(i, o, h) && !Yo(f, h))
+      const p = t.dynamicProps;
+      for (let h = 0; h < p.length; h++) {
+        const d = p[h];
+        if (Ma(i, o, d) && !Ko(f, d))
           return !0;
       }
     }
@@ -2320,7 +2320,7 @@ function Vr(e, t, n) {
     return !0;
   for (let s = 0; s < o.length; s++) {
     const r = o[s];
-    if (!ne(e, r) || Ma(t, e, r) && !Yo(n, r))
+    if (!ne(e, r) || Ma(t, e, r) && !Ko(n, r))
       return !0;
   }
   return !1;
@@ -2361,50 +2361,50 @@ function df(e, t, n, o) {
     (o || i > 0) && !(i & 16)
   ) {
     if (i & 8) {
-      const d = e.vnode.dynamicProps;
-      for (let p = 0; p < d.length; p++) {
-        let h = d[p];
-        if (Yo(e.emitsOptions, h))
+      const p = e.vnode.dynamicProps;
+      for (let h = 0; h < p.length; h++) {
+        let d = p[h];
+        if (Ko(e.emitsOptions, d))
           continue;
-        const m = t[h];
+        const u = t[d];
         if (c)
-          if (ne(r, h))
-            m !== r[h] && (r[h] = m, f = !0);
+          if (ne(r, d))
+            u !== r[d] && (r[d] = u, f = !0);
           else {
-            const g = Pe(h);
-            s[g] = Ss(
+            const m = Le(d);
+            s[m] = Ss(
               c,
               a,
-              g,
               m,
+              u,
               e,
               !1
             );
           }
         else
-          m !== r[h] && (r[h] = m, f = !0);
+          u !== r[d] && (r[d] = u, f = !0);
       }
     }
   } else {
     Ia(e, t, s, r) && (f = !0);
-    let d;
-    for (const p in a)
+    let p;
+    for (const h in a)
       (!t || // for camelCase
-      !ne(t, p) && // it's possible the original props was passed in as kebab-case
+      !ne(t, h) && // it's possible the original props was passed in as kebab-case
       // and converted to camelCase (#955)
-      ((d = on(p)) === p || !ne(t, d))) && (c ? n && // for camelCase
-      (n[p] !== void 0 || // for kebab-case
-      n[d] !== void 0) && (s[p] = Ss(
+      ((p = sn(h)) === h || !ne(t, p))) && (c ? n && // for camelCase
+      (n[h] !== void 0 || // for kebab-case
+      n[p] !== void 0) && (s[h] = Ss(
         c,
         a,
-        p,
+        h,
         void 0,
         e,
         !0
-      )) : delete s[p]);
+      )) : delete s[h]);
     if (r !== a)
-      for (const p in r)
-        (!t || !ne(t, p)) && (delete r[p], f = !0);
+      for (const h in r)
+        (!t || !ne(t, h)) && (delete r[h], f = !0);
   }
   f && Ct(e.attrs, "set", "");
 }
@@ -2416,20 +2416,20 @@ function Ia(e, t, n, o) {
       if (En(c))
         continue;
       const f = t[c];
-      let d;
-      s && ne(s, d = Pe(c)) ? !r || !r.includes(d) ? n[d] = f : (a || (a = {}))[d] = f : Yo(e.emitsOptions, c) || (!(c in o) || f !== o[c]) && (o[c] = f, i = !0);
+      let p;
+      s && ne(s, p = Le(c)) ? !r || !r.includes(p) ? n[p] = f : (a || (a = {}))[p] = f : Ko(e.emitsOptions, c) || (!(c in o) || f !== o[c]) && (o[c] = f, i = !0);
     }
   if (r) {
     const c = /* @__PURE__ */ ee(n), f = a || ge;
-    for (let d = 0; d < r.length; d++) {
-      const p = r[d];
-      n[p] = Ss(
+    for (let p = 0; p < r.length; p++) {
+      const h = r[p];
+      n[h] = Ss(
         s,
         c,
-        p,
-        f[p],
+        h,
+        f[h],
         e,
-        !ne(f, p)
+        !ne(f, h)
       );
     }
   }
@@ -2446,11 +2446,11 @@ function Ss(e, t, n, o, s, r) {
         if (n in f)
           o = f[n];
         else {
-          const d = Qn(s);
+          const p = Qn(s);
           o = f[n] = c.call(
             null,
             t
-          ), d();
+          ), p();
         }
       } else
         o = c;
@@ -2462,7 +2462,7 @@ function Ss(e, t, n, o, s, r) {
     ] && (r && !a ? o = !1 : i[
       1
       /* shouldCastTrue */
-    ] && (o === "" || o === on(n)) && (o = !0));
+    ] && (o === "" || o === sn(n)) && (o = !0));
   }
   return o;
 }
@@ -2474,43 +2474,43 @@ function Ra(e, t, n = !1) {
   const r = e.props, i = {}, a = [];
   let c = !1;
   if (!X(e)) {
-    const d = (p) => {
+    const p = (h) => {
       c = !0;
-      const [h, m] = Ra(p, t, !0);
-      Ae(i, h), m && a.push(...m);
+      const [d, u] = Ra(h, t, !0);
+      Ae(i, d), u && a.push(...u);
     };
-    !n && t.mixins.length && t.mixins.forEach(d), e.extends && d(e.extends), e.mixins && e.mixins.forEach(d);
+    !n && t.mixins.length && t.mixins.forEach(p), e.extends && p(e.extends), e.mixins && e.mixins.forEach(p);
   }
   if (!r && !c)
     return ce(e) && o.set(e, Gt), Gt;
   if (W(r))
-    for (let d = 0; d < r.length; d++) {
-      const p = Pe(r[d]);
-      Ur(p) && (i[p] = ge);
+    for (let p = 0; p < r.length; p++) {
+      const h = Le(r[p]);
+      Ur(h) && (i[h] = ge);
     }
   else if (r)
-    for (const d in r) {
-      const p = Pe(d);
-      if (Ur(p)) {
-        const h = r[d], m = i[p] = W(h) || X(h) ? { type: h } : Ae({}, h), g = m.type;
+    for (const p in r) {
+      const h = Le(p);
+      if (Ur(h)) {
+        const d = r[p], u = i[h] = W(d) || X(d) ? { type: d } : Ae({}, d), m = u.type;
         let w = !1, x = !0;
-        if (W(g))
-          for (let _ = 0; _ < g.length; ++_) {
-            const A = g[_], S = X(A) && A.name;
+        if (W(m))
+          for (let _ = 0; _ < m.length; ++_) {
+            const A = m[_], S = X(A) && A.name;
             if (S === "Boolean") {
               w = !0;
               break;
             } else S === "String" && (x = !1);
           }
         else
-          w = X(g) && g.name === "Boolean";
-        m[
+          w = X(m) && m.name === "Boolean";
+        u[
           0
           /* shouldCast */
-        ] = w, m[
+        ] = w, u[
           1
           /* shouldCastTrue */
-        ] = x, (w || ne(m, "default")) && a.push(p);
+        ] = x, (w || ne(u, "default")) && a.push(h);
       }
     }
   const f = [i, a];
@@ -2558,12 +2558,12 @@ const ur = (e) => e === "_" || e === "_ctx" || e === "$stable", hr = (e) => W(e)
   if (r)
     for (const a in s)
       !ur(a) && i[a] == null && delete s[a];
-}, Oe = wf;
+}, je = wf;
 function mf(e) {
   return xf(e);
 }
 function xf(e, t) {
-  const n = Ho();
+  const n = Bo();
   n.__VUE__ = !0;
   const {
     insert: o,
@@ -2573,29 +2573,29 @@ function xf(e, t) {
     createText: a,
     createComment: c,
     setText: f,
-    setElementText: d,
-    parentNode: p,
-    nextSibling: h,
-    setScopeId: m = xt,
-    insertStaticContent: g
-  } = e, w = (u, v, $, z = null, E = null, T = null, O = void 0, I = null, N = !!v.dynamicChildren) => {
-    if (u === v)
+    setElementText: p,
+    parentNode: h,
+    nextSibling: d,
+    setScopeId: u = xt,
+    insertStaticContent: m
+  } = e, w = (g, v, $, z = null, E = null, T = null, O = void 0, I = null, N = !!v.dynamicChildren) => {
+    if (g === v)
       return;
-    u && !$n(u, v) && (z = R(u), Ue(u, E, T, !0), u = null), v.patchFlag === -2 && (N = !1, v.dynamicChildren = null), v.dynamicChildren && u && u.dynamicChildren && u.dynamicChildren.hasOnce && (v.dynamicChildren === Gt && (v.dynamicChildren = []), v.dynamicChildren.hasOnce = !0);
+    g && !$n(g, v) && (z = R(g), Ue(g, E, T, !0), g = null), v.patchFlag === -2 && (N = !1, v.dynamicChildren = null), v.dynamicChildren && g && g.dynamicChildren && g.dynamicChildren.hasOnce && (v.dynamicChildren === Gt && (v.dynamicChildren = []), v.dynamicChildren.hasOnce = !0);
     const { type: M, ref: U, shapeFlag: D } = v;
     switch (M) {
-      case Ko:
-        x(u, v, $, z);
+      case Wo:
+        x(g, v, $, z);
         break;
       case at:
-        _(u, v, $, z);
+        _(g, v, $, z);
         break;
       case jn:
-        u == null && A(v, $, z, O);
+        g == null && A(v, $, z, O);
         break;
       case P:
         ie(
-          u,
+          g,
           v,
           $,
           z,
@@ -2608,7 +2608,7 @@ function xf(e, t) {
         break;
       default:
         D & 1 ? Q(
-          u,
+          g,
           v,
           $,
           z,
@@ -2618,7 +2618,7 @@ function xf(e, t) {
           I,
           N
         ) : D & 6 ? Fe(
-          u,
+          g,
           v,
           $,
           z,
@@ -2628,7 +2628,7 @@ function xf(e, t) {
           I,
           N
         ) : (D & 64 || D & 128) && M.process(
-          u,
+          g,
           v,
           $,
           z,
@@ -2640,45 +2640,45 @@ function xf(e, t) {
           Ee
         );
     }
-    U != null && E ? Nn(U, u && u.ref, T, v || u, !v) : U == null && u && u.ref != null && Nn(u.ref, null, T, u, !0);
-  }, x = (u, v, $, z) => {
-    if (u == null)
+    U != null && E ? Nn(U, g && g.ref, T, v || g, !v) : U == null && g && g.ref != null && Nn(g.ref, null, T, g, !0);
+  }, x = (g, v, $, z) => {
+    if (g == null)
       o(
         v.el = a(v.children),
         $,
         z
       );
     else {
-      const E = v.el = u.el;
-      v.children !== u.children && f(E, v.children);
+      const E = v.el = g.el;
+      v.children !== g.children && f(E, v.children);
     }
-  }, _ = (u, v, $, z) => {
-    u == null ? o(
+  }, _ = (g, v, $, z) => {
+    g == null ? o(
       v.el = c(v.children || ""),
       $,
       z
-    ) : v.el = u.el;
-  }, A = (u, v, $, z) => {
-    [u.el, u.anchor] = g(
-      u.children,
+    ) : v.el = g.el;
+  }, A = (g, v, $, z) => {
+    [g.el, g.anchor] = m(
+      g.children,
       v,
       $,
       z,
-      u.el,
-      u.anchor
+      g.el,
+      g.anchor
     );
-  }, S = ({ el: u, anchor: v }, $, z) => {
+  }, S = ({ el: g, anchor: v }, $, z) => {
     let E;
-    for (; u && u !== v; )
-      E = h(u), o(u, $, z), u = E;
+    for (; g && g !== v; )
+      E = d(g), o(g, $, z), g = E;
     o(v, $, z);
-  }, B = ({ el: u, anchor: v }) => {
+  }, B = ({ el: g, anchor: v }) => {
     let $;
-    for (; u && u !== v; )
-      $ = h(u), s(u), u = $;
+    for (; g && g !== v; )
+      $ = d(g), s(g), g = $;
     s(v);
-  }, Q = (u, v, $, z, E, T, O, I, N) => {
-    if (v.type === "svg" ? O = "svg" : v.type === "math" && (O = "mathml"), u == null)
+  }, Q = (g, v, $, z, E, T, O, I, N) => {
+    if (v.type === "svg" ? O = "svg" : v.type === "math" && (O = "mathml"), g == null)
       V(
         v,
         $,
@@ -2690,10 +2690,10 @@ function xf(e, t) {
         N
       );
     else {
-      const M = u.el && u.el._isVueCE ? u.el : null;
+      const M = g.el && g.el._isVueCE ? g.el : null;
       try {
         M && M._beginPatch(), ve(
-          u,
+          g,
           v,
           E,
           T,
@@ -2705,46 +2705,46 @@ function xf(e, t) {
         M && M._endPatch();
       }
     }
-  }, V = (u, v, $, z, E, T, O, I) => {
+  }, V = (g, v, $, z, E, T, O, I) => {
     let N, M;
-    const { props: U, shapeFlag: D, transition: q, dirs: J } = u;
-    if (N = u.el = i(
-      u.type,
+    const { props: U, shapeFlag: D, transition: q, dirs: J } = g;
+    if (N = g.el = i(
+      g.type,
       T,
       U && U.is,
       U
-    ), D & 8 ? d(N, u.children) : D & 16 && G(
-      u.children,
+    ), D & 8 ? p(N, g.children) : D & 16 && G(
+      g.children,
       N,
       null,
       z,
       E,
-      as(u, T),
+      as(g, T),
       O,
       I
-    ), J && Bt(u, null, z, "created"), L(N, u, u.scopeId, O, z), U) {
+    ), J && Bt(g, null, z, "created"), L(N, g, g.scopeId, O, z), U) {
       for (const pe in U)
         pe !== "value" && !En(pe) && r(N, pe, null, U[pe], T, z);
-      "value" in U && r(N, "value", null, U.value, T), (M = U.onVnodeBeforeMount) && dt(M, z, u);
+      "value" in U && r(N, "value", null, U.value, T), (M = U.onVnodeBeforeMount) && dt(M, z, g);
     }
-    J && Bt(u, null, z, "beforeMount");
+    J && Bt(g, null, z, "beforeMount");
     const te = yf(E, q);
-    te ? q.beforeEnter(N) : q && !q.persisted && (N[vf] = !0), o(N, v, $), ((M = U && U.onVnodeMounted) || te || J) && Oe(() => {
+    te ? q.beforeEnter(N) : q && !q.persisted && (N[vf] = !0), o(N, v, $), ((M = U && U.onVnodeMounted) || te || J) && je(() => {
       try {
-        M && dt(M, z, u), te && q.enter(N), J && Bt(u, null, z, "mounted");
+        M && dt(M, z, g), te && q.enter(N), J && Bt(g, null, z, "mounted");
       } finally {
       }
     }, E);
-  }, L = (u, v, $, z, E) => {
-    if ($ && m(u, $), z)
+  }, L = (g, v, $, z, E) => {
+    if ($ && u(g, $), z)
       for (let T = 0; T < z.length; T++)
-        m(u, z[T]);
+        u(g, z[T]);
     if (E) {
       let T = E.subTree;
       if (v === T || Fa(T.type) && (T.ssContent === v || T.ssFallback === v)) {
         const O = E.vnode;
         L(
-          u,
+          g,
           O,
           O.scopeId,
           O.slotScopeIds,
@@ -2752,9 +2752,9 @@ function xf(e, t) {
         );
       }
     }
-  }, G = (u, v, $, z, E, T, O, I, N = 0) => {
-    for (let M = N; M < u.length; M++) {
-      const U = u[M] = I ? gt(u[M]) : ht(u[M]);
+  }, G = (g, v, $, z, E, T, O, I, N = 0) => {
+    for (let M = N; M < g.length; M++) {
+      const U = g[M] = I ? gt(g[M]) : ht(g[M]);
       w(
         null,
         U,
@@ -2767,16 +2767,16 @@ function xf(e, t) {
         I
       );
     }
-  }, ve = (u, v, $, z, E, T, O) => {
-    const I = v.el = u.el;
+  }, ve = (g, v, $, z, E, T, O) => {
+    const I = v.el = g.el;
     let { patchFlag: N, dynamicChildren: M, dirs: U } = v;
-    N |= u.patchFlag & 16;
-    const D = u.props || ge, q = v.props || ge;
+    N |= g.patchFlag & 16;
+    const D = g.props || ge, q = v.props || ge;
     let J;
-    if ($ && Vt($, !1), (J = q.onVnodeBeforeUpdate) && dt(J, $, v, u), U && Bt(v, u, $, "beforeUpdate"), $ && Vt($, !0), // #6385 the old vnode may be a user-wrapped non-isomorphic block
+    if ($ && Vt($, !1), (J = q.onVnodeBeforeUpdate) && dt(J, $, v, g), U && Bt(v, g, $, "beforeUpdate"), $ && Vt($, !0), // #6385 the old vnode may be a user-wrapped non-isomorphic block
     // Force full diff when block metadata is unstable.
-    M && (!u.dynamicChildren || u.dynamicChildren.length !== M.length) && (N = 0, O = !1, M = null), (D.innerHTML && q.innerHTML == null || D.textContent && q.textContent == null) && d(I, ""), M ? oe(
-      u.dynamicChildren,
+    M && (!g.dynamicChildren || g.dynamicChildren.length !== M.length) && (N = 0, O = !1, M = null), (D.innerHTML && q.innerHTML == null || D.textContent && q.textContent == null) && p(I, ""), M ? oe(
+      g.dynamicChildren,
       M,
       I,
       $,
@@ -2784,7 +2784,7 @@ function xf(e, t) {
       as(v, E),
       T
     ) : O || fe(
-      u,
+      g,
       v,
       I,
       null,
@@ -2799,18 +2799,18 @@ function xf(e, t) {
       else if (N & 2 && D.class !== q.class && r(I, "class", null, q.class, E), N & 4 && r(I, "style", D.style, q.style, E), N & 8) {
         const te = v.dynamicProps;
         for (let pe = 0; pe < te.length; pe++) {
-          const de = te[pe], $e = D[de], Me = q[de];
-          (Me !== $e || de === "value") && r(I, de, $e, Me, E, $);
+          const de = te[pe], $e = D[de], Te = q[de];
+          (Te !== $e || de === "value") && r(I, de, $e, Te, E, $);
         }
       }
-      N & 1 && u.children !== v.children && d(I, v.children);
+      N & 1 && g.children !== v.children && p(I, v.children);
     } else !O && M == null && K(I, D, q, $, E);
-    ((J = q.onVnodeUpdated) || U) && Oe(() => {
-      J && dt(J, $, v, u), U && Bt(v, u, $, "updated");
+    ((J = q.onVnodeUpdated) || U) && je(() => {
+      J && dt(J, $, v, g), U && Bt(v, g, $, "updated");
     }, z);
-  }, oe = (u, v, $, z, E, T, O) => {
+  }, oe = (g, v, $, z, E, T, O) => {
     for (let I = 0; I < v.length; I++) {
-      const N = u[I], M = v[I], U = N.el || On(N), D = (
+      const N = g[I], M = v[I], U = N.el || On(N), D = (
         // oldVNode may be an errored async setup() component inside Suspense
         // which will not have a mounted element
         U && // - In the case of a Fragment, we need to provide the actual parent
@@ -2818,7 +2818,7 @@ function xf(e, t) {
         (N.type === P || // - In the case of different nodes, there is going to be a replacement
         // which also requires the correct parent container
         !$n(N, M) || // - In the case of a component, it could contain anything.
-        N.shapeFlag & 198) ? p(U) : (
+        N.shapeFlag & 198) ? h(U) : (
           // In other cases, the parent container is not actually used so we
           // just pass the block element here to avoid a DOM parentNode call.
           $
@@ -2836,12 +2836,12 @@ function xf(e, t) {
         !0
       );
     }
-  }, K = (u, v, $, z, E) => {
+  }, K = (g, v, $, z, E) => {
     if (v !== $) {
       if (v !== ge)
         for (const T in v)
           !En(T) && !(T in $) && r(
-            u,
+            g,
             T,
             v[T],
             null,
@@ -2851,14 +2851,14 @@ function xf(e, t) {
       for (const T in $) {
         if (En(T)) continue;
         const O = $[T], I = v[T];
-        O !== I && T !== "value" && r(u, T, I, O, E, z);
+        O !== I && T !== "value" && r(g, T, I, O, E, z);
       }
-      "value" in $ && r(u, "value", v.value, $.value, E);
+      "value" in $ && r(g, "value", v.value, $.value, E);
     }
-  }, ie = (u, v, $, z, E, T, O, I, N) => {
-    const M = v.el = u ? u.el : a(""), U = v.anchor = u ? u.anchor : a("");
+  }, ie = (g, v, $, z, E, T, O, I, N) => {
+    const M = v.el = g ? g.el : a(""), U = v.anchor = g ? g.anchor : a("");
     let { patchFlag: D, dynamicChildren: q, slotScopeIds: J } = v;
-    J && (I = I ? I.concat(J) : J), u == null ? (o(M, $, z), o(U, $, z), G(
+    J && (I = I ? I.concat(J) : J), g == null ? (o(M, $, z), o(U, $, z), G(
       // #10007
       // such fragment like `<></>` will be compiled into
       // a fragment which doesn't have a children.
@@ -2873,8 +2873,8 @@ function xf(e, t) {
       N
     )) : D > 0 && D & 64 && q && // #2715 the previous fragment could've been a BAILed one as a result
     // of renderSlot() with no valid children
-    u.dynamicChildren && u.dynamicChildren.length === q.length ? (oe(
-      u.dynamicChildren,
+    g.dynamicChildren && g.dynamicChildren.length === q.length ? (oe(
+      g.dynamicChildren,
       q,
       $,
       E,
@@ -2886,12 +2886,12 @@ function xf(e, t) {
     // #2134 or if it's a component root, it may also get moved around
     // as the component is being moved.
     (v.key != null || E && v === E.subTree) && Pa(
-      u,
+      g,
       v,
       !0
       /* shallow */
     )) : fe(
-      u,
+      g,
       v,
       $,
       U,
@@ -2901,8 +2901,8 @@ function xf(e, t) {
       I,
       N
     );
-  }, Fe = (u, v, $, z, E, T, O, I, N) => {
-    v.slotScopeIds = I, u == null ? v.shapeFlag & 512 ? E.ctx.activate(
+  }, Fe = (g, v, $, z, E, T, O, I, N) => {
+    v.slotScopeIds = I, g == null ? v.shapeFlag & 512 ? E.ctx.activate(
       v,
       $,
       z,
@@ -2916,120 +2916,120 @@ function xf(e, t) {
       T,
       O,
       N
-    ) : Ht(u, v, N);
-  }, zt = (u, v, $, z, E, T, O) => {
-    const I = u.component = Af(
-      u,
+    ) : Ht(g, v, N);
+  }, zt = (g, v, $, z, E, T, O) => {
+    const I = g.component = Af(
+      g,
       z,
       E
     );
-    if (pr(u) && (I.ctx.renderer = Ee), Mf(I, !1, O), I.asyncDep) {
+    if (pr(g) && (I.ctx.renderer = Ee), Mf(I, !1, O), I.asyncDep) {
       if (E && E.registerDep(
         I,
         _e,
         O,
         T
-      ), !u.el) {
+      ), !g.el) {
         const N = I.subTree = ke(at);
-        _(null, N, v, $), u.placeholder = N.el;
+        _(null, N, v, $), g.placeholder = N.el;
       }
     } else
       _e(
         I,
-        u,
+        g,
         v,
         $,
         E,
         T,
         O
       );
-  }, Ht = (u, v, $) => {
-    const z = v.component = u.component;
-    if (lf(u, v, $))
+  }, Ht = (g, v, $) => {
+    const z = v.component = g.component;
+    if (lf(g, v, $))
       if (z.asyncDep && !z.asyncResolved) {
-        v.el = u.el, v.placeholder = u.placeholder, ae(z, v, $);
+        v.el = g.el, v.placeholder = g.placeholder, ae(z, v, $);
         return;
       } else
         z.next = v, z.update();
     else
-      v.el = u.el, v.placeholder = u.placeholder, z.vnode = v;
-  }, _e = (u, v, $, z, E, T, O) => {
+      v.el = g.el, v.placeholder = g.placeholder, z.vnode = v;
+  }, _e = (g, v, $, z, E, T, O) => {
     const I = () => {
-      if (u.isMounted) {
-        let { next: D, bu: q, u: J, parent: te, vnode: pe } = u;
+      if (g.isMounted) {
+        let { next: D, bu: q, u: J, parent: te, vnode: pe } = g;
         {
-          const ct = La(u);
+          const ct = La(g);
           if (ct) {
-            D && (D.el = pe.el, ae(u, D, O)), ct.asyncDep.then(() => {
+            D && (D.el = pe.el, ae(g, D, O)), ct.asyncDep.then(() => {
               const _t = () => {
-                u.job.flags & 8 || (E && E.pendingBranch ? Oe(_t, E) : M());
+                g.job.flags & 8 || (E && E.pendingBranch ? je(_t, E) : M());
               };
-              _t.flags = 48, Oe(_t, E);
+              _t.flags = 48, je(_t, E);
             });
             return;
           }
         }
         let de = D, $e;
-        Vt(u, !1), D ? (D.el = pe.el, ae(u, D, O)) : D = pe, q && co(q), ($e = D.props && D.props.onVnodeBeforeUpdate) && dt($e, te, D, pe), Vt(u, !0);
-        const Me = Br(u), nt = u.subTree;
-        u.subTree = Me, w(
+        Vt(g, !1), D ? (D.el = pe.el, ae(g, D, O)) : D = pe, q && fo(q), ($e = D.props && D.props.onVnodeBeforeUpdate) && dt($e, te, D, pe), Vt(g, !0);
+        const Te = Br(g), nt = g.subTree;
+        g.subTree = Te, w(
           nt,
-          Me,
+          Te,
           // parent may have changed if it's in a teleport. a root that is a
           // pending async component only has its placeholder comment
-          p(
+          h(
             nt.el || On(nt)
           ),
           // anchor may have changed if it's in a fragment
           R(nt),
-          u,
+          g,
           E,
           T
-        ), D.el = Me.el, de === null && cf(u, Me.el), J && Oe(J, E), ($e = D.props && D.props.onVnodeUpdated) && Oe(
+        ), D.el = Te.el, de === null && cf(g, Te.el), J && je(J, E), ($e = D.props && D.props.onVnodeUpdated) && je(
           () => dt($e, te, D, pe),
           E
         );
       } else {
         let D;
-        const { el: q, props: J } = v, { bm: te, m: pe, parent: de, root: $e, type: Me } = u, nt = In(v);
-        Vt(u, !1), te && co(te), !nt && (D = J && J.onVnodeBeforeMount) && dt(D, de, v), Vt(u, !0);
+        const { el: q, props: J } = v, { bm: te, m: pe, parent: de, root: $e, type: Te } = g, nt = In(v);
+        Vt(g, !1), te && fo(te), !nt && (D = J && J.onVnodeBeforeMount) && dt(D, de, v), Vt(g, !0);
         {
           $e.ce && $e.ce._hasShadowRoot() && $e.ce._injectChildStyle(
-            Me,
-            u.parent ? u.parent.type : void 0
+            Te,
+            g.parent ? g.parent.type : void 0
           );
-          const ct = u.subTree = Br(u);
+          const ct = g.subTree = Br(g);
           w(
             null,
             ct,
             $,
             z,
-            u,
+            g,
             E,
             T
           ), v.el = ct.el;
         }
-        if (pe && Oe(pe, E), !nt && (D = J && J.onVnodeMounted)) {
+        if (pe && je(pe, E), !nt && (D = J && J.onVnodeMounted)) {
           const ct = v;
-          Oe(
+          je(
             () => dt(D, de, ct),
             E
           );
         }
-        (v.shapeFlag & 256 || de && In(de.vnode) && de.vnode.shapeFlag & 256) && u.a && Oe(u.a, E), u.isMounted = !0, v = $ = z = null;
+        (v.shapeFlag & 256 || de && In(de.vnode) && de.vnode.shapeFlag & 256) && g.a && je(g.a, E), g.isMounted = !0, v = $ = z = null;
       }
     };
-    u.scope.on();
-    const N = u.effect = new Gi(I);
-    u.scope.off();
-    const M = u.update = N.run.bind(N), U = u.job = N.runIfDirty.bind(N);
-    U.i = u, U.id = u.uid, N.scheduler = () => dr(U), Vt(u, !0), M();
-  }, ae = (u, v, $) => {
-    v.component = u;
-    const z = u.vnode.props;
-    u.vnode = v, u.next = null, df(u, v.props, z, $), gf(u, v.children, $), bt(), ua(u), vt();
-  }, fe = (u, v, $, z, E, T, O, I, N = !1) => {
-    const M = u && u.children, U = u ? u.shapeFlag : 0, D = v.children, { patchFlag: q, shapeFlag: J } = v;
+    g.scope.on();
+    const N = g.effect = new Gi(I);
+    g.scope.off();
+    const M = g.update = N.run.bind(N), U = g.job = N.runIfDirty.bind(N);
+    U.i = g, U.id = g.uid, N.scheduler = () => dr(U), Vt(g, !0), M();
+  }, ae = (g, v, $) => {
+    v.component = g;
+    const z = g.vnode.props;
+    g.vnode = v, g.next = null, df(g, v.props, z, $), gf(g, v.children, $), bt(), ua(g), vt();
+  }, fe = (g, v, $, z, E, T, O, I, N = !1) => {
+    const M = g && g.children, U = g ? g.shapeFlag : 0, D = v.children, { patchFlag: q, shapeFlag: J } = v;
     if (q > 0) {
       if (q & 128) {
         lt(
@@ -3059,7 +3059,7 @@ function xf(e, t) {
         return;
       }
     }
-    J & 8 ? (U & 16 && j(M, E, T), D !== M && d($, D)) : U & 16 ? J & 16 ? lt(
+    J & 8 ? (U & 16 && j(M, E, T), D !== M && p($, D)) : U & 16 ? J & 16 ? lt(
       M,
       D,
       $,
@@ -3069,7 +3069,7 @@ function xf(e, t) {
       O,
       I,
       N
-    ) : j(M, E, T, !0) : (U & 8 && d($, ""), J & 16 && G(
+    ) : j(M, E, T, !0) : (U & 8 && p($, ""), J & 16 && G(
       D,
       $,
       z,
@@ -3079,14 +3079,14 @@ function xf(e, t) {
       I,
       N
     ));
-  }, wt = (u, v, $, z, E, T, O, I, N) => {
-    u = u || Gt, v = v || Gt;
-    const M = u.length, U = v.length, D = Math.min(M, U);
+  }, wt = (g, v, $, z, E, T, O, I, N) => {
+    g = g || Gt, v = v || Gt;
+    const M = g.length, U = v.length, D = Math.min(M, U);
     let q;
     for (q = 0; q < D; q++) {
       const J = v[q] = N ? gt(v[q]) : ht(v[q]);
       w(
-        u[q],
+        g[q],
         J,
         $,
         null,
@@ -3098,7 +3098,7 @@ function xf(e, t) {
       );
     }
     M > U ? j(
-      u,
+      g,
       E,
       T,
       !0,
@@ -3115,12 +3115,12 @@ function xf(e, t) {
       N,
       D
     );
-  }, lt = (u, v, $, z, E, T, O, I, N) => {
+  }, lt = (g, v, $, z, E, T, O, I, N) => {
     let M = 0;
     const U = v.length;
-    let D = u.length - 1, q = U - 1;
+    let D = g.length - 1, q = U - 1;
     for (; M <= D && M <= q; ) {
-      const J = u[M], te = v[M] = N ? gt(v[M]) : ht(v[M]);
+      const J = g[M], te = v[M] = N ? gt(v[M]) : ht(v[M]);
       if ($n(J, te))
         w(
           J,
@@ -3138,7 +3138,7 @@ function xf(e, t) {
       M++;
     }
     for (; M <= D && M <= q; ) {
-      const J = u[D], te = v[q] = N ? gt(v[q]) : ht(v[q]);
+      const J = g[D], te = v[q] = N ? gt(v[q]) : ht(v[q]);
       if ($n(J, te))
         w(
           J,
@@ -3173,7 +3173,7 @@ function xf(e, t) {
       }
     } else if (M > q)
       for (; M <= D; )
-        Ue(u[M], E, T, !0), M++;
+        Ue(g[M], E, T, !0), M++;
     else {
       const J = M, te = M, pe = /* @__PURE__ */ new Map();
       for (M = te; M <= q; M++) {
@@ -3181,13 +3181,13 @@ function xf(e, t) {
         qe.key != null && pe.set(qe.key, M);
       }
       let de, $e = 0;
-      const Me = q - te + 1;
+      const Te = q - te + 1;
       let nt = !1, ct = 0;
-      const _t = new Array(Me);
-      for (M = 0; M < Me; M++) _t[M] = 0;
+      const _t = new Array(Te);
+      for (M = 0; M < Te; M++) _t[M] = 0;
       for (M = J; M <= D; M++) {
-        const qe = u[M];
-        if ($e >= Me) {
+        const qe = g[M];
+        if ($e >= Te) {
           Ue(qe, E, T, !0);
           continue;
         }
@@ -3213,7 +3213,7 @@ function xf(e, t) {
         ), $e++);
       }
       const $r = nt ? bf(_t) : Gt;
-      for (de = $r.length - 1, M = Me - 1; M >= 0; M--) {
+      for (de = $r.length - 1, M = Te - 1; M >= 0; M--) {
         const qe = te + M, ft = v[qe], Sr = v[qe + 1], Cr = qe + 1 < U ? (
           // #13559, #14173 fallback to el placeholder for unresolved async component
           Sr.el || On(Sr)
@@ -3231,37 +3231,37 @@ function xf(e, t) {
         ) : nt && (de < 0 || M !== $r[de] ? Ve(ft, $, Cr, 2) : de--);
       }
     }
-  }, Ve = (u, v, $, z, E = null) => {
-    const { el: T, type: O, transition: I, children: N, shapeFlag: M } = u;
+  }, Ve = (g, v, $, z, E = null) => {
+    const { el: T, type: O, transition: I, children: N, shapeFlag: M } = g;
     if (M & 6) {
-      Ve(u.component.subTree, v, $, z);
+      Ve(g.component.subTree, v, $, z);
       return;
     }
     if (M & 128) {
-      u.suspense.move(v, $, z);
+      g.suspense.move(v, $, z);
       return;
     }
     if (M & 64) {
-      O.move(u, v, $, Ee);
+      O.move(g, v, $, Ee);
       return;
     }
     if (O === P) {
       o(T, v, $);
       for (let D = 0; D < N.length; D++)
         Ve(N[D], v, $, z);
-      o(u.anchor, v, $);
+      o(g.anchor, v, $);
       return;
     }
     if (O === jn) {
-      S(u, v, $);
+      S(g, v, $);
       return;
     }
     if (z !== 2 && M & 1 && I)
       if (z === 0)
-        I.persisted && !T[rs] ? o(T, v, $) : (I.beforeEnter(T), o(T, v, $), Oe(() => I.enter(T), E));
+        I.persisted && !T[rs] ? o(T, v, $) : (I.beforeEnter(T), o(T, v, $), je(() => I.enter(T), E));
       else {
         const { leave: D, delayLeave: q, afterLeave: J } = I, te = () => {
-          u.ctx.isUnmounted ? s(T) : o(T, v, $);
+          g.ctx.isUnmounted ? s(T) : o(T, v, $);
         }, pe = () => {
           const de = T._isLeaving || !!T[rs];
           T._isLeaving && T[rs](
@@ -3275,7 +3275,7 @@ function xf(e, t) {
       }
     else
       o(T, v, $);
-  }, Ue = (u, v, $, z = !1, E = !1) => {
+  }, Ue = (g, v, $, z = !1, E = !1) => {
     const {
       type: T,
       props: O,
@@ -3287,20 +3287,20 @@ function xf(e, t) {
       dirs: q,
       cacheIndex: J,
       memo: te
-    } = u;
-    if ((D === -2 || M && M.hasOnce) && (E = !1), I != null && (bt(), Nn(I, null, $, u, !0), vt()), J != null && (!u.ctx || u.ctx === v) && (v.renderCache[J] = void 0), U & 256 && v.ctx.deactivate(u))
+    } = g;
+    if ((D === -2 || M && M.hasOnce) && (E = !1), I != null && (bt(), Nn(I, null, $, g, !0), vt()), J != null && (!g.ctx || g.ctx === v) && (v.renderCache[J] = void 0), U & 256 && v.ctx.deactivate(g))
       return;
-    const pe = U & 1 && q, de = !In(u);
+    const pe = U & 1 && q, de = !In(g);
     let $e;
-    if (de && ($e = O && O.onVnodeBeforeUnmount) && dt($e, v, u), U & 6)
-      F(u.component, $, z);
+    if (de && ($e = O && O.onVnodeBeforeUnmount) && dt($e, v, g), U & 6)
+      H(g.component, $, z);
     else {
       if (U & 128) {
-        u.suspense.unmount($, z);
+        g.suspense.unmount($, z);
         return;
       }
-      pe && Bt(u, null, v, "beforeUnmount"), U & 64 ? u.type.remove(
-        u,
+      pe && Bt(g, null, v, "beforeUnmount"), U & 64 ? g.type.remove(
+        g,
         v,
         $,
         Ee,
@@ -3317,70 +3317,70 @@ function xf(e, t) {
         $,
         !1,
         !0
-      ) : (T === P && D & 384 || !E && U & 16) && j(N, v, $), z && Zn(u);
+      ) : (T === P && D & 384 || !E && U & 16) && j(N, v, $), z && eo(g);
     }
-    const Me = te != null && J == null;
-    (de && ($e = O && O.onVnodeUnmounted) || pe || Me) && Oe(() => {
-      $e && dt($e, v, u), pe && Bt(u, null, v, "unmounted"), Me && (u.el = null);
+    const Te = te != null && J == null;
+    (de && ($e = O && O.onVnodeUnmounted) || pe || Te) && je(() => {
+      $e && dt($e, v, g), pe && Bt(g, null, v, "unmounted"), Te && (g.el = null);
     }, $);
-  }, Zn = (u) => {
-    const { type: v, el: $, anchor: z, transition: E } = u, T = v === P;
+  }, eo = (g) => {
+    const { type: v, el: $, anchor: z, transition: E } = g, T = v === P;
     if (T && !E) {
-      eo($, z);
+      to($, z);
       return;
     }
     if (v === jn) {
-      B(u), E && !E.persisted && E.afterLeave && E.afterLeave();
+      B(g), E && !E.persisted && E.afterLeave && E.afterLeave();
       return;
     }
-    const O = T ? ws(u) : u, I = () => {
-      T ? p($) && eo($, z) : s($), E && !E.persisted && E.afterLeave && E.afterLeave();
+    const O = T ? ws(g) : g, I = () => {
+      T ? h($) && to($, z) : s($), E && !E.persisted && E.afterLeave && E.afterLeave();
     };
     if (O && O.shapeFlag & 1 && E && !E.persisted) {
       const { leave: N, delayLeave: M } = E, U = O.el, D = () => N(U, I);
       M ? M(U, I, D) : D();
     } else
       I();
-  }, eo = (u, v) => {
+  }, to = (g, v) => {
     let $;
-    for (; u !== v; )
-      $ = h(u), s(u), u = $;
+    for (; g !== v; )
+      $ = d(g), s(g), g = $;
     s(v);
-  }, F = (u, v, $) => {
-    const { bum: z, scope: E, job: T, subTree: O, um: I, m: N, a: M } = u;
-    qr(N), qr(M), z && co(z), E.stop(), T ? (T.flags |= 8, Ue(O, u, v, $)) : O && (O.transition = u.vnode.transition, Ue(O, u, v, $)), I && Oe(I, v);
+  }, H = (g, v, $) => {
+    const { bum: z, scope: E, job: T, subTree: O, um: I, m: N, a: M } = g;
+    qr(N), qr(M), z && fo(z), E.stop(), T ? (T.flags |= 8, Ue(O, g, v, $)) : O && (O.transition = g.vnode.transition, Ue(O, g, v, $)), I && je(I, v);
     const U = () => {
-      u.isUnmounted = !0;
+      g.isUnmounted = !0;
     };
-    U.flags = 16, Oe(U, v);
-  }, j = (u, v, $, z = !1, E = !1, T = 0) => {
-    for (let O = T; O < u.length; O++)
-      Ue(u[O], v, $, z, E);
-  }, R = (u) => {
-    if (u.shapeFlag & 6)
-      return R(u.component.subTree);
-    if (u.shapeFlag & 128)
-      return u.suspense.next();
-    const v = h(u.anchor || u.el), $ = v && v[Ic];
-    return $ ? h($) : v;
-  }, Z = (u, v, $) => {
-    const z = u && v._vnode ? void 0 : u && u.component ? u.component.uid : Cf();
+    U.flags = 16, je(U, v);
+  }, j = (g, v, $, z = !1, E = !1, T = 0) => {
+    for (let O = T; O < g.length; O++)
+      Ue(g[O], v, $, z, E);
+  }, R = (g) => {
+    if (g.shapeFlag & 6)
+      return R(g.component.subTree);
+    if (g.shapeFlag & 128)
+      return g.suspense.next();
+    const v = d(g.anchor || g.el), $ = v && v[Ic];
+    return $ ? d($) : v;
+  }, Z = (g, v, $) => {
+    const z = g && v._vnode ? void 0 : g && g.component ? g.component.uid : Cf();
     Ac(() => {
-      u == null ? v._vnode && Ue(v._vnode, null, null, !0) : w(
+      g == null ? v._vnode && Ue(v._vnode, null, null, !0) : w(
         v._vnode || null,
-        u,
+        g,
         v,
         null,
         null,
         null,
         $
-      ), v._vnode = u;
+      ), v._vnode = g;
     }, z);
   }, Ee = {
     p: w,
     um: Ue,
     m: Ve,
-    r: Zn,
+    r: eo,
     mt: zt,
     mc: G,
     pc: fe,
@@ -3409,7 +3409,7 @@ function Pa(e, t, n = !1) {
     for (let r = 0; r < o.length; r++) {
       const i = o[r];
       let a = s[r];
-      a.shapeFlag & 1 && !a.dynamicChildren && ((a.patchFlag <= 0 || a.patchFlag === 32) && (a = s[r] = gt(s[r]), a.el = i.el), !n && a.patchFlag !== -2 && Pa(i, a)), a.type === Ko && (a.patchFlag === -1 && (a = s[r] = gt(a)), a.el = i.el), a.type === jn && (a = s[r] = gt(a), a.el = i.el, a.anchor = i.anchor), a.type === at && !a.el && (a.el = i.el);
+      a.shapeFlag & 1 && !a.dynamicChildren && ((a.patchFlag <= 0 || a.patchFlag === 32) && (a = s[r] = gt(s[r]), a.el = i.el), !n && a.patchFlag !== -2 && Pa(i, a)), a.type === Wo && (a.patchFlag === -1 && (a = s[r] = gt(a)), a.el = i.el), a.type === jn && (a = s[r] = gt(a), a.el = i.el, a.anchor = i.anchor), a.type === at && !a.el && (a.el = i.el);
     }
 }
 function bf(e) {
@@ -3455,7 +3455,7 @@ const Fa = (e) => e.__isSuspense, vf = /* @__PURE__ */ Symbol("_deferredEnter");
 function wf(e, t) {
   t && t.pendingBranch ? W(e) ? t.effects.push(...e) : t.effects.push(e) : Cc(e);
 }
-const P = /* @__PURE__ */ Symbol.for("v-fgt"), Ko = /* @__PURE__ */ Symbol.for("v-txt"), at = /* @__PURE__ */ Symbol.for("v-cmt"), jn = /* @__PURE__ */ Symbol.for("v-stc"), en = [];
+const P = /* @__PURE__ */ Symbol.for("v-fgt"), Wo = /* @__PURE__ */ Symbol.for("v-txt"), at = /* @__PURE__ */ Symbol.for("v-cmt"), jn = /* @__PURE__ */ Symbol.for("v-stc"), en = [];
 let We = null;
 function y(e = !1) {
   en.push(We = e ? null : []);
@@ -3464,7 +3464,7 @@ function Ha() {
   en.pop(), We = en[en.length - 1] || null;
 }
 let Un = 1;
-function So(e, t = !1) {
+function Co(e, t = !1) {
   Un += e, e < 0 && We && t && (We.hasOnce = !0);
 }
 function Ba(e) {
@@ -3501,11 +3501,11 @@ function qn(e) {
 function $n(e, t) {
   return e.type === t.type && e.key === t.key;
 }
-const Va = ({ key: e }) => e ?? null, po = ({
+const Va = ({ key: e }) => e ?? null, uo = ({
   ref: e,
   ref_key: t,
   ref_for: n
-}) => (typeof e == "number" && (e = "" + e), e != null ? we(e) || /* @__PURE__ */ Ne(e) || X(e) ? { i: Ke, r: e, k: t, f: !!n } : e : null);
+}) => (typeof e == "number" && (e = "" + e), e != null ? we(e) || /* @__PURE__ */ Ie(e) || X(e) ? { i: Ke, r: e, k: t, f: !!n } : e : null);
 function l(e, t = null, n = null, o = 0, s = null, r = e === P ? 0 : 1, i = !1, a = !1) {
   const c = {
     __v_isVNode: !0,
@@ -3513,7 +3513,7 @@ function l(e, t = null, n = null, o = 0, s = null, r = e === P ? 0 : 1, i = !1, 
     type: e,
     props: t,
     key: t && Va(t),
-    ref: t && po(t),
+    ref: t && uo(t),
     scopeId: ma,
     slotScopeIds: null,
     children: n,
@@ -3536,7 +3536,7 @@ function l(e, t = null, n = null, o = 0, s = null, r = e === P ? 0 : 1, i = !1, 
     appContext: null,
     ctx: Ke
   };
-  return a ? (Co(c, n), r & 128 && e.normalize(c)) : n && (c.shapeFlag |= we(n) ? 8 : 16), Un > 0 && // avoid a block node from tracking itself
+  return a ? (Ao(c, n), r & 128 && e.normalize(c)) : n && (c.shapeFlag |= we(n) ? 8 : 16), Un > 0 && // avoid a block node from tracking itself
   !i && // has current parent block
   We && // presence of a patch flag indicates this node needs patching on updates.
   // component nodes also should always be patched, because even if the
@@ -3549,13 +3549,13 @@ function l(e, t = null, n = null, o = 0, s = null, r = e === P ? 0 : 1, i = !1, 
 const ke = _f;
 function _f(e, t = null, n = null, o = 0, s = null, r = !1) {
   if ((!e || e === ka) && (e = at), qn(e)) {
-    const a = gn(
+    const a = mn(
       e,
       t,
       !0
       /* mergeRef: true */
     );
-    if (n && Co(a, n), Un > 0 && !r && We) {
+    if (n && Ao(a, n), Un > 0 && !r && We) {
       const c = a.shapeFlag & 6 ? We.indexOf(e) : -1;
       c > -1 ? We[c] = a : We.push(a);
     }
@@ -3566,7 +3566,7 @@ function _f(e, t = null, n = null, o = 0, s = null, r = !1) {
     let { class: a, style: c } = t;
     a && !we(a) && (t.class = Ce(a)), ce(c) && (/* @__PURE__ */ fr(c) && !W(c) && (c = Ae({}, c)), t.style = ye(c));
   }
-  const i = we(e) ? 1 : Fa(e) ? 128 : Uo(e) ? 64 : ce(e) ? 4 : X(e) ? 2 : 0;
+  const i = we(e) ? 1 : Fa(e) ? 128 : qo(e) ? 64 : ce(e) ? 4 : X(e) ? 2 : 0;
   return l(
     e,
     t,
@@ -3581,8 +3581,8 @@ function _f(e, t = null, n = null, o = 0, s = null, r = !1) {
 function kf(e) {
   return e ? /* @__PURE__ */ fr(e) ? Ae({}, e) : Na(e) ? Ae({}, e[Ka] || e) : e : null;
 }
-function gn(e, t, n = !1, o = !1) {
-  const { props: s, ref: r, patchFlag: i, children: a, transition: c } = e, f = t ? $f(s || {}, t) : s, d = {
+function mn(e, t, n = !1, o = !1) {
+  const { props: s, ref: r, patchFlag: i, children: a, transition: c } = e, f = t ? $f(s || {}, t) : s, p = {
     __v_isVNode: !0,
     __v_skip: !0,
     type: e.type,
@@ -3592,7 +3592,7 @@ function gn(e, t, n = !1, o = !1) {
       // #2078 in the case of <component :is="vnode" ref="extra"/>
       // if the vnode itself already has a ref, cloneVNode will need to merge
       // the refs so the single vnode can be set on multiple refs
-      n && r ? W(r) ? r.concat(po(t)) : [r, po(t)] : po(t)
+      n && r ? W(r) ? r.concat(uo(t)) : [r, uo(t)] : uo(t)
     ) : r,
     scopeId: e.scopeId,
     slotScopeIds: e.slotScopeIds,
@@ -3618,8 +3618,8 @@ function gn(e, t, n = !1, o = !1) {
     // they will simply be overwritten.
     component: e.component,
     suspense: e.suspense,
-    ssContent: e.ssContent && gn(e.ssContent),
-    ssFallback: e.ssFallback && gn(e.ssFallback),
+    ssContent: e.ssContent && mn(e.ssContent),
+    ssFallback: e.ssFallback && mn(e.ssFallback),
     placeholder: e.placeholder,
     el: e.el,
     anchor: e.anchor,
@@ -3628,12 +3628,12 @@ function gn(e, t, n = !1, o = !1) {
     cacheIndex: e.cacheIndex
   };
   return c && o && zn(
-    d,
-    c.clone(d)
-  ), d;
+    p,
+    c.clone(p)
+  ), p;
 }
 function Ge(e = " ", t = 0) {
-  return ke(Ko, null, e, t);
+  return ke(Wo, null, e, t);
 }
 function Be(e, t) {
   const n = ke(jn, null, e);
@@ -3648,12 +3648,12 @@ function ht(e) {
     null,
     // #3666, avoid reference pollution when reusing vnode
     e.slice()
-  ) : qn(e) ? gt(e) : ke(Ko, null, String(e));
+  ) : qn(e) ? gt(e) : ke(Wo, null, String(e));
 }
 function gt(e) {
-  return e.el === null && e.patchFlag !== -1 || e.memo ? e : gn(e);
+  return e.el === null && e.patchFlag !== -1 || e.memo ? e : mn(e);
 }
-function Co(e, t) {
+function Ao(e, t) {
   let n = 0;
   const { shapeFlag: o } = e;
   if (t == null)
@@ -3663,7 +3663,7 @@ function Co(e, t) {
   else if (typeof t == "object")
     if (o & 65) {
       const s = t.default;
-      s && (s._c && (s._d = !1), Co(e, s()), s._c && (s._d = !0));
+      s && (s._c && (s._d = !1), Ao(e, s()), s._c && (s._d = !0));
       return;
     } else {
       n = 32;
@@ -3672,7 +3672,7 @@ function Co(e, t) {
     }
   else if (X(t)) {
     if (o & 65) {
-      Co(e, { default: t });
+      Ao(e, { default: t });
       return;
     }
     t = { default: t, _ctx: Ke }, n = 32;
@@ -3689,11 +3689,11 @@ function $f(...e) {
         t.class !== o.class && (t.class = Ce([t.class, o.class]));
       else if (s === "style")
         t.style = ye([t.style, o.style]);
-      else if (Do(s)) {
+      else if (Po(s)) {
         const r = t[s], i = o[s];
         i && r !== i && !(W(r) && r.includes(i)) ? t[s] = r ? [].concat(r, i) : i : i == null && r == null && // mergeProps({ 'onUpdate:modelValue': undefined }) should not retain
         // the model listener.
-        !Po(s) && (t[s] = i);
+        !Lo(s) && (t[s] = i);
       } else s !== "" && (t[s] = o[s]);
   }
   return t;
@@ -3788,31 +3788,31 @@ function Af(e, t, n) {
   };
   return r.ctx = { _: r }, r.root = t ? t.root : r, r.emit = of.bind(null, r), e.ce && e.ce(r), r;
 }
-let Ie = null;
-const Ef = () => Ie || Ke;
-let Ao, Yn;
+let Re = null;
+const Ef = () => Re || Ke;
+let Eo, Yn;
 {
-  const e = Ho(), t = (n, o) => {
+  const e = Bo(), t = (n, o) => {
     let s;
     return (s = e[n]) || (s = e[n] = []), s.push(o), (r) => {
       s.length > 1 ? s.forEach((i) => i(r)) : s[0](r);
     };
   };
-  Ao = t(
+  Eo = t(
     "__VUE_INSTANCE_SETTERS__",
-    (n) => Ie = n
+    (n) => Re = n
   ), Yn = t(
     "__VUE_SSR_SETTERS__",
     (n) => Kn = n
   );
 }
 const Qn = (e) => {
-  const t = Ie;
-  return Ao(e), e.scope.on(), () => {
-    e.scope.off(), Ao(t);
+  const t = Re;
+  return Eo(e), e.scope.on(), () => {
+    e.scope.off(), Eo(t);
   };
 }, Yr = () => {
-  Ie && Ie.scope.off(), Ao(null);
+  Re && Re.scope.off(), Eo(null);
 };
 function qa(e) {
   return e.vnode.shapeFlag & 4;
@@ -3850,7 +3850,7 @@ function Tf(e, t) {
             Yn(!1);
           }
         }).catch((c) => {
-          Vo(c, e, 0, void 0, !0), e.ssrRender = (f, d) => d("<!---->");
+          Uo(c, e, 0, void 0, !0), e.ssrRender = (f, p) => p("<!---->");
         });
       e.asyncDep = i;
     } else
@@ -3876,7 +3876,7 @@ function Ya(e, t, n) {
 }
 const Ka = /* @__PURE__ */ Symbol(), zf = {
   get(e, t) {
-    return ze(e, "get", ""), t === Ka ? e : e[t];
+    return Ne(e, "get", ""), t === Ka ? e : e[t];
   }
 };
 function Nf(e) {
@@ -3890,7 +3890,7 @@ function Nf(e) {
     expose: t
   };
 }
-function Wo(e) {
+function Go(e) {
   return e.exposed ? e.exposeProxy || (e.exposeProxy = new Proxy(fa(mc(e.exposed)), {
     get(t, n) {
       if (n in t)
@@ -3909,14 +3909,14 @@ function If(e, t = !0) {
 function Rf(e) {
   return X(e) && "__vccOpts" in e;
 }
-const H = (e, t) => /* @__PURE__ */ wc(e, t, Kn);
+const F = (e, t) => /* @__PURE__ */ wc(e, t, Kn);
 function Of(e, t, n) {
   try {
-    So(-1);
+    Co(-1);
     const o = arguments.length;
     return o === 2 ? ce(t) && !W(t) ? qn(t) ? ke(e, null, [t]) : ke(e, t) : ke(e, null, t) : (o > 3 ? n = Array.prototype.slice.call(arguments, 2) : o === 3 && qn(n) && (n = [n]), ke(e, t, n));
   } finally {
-    So(1);
+    Co(1);
   }
 }
 const jf = "3.5.48";
@@ -3994,11 +3994,11 @@ function Hf(e, t, n) {
   const o = e[Ff];
   o && (t = (t ? [t, ...o] : [...o]).join(" ")), t == null ? e.removeAttribute("class") : n ? e.setAttribute("class", t) : e.className = t;
 }
-const Eo = /* @__PURE__ */ Symbol("_vod"), Ga = /* @__PURE__ */ Symbol("_vsh"), Bf = {
+const Mo = /* @__PURE__ */ Symbol("_vod"), Ga = /* @__PURE__ */ Symbol("_vsh"), Bf = {
   // used for prop mismatch check during hydration
   name: "show",
   beforeMount(e, { value: t }, n) {
-    e[Eo] = Vf(e, n);
+    e[Mo] = Vf(e, n);
     const { transition: o } = n;
     o && t ? o.beforeEnter(e) : Sn(e, t);
   },
@@ -4015,13 +4015,13 @@ const Eo = /* @__PURE__ */ Symbol("_vod"), Ga = /* @__PURE__ */ Symbol("_vsh"), 
   }
 };
 function Sn(e, t) {
-  e.style.display = t ? e[Eo] : "none", e[Ga] = !t;
+  e.style.display = t ? e[Mo] : "none", e[Ga] = !t;
 }
-let so;
+let ro;
 function Vf(e, { props: t }) {
   let n = e.style.display;
   const o = t && t.style;
-  return n === "none" && o && (Ja(so || (so = document.createElement("div")), null, o), n = so.style.display, so.style.cssText = ""), n === "none" ? "" : n;
+  return n === "none" && o && (Ja(ro || (ro = document.createElement("div")), null, o), n = ro.style.display, ro.style.cssText = ""), n === "none" ? "" : n;
 }
 const Uf = /* @__PURE__ */ Symbol(""), qf = /(?:^|;)\s*display\s*:/;
 function Ja(e, t, n) {
@@ -4053,19 +4053,19 @@ function Ja(e, t, n) {
       i && (n += ";" + i), o.cssText = n, r = qf.test(n);
     }
   } else t && e.removeAttribute("style");
-  Eo in e && ((!s || t !== n) && (e[Eo] = r ? o.display : ""), e[Ga] && (o.display = "none"));
+  Mo in e && ((!s || t !== n) && (e[Mo] = r ? o.display : ""), e[Ga] && (o.display = "none"));
 }
-const ro = /\s*!important$/;
+const io = /\s*!important$/;
 function An(e, t, n) {
   if (W(n))
     n.forEach((o) => An(e, t, o));
   else if (n == null && (n = ""), t.startsWith("--"))
-    ro.test(n) ? e.setProperty(t, n.replace(ro, ""), "important") : e.setProperty(t, n);
+    io.test(n) ? e.setProperty(t, n.replace(io, ""), "important") : e.setProperty(t, n);
   else {
     const o = Yf(e, t);
-    ro.test(n) ? e.setProperty(
-      on(o),
-      n.replace(ro, ""),
+    io.test(n) ? e.setProperty(
+      sn(o),
+      n.replace(io, ""),
       "important"
     ) : e[o] = n;
   }
@@ -4075,10 +4075,10 @@ function Yf(e, t) {
   const n = ls[t];
   if (n)
     return n;
-  let o = Pe(t);
+  let o = Le(t);
   if (o !== "filter" && o in e)
     return ls[t] = o;
-  o = Fo(o);
+  o = Ho(o);
   for (let s = 0; s < Jr.length; s++) {
     const r = Jr[s] + o;
     if (r in e)
@@ -4150,7 +4150,7 @@ function Qf(e) {
   let t, n;
   for (; (n = e.match(Jf)) && !Xf.test(e); )
     t || (t = {}), e = e.slice(0, e.length - n[1].length), t[n[1].toLowerCase()] = !0;
-  return [e[2] === ":" ? e.slice(3) : on(e.slice(2)), t];
+  return [e[2] === ":" ? e.slice(3) : sn(e.slice(2)), t];
 }
 let cs = 0;
 const Zf = /* @__PURE__ */ Promise.resolve(), ed = () => cs || (Zf.then(() => cs = 0), cs = Date.now());
@@ -4189,9 +4189,9 @@ function td(e, t) {
 const ti = (e) => e.charCodeAt(0) === 111 && e.charCodeAt(1) === 110 && // lowercase letter
 e.charCodeAt(2) > 96 && e.charCodeAt(2) < 123, nd = (e, t, n, o, s, r) => {
   const i = s === "svg";
-  t === "class" ? Hf(e, o, i) : t === "style" ? Ja(e, n, o) : Do(t) ? Po(t) || Gf(e, t, n, o, r) : (t[0] === "." ? (t = t.slice(1), !0) : t[0] === "^" ? (t = t.slice(1), !1) : od(e, t, o, i)) ? (Zr(e, t, o), !e.tagName.includes("-") && (t === "value" || t === "checked" || t === "selected") && Qr(e, t, o, i, r, t !== "value")) : /* #11081 force set props for possible async custom element */ e._isVueCE && // #12408 check if it's declared prop or it's async custom element
+  t === "class" ? Hf(e, o, i) : t === "style" ? Ja(e, n, o) : Po(t) ? Lo(t) || Gf(e, t, n, o, r) : (t[0] === "." ? (t = t.slice(1), !0) : t[0] === "^" ? (t = t.slice(1), !1) : od(e, t, o, i)) ? (Zr(e, t, o), !e.tagName.includes("-") && (t === "value" || t === "checked" || t === "selected") && Qr(e, t, o, i, r, t !== "value")) : /* #11081 force set props for possible async custom element */ e._isVueCE && // #12408 check if it's declared prop or it's async custom element
   (sd(e, t) || // @ts-expect-error _def is private
-  e._def.__asyncLoader && (/[A-Z]/.test(t) || !we(o))) ? Zr(e, Pe(t), o, r, t) : (t === "true-value" ? e._trueValue = o : t === "false-value" && (e._falseValue = o), Qr(e, t, o, i));
+  e._def.__asyncLoader && (/[A-Z]/.test(t) || !we(o))) ? Zr(e, Le(t), o, r, t) : (t === "true-value" ? e._trueValue = o : t === "false-value" && (e._falseValue = o), Qr(e, t, o, i));
 };
 function od(e, t, n, o) {
   if (o)
@@ -4212,12 +4212,12 @@ function sd(e, t) {
   );
   if (!n)
     return !1;
-  const o = Pe(t);
-  return Array.isArray(n) ? n.some((s) => Pe(s) === o) : Object.keys(n).some((s) => Pe(s) === o);
+  const o = Le(t);
+  return Array.isArray(n) ? n.some((s) => Le(s) === o) : Object.keys(n).some((s) => Le(s) === o);
 }
-const Mo = (e) => {
+const To = (e) => {
   const t = e.props["onUpdate:modelValue"] || !1;
-  return W(t) ? (n) => co(t, n) : t;
+  return W(t) ? (n) => fo(t, n) : t;
 };
 function rd(e) {
   e.target.composing = !0;
@@ -4226,14 +4226,14 @@ function ni(e) {
   const t = e.target;
   t.composing && (t.composing = !1, t.dispatchEvent(new Event("input")));
 }
-const Jt = /* @__PURE__ */ Symbol("_assign"), io = /* @__PURE__ */ Symbol("_initialValue");
+const Jt = /* @__PURE__ */ Symbol("_assign"), ao = /* @__PURE__ */ Symbol("_initialValue");
 function fs(e, t, n) {
   return t && (e = e.trim()), n && (e = or(e)), e;
 }
 const Xa = {
   created(e, { modifiers: { lazy: t, trim: n, number: o } }, s) {
-    e.parentNode && (e.type === "text" ? e[io] = e.defaultValue.replace(/[\r\n]/g, "") : e.type === "textarea" && (e[io] = e.defaultValue.replace(/\r\n?/g, `
-`))), e[Jt] = Mo(s);
+    e.parentNode && (e.type === "text" ? e[ao] = e.defaultValue.replace(/[\r\n]/g, "") : e.type === "textarea" && (e[ao] = e.defaultValue.replace(/\r\n?/g, `
+`))), e[Jt] = To(s);
     const r = o || s.props && s.props.type === "number";
     Yt(e, t ? "change" : "input", (i) => {
       i.target.composing || e[Jt](fs(e.value, n, r));
@@ -4243,11 +4243,11 @@ const Xa = {
   },
   // set value on mounted so it's after min/max for type="range"
   mounted(e, { value: t, modifiers: { trim: n, number: o } }) {
-    const s = t ?? "", r = e[io];
-    delete e[io], r !== void 0 && (e.type === "text" || e.type === "textarea") && e.value !== r ? e[Jt](fs(e.value, n, o)) : e.value = s;
+    const s = t ?? "", r = e[ao];
+    delete e[ao], r !== void 0 && (e.type === "text" || e.type === "textarea") && e.value !== r ? e[Jt](fs(e.value, n, o)) : e.value = s;
   },
   beforeUpdate(e, { value: t, oldValue: n, modifiers: { lazy: o, trim: s, number: r } }, i) {
-    if (e[Jt] = Mo(i), e.composing) return;
+    if (e[Jt] = To(i), e.composing) return;
     const a = (r || e.type === "number") && !/^0\d/.test(e.value) ? or(e.value) : e.value, c = t ?? "";
     if (a === c)
       return;
@@ -4258,7 +4258,7 @@ const Xa = {
   // #4096 array checkboxes need to be deep traversed
   deep: !0,
   created(e, t, n) {
-    e[Jt] = Mo(n), Yt(e, "change", () => {
+    e[Jt] = To(n), Yt(e, "change", () => {
       const o = e._modelValue, s = ad(e), r = e.checked, i = e[Jt];
       if (W(o)) {
         const a = Ui(o, s), c = a !== -1;
@@ -4268,7 +4268,7 @@ const Xa = {
           const f = [...o];
           f.splice(a, 1), i(f);
         }
-      } else if (un(o)) {
+      } else if (hn(o)) {
         const a = new Set(o);
         r ? a.add(s) : a.delete(s), i(a);
       } else
@@ -4278,7 +4278,7 @@ const Xa = {
   // set initial checked on mount to wait for true-value/false-value
   mounted: oi,
   beforeUpdate(e, t, n) {
-    e[Jt] = Mo(n), oi(e, t, n);
+    e[Jt] = To(n), oi(e, t, n);
   }
 };
 function oi(e, { value: t, oldValue: n }, o) {
@@ -4286,7 +4286,7 @@ function oi(e, { value: t, oldValue: n }, o) {
   let s;
   if (W(t))
     s = Ui(t, o.props.value) > -1;
-  else if (un(t))
+  else if (hn(t))
     s = t.has(o.props.value);
   else {
     if (t === n) return;
@@ -4546,9 +4546,9 @@ async function wd(e, t) {
     );
   }
   if (!i || typeof i != "object" || !i.ok) {
-    const f = i && typeof i.status == "number" ? i.status : 0, d = i && typeof i.statusText == "string" ? i.statusText : "", p = await vd(i), h = f ? `HTTP ${f}${d ? ` ${d}` : ""}` : "未知状态";
+    const f = i && typeof i.status == "number" ? i.status : 0, p = i && typeof i.statusText == "string" ? i.statusText : "", h = await vd(i), d = f ? `HTTP ${f}${p ? ` ${p}` : ""}` : "未知状态";
     throw new tt(
-      `保存角色卡失败：酒馆返回 ${h}${p ? `（${p}）` : ""}。角色卡内原数据未改动。`
+      `保存角色卡失败：酒馆返回 ${d}${h ? `（${h}）` : ""}。角色卡内原数据未改动。`
     );
   }
   const a = e.data && typeof e.data == "object" ? e.data : {}, c = a.extensions && typeof a.extensions == "object" ? a.extensions : {};
@@ -4714,7 +4714,7 @@ function Md(e) {
   }
   return t;
 }
-function To(e) {
+function zo(e) {
   const t = [];
   for (const n of _n(e)) {
     if (!xe(n)) continue;
@@ -4724,7 +4724,7 @@ function To(e) {
   return t;
 }
 function Td(e) {
-  const t = To(e[jt.stickers]), n = To(e[jt.stickerLibrary]), o = [], s = /* @__PURE__ */ new Set();
+  const t = zo(e[jt.stickers]), n = zo(e[jt.stickerLibrary]), o = [], s = /* @__PURE__ */ new Set();
   for (const r of [...t, ...n]) {
     const i = `${r.name}\0${r.url}`;
     s.has(i) || (s.add(i), o.push(r));
@@ -4762,7 +4762,7 @@ function Id(e, t = Date.now()) {
 }
 function Rd(e) {
   const t = nl(e), n = wn(t[jt.phoneData]);
-  return xe(n) && Object.keys(n).length > 0 ? !0 : To(t[jt.stickers]).length > 0 || To(t[jt.stickerLibrary]).length > 0;
+  return xe(n) && Object.keys(n).length > 0 ? !0 : zo(t[jt.stickers]).length > 0 || zo(t[jt.stickerLibrary]).length > 0;
 }
 function Ms(e) {
   const t = $d(e);
@@ -4849,7 +4849,7 @@ const C = /* @__PURE__ */ Gn({
   initialized: !1
 });
 let It = null, At = null, ds = !1;
-function zo(e) {
+function No(e) {
   return e instanceof Error ? e.message : String(e);
 }
 async function sl() {
@@ -4866,7 +4866,7 @@ async function sl() {
         return;
       }
       const t = Ms(e);
-      C.state = t.state, C.savedAt = t.state.updatedAt || null, C.error = null, C.ready = !0, C.initialized = !0, t.isNew && await Go(), It == null || It(), It = jd((n) => {
+      C.state = t.state, C.savedAt = t.state.updatedAt || null, C.error = null, C.ready = !0, C.initialized = !0, t.isNew && await Jo(), It == null || It(), It = jd((n) => {
         var o;
         if (!n) {
           C.character = null, C.state = null, C.error = "当前没有选中角色卡。";
@@ -4878,14 +4878,14 @@ async function sl() {
               const s = Ms(n);
               s.source === "smallphone" && (C.state = s.state, C.character = n);
             } catch (s) {
-              C.error = zo(s);
+              C.error = No(s);
             }
           return;
         }
         rl(n);
       });
     } catch (e) {
-      C.error = zo(e), C.ready = !0, C.initialized = !0;
+      C.error = No(e), C.ready = !0, C.initialized = !0;
     } finally {
       ds = !1;
     }
@@ -4898,24 +4898,24 @@ async function rl(e = Wn()) {
       return;
     }
     const t = Ms(e);
-    C.state = t.state, C.savedAt = t.state.updatedAt || null, C.saveError = null, t.isNew && await Go();
+    C.state = t.state, C.savedAt = t.state.updatedAt || null, C.saveError = null, t.isNew && await Jo();
   } catch (t) {
-    C.state = null, C.error = zo(t);
+    C.state = null, C.error = No(t);
   }
 }
-function mn(e = 350) {
+function on(e = 350) {
   At && clearTimeout(At), At = setTimeout(() => {
-    At = null, Go();
+    At = null, Jo();
   }, e);
 }
-async function Go() {
+async function Jo() {
   const e = C.character, t = C.state;
   if (!e || !t) return !1;
   C.saving = !0;
   try {
     return await Od(/* @__PURE__ */ ee(e), /* @__PURE__ */ ee(t)), C.savedAt = t.updatedAt, C.saveError = null, !0;
   } catch (n) {
-    return C.saveError = zo(n), !1;
+    return C.saveError = No(n), !1;
   } finally {
     C.saving = !1;
   }
@@ -4926,7 +4926,7 @@ function ai() {
 function li() {
   C.visible = !1;
 }
-function ao(e) {
+function lo(e) {
   C.activeModule = e, C.activeConversation = null;
 }
 function xn() {
@@ -4942,7 +4942,7 @@ class nn extends Error {
   }
 }
 const Ud = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2})[:：](\d{1,2})(?:[:：](\d{1,2}))?$/, qd = /^([0-9A-F]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9A-F]{2})$/;
-function Te(e) {
+function ze(e) {
   return String(e).padStart(2, "0");
 }
 function Yd(e) {
@@ -4970,7 +4970,7 @@ function Kd(e, t) {
   }
 }
 function al(e) {
-  return e.month < 1 || e.month > 12 ? `月份 ${e.month} 无效（应为 01–12）` : e.day < 1 || e.day > Kd(e.year, e.month) ? `${e.year} 年 ${Te(e.month)} 月没有 ${e.day} 日` : e.hour < 0 || e.hour > 23 ? `小时 ${e.hour} 无效（应为 00–23）` : e.minute < 0 || e.minute > 59 ? `分钟 ${e.minute} 无效（应为 00–59）` : e.second < 0 || e.second > 59 ? `秒 ${e.second} 无效（应为 00–59）` : null;
+  return e.month < 1 || e.month > 12 ? `月份 ${e.month} 无效（应为 01–12）` : e.day < 1 || e.day > Kd(e.year, e.month) ? `${e.year} 年 ${ze(e.month)} 月没有 ${e.day} 日` : e.hour < 0 || e.hour > 23 ? `小时 ${e.hour} 无效（应为 00–23）` : e.minute < 0 || e.minute > 59 ? `分钟 ${e.minute} 无效（应为 00–59）` : e.second < 0 || e.second > 59 ? `秒 ${e.second} 无效（应为 00–59）` : null;
 }
 function fi(e, t, n, o) {
   if (typeof t != "number" || !Number.isInteger(t))
@@ -5018,8 +5018,8 @@ function zs(e, t, n) {
   const a = al(i);
   if (a !== null)
     throw new nn(`日期时间无效：${a}`);
-  const c = s.toString(16).toUpperCase().padStart(Pd, "0"), f = r.toString(16).toUpperCase().padStart(Ld, "0"), d = Te(i.year % 100) + Te(i.month) + Te(i.day) + Te(i.hour) + Te(i.minute) + Te(i.second);
-  return `${c}${d}${f}`;
+  const c = s.toString(16).toUpperCase().padStart(Pd, "0"), f = r.toString(16).toUpperCase().padStart(Ld, "0"), p = ze(i.year % 100) + ze(i.month) + ze(i.day) + ze(i.hour) + ze(i.minute) + ze(i.second);
+  return `${c}${p}${f}`;
 }
 function Ns(e) {
   if (typeof e != "string")
@@ -5040,7 +5040,7 @@ function Ns(e) {
   };
   if (al(s) !== null)
     return null;
-  const r = t[8], i = parseInt(r, 16), a = `${s.year}-${Te(s.month)}-${Te(s.day)} ${Te(s.hour)}:${Te(s.minute)}:${Te(s.second)}`, c = s.second === 0 ? `${Te(s.hour)}:${Te(s.minute)}` : `${Te(s.hour)}:${Te(s.minute)}:${Te(s.second)}`;
+  const r = t[8], i = parseInt(r, 16), a = `${s.year}-${ze(s.month)}-${ze(s.day)} ${ze(s.hour)}:${ze(s.minute)}:${ze(s.second)}`, c = s.second === 0 ? `${ze(s.hour)}:${ze(s.minute)}` : `${ze(s.hour)}:${ze(s.minute)}:${ze(s.second)}`;
   return {
     id: e,
     floor: o,
@@ -5058,33 +5058,33 @@ function Ns(e) {
     isSelf: i === Vd
   };
 }
-function Jo(e) {
+function Xo(e) {
   return typeof e == "string" && Ns(e) !== null;
 }
 const Gd = /^(私聊|群聊)\s*[:：]\s*(.*)$/, Jd = /^([0-9A-Za-z]{18})\s+(\d{1,2})\s*[:：]\s*(\d{2})(?:\s*[:：]\s*(\d{2}))?\s+(\S.*)$/, Xd = /^[0-9A-Za-z]{18}$/, Qd = /@([0-9A-Fa-f]{18})(?![0-9A-Fa-f])/g, Zd = new RegExp(`(?<![A-Za-z0-9_])@([^\\s@，。！？、；：,.!?;:()（）\\[\\]【】<>《》"“”'‘’~～…]+)`, "g");
 function ep(e, t) {
   if (typeof e != "string")
     return { blocks: [] };
-  const n = (h, m, g, w) => {
+  const n = (d, u, m, w) => {
     var x;
-    (x = t.onIssue) == null || x.call(t, { line: h, code: m, message: g, raw: w });
+    (x = t.onIssue) == null || x.call(t, { line: d, code: u, message: m, raw: w });
   }, o = e.split(/\r\n|\r|\n/), s = [];
   let r = null, i = null;
-  for (let h = 0; h < o.length; h += 1) {
-    const m = o[h], g = h + 1, w = m.trim();
+  for (let d = 0; d < o.length; d += 1) {
+    const u = o[d], m = d + 1, w = u.trim();
     if (w === "")
       continue;
     const x = Gd.exec(w);
     if (x !== null) {
       const ie = x[2].trim();
       if (i = null, ie === "") {
-        r = null, n(g, "invalid-header", "会话标题缺少名称（应为“私聊：对方网名”或“群聊：群名”）", m);
+        r = null, n(m, "invalid-header", "会话标题缺少名称（应为“私聊：对方网名”或“群聊：群名”）", u);
         continue;
       }
       r = {
         kind: x[1] === "私聊" ? "private" : "group",
         conversationName: ie,
-        startLine: g
+        startLine: m
       };
       continue;
     }
@@ -5092,26 +5092,26 @@ function ep(e, t) {
     if (!Xd.test(_))
       continue;
     if (r === null) {
-      n(g, "message-outside-block", "消息行前缺少“私聊：/群聊：”会话标题", m);
+      n(m, "message-outside-block", "消息行前缺少“私聊：/群聊：”会话标题", u);
       continue;
     }
     const A = Jd.exec(w);
     if (A === null) {
-      n(g, "invalid-format", "消息行应为“18位编号 HH:mm [发言人] 正文”", m);
+      n(m, "invalid-format", "消息行应为“18位编号 HH:mm [发言人] 正文”", u);
       continue;
     }
     const S = A[1], B = Ns(S);
     if (B === null) {
-      n(g, "invalid-id", `消息编号无效：${S}`, m);
+      n(m, "invalid-id", `消息编号无效：${S}`, u);
       continue;
     }
     const Q = Number(A[2]), V = Number(A[3]), L = A[4] === void 0 ? 0 : Number(A[4]);
     if (Q !== B.hour || V !== B.minute || L !== B.second) {
       n(
-        g,
+        m,
         "time-mismatch",
         `显示时间 ${String(Q).padStart(2, "0")}:${String(V).padStart(2, "0")}:${String(L).padStart(2, "0")} 与编号中的时间 ${B.dateTime} 不一致`,
-        m
+        u
       );
       continue;
     }
@@ -5120,7 +5120,7 @@ function ep(e, t) {
     if (r.kind === "group") {
       const ie = /^(\S+)\s+(\S.*)$/.exec(G);
       if (ie === null || ie[1].startsWith("@")) {
-        n(g, "invalid-speaker", "群聊消息缺少发言人：应为“编号 时间 发言人网名 正文”", m);
+        n(m, "invalid-speaker", "群聊消息缺少发言人：应为“编号 时间 发言人网名 正文”", u);
         continue;
       }
       ve = ie[1], oe = ie[2].trim();
@@ -5132,8 +5132,8 @@ function ep(e, t) {
       sender: ve,
       text: oe,
       decoded: B,
-      line: g,
-      raw: m
+      line: m,
+      raw: u
     };
     i === null && (i = {
       kind: r.kind,
@@ -5143,20 +5143,20 @@ function ep(e, t) {
     }, s.push(i)), i.messages.push(K);
   }
   const a = /* @__PURE__ */ new Map();
-  for (const h of s)
-    for (const m of h.messages)
-      a.has(m.decoded.id) || a.set(m.decoded.id, m.sender);
-  const c = /* @__PURE__ */ new Map(), f = (h) => {
+  for (const d of s)
+    for (const u of d.messages)
+      a.has(u.decoded.id) || a.set(u.decoded.id, u.sender);
+  const c = /* @__PURE__ */ new Map(), f = (d) => {
     var x;
-    const m = a.get(h);
-    if (m !== void 0)
-      return m;
-    if (c.has(h))
-      return c.get(h) ?? null;
-    const g = (x = t.resolveSender) == null ? void 0 : x.call(t, h), w = typeof g == "string" && g.trim() !== "" ? g.trim() : null;
-    return c.set(h, w), w;
-  }, d = (h) => {
-    const { text: m, line: g, raw: w } = h, x = [], _ = /* @__PURE__ */ new Set(), A = m.replace(Qd, (oe, K) => (Ns(K) === null ? n(g, "invalid-quote", `@ 后的消息编号无效，已忽略该引用：${K}`, w) : _.has(K) || (_.add(K), x.push(K)), " ".repeat(oe.length))), S = [], B = /* @__PURE__ */ new Set();
+    const u = a.get(d);
+    if (u !== void 0)
+      return u;
+    if (c.has(d))
+      return c.get(d) ?? null;
+    const m = (x = t.resolveSender) == null ? void 0 : x.call(t, d), w = typeof m == "string" && m.trim() !== "" ? m.trim() : null;
+    return c.set(d, w), w;
+  }, p = (d) => {
+    const { text: u, line: m, raw: w } = d, x = [], _ = /* @__PURE__ */ new Set(), A = u.replace(Qd, (oe, K) => (Ns(K) === null ? n(m, "invalid-quote", `@ 后的消息编号无效，已忽略该引用：${K}`, w) : _.has(K) || (_.add(K), x.push(K)), " ".repeat(oe.length))), S = [], B = /* @__PURE__ */ new Set();
     for (const oe of A.matchAll(Zd)) {
       const K = oe[1];
       B.has(K) || (B.add(K), S.push(K));
@@ -5172,33 +5172,33 @@ function ep(e, t) {
       K !== void 0 && !ve.has(K) && (ve.add(K), G.push(K));
     }
     return { quotedId: V, quotedIds: x, quotedSender: L, mentions: S, mentionedNames: G };
-  }, p = [];
-  for (const h of s) {
-    const m = {
-      kind: h.kind,
-      conversationName: h.conversationName,
+  }, h = [];
+  for (const d of s) {
+    const u = {
+      kind: d.kind,
+      conversationName: d.conversationName,
       messages: [],
-      startLine: h.startLine
+      startLine: d.startLine
     };
-    for (const g of h.messages) {
-      const w = d(g);
-      m.messages.push({
-        ...g.decoded,
-        kind: g.kind,
-        conversationName: g.conversationName,
-        sender: g.sender,
-        text: g.text,
+    for (const m of d.messages) {
+      const w = p(m);
+      u.messages.push({
+        ...m.decoded,
+        kind: m.kind,
+        conversationName: m.conversationName,
+        sender: m.sender,
+        text: m.text,
         quotedId: w.quotedId,
         quotedIds: w.quotedIds,
         quotedSender: w.quotedSender,
         mentions: w.mentions,
         mentionedNames: w.mentionedNames,
-        line: g.line
+        line: m.line
       });
     }
-    p.push(m);
+    h.push(u);
   }
-  return { blocks: p };
+  return { blocks: h };
 }
 function tp(e, t = {}) {
   const { blocks: n } = ep(e, t), o = [];
@@ -5227,43 +5227,43 @@ function ap(e, t) {
   if (typeof e != "string" || e.trim() === "") return n;
   const o = ip(t.date), s = Number.isFinite(t.floor) ? Math.floor(t.floor) : 1, r = Math.min(Math.max(s, 1), 65535), i = /* @__PURE__ */ new Set(), a = e.split(/\r\n|\r|\n/), c = [];
   let f = null;
-  for (let d = 0; d < a.length; d += 1) {
-    const p = a[d], h = d + 1, m = p.trim();
-    if (m === "") {
-      c.push(p);
+  for (let p = 0; p < a.length; p += 1) {
+    const h = a[p], d = p + 1, u = h.trim();
+    if (u === "") {
+      c.push(h);
       continue;
     }
-    const g = np.exec(m);
-    if (g) {
+    const m = np.exec(u);
+    if (m) {
       f = {
-        kind: g[1] === "私聊" ? "private" : "group",
-        conversationName: g[2].trim()
-      }, c.push(p);
+        kind: m[1] === "私聊" ? "private" : "group",
+        conversationName: m[2].trim()
+      }, c.push(h);
       continue;
     }
     if (f === null) {
-      c.push(p);
+      c.push(h);
       continue;
     }
-    const w = op.exec(m);
-    if (w && Jo(w[1])) {
+    const w = op.exec(u);
+    if (w && Xo(w[1])) {
       i.add(w[1]), n.ids.push({
-        line: h,
+        line: d,
         id: w[1],
         kind: f.kind,
         conversationName: f.conversationName,
         sender: ""
-      }), c.push(p);
+      }), c.push(h);
       continue;
     }
-    const x = sp.exec(m);
+    const x = sp.exec(u);
     if (!x) {
-      c.push(p);
+      c.push(h);
       continue;
     }
     const _ = Number(x[1]), A = Number(x[2]), S = x[3].trim();
     if (_ > 23 || A > 59 || S === "") {
-      n.skippedLines.push(h), c.push(p);
+      n.skippedLines.push(d), c.push(h);
       continue;
     }
     let B, Q;
@@ -5272,11 +5272,11 @@ function ap(e, t) {
     else {
       const K = S.search(/\s/);
       if (K <= 0) {
-        n.skippedLines.push(h), c.push(p);
+        n.skippedLines.push(d), c.push(h);
         continue;
       }
       if (B = S.slice(0, K), Q = S.slice(K + 1).trim(), Q === "") {
-        n.skippedLines.push(h), c.push(p);
+        n.skippedLines.push(d), c.push(h);
         continue;
       }
     }
@@ -5294,17 +5294,17 @@ function ap(e, t) {
       }
     }
     if (G === "") {
-      n.skippedLines.push(h), c.push(p);
+      n.skippedLines.push(d), c.push(h);
       continue;
     }
-    i.add(G), n.ids.push({ line: h, id: G, kind: f.kind, conversationName: f.conversationName, sender: B });
+    i.add(G), n.ids.push({ line: d, id: G, kind: f.kind, conversationName: f.conversationName, sender: B });
     const ve = `${Kt(_)}:${Kt(A)}`, oe = f.kind === "private" ? Q : `${B} ${Q}`;
     c.push(`${G} ${ve} ${oe}`);
   }
   return n.text = c.join(`
 `), n;
 }
-function Le(e) {
+function Me(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 function ps(e) {
@@ -5314,7 +5314,7 @@ function Is(e, t) {
   return e.id < t.id ? -1 : e.id > t.id ? 1 : 0;
 }
 function ll(e) {
-  return !Le(e) || typeof e.id != "string" || e.id === "" || e.kind !== "private" && e.kind !== "group" || typeof e.conversationName != "string" || typeof e.sender != "string" || typeof e.text != "string" || typeof e.dateTime != "string" || typeof e.time != "string" || typeof e.floor != "number" || !Number.isFinite(e.floor) || typeof e.roleCode != "number" || !Number.isFinite(e.roleCode) ? null : {
+  return !Me(e) || typeof e.id != "string" || e.id === "" || e.kind !== "private" && e.kind !== "group" || typeof e.conversationName != "string" || typeof e.sender != "string" || typeof e.text != "string" || typeof e.dateTime != "string" || typeof e.time != "string" || typeof e.floor != "number" || !Number.isFinite(e.floor) || typeof e.roleCode != "number" || !Number.isFinite(e.roleCode) ? null : {
     id: e.id,
     kind: e.kind,
     conversationName: e.conversationName,
@@ -5367,21 +5367,21 @@ function cp(e, t) {
 function cl() {
   var n;
   const e = (n = C.state) == null ? void 0 : n.modules;
-  if (!Le(e)) return [];
+  if (!Me(e)) return [];
   const t = e.messages;
-  return !Le(t) || !Array.isArray(t.records) ? [] : t.records;
+  return !Me(t) || !Array.isArray(t.records) ? [] : t.records;
 }
 function fp() {
   const e = C.state;
   if (!e) return null;
-  Le(e.modules) || (e.modules = {});
+  Me(e.modules) || (e.modules = {});
   const t = e.modules, n = t.messages;
-  if (Le(n) && Array.isArray(n.records))
+  if (Me(n) && Array.isArray(n.records))
     return n;
   const o = { records: [] };
   return t.messages = o, o;
 }
-function Xo() {
+function Zn() {
   const e = cl();
   if (e.length === 0) return [];
   const t = /* @__PURE__ */ new Map();
@@ -5392,24 +5392,24 @@ function Xo() {
   return [...t.values()].sort(Is);
 }
 function dp(e, t) {
-  return Xo().filter(
+  return Zn().filter(
     (n) => n.kind === e && n.conversationName === t
   );
 }
-function uo(e, t) {
+function ho(e, t) {
   return `${e}:${t}`;
 }
 function pp() {
   var i;
-  const e = (i = C.state) == null ? void 0 : i.profile, t = Xo(), n = /* @__PURE__ */ new Map(), o = /* @__PURE__ */ new Map();
+  const e = (i = C.state) == null ? void 0 : i.profile, t = Zn(), n = /* @__PURE__ */ new Map(), o = /* @__PURE__ */ new Map();
   for (const a of t) {
-    const c = uo(a.kind, a.conversationName);
+    const c = ho(a.kind, a.conversationName);
     n.set(c, a), o.set(c, (o.get(c) ?? 0) + 1);
   }
   const s = [];
   for (const a of (e == null ? void 0 : e.contacts) ?? []) {
     if (!a || typeof a != "object") continue;
-    const c = typeof a.nickname == "string" && a.nickname !== "" ? a.nickname : typeof a.name == "string" ? a.name : "", f = uo("private", c);
+    const c = typeof a.nickname == "string" && a.nickname !== "" ? a.nickname : typeof a.name == "string" ? a.name : "", f = ho("private", c);
     s.push({
       key: f,
       kind: "private",
@@ -5423,7 +5423,7 @@ function pp() {
   const r = [];
   for (const a of (e == null ? void 0 : e.groups) ?? []) {
     if (!a || typeof a != "object") continue;
-    const c = typeof a.name == "string" ? a.name : "", f = uo("group", c);
+    const c = typeof a.name == "string" ? a.name : "", f = ho("group", c);
     r.push({
       key: f,
       kind: "group",
@@ -5436,49 +5436,63 @@ function pp() {
   }
   return { private: s, group: r };
 }
-function lo() {
+function co() {
   return { parsed: 0, added: 0, updated: 0 };
 }
-let ho = null;
+let go = null;
 function di(e, t = null) {
-  ho = e !== null && typeof t == "string" && t !== "" ? { kind: e, name: t } : null;
+  go = e !== null && typeof t == "string" && t !== "" ? { kind: e, name: t } : null;
 }
 function pi(e, t) {
   var r;
   const n = (r = C.state) == null ? void 0 : r.modules;
-  if (!Le(n)) return !1;
+  if (!Me(n)) return !1;
   const o = n.messages;
-  if (!Le(o) || !Array.isArray(o.records)) return !1;
+  if (!Me(o) || !Array.isArray(o.records)) return !1;
   let s = !1;
   for (const i of o.records)
-    Le(i) && (i.kind !== e || i.conversationName !== t || i.unread === !0 && (delete i.unread, s = !0));
-  return s && mn(), s;
+    Me(i) && (i.kind !== e || i.conversationName !== t || i.unread === !0 && (delete i.unread, s = !0));
+  return s && on(), s;
 }
-function up(e, t) {
-  return ho !== null && ho.kind === e && ho.name === t;
+function up() {
+  var o;
+  const e = (o = C.state) == null ? void 0 : o.modules;
+  if (!Me(e)) return 0;
+  const t = e.messages;
+  if (!Me(t) || !Array.isArray(t.records)) return 0;
+  let n = 0;
+  for (const s of t.records)
+    Me(s) && s.unread === !0 && (delete s.unread, n += 1);
+  return n > 0 && on(), n;
 }
-function hp() {
+function hp(e, t) {
+  return go !== null && go.kind === e && go.name === t;
+}
+function gp() {
   var n;
   const e = (n = C.state) == null ? void 0 : n.modules;
-  if (!Le(e)) return /* @__PURE__ */ new Set();
+  if (!Me(e)) return /* @__PURE__ */ new Set();
   const t = e.messages;
-  return !Le(t) || !Array.isArray(t.ignoredIds) ? /* @__PURE__ */ new Set() : new Set(t.ignoredIds.filter((o) => typeof o == "string"));
+  return !Me(t) || !Array.isArray(t.ignoredIds) ? /* @__PURE__ */ new Set() : new Set(t.ignoredIds.filter((o) => typeof o == "string"));
 }
-function gp(e) {
+function mp(e) {
   var r;
-  if (typeof e != "string" || !Jo(e)) return { ok: !1, error: "消息编号无效。" };
+  if (typeof e != "string" || !Xo(e)) return { ok: !1, error: "消息编号无效。" };
   const t = (r = C.state) == null ? void 0 : r.modules;
-  if (!Le(t)) return { ok: !1, error: "当前没有可用的消息总账。" };
+  if (!Me(t)) return { ok: !1, error: "当前没有可用的消息总账。" };
   const n = t.messages;
-  if (!Le(n) || !Array.isArray(n.records))
+  if (!Me(n) || !Array.isArray(n.records))
     return { ok: !1, error: "当前没有可用的消息总账。" };
-  const o = n.records.findIndex((i) => Le(i) && i.id === e);
+  const o = n.records.findIndex((i) => Me(i) && i.id === e);
   if (o < 0) return { ok: !1, error: "没有找到这条消息（可能已经删除）。" };
   n.records.splice(o, 1), Array.isArray(n.ignoredIds) || (n.ignoredIds = []);
   const s = n.ignoredIds;
-  return s.includes(e) || s.push(e), mn(), { ok: !0, id: e };
+  return s.includes(e) || s.push(e), on(), { ok: !0, id: e };
 }
-function mp(e, t, n) {
+function xp() {
+  return Zn().filter((e) => e.unread === !0).length;
+}
+function yp(e, t, n) {
   var r, i;
   const o = ((i = (r = C.state) == null ? void 0 : r.profile) == null ? void 0 : i.contacts) ?? [];
   for (const a of o) {
@@ -5495,7 +5509,7 @@ function mp(e, t, n) {
     s ^= a.codePointAt(0) ?? 0, s = Math.imul(s, 16777619) >>> 0;
   return 16 + s % 240;
 }
-function xp() {
+function bp() {
   try {
     const e = Ft(), t = e.chatId;
     if (typeof t == "string") return t;
@@ -5507,58 +5521,58 @@ function xp() {
   }
   return "";
 }
-function go(e, t = {}) {
-  if (typeof e != "string" || e.trim() === "" || !C.state) return lo();
+function mo(e, t = {}) {
+  if (typeof e != "string" || e.trim() === "" || !C.state) return co();
   const n = /* @__PURE__ */ new Map();
-  for (const m of cl()) {
-    const g = ll(m);
-    g !== null && n.set(g.id, g);
+  for (const u of cl()) {
+    const m = ll(u);
+    m !== null && n.set(m.id, m);
   }
-  const o = Number.isInteger(t.floor) ? Math.min(Math.max(Number(t.floor), 1), 65535) : Math.min(xr().length + 1, 65535), s = t.date ?? /* @__PURE__ */ new Date(), r = typeof t.sourceChatId == "string" ? t.sourceChatId : xp(), i = ap(e, { floor: o, date: s, roleCodeForSender: mp }), a = tp(i.text, {
-    resolveSender: (m) => {
-      var g;
-      return ((g = n.get(m)) == null ? void 0 : g.sender) ?? null;
+  const o = Number.isInteger(t.floor) ? Math.min(Math.max(Number(t.floor), 1), 65535) : Math.min(xr().length + 1, 65535), s = t.date ?? /* @__PURE__ */ new Date(), r = typeof t.sourceChatId == "string" ? t.sourceChatId : bp(), i = ap(e, { floor: o, date: s, roleCodeForSender: yp }), a = tp(i.text, {
+    resolveSender: (u) => {
+      var m;
+      return ((m = n.get(u)) == null ? void 0 : m.sender) ?? null;
     }
-  }).filter((m) => !hp().has(m.id)), c = fp();
-  if (!c) return lo();
-  let f = 0, d = 0, p = 0;
-  const h = new Set(a.map((m) => m.id));
-  for (const [m, g] of [...n]) {
-    const w = g.sourceChatId ?? "", x = g.sourceFloor ?? g.floor;
-    w === r && x === o && !h.has(m) && (n.delete(m), p += 1);
+  }).filter((u) => !gp().has(u.id)), c = fp();
+  if (!c) return co();
+  let f = 0, p = 0, h = 0;
+  const d = new Set(a.map((u) => u.id));
+  for (const [u, m] of [...n]) {
+    const w = m.sourceChatId ?? "", x = m.sourceFloor ?? m.floor;
+    w === r && x === o && !d.has(u) && (n.delete(u), h += 1);
   }
   if (a.length === 0)
-    return p === 0 ? lo() : (c.records = [...n.values()].sort(Is), mn(), { parsed: 0, added: 0, updated: 0, removed: p });
-  for (const m of a) {
-    const g = lp(
-      m,
-      !up(m.kind, m.conversationName),
+    return h === 0 ? co() : (c.records = [...n.values()].sort(Is), on(), { parsed: 0, added: 0, updated: 0, removed: h });
+  for (const u of a) {
+    const m = lp(
+      u,
+      !hp(u.kind, u.conversationName),
       { sourceChatId: r, sourceFloor: o }
-    ), w = n.get(g.id);
+    ), w = n.get(m.id);
     if (w === void 0) {
-      n.set(g.id, g), f += 1;
+      n.set(m.id, m), f += 1;
       continue;
     }
     const x = {
       ...w,
-      ...g,
-      quotedIds: [...g.quotedIds],
-      mentions: [...g.mentions],
-      mentionedNames: [...g.mentionedNames],
+      ...m,
+      quotedIds: [...m.quotedIds],
+      mentions: [...m.mentions],
+      mentionedNames: [...m.mentionedNames],
       // 同样的 id 再次捕获时：新的解析结果优先；本次没能确定的引用主人保留旧值。
-      quotedSender: g.quotedId !== null ? g.quotedSender ?? w.quotedSender : null
+      quotedSender: m.quotedId !== null ? m.quotedSender ?? w.quotedSender : null
     };
-    w.unread === !0 ? x.unread = !0 : delete x.unread, cp(w, x) || (n.set(g.id, x), d += 1);
+    w.unread === !0 ? x.unread = !0 : delete x.unread, cp(w, x) || (n.set(m.id, x), p += 1);
   }
-  for (const [m, g] of n) {
-    if (g.quotedId === null || g.quotedSender !== null) continue;
-    const w = n.get(g.quotedId);
-    w !== void 0 && w.sender !== "" && (n.set(m, { ...g, quotedSender: w.sender }), d += 1);
+  for (const [u, m] of n) {
+    if (m.quotedId === null || m.quotedSender !== null) continue;
+    const w = n.get(m.quotedId);
+    w !== void 0 && w.sender !== "" && (n.set(u, { ...m, quotedSender: w.sender }), p += 1);
   }
-  return f === 0 && d === 0 && p === 0 ? { parsed: a.length, added: 0, updated: 0, removed: 0 } : (c.records = [...n.values()].sort(Is), mn(), { parsed: a.length, added: f, updated: d, removed: p });
+  return f === 0 && p === 0 && h === 0 ? { parsed: a.length, added: 0, updated: 0, removed: 0 } : (c.records = [...n.values()].sort(Is), on(), { parsed: a.length, added: f, updated: p, removed: h });
 }
-function mo(e) {
-  return !Le(e) || e.is_user === !0 || e.is_system === !0 ? !1 : typeof e.mes == "string" && e.mes.trim() !== "";
+function xo(e) {
+  return !Me(e) || e.is_user === !0 || e.is_system === !0 ? !1 : typeof e.mes == "string" && e.mes.trim() !== "";
 }
 function xr() {
   try {
@@ -5577,13 +5591,13 @@ function Rs(e = ui) {
   const o = Number.isFinite(e) && e > 0 ? Math.floor(e) : ui, s = [], r = [];
   for (let i = n.length - 1; i >= 0 && s.length < o; i -= 1) {
     const a = n[i];
-    mo(a) && (s.push(a), r.push(i));
+    xo(a) && (s.push(a), r.push(i));
   }
   s.reverse(), r.reverse();
   for (let i = 0; i < s.length; i += 1) {
     const a = s[i];
     t.scanned += 1;
-    const c = go(a.mes, {
+    const c = mo(a.mes, {
       floor: r[i] + 1,
       date: Os(a)
     });
@@ -5591,24 +5605,24 @@ function Rs(e = ui) {
   }
   return t;
 }
-function yp(e) {
+function vp(e) {
   for (const n of e)
-    if (mo(n)) return go(n.mes);
+    if (xo(n)) return mo(n.mes);
   const t = xr();
   for (const n of e) {
     let o = null;
     if (typeof n == "number" && Number.isInteger(n) ? o = n : typeof n == "string" && /^\d+$/.test(n.trim()) && (o = Number(n.trim())), o === null || o < 0 || o >= t.length) continue;
     const s = t[o];
-    if (mo(s))
-      return go(s.mes, {
+    if (xo(s))
+      return mo(s.mes, {
         floor: o + 1,
         date: Os(s)
       });
   }
   for (let n = t.length - 1; n >= 0; n -= 1) {
     const o = t[n];
-    if (mo(o))
-      return go(o.mes, {
+    if (xo(o))
+      return mo(o.mes, {
         floor: n + 1,
         date: Os(o)
       });
@@ -5616,28 +5630,28 @@ function yp(e) {
   return null;
 }
 function Os(e) {
-  const t = Le(e) ? e.send_date : void 0;
+  const t = Me(e) ? e.send_date : void 0;
   if (typeof t == "string" && t.trim() !== "") {
     const n = new Date(t);
     if (!Number.isNaN(n.getTime())) return n;
   }
   return /* @__PURE__ */ new Date();
 }
-const bp = [
+const wp = [
   "MESSAGE_RECEIVED",
   "GENERATION_ENDED",
   "CHARACTER_MESSAGE_RENDERED"
 ];
 let fl = [];
-function vp() {
+function _p() {
   hi();
   const e = [];
-  for (const t of bp)
+  for (const t of wp)
     try {
       e.push(
         tn(t, (...n) => {
           try {
-            yp(n);
+            vp(n);
           } catch (o) {
             console.warn(`[小手机] 处理 ${t} 事件失败：`, o);
           }
@@ -5650,7 +5664,7 @@ function vp() {
     e.push(
       tn("MESSAGE_SENT", () => {
         try {
-          $p();
+          Cp();
         } catch (t) {
           console.warn("[小手机] 处理消息已发送状态失败：", t);
         }
@@ -5682,33 +5696,33 @@ function hi() {
       console.warn("[小手机] 取消消息事件订阅失败：", t);
     }
 }
-const De = /* @__PURE__ */ new Map(), js = "smallphone_outbox_v1";
-function No() {
+const Pe = /* @__PURE__ */ new Map(), js = "smallphone_outbox_v1";
+function Io() {
   try {
     if (typeof sessionStorage > "u") return;
-    if (De.size === 0) {
+    if (Pe.size === 0) {
       sessionStorage.removeItem(js);
       return;
     }
-    sessionStorage.setItem(js, JSON.stringify([...De.values()]));
+    sessionStorage.setItem(js, JSON.stringify([...Pe.values()]));
   } catch {
   }
 }
-function wp(e) {
+function kp(e) {
   if (typeof e != "object" || e === null) return !1;
   const t = e;
-  return typeof t.id == "string" && Jo(t.id) && (t.kind === "private" || t.kind === "group") && typeof t.conversationName == "string" && t.conversationName !== "" && typeof t.text == "string" && t.text !== "" && typeof t.createdAt == "number" && Number.isFinite(t.createdAt);
+  return typeof t.id == "string" && Xo(t.id) && (t.kind === "private" || t.kind === "group") && typeof t.conversationName == "string" && t.conversationName !== "" && typeof t.text == "string" && t.text !== "" && typeof t.createdAt == "number" && Number.isFinite(t.createdAt);
 }
-function _p() {
+function $p() {
   if (!(typeof sessionStorage > "u"))
     try {
       const e = sessionStorage.getItem(js);
       if (!e) return;
       const t = JSON.parse(e);
       if (!Array.isArray(t)) return;
-      De.clear(), dl();
+      Pe.clear(), dl();
       for (const n of t) {
-        if (!wp(n)) continue;
+        if (!kp(n)) continue;
         const o = {
           id: n.id,
           kind: n.kind,
@@ -5716,7 +5730,7 @@ function _p() {
           text: n.text,
           createdAt: n.createdAt
         };
-        De.set(o.id, o), Qe.some((s) => s.id === o.id) || Qe.push({
+        Pe.set(o.id, o), Qe.some((s) => s.id === o.id) || Qe.push({
           id: o.id,
           kind: o.kind,
           conversationName: o.conversationName,
@@ -5729,7 +5743,7 @@ function _p() {
     }
 }
 const Qe = /* @__PURE__ */ Gn([]);
-function kp(e, t) {
+function Sp(e, t) {
   return Qe.filter(
     (n) => n.kind === e && n.conversationName === t
   );
@@ -5737,18 +5751,18 @@ function kp(e, t) {
 function dl() {
   for (let e = Qe.length - 1; e >= 0; e -= 1) {
     const t = Qe[e];
-    De.has(t.id) || Qe.splice(e, 1);
+    Pe.has(t.id) || Qe.splice(e, 1);
   }
 }
-function $p() {
+function Cp() {
   let e = 0;
   for (const t of Qe)
     t.status === "expanded" && (t.status = "sent", e += 1);
   return e;
 }
-function Sp(e) {
+function Ap(e) {
   if (typeof e != "string" || e === "") return { ok: !1, error: "消息编号无效。" };
-  if (De.get(e) === void 0)
+  if (Pe.get(e) === void 0)
     return Qe.find((s) => s.id === e) ? { ok: !1, error: "这条消息已经展开到酒馆输入栏了，不能在手机里撤回。" } : { ok: !1, error: "没有找到这条待发送消息（可能已发送或页面已刷新）。" };
   try {
     if (typeof document < "u") {
@@ -5761,14 +5775,14 @@ function Sp(e) {
   } catch (o) {
     return { ok: !1, error: `无法更新酒馆输入栏：${Ds(o)}` };
   }
-  De.delete(e);
+  Pe.delete(e);
   const n = Qe.findIndex((o) => o.id === e);
-  return n >= 0 && Qe.splice(n, 1), No(), { ok: !0, id: e };
+  return n >= 0 && Qe.splice(n, 1), Io(), { ok: !0, id: e };
 }
 function Ds(e) {
   return e instanceof Error && e.message ? e.message : String(e ?? "未知错误");
 }
-function Cp(e = /* @__PURE__ */ new Date()) {
+function Ep(e = /* @__PURE__ */ new Date()) {
   let t = 0;
   try {
     const i = Ft();
@@ -5778,11 +5792,11 @@ function Cp(e = /* @__PURE__ */ new Date()) {
   }
   const o = Math.min(Math.max(Math.floor(t) + 1, 1), 65535);
   let s = e.getTime(), r = zs({ dateTime: new Date(s), floor: o, roleCode: 0 });
-  for (let i = 0; i < 120 && (De.has(r) || Qe.some((c) => c.id === r)); i += 1)
+  for (let i = 0; i < 120 && (Pe.has(r) || Qe.some((c) => c.id === r)); i += 1)
     s += 1e3, r = zs({ dateTime: new Date(s), floor: o, roleCode: 0 });
   return r;
 }
-function Ap(e) {
+function Mp(e) {
   const t = "【我发出的手机消息】";
   return e.kind === "group" ? `${t}
 群聊：${e.conversationName}
@@ -5810,15 +5824,15 @@ function yr(e, t) {
 function Ps(e) {
   return `(${e})`;
 }
-function Ep(e) {
+function Tp(e) {
   return /^\s*(?:\([0-9A-F]{18}\)\s*)+$/.test(e);
 }
-function Mp(e, t) {
+function zp(e, t) {
   const n = Ps(t), o = typeof e == "string" ? e : "";
-  return o.trim() === "" ? n : Ep(o) ? `${o.replace(/\s+$/, "")}${n}` : `${o.replace(/\s+$/, "")}
+  return o.trim() === "" ? n : Tp(o) ? `${o.replace(/\s+$/, "")}${n}` : `${o.replace(/\s+$/, "")}
 ${n}`;
 }
-function Tp(e, t, n) {
+function Np(e, t, n) {
   const o = typeof n == "string" ? n.replace(/\r\n/g, `
 `).replace(/\r/g, `
 `).trim() : "";
@@ -5832,23 +5846,23 @@ function Tp(e, t, n) {
     return { ok: !1, error: "找不到酒馆输入栏（#send_textarea），请确认已在酒馆聊天界面后重试。" };
   let r;
   try {
-    r = Cp(/* @__PURE__ */ new Date());
+    r = Ep(/* @__PURE__ */ new Date());
   } catch (c) {
     return { ok: !1, error: `生成消息编号失败：${Ds(c)}` };
   }
   const i = Date.now();
-  De.set(r, { id: r, kind: e, conversationName: t, text: o, createdAt: i });
+  Pe.set(r, { id: r, kind: e, conversationName: t, text: o, createdAt: i });
   const a = 100;
-  for (; De.size > a; ) {
-    const c = De.keys().next().value;
+  for (; Pe.size > a; ) {
+    const c = Pe.keys().next().value;
     if (c === void 0) break;
-    De.delete(c);
+    Pe.delete(c);
   }
-  No();
+  Io();
   try {
-    yr(s, Mp(s.value, r));
+    yr(s, zp(s.value, r));
   } catch (c) {
-    return De.delete(r), No(), { ok: !1, error: `无法写入酒馆输入栏：${Ds(c)}` };
+    return Pe.delete(r), Io(), { ok: !1, error: `无法写入酒馆输入栏：${Ds(c)}` };
   }
   return Qe.push({
     id: r,
@@ -5866,35 +5880,35 @@ function br(e) {
   if (t.trim() === "") return !1;
   const n = [];
   gi.lastIndex = 0;
-  const o = t.replace(gi, (f, d) => {
-    const p = De.get(d);
-    return p === void 0 || n.some((h) => h.id === d) ? f : (n.push(p), `${n.length - 1}`);
+  const o = t.replace(gi, (f, p) => {
+    const h = Pe.get(p);
+    return h === void 0 || n.some((d) => d.id === p) ? f : (n.push(h), `${n.length - 1}`);
   });
   if (n.length === 0) return !1;
   const s = /\u0001(\d+)\u0001/g;
   let r = "", i = 0, a;
   for (; (a = s.exec(o)) !== null; ) {
-    const f = n[Number(a[1])], d = Ap(f), p = o.slice(i, a.index);
-    p === "" ? r !== "" && (r += `
+    const f = n[Number(a[1])], p = Mp(f), h = o.slice(i, a.index);
+    h === "" ? r !== "" && (r += `
 
-`) : /^\s+$/.test(p) ? r !== "" ? r += `
+`) : /^\s+$/.test(h) ? r !== "" ? r += `
 
-` : r += p : (r += p, r = `${r.replace(/\s+$/, "")}
+` : r += h : (r += h, r = `${r.replace(/\s+$/, "")}
 
-`), r += d, i = s.lastIndex;
+`), r += p, i = s.lastIndex;
   }
   const c = o.slice(i);
   c !== "" && (/^\s+$/.test(c) || (r !== "" && (r += `
 
 `), r += c.replace(/^\s+/, ""))), yr(e, r);
   for (const f of n) {
-    De.delete(f.id);
-    const d = Qe.find((p) => p.id === f.id);
-    d && (d.status = "expanded");
+    Pe.delete(f.id);
+    const p = Qe.find((h) => h.id === f.id);
+    p && (p.status = "expanded");
   }
-  return No(), !0;
+  return Io(), !0;
 }
-function zp(e, t) {
+function Ip(e, t) {
   if (e === null || typeof e != "object") return null;
   const n = e;
   if (typeof n.closest != "function") return null;
@@ -5905,7 +5919,7 @@ function zp(e, t) {
   }
 }
 function mi(e) {
-  if (zp(e.target, "#send_but") === null || typeof document > "u") return;
+  if (Ip(e.target, "#send_but") === null || typeof document > "u") return;
   const n = document.querySelector("#send_textarea");
   try {
     br(n);
@@ -5938,25 +5952,25 @@ function yi(e) {
     }
 }
 let Dn = null;
-function Np() {
-  return Ip(), typeof document > "u" ? () => {
+function Rp() {
+  return Op(), typeof document > "u" ? () => {
   } : (document.addEventListener("click", mi, !0), document.addEventListener("keydown", xi, !0), document.addEventListener("submit", yi, !0), Dn = () => {
     document.removeEventListener("click", mi, !0), document.removeEventListener("keydown", xi, !0), document.removeEventListener("submit", yi, !0), Dn = null;
   }, Dn);
 }
-function Ip() {
+function Op() {
   const e = Dn;
   Dn = null, e && e();
 }
 if (typeof window < "u" && typeof sessionStorage < "u")
   try {
-    _p();
+    $p();
   } catch {
   }
-const Rp = ["aria-label"], Op = /* @__PURE__ */ be({
+const jp = ["aria-label"], Dp = /* @__PURE__ */ be({
   __name: "PhoneFab",
   setup(e) {
-    const t = H(() => {
+    const t = F(() => {
       var s, r;
       const n = (s = C.state) == null ? void 0 : s.modules, o = (r = n == null ? void 0 : n.messages) == null ? void 0 : r.records;
       return Array.isArray(o) ? o.filter((i) => i && typeof i == "object" && i.unread === !0).length : 0;
@@ -5980,7 +5994,7 @@ const Rp = ["aria-label"], Op = /* @__PURE__ */ be({
         class: "sp-fab-badge",
         "data-sp-test": "fab-unread",
         "aria-label": "有 " + t.value + " 条未读消息"
-      }, k(t.value > 99 ? "99+" : t.value), 9, Rp)) : Y("", !0)
+      }, k(t.value > 99 ? "99+" : t.value), 9, jp)) : Y("", !0)
     ]));
   }
 }), Pn = [
@@ -6002,47 +6016,47 @@ const Rp = ["aria-label"], Op = /* @__PURE__ */ be({
   { id: "settings", title: "设置", icon: "⚙️", order: 160 }
 ];
 Pn.map((e) => e.id);
-const jp = 26;
-function Dp(e) {
+const Pp = 26;
+function Lp(e) {
   return typeof e == "string" ? e.replace(/\s+/g, " ").trim() : "";
 }
-function pl(e, t = jp) {
-  const n = Dp(e);
+function pl(e, t = Pp) {
+  const n = Lp(e);
   if (n === "") return "（无正文）";
   const o = Array.from(n);
   return o.length <= t ? n : `${o.slice(0, t).join("")}…`;
 }
-const Pp = /@([0-9A-F]{18})(?![0-9A-Fa-f])/g;
-function Lp(e) {
+const Fp = /@([0-9A-F]{18})(?![0-9A-Fa-f])/g;
+function Hp(e) {
   if (typeof e != "string" || !e.includes("@")) return e;
   let t = !1;
-  const n = e.replace(Pp, (s, r) => Jo(r) ? (t = !0, "") : s);
+  const n = e.replace(Fp, (s, r) => Xo(r) ? (t = !0, "") : s);
   return t ? n.split(`
 `).map((s) => s.replace(/[ \t]{2,}/g, " ").replace(/^[ \t]+|[ \t]+$/g, "")).join(`
 `).replace(/^\n+|\n+$/g, "") : e;
 }
 function vr(e) {
-  const t = Lp(e).trim();
+  const t = Hp(e).trim();
   return t === "" ? "（引用了一条消息）" : t;
 }
-function Fp(e, t, n) {
+function Bp(e, t, n) {
   return n ? `回复 ${n.sender}：${pl(vr(n.text))}` : t ? `回复 ${t}：原消息未找到（${e}）` : `回复 编号 ${e}（原消息未找到）`;
 }
-function Hp(e) {
+function Vp(e) {
   const t = new Date(e);
   if (!Number.isFinite(t.getTime())) return "";
   const n = (o) => String(o).padStart(2, "0");
   return `${n(t.getHours())}:${n(t.getMinutes())}`;
 }
-function Bp(e) {
+function Up(e) {
   if (!e) return "暂无消息";
   const t = pl(vr(e.text), 42);
   return e.kind === "group" ? `${e.sender}：${t}` : t;
 }
-const Vp = {
+const qp = {
   key: 0,
   class: "sp-avatar-initial"
-}, Up = ["src"], Ln = /* @__PURE__ */ be({
+}, Yp = ["src"], Ln = /* @__PURE__ */ be({
   __name: "MessageAvatar",
   props: {
     src: { default: "" },
@@ -6057,7 +6071,7 @@ const Vp = {
         n.value = !1, o.value = !1;
       }
     );
-    const s = H(() => t.src !== "" && !n.value), r = H(() => !s.value || !o.value), i = H(() => Array.from((t.name ?? "").trim())[0] ?? "?"), a = H(() => {
+    const s = F(() => t.src !== "" && !n.value), r = F(() => !s.value || !o.value), i = F(() => Array.from((t.name ?? "").trim())[0] ?? "?"), a = F(() => {
       let c = 0;
       for (const f of t.name ?? "")
         c = c * 31 + f.codePointAt(0) >>> 0;
@@ -6067,222 +6081,222 @@ const Vp = {
       class: Ce(["sp-avatar", ["sp-avatar--" + e.size, "sp-avatar--c" + a.value]]),
       "aria-hidden": "true"
     }, [
-      r.value ? (y(), b("span", Vp, k(i.value), 1)) : Y("", !0),
-      s.value ? _o((y(), b("img", {
+      r.value ? (y(), b("span", qp, k(i.value), 1)) : Y("", !0),
+      s.value ? ko((y(), b("img", {
         key: 1,
         class: "sp-avatar-img",
         src: e.src,
         alt: "",
         loading: "lazy",
         draggable: "false",
-        onLoad: f[0] || (f[0] = (d) => o.value = !0),
-        onError: f[1] || (f[1] = (d) => n.value = !0)
-      }, null, 40, Up)), [
+        onLoad: f[0] || (f[0] = (p) => o.value = !0),
+        onError: f[1] || (f[1] = (p) => n.value = !0)
+      }, null, 40, Yp)), [
         [Bf, o.value]
       ]) : Y("", !0)
     ], 2));
   }
-}), qp = ["data-conversation-kind", "data-conversation-name"], Yp = { class: "chat-header" }, Kp = { class: "chat-identity" }, Wp = { class: "chat-identity-text" }, Gp = {
+}), Kp = ["data-conversation-kind", "data-conversation-name"], Wp = { class: "chat-header" }, Gp = { class: "chat-identity" }, Jp = { class: "chat-identity-text" }, Xp = {
   class: "chat-name",
   "data-sp-test": "chat-title"
-}, Jp = { class: "chat-online" }, Xp = ["aria-label"], Qp = {
+}, Qp = { class: "chat-online" }, Zp = ["aria-label"], eu = {
   key: 0,
   class: "sp-chat-empty chat-empty",
   "data-sp-test": "chat-empty"
-}, Zp = { class: "sp-chat-empty-title" }, eu = { class: "sp-chat-empty-hint" }, tu = {
+}, tu = { class: "sp-chat-empty-title" }, nu = { class: "sp-chat-empty-hint" }, ou = {
   key: 0,
   class: "chat-date-pill",
   "aria-hidden": "true"
-}, nu = ["data-message-id", "data-conversation-kind", "data-sender", "data-raw-text", "title"], ou = { class: "msg-stack" }, su = {
+}, su = ["data-message-id", "data-conversation-kind", "data-sender", "data-raw-text", "title"], ru = { class: "msg-stack" }, iu = {
   key: 0,
   class: "msg-sender",
   "data-sp-test": "message-sender"
-}, ru = { class: "msg-bubble sp-msg-bubble" }, iu = ["data-quoted-id", "title"], au = { class: "msg-quote-text" }, lu = {
+}, au = { class: "msg-bubble sp-msg-bubble" }, lu = ["data-quoted-id", "title"], cu = { class: "msg-quote-text" }, fu = {
   class: "msg-text sp-msg-text",
   "data-sp-test": "message-text"
-}, cu = ["src", "alt"], fu = ["datetime"], du = ["data-message-id", "data-local-status", "title"], pu = { class: "msg-stack msg-stack--out" }, uu = { class: "msg-bubble msg-bubble--out sp-msg-bubble sp-msg-bubble--out" }, hu = {
+}, du = ["src", "alt"], pu = ["datetime"], uu = ["data-message-id", "data-local-status", "title"], hu = { class: "msg-stack msg-stack--out" }, gu = { class: "msg-bubble msg-bubble--out sp-msg-bubble sp-msg-bubble--out" }, mu = {
   class: "msg-text sp-msg-text",
   "data-sp-test": "local-message-text"
-}, gu = ["src", "alt"], mu = { class: "msg-out-meta" }, xu = { class: "msg-time sp-msg-time" }, yu = ["title"], bu = ["onClick"], vu = { class: "chat-composer sp-composer" }, wu = {
+}, xu = ["src", "alt"], yu = { class: "msg-out-meta" }, bu = { class: "msg-time sp-msg-time" }, vu = ["title"], wu = ["onClick"], _u = { class: "chat-composer sp-composer" }, ku = {
   key: 0,
   class: "sp-composer-error composer-error",
   role: "alert",
   "data-sp-test": "send-error"
-}, _u = {
+}, $u = {
   key: 1,
   class: "chat-tools",
   "data-sp-test": "chat-tools"
-}, ku = {
+}, Su = {
   class: "chat-tool-options",
   role: "tablist",
   "aria-label": "更多功能"
-}, $u = {
+}, Cu = {
   key: 0,
   class: "sticker-panel",
   "data-sp-test": "sticker-panel"
-}, Su = {
+}, Au = {
   key: 0,
   class: "sticker-empty"
-}, Cu = {
+}, Eu = {
   key: 1,
   class: "sticker-grid"
-}, Au = ["data-sticker-name", "title", "aria-label", "onClick"], Eu = ["src", "alt"], Mu = { class: "sticker-name" }, Tu = {
+}, Mu = ["data-sticker-name", "title", "aria-label", "onClick"], Tu = ["src", "alt"], zu = { class: "sticker-name" }, Nu = {
   key: 1,
   class: "emoji-panel",
   "data-sp-test": "emoji-panel"
-}, zu = ["aria-label", "onClick"], Nu = { class: "chat-input-row" }, Iu = ["aria-expanded"], Ru = ["disabled"], Ou = /* @__PURE__ */ be({
+}, Iu = ["aria-label", "onClick"], Ru = { class: "chat-input-row" }, Ou = ["aria-expanded"], ju = ["disabled"], Du = /* @__PURE__ */ be({
   __name: "ChatDetail",
   props: {
     conversation: {}
   },
   emits: ["back"],
   setup(e, { emit: t }) {
-    const n = e, o = t, s = H(() => n.conversation.kind === "group"), r = H(() => dp(n.conversation.kind, n.conversation.name)), i = H(() => kp(n.conversation.kind, n.conversation.name)), a = H(() => {
-      var F;
-      return ((F = C.state) == null ? void 0 : F.profile.contacts) ?? [];
-    }), c = H(() => {
-      var F;
-      return ((F = C.state) == null ? void 0 : F.profile.groups) ?? [];
-    }), f = H(() => {
-      var F;
-      return ((F = C.state) == null ? void 0 : F.profile.user.avatar) ?? "";
-    }), d = H(() => {
-      const F = /* @__PURE__ */ new Map();
-      for (const j of Xo()) F.set(j.id, j);
-      return F;
-    }), p = H(() => {
+    const n = e, o = t, s = F(() => n.conversation.kind === "group"), r = F(() => dp(n.conversation.kind, n.conversation.name)), i = F(() => Sp(n.conversation.kind, n.conversation.name)), a = F(() => {
+      var H;
+      return ((H = C.state) == null ? void 0 : H.profile.contacts) ?? [];
+    }), c = F(() => {
+      var H;
+      return ((H = C.state) == null ? void 0 : H.profile.groups) ?? [];
+    }), f = F(() => {
+      var H;
+      return ((H = C.state) == null ? void 0 : H.profile.user.avatar) ?? "";
+    }), p = F(() => {
+      const H = /* @__PURE__ */ new Map();
+      for (const j of Zn()) H.set(j.id, j);
+      return H;
+    }), h = F(() => {
       if (s.value) {
         const j = c.value.find((R) => R.name === n.conversation.name);
         return (j == null ? void 0 : j.chatBg) ?? "";
       }
-      const F = a.value.find(
+      const H = a.value.find(
         (j) => (j.nickname || j.name) === n.conversation.name || j.nickname === n.conversation.title
       );
-      return (F == null ? void 0 : F.chatBg) ?? "";
-    }), h = H(() => p.value !== ""), m = H(
-      () => p.value ? { backgroundImage: `url("${p.value.replace(/"/g, "%22")}")` } : {}
+      return (H == null ? void 0 : H.chatBg) ?? "";
+    }), d = F(() => h.value !== ""), u = F(
+      () => h.value ? { backgroundImage: `url("${h.value.replace(/"/g, "%22")}")` } : {}
     );
-    function g(F) {
+    function m(H) {
       if (n.conversation.kind === "private") return n.conversation.avatar;
-      const j = a.value.find((R) => R.nickname === F || R.name === F);
+      const j = a.value.find((R) => R.nickname === H || R.name === H);
       return (j == null ? void 0 : j.avatar) ?? "";
     }
-    function w(F) {
-      return F.kind === "private" ? n.conversation.avatar : g(F.sender);
+    function w(H) {
+      return H.kind === "private" ? n.conversation.avatar : m(H.sender);
     }
-    function x(F) {
-      return F.quotedId ? Fp(F.quotedId, F.quotedSender, d.value.get(F.quotedId)) : "";
+    function x(H) {
+      return H.quotedId ? Bp(H.quotedId, H.quotedSender, p.value.get(H.quotedId)) : "";
     }
-    function _(F) {
+    function _(H) {
       var Z;
-      const R = (((Z = C.state) == null ? void 0 : Z.assets.stickers) ?? []).find((Ee) => Ee.name === F);
+      const R = (((Z = C.state) == null ? void 0 : Z.assets.stickers) ?? []).find((Ee) => Ee.name === H);
       return (R == null ? void 0 : R.url) ?? "";
     }
-    function A(F, j) {
-      const R = j ? vr(F) : F, Z = [], Ee = /\[表情[：:]([^\]\n]+)\]/g;
-      let sn = 0, u;
-      for (; (u = Ee.exec(R)) !== null; ) {
-        const v = _(u[1].trim());
-        v && (u.index > sn && Z.push({ kind: "text", value: R.slice(sn, u.index) }), Z.push({ kind: "sticker", name: u[1].trim(), url: v }), sn = Ee.lastIndex);
+    function A(H, j) {
+      const R = j ? vr(H) : H, Z = [], Ee = /\[表情[：:]([^\]\n]+)\]/g;
+      let rn = 0, g;
+      for (; (g = Ee.exec(R)) !== null; ) {
+        const v = _(g[1].trim());
+        v && (g.index > rn && Z.push({ kind: "text", value: R.slice(rn, g.index) }), Z.push({ kind: "sticker", name: g[1].trim(), url: v }), rn = Ee.lastIndex);
       }
-      return sn < R.length && Z.push({ kind: "text", value: R.slice(sn) }), Z.length === 0 && Z.push({ kind: "text", value: R }), Z;
+      return rn < R.length && Z.push({ kind: "text", value: R.slice(rn) }), Z.length === 0 && Z.push({ kind: "text", value: R }), Z;
     }
-    function S(F) {
-      const j = /^(\d{4})-(\d{2})-(\d{2})/.exec(F.dateTime);
+    function S(H) {
+      const j = /^(\d{4})-(\d{2})-(\d{2})/.exec(H.dateTime);
       return j ? `${Number(j[1])}年${Number(j[2])}月${Number(j[3])}日` : "";
     }
-    function B(F) {
-      const j = new Date(F);
+    function B(H) {
+      const j = new Date(H);
       return Number.isFinite(j.getTime()) ? `${j.getFullYear()}年${j.getMonth() + 1}月${j.getDate()}日` : "";
     }
-    const Q = H(() => {
-      const F = [];
+    const Q = F(() => {
+      const H = [];
       let j = "";
       for (const R of r.value) {
         const Z = S(R), Ee = Z !== j;
-        Z !== "" && (j = Z), F.push({ type: "record", key: "r-" + R.id, record: R, dateLabel: Z, showDate: Ee });
+        Z !== "" && (j = Z), H.push({ type: "record", key: "r-" + R.id, record: R, dateLabel: Z, showDate: Ee });
       }
       for (const R of i.value) {
         const Z = B(R.createdAt), Ee = Z !== j;
-        Z !== "" && (j = Z), F.push({ type: "local", key: "l-" + R.id, bubble: R, dateLabel: Z, showDate: Ee });
+        Z !== "" && (j = Z), H.push({ type: "local", key: "l-" + R.id, bubble: R, dateLabel: Z, showDate: Ee });
       }
-      return F;
-    }), V = /* @__PURE__ */ le(""), L = /* @__PURE__ */ le(null), G = /* @__PURE__ */ le(null), ve = /* @__PURE__ */ le(null), oe = H(() => V.value.trim().length > 0), K = /* @__PURE__ */ le(!1), ie = /* @__PURE__ */ le("none"), Fe = H(() => {
-      var F;
-      return ((F = C.state) == null ? void 0 : F.assets.stickers) ?? [];
+      return H;
+    }), V = /* @__PURE__ */ le(""), L = /* @__PURE__ */ le(null), G = /* @__PURE__ */ le(null), ve = /* @__PURE__ */ le(null), oe = F(() => V.value.trim().length > 0), K = /* @__PURE__ */ le(!1), ie = /* @__PURE__ */ le("none"), Fe = F(() => {
+      var H;
+      return ((H = C.state) == null ? void 0 : H.assets.stickers) ?? [];
     }), zt = ["😀", "😄", "😁", "😊", "🥰", "😍", "😘", "😳", "🥺", "😭", "😤", "😡", "😴", "🤔", "🙃", "😎", "🤗", "😋", "😜", "🤭", "😶", "😔", "🥳", "😇", "👍", "👏", "🙏", "❤️", "💔", "✨", "🌸", "🎉", "☕", "🌙", "⭐", "🍀"];
     function Ht() {
       K.value = !K.value, K.value || (ie.value = "none");
     }
-    function _e(F) {
-      ie.value = ie.value === F ? "none" : F;
+    function _e(H) {
+      ie.value = ie.value === H ? "none" : H;
     }
-    function ae(F) {
-      L.value !== null && (L.value = null), V.value = V.value + F, K.value = !1, ie.value = "none", cn(() => {
+    function ae(H) {
+      L.value !== null && (L.value = null), V.value = V.value + H, K.value = !1, ie.value = "none", fn(() => {
         var j;
         Ve(), (j = G.value) == null || j.focus(), lt();
       });
     }
-    function fe(F) {
-      ae(`[表情：${F}]`);
+    function fe(H) {
+      ae(`[表情：${H}]`);
     }
-    function wt(F) {
-      ae(F);
+    function wt(H) {
+      ae(H);
     }
     function lt() {
-      const F = ve.value;
-      F && (F.scrollTop = F.scrollHeight);
+      const H = ve.value;
+      H && (H.scrollTop = H.scrollHeight);
     }
     function Ve() {
-      const F = G.value;
-      if (!F) return;
-      F.style.height = "auto";
-      const j = Math.min(Math.max(F.scrollHeight, 38), 96);
-      F.style.height = `${j}px`;
+      const H = G.value;
+      if (!H) return;
+      H.style.height = "auto";
+      const j = Math.min(Math.max(H.scrollHeight, 38), 96);
+      H.style.height = `${j}px`;
     }
     function Ue() {
       L.value !== null && (L.value = null), Ve();
     }
-    function Zn() {
+    function eo() {
       if (!oe.value) return;
-      const F = Tp(n.conversation.kind, n.conversation.name, V.value);
-      if (!F.ok) {
-        L.value = F.error ?? "发送失败，请稍后重试。";
+      const H = Np(n.conversation.kind, n.conversation.name, V.value);
+      if (!H.ok) {
+        L.value = H.error ?? "发送失败，请稍后重试。";
         return;
       }
-      V.value = "", L.value = null, K.value = !1, ie.value = "none", cn(() => {
+      V.value = "", L.value = null, K.value = !1, ie.value = "none", fn(() => {
         var j;
         Ve(), lt(), (j = G.value) == null || j.focus();
       });
     }
-    function eo(F) {
-      const j = Sp(F);
+    function to(H) {
+      const j = Ap(H);
       if (!j.ok) {
         L.value = j.error ?? "撤回失败，请稍后重试。";
         return;
       }
-      L.value = null, cn(() => {
+      L.value = null, fn(() => {
         Ve(), lt();
       });
     }
-    return qo(() => {
-      di(n.conversation.kind, n.conversation.name), pi(n.conversation.kind, n.conversation.name), cn(() => {
+    return Yo(() => {
+      di(n.conversation.kind, n.conversation.name), pi(n.conversation.kind, n.conversation.name), fn(() => {
         lt(), Ve();
       });
     }), Xe(
       () => [r.value.length, i.value.length],
       async () => {
-        pi(n.conversation.kind, n.conversation.name), await cn(), lt();
+        pi(n.conversation.kind, n.conversation.name), await fn(), lt();
       }
     ), Xn(() => {
       di(null);
-    }), (F, j) => (y(), b("div", {
+    }), (H, j) => (y(), b("div", {
       class: "chat-detail chat-custom-css-enabled sp-chat",
       "data-sp-test": "chat",
       "data-conversation-kind": e.conversation.kind,
       "data-conversation-name": e.conversation.name
     }, [
-      l("header", Yp, [
+      l("header", Wp, [
         l("button", {
           type: "button",
           class: "chat-back",
@@ -6305,15 +6319,15 @@ const Vp = {
             l("path", { d: "M15 5 8 12l7 7" })
           ], -1)
         ])]),
-        l("div", Kp, [
+        l("div", Gp, [
           ke(Ln, {
             src: e.conversation.avatar,
             name: e.conversation.title,
             size: "md"
           }, null, 8, ["src", "name"]),
-          l("div", Wp, [
-            l("span", Gp, k(e.conversation.title), 1),
-            l("span", Jp, [
+          l("div", Jp, [
+            l("span", Xp, k(e.conversation.title), 1),
+            l("span", Qp, [
               j[5] || (j[5] = l("span", {
                 class: "chat-online-dot",
                 "aria-hidden": "true"
@@ -6327,25 +6341,25 @@ const Vp = {
       l("div", {
         ref_key: "scrollerRef",
         ref: ve,
-        class: Ce(["chat-detail-body chat-messages sp-chat-messages", { "chat-detail-body--wallpaper": h.value }]),
-        style: ye(m.value),
+        class: Ce(["chat-detail-body chat-messages sp-chat-messages", { "chat-detail-body--wallpaper": d.value }]),
+        style: ye(u.value),
         "data-sp-test": "chat-messages",
         role: "log",
         "aria-live": "polite",
         "aria-label": e.conversation.title + "的聊天记录"
       }, [
-        Q.value.length === 0 ? (y(), b("div", Qp, [
+        Q.value.length === 0 ? (y(), b("div", eu, [
           j[7] || (j[7] = l("div", {
             class: "sp-chat-empty-icon",
             "aria-hidden": "true"
           }, "💬", -1)),
-          l("p", Zp, k(s.value ? "群里还没有消息" : "还没有收到消息"), 1),
-          l("p", eu, k(s.value ? "AI 回复里用「群聊：" + e.conversation.title + "」写下的消息，会自动出现在这里。" : "AI 回复里用「私聊：" + e.conversation.title + "」写下的消息，会自动出现在这里。"), 1)
+          l("p", tu, k(s.value ? "群里还没有消息" : "还没有收到消息"), 1),
+          l("p", nu, k(s.value ? "AI 回复里用「群聊：" + e.conversation.title + "」写下的消息，会自动出现在这里。" : "AI 回复里用「私聊：" + e.conversation.title + "」写下的消息，会自动出现在这里。"), 1)
         ])) : Y("", !0),
         (y(!0), b(P, null, se(Q.value, (R) => (y(), b(P, {
           key: R.key
         }, [
-          R.showDate && R.dateLabel ? (y(), b("div", tu, k(R.dateLabel), 1)) : Y("", !0),
+          R.showDate && R.dateLabel ? (y(), b("div", ou, k(R.dateLabel), 1)) : Y("", !0),
           R.type === "record" ? (y(), b("div", {
             key: 1,
             class: "msg-row msg-row--in sp-msg sp-msg--in",
@@ -6361,9 +6375,9 @@ const Vp = {
               name: R.record.sender,
               size: "md"
             }, null, 8, ["src", "name"]),
-            l("div", ou, [
-              s.value ? (y(), b("span", su, k(R.record.sender), 1)) : Y("", !0),
-              l("div", ru, [
+            l("div", ru, [
+              s.value ? (y(), b("span", iu, k(R.record.sender), 1)) : Y("", !0),
+              l("div", au, [
                 R.record.quotedId ? (y(), b("div", {
                   key: 0,
                   class: "msg-quote sp-quote",
@@ -6371,9 +6385,9 @@ const Vp = {
                   "data-quoted-id": R.record.quotedId,
                   title: "引用编号：" + R.record.quotedId
                 }, [
-                  l("span", au, k(x(R.record)), 1)
-                ], 8, iu)) : Y("", !0),
-                l("div", lu, [
+                  l("span", cu, k(x(R.record)), 1)
+                ], 8, lu)) : Y("", !0),
+                l("div", fu, [
                   (y(!0), b(P, null, se(A(R.record.text, !0), (Z, Ee) => (y(), b(P, { key: Ee }, [
                     Z.kind === "sticker" ? (y(), b("img", {
                       key: 0,
@@ -6381,7 +6395,7 @@ const Vp = {
                       src: Z.url,
                       alt: "[表情：" + Z.name + "]",
                       loading: "lazy"
-                    }, null, 8, cu)) : (y(), b(P, { key: 1 }, [
+                    }, null, 8, du)) : (y(), b(P, { key: 1 }, [
                       Ge(k(Z.value), 1)
                     ], 64))
                   ], 64))), 128))
@@ -6390,9 +6404,9 @@ const Vp = {
               l("time", {
                 class: "msg-time sp-msg-time",
                 datetime: R.record.dateTime
-              }, k(R.record.time), 9, fu)
+              }, k(R.record.time), 9, pu)
             ])
-          ], 8, nu)) : (y(), b("div", {
+          ], 8, su)) : (y(), b("div", {
             key: 2,
             class: "msg-row msg-row--out sp-msg sp-msg--out",
             "data-sp-test": "local-message",
@@ -6400,9 +6414,9 @@ const Vp = {
             "data-local-status": R.bubble.status,
             title: "消息编号：" + R.bubble.id
           }, [
-            l("div", pu, [
-              l("div", uu, [
-                l("div", hu, [
+            l("div", hu, [
+              l("div", gu, [
+                l("div", mu, [
                   (y(!0), b(P, null, se(A(R.bubble.text, !1), (Z, Ee) => (y(), b(P, { key: Ee }, [
                     Z.kind === "sticker" ? (y(), b("img", {
                       key: 0,
@@ -6410,18 +6424,18 @@ const Vp = {
                       src: Z.url,
                       alt: "[表情：" + Z.name + "]",
                       loading: "lazy"
-                    }, null, 8, gu)) : (y(), b(P, { key: 1 }, [
+                    }, null, 8, xu)) : (y(), b(P, { key: 1 }, [
                       Ge(k(Z.value), 1)
                     ], 64))
                   ], 64))), 128))
                 ])
               ]),
-              l("div", mu, [
-                l("time", xu, k(re(Hp)(R.bubble.createdAt)), 1),
+              l("div", yu, [
+                l("time", bu, k(re(Vp)(R.bubble.createdAt)), 1),
                 l("span", {
                   class: Ce(["msg-status", "msg-status--" + R.bubble.status]),
                   title: "消息编号：" + R.bubble.id
-                }, k(R.bubble.status === "pending" ? "待发送" : R.bubble.status === "sent" ? "已发送到酒馆" : "已展开到酒馆"), 11, yu),
+                }, k(R.bubble.status === "pending" ? "待发送" : R.bubble.status === "sent" ? "已发送到酒馆" : "已展开到酒馆"), 11, vu),
                 R.bubble.status === "pending" ? (y(), b("button", {
                   key: 0,
                   type: "button",
@@ -6429,8 +6443,8 @@ const Vp = {
                   "data-sp-test": "recall-local",
                   "aria-label": "撤回这条待发送消息",
                   title: "撤回：把这条消息的 (编号) 从酒馆输入栏移除",
-                  onClick: (Z) => eo(R.bubble.id)
-                }, "撤回", 8, bu)) : Y("", !0)
+                  onClick: (Z) => to(R.bubble.id)
+                }, "撤回", 8, wu)) : Y("", !0)
               ]),
               j[8] || (j[8] = l("div", { class: "sp-local-note msg-local-note" }, "本机气泡 · 不写入总账、不保存到角色卡", -1))
             ]),
@@ -6439,13 +6453,13 @@ const Vp = {
               name: "我",
               size: "md"
             }, null, 8, ["src"])
-          ], 8, du))
+          ], 8, uu))
         ], 64))), 128))
-      ], 14, Xp),
-      l("footer", vu, [
-        L.value ? (y(), b("div", wu, "⚠️ " + k(L.value), 1)) : Y("", !0),
-        K.value ? (y(), b("div", _u, [
-          l("div", ku, [
+      ], 14, Zp),
+      l("footer", _u, [
+        L.value ? (y(), b("div", ku, "⚠️ " + k(L.value), 1)) : Y("", !0),
+        K.value ? (y(), b("div", $u, [
+          l("div", Su, [
             l("button", {
               type: "button",
               class: Ce(["chat-tool-btn", { "chat-tool-btn--active": ie.value === "stickers" }]),
@@ -6497,8 +6511,8 @@ const Vp = {
               l("span", null, "图片")
             ], -1))
           ]),
-          ie.value === "stickers" ? (y(), b("div", $u, [
-            Fe.value.length === 0 ? (y(), b("p", Su, "角色卡里还没有表情包。")) : (y(), b("div", Cu, [
+          ie.value === "stickers" ? (y(), b("div", Cu, [
+            Fe.value.length === 0 ? (y(), b("p", Au, "角色卡里还没有表情包。")) : (y(), b("div", Eu, [
               (y(!0), b(P, null, se(Fe.value, (R) => (y(), b("button", {
                 key: R.name + R.url,
                 type: "button",
@@ -6515,11 +6529,11 @@ const Vp = {
                   alt: R.name,
                   loading: "lazy",
                   draggable: "false"
-                }, null, 8, Eu),
-                l("span", Mu, k(R.name), 1)
-              ], 8, Au))), 128))
+                }, null, 8, Tu),
+                l("span", zu, k(R.name), 1)
+              ], 8, Mu))), 128))
             ]))
-          ])) : ie.value === "emoji" ? (y(), b("div", Tu, [
+          ])) : ie.value === "emoji" ? (y(), b("div", Nu, [
             (y(), b(P, null, se(zt, (R) => l("button", {
               key: R,
               type: "button",
@@ -6527,10 +6541,10 @@ const Vp = {
               "data-sp-test": "emoji-item",
               "aria-label": "插入表情 " + R,
               onClick: (Z) => wt(R)
-            }, k(R), 9, zu)), 64))
+            }, k(R), 9, Iu)), 64))
           ])) : Y("", !0)
         ])) : Y("", !0),
-        l("div", Nu, [
+        l("div", Ru, [
           l("button", {
             type: "button",
             class: Ce(["chat-plus", { "chat-plus--open": K.value }]),
@@ -6539,8 +6553,8 @@ const Vp = {
             title: "更多功能：表情包 / Emoji",
             "aria-expanded": K.value,
             onClick: Ht
-          }, "＋", 10, Iu),
-          _o(l("textarea", {
+          }, "＋", 10, Ou),
+          ko(l("textarea", {
             ref_key: "inputRef",
             ref: G,
             "onUpdate:modelValue": j[3] || (j[3] = (R) => V.value = R),
@@ -6561,7 +6575,7 @@ const Vp = {
             "aria-label": "发送消息",
             title: "发送到酒馆预发送队列",
             disabled: !oe.value,
-            onClick: Zn
+            onClick: eo
           }, [...j[13] || (j[13] = [
             l("svg", {
               width: "20",
@@ -6572,74 +6586,82 @@ const Vp = {
             }, [
               l("path", { d: "M21.2 2.8 2.6 10.2c-.9.4-.9 1.6.1 1.9l5.7 1.8 2 6.2c.3.9 1.5.9 1.8 0l2-5 4.8 3.5c.8.6 2 .2 2.2-.8l2-13.4c.2-1.1-.9-2-2-1.6zM8.8 13.3l8.4-5.3-6.4 6.4-.3 2.5z" })
             ], -1)
-          ])], 8, Ru)
+          ])], 8, ju)
         ])
       ])
-    ], 8, qp));
+    ], 8, Kp));
   }
-}), ju = {
+}), Pu = {
   class: "messages-app sp-conversations",
   "data-sp-test": "conversation-list"
-}, Du = { class: "old-header messages-header" }, Pu = { class: "header-title" }, Lu = {
+}, Lu = { class: "old-header messages-header" }, Fu = { class: "header-title" }, Hu = ["aria-label", "title"], Bu = {
+  key: 1,
+  class: "header-right header-right--icons",
+  "aria-hidden": "true"
+}, Vu = {
   key: 0,
   class: "conversation-scroll"
-}, Fu = {
+}, Uu = {
   key: 0,
   class: "sp-section-empty old-empty"
-}, Hu = ["data-conversation-kind", "data-conversation-name", "aria-label", "onClick"], Bu = { class: "conversation-main sp-conversation-main" }, Vu = { class: "conversation-top" }, Uu = { class: "conversation-name sp-conversation-name" }, qu = {
+}, qu = ["data-conversation-kind", "data-conversation-name", "aria-label", "onClick"], Yu = { class: "conversation-main sp-conversation-main" }, Ku = { class: "conversation-top" }, Wu = { class: "conversation-name sp-conversation-name" }, Gu = {
   key: 0,
   class: "conversation-time sp-conversation-time"
-}, Yu = {
+}, Ju = {
   key: 0,
   class: "conv-unread-badge",
   "data-sp-test": "unread-badge"
-}, Ku = {
+}, Xu = {
   key: 1,
   class: "conversation-tag"
-}, Wu = {
+}, Qu = {
   key: 1,
   class: "sp-section-empty old-empty",
   "data-sp-test": "no-contacts"
-}, Gu = {
+}, Zu = {
   key: 2,
   class: "sp-section-empty old-empty",
   "data-sp-test": "no-groups"
-}, Ju = {
+}, eh = {
   key: 1,
   class: "conversation-scroll friends-scroll"
-}, Xu = {
+}, th = {
   key: 0,
   class: "sp-section-empty old-empty"
-}, Qu = ["data-conversation-kind", "data-conversation-name", "onClick"], Zu = { class: "conversation-main" }, eh = { class: "conversation-top" }, th = { class: "conversation-name" }, nh = {
+}, nh = ["data-conversation-kind", "data-conversation-name", "onClick"], oh = { class: "conversation-main" }, sh = { class: "conversation-top" }, rh = { class: "conversation-name" }, ih = {
   class: "bottom-tabbar",
   role: "tablist",
   "aria-label": "消息页签"
-}, oh = ["aria-selected"], sh = ["aria-selected"], rh = /* @__PURE__ */ be({
+}, ah = ["aria-selected"], lh = ["aria-selected"], ch = /* @__PURE__ */ be({
   __name: "ConversationList",
   emits: ["select"],
   setup(e, { emit: t }) {
-    const n = t, o = H(() => pp()), s = H(() => {
-      const f = /* @__PURE__ */ new Map();
-      for (const d of Xo()) {
+    const n = t, o = F(() => pp()), s = F(() => {
+      const h = /* @__PURE__ */ new Map();
+      for (const d of Zn()) {
         if (d.unread !== !0) continue;
-        const p = uo(d.kind, d.conversationName);
-        f.set(p, (f.get(p) ?? 0) + 1);
+        const u = ho(d.kind, d.conversationName);
+        h.set(u, (h.get(u) ?? 0) + 1);
       }
-      return f;
-    }), r = H(() => [...o.value.private, ...o.value.group].sort((d, p) => {
-      var g, w;
-      const h = ((g = d.latest) == null ? void 0 : g.dateTime) ?? "", m = ((w = p.latest) == null ? void 0 : w.dateTime) ?? "";
-      return h !== m ? m.localeCompare(h) : d.latest && !p.latest ? -1 : !d.latest && p.latest ? 1 : 0;
-    })), i = /* @__PURE__ */ le("messages"), a = H(() => {
-      var d, p;
-      const f = ((p = (d = C.state) == null ? void 0 : d.profile.user) == null ? void 0 : p.chatListBg) ?? "";
-      return f ? { backgroundImage: `url("${f.replace(/"/g, "%22")}")` } : {};
-    }), c = H(() => {
-      var f, d;
-      return (((d = (f = C.state) == null ? void 0 : f.profile.user) == null ? void 0 : d.chatListBg) ?? "") !== "";
+      return h;
+    }), r = F(() => [...o.value.private, ...o.value.group].sort((d, u) => {
+      var x, _;
+      const m = ((x = d.latest) == null ? void 0 : x.dateTime) ?? "", w = ((_ = u.latest) == null ? void 0 : _.dateTime) ?? "";
+      return m !== w ? w.localeCompare(m) : d.latest && !u.latest ? -1 : !d.latest && u.latest ? 1 : 0;
+    })), i = /* @__PURE__ */ le("messages"), a = F(() => xp());
+    function c() {
+      up();
+    }
+    const f = F(() => {
+      var d, u;
+      const h = ((u = (d = C.state) == null ? void 0 : d.profile.user) == null ? void 0 : u.chatListBg) ?? "";
+      return h ? { backgroundImage: `url("${h.replace(/"/g, "%22")}")` } : {};
+    }), p = F(() => {
+      var h, d;
+      return (((d = (h = C.state) == null ? void 0 : h.profile.user) == null ? void 0 : d.chatListBg) ?? "") !== "";
     });
-    return (f, d) => (y(), b("div", ju, [
-      l("header", Du, [
+    return (h, d) => (y(), b("div", Pu, [
+      l("header", Lu, [
         l("button", {
           type: "button",
           class: "header-back",
@@ -6647,7 +6669,7 @@ const Vp = {
           "aria-label": "返回首页",
           title: "返回首页",
           onClick: d[0] || (d[0] = //@ts-ignore
-          (...p) => re(xn) && re(xn)(...p))
+          (...u) => re(xn) && re(xn)(...u))
         }, [...d[3] || (d[3] = [
           l("svg", {
             width: "18",
@@ -6663,11 +6685,35 @@ const Vp = {
             l("path", { d: "M15 5 8 12l7 7" })
           ], -1)
         ])]),
-        l("h1", Pu, k(i.value === "messages" ? "消息" : "新朋友"), 1),
-        d[4] || (d[4] = l("span", {
-          class: "header-right header-right--icons",
-          "aria-hidden": "true"
-        }, [
+        l("h1", Fu, k(i.value === "messages" ? "消息" : "新朋友"), 1),
+        a.value > 0 ? (y(), b("button", {
+          key: 0,
+          type: "button",
+          class: "header-right header-mark-all",
+          "data-sp-test": "mark-all-read",
+          "aria-label": "全部标为已读（" + a.value + " 条未读）",
+          title: "全部标为已读（" + a.value + " 条未读）",
+          onClick: c
+        }, [...d[4] || (d[4] = [
+          l("svg", {
+            width: "19",
+            height: "19",
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "currentColor",
+            "stroke-width": "2.2",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "aria-hidden": "true"
+          }, [
+            l("circle", {
+              cx: "12",
+              cy: "12",
+              r: "9.2"
+            }),
+            l("path", { d: "m7.6 12.4 2.9 2.9 5.6-6" })
+          ], -1)
+        ])], 8, Hu)) : (y(), b("span", Bu, [...d[5] || (d[5] = [
           l("svg", {
             width: "20",
             height: "20",
@@ -6685,91 +6731,91 @@ const Vp = {
               rx: "2.6"
             }),
             l("path", { d: "M15.5 10.5 21.5 7.5v9l-6-3" })
-          ])
-        ], -1))
+          ], -1)
+        ])]))
       ]),
       l("div", {
-        class: Ce(["conversation-area", { "conversation-area--wallpaper": c.value }]),
-        style: ye(a.value)
+        class: Ce(["conversation-area", { "conversation-area--wallpaper": p.value }]),
+        style: ye(f.value)
       }, [
-        i.value === "messages" ? (y(), b("div", Lu, [
-          r.value.length === 0 ? (y(), b("p", Fu, "还没有联系人或群聊。角色卡里内置的角色会显示在这里。")) : Y("", !0),
-          (y(!0), b(P, null, se(r.value, (p) => (y(), b("button", {
-            key: p.key,
+        i.value === "messages" ? (y(), b("div", Vu, [
+          r.value.length === 0 ? (y(), b("p", Uu, "还没有联系人或群聊。角色卡里内置的角色会显示在这里。")) : Y("", !0),
+          (y(!0), b(P, null, se(r.value, (u) => (y(), b("button", {
+            key: u.key,
             type: "button",
             class: "conversation-card sp-conversation",
             "data-sp-test": "conversation",
-            "data-conversation-kind": p.kind,
-            "data-conversation-name": p.name,
-            "aria-label": p.kind === "group" ? "打开群聊" : "打开与" + p.title + "的聊天",
-            onClick: (h) => n("select", p)
+            "data-conversation-kind": u.kind,
+            "data-conversation-name": u.name,
+            "aria-label": u.kind === "group" ? "打开群聊" : "打开与" + u.title + "的聊天",
+            onClick: (m) => n("select", u)
           }, [
             ke(Ln, {
-              src: p.avatar,
-              name: p.title,
+              src: u.avatar,
+              name: u.title,
               size: "lg"
             }, null, 8, ["src", "name"]),
-            l("span", Bu, [
-              l("span", Vu, [
-                l("span", Uu, k(p.title), 1),
-                p.latest ? (y(), b("time", qu, k(p.latest.time), 1)) : Y("", !0)
+            l("span", Yu, [
+              l("span", Ku, [
+                l("span", Wu, k(u.title), 1),
+                u.latest ? (y(), b("time", Gu, k(u.latest.time), 1)) : Y("", !0)
               ]),
               l("span", {
-                class: Ce(["conversation-preview sp-conversation-preview", { "conversation-preview--empty": !p.latest }])
-              }, k(re(Bp)(p.latest)), 3)
+                class: Ce(["conversation-preview sp-conversation-preview", { "conversation-preview--empty": !u.latest }])
+              }, k(re(Up)(u.latest)), 3)
             ]),
-            s.value.get(p.key) ? (y(), b("span", Yu, k(s.value.get(p.key)), 1)) : p.kind === "group" ? (y(), b("span", Ku, "群")) : Y("", !0)
-          ], 8, Hu))), 128)),
-          o.value.private.length === 0 ? (y(), b("p", Wu, "还没有联系人。")) : Y("", !0),
-          o.value.group.length === 0 ? (y(), b("p", Gu, "还没有群聊。")) : Y("", !0)
-        ])) : (y(), b("div", Ju, [
-          o.value.private.length === 0 ? (y(), b("p", Xu, "还没有联系人。")) : Y("", !0),
-          (y(!0), b(P, null, se(o.value.private, (p) => (y(), b("button", {
-            key: p.key,
+            s.value.get(u.key) ? (y(), b("span", Ju, k(s.value.get(u.key)), 1)) : u.kind === "group" ? (y(), b("span", Xu, "群")) : Y("", !0)
+          ], 8, qu))), 128)),
+          o.value.private.length === 0 ? (y(), b("p", Qu, "还没有联系人。")) : Y("", !0),
+          o.value.group.length === 0 ? (y(), b("p", Zu, "还没有群聊。")) : Y("", !0)
+        ])) : (y(), b("div", eh, [
+          o.value.private.length === 0 ? (y(), b("p", th, "还没有联系人。")) : Y("", !0),
+          (y(!0), b(P, null, se(o.value.private, (u) => (y(), b("button", {
+            key: u.key,
             type: "button",
             class: "conversation-card friend-card",
             "data-sp-test": "friend",
-            "data-conversation-kind": p.kind,
-            "data-conversation-name": p.name,
-            onClick: (h) => n("select", p)
+            "data-conversation-kind": u.kind,
+            "data-conversation-name": u.name,
+            onClick: (m) => n("select", u)
           }, [
             ke(Ln, {
-              src: p.avatar,
-              name: p.title,
+              src: u.avatar,
+              name: u.title,
               size: "lg"
             }, null, 8, ["src", "name"]),
-            l("span", Zu, [
-              l("span", eh, [
-                l("span", th, k(p.title), 1)
+            l("span", oh, [
+              l("span", sh, [
+                l("span", rh, k(u.title), 1)
               ]),
-              d[5] || (d[5] = l("span", { class: "conversation-preview" }, "点这里开始私聊", -1))
+              d[6] || (d[6] = l("span", { class: "conversation-preview" }, "点这里开始私聊", -1))
             ]),
-            d[6] || (d[6] = l("span", {
+            d[7] || (d[7] = l("span", {
               class: "friend-online-dot",
               "aria-hidden": "true"
             }, null, -1))
-          ], 8, Qu))), 128))
+          ], 8, nh))), 128))
         ]))
       ], 6),
-      l("nav", nh, [
+      l("nav", ih, [
         l("button", {
           type: "button",
           role: "tab",
           class: Ce(["tab-item", { "tab-item--active": i.value === "messages" }]),
           "aria-selected": i.value === "messages",
           "data-sp-test": "tab-messages",
-          onClick: d[1] || (d[1] = (p) => i.value = "messages")
-        }, [...d[7] || (d[7] = [
+          onClick: d[1] || (d[1] = (u) => i.value = "messages")
+        }, [...d[8] || (d[8] = [
           Be('<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4.6h16A1.9 1.9 0 0 1 21.9 6.5v8.2a1.9 1.9 0 0 1-1.9 1.9h-7.4l-4.7 3.8v-3.8H4a1.9 1.9 0 0 1-1.9-1.9V6.5A1.9 1.9 0 0 1 4 4.6z"></path><circle cx="8.3" cy="11.4" r="1.15" fill="rgba(255,255,255,.75)"></circle><circle cx="12" cy="11.4" r="1.15" fill="rgba(255,255,255,.75)"></circle><circle cx="15.7" cy="11.4" r="1.15" fill="rgba(255,255,255,.75)"></circle></svg><span>消息</span>', 2)
-        ])], 10, oh),
+        ])], 10, ah),
         l("button", {
           type: "button",
           role: "tab",
           class: Ce(["tab-item", { "tab-item--active": i.value === "friends" }]),
           "aria-selected": i.value === "friends",
           "data-sp-test": "tab-friends",
-          onClick: d[2] || (d[2] = (p) => i.value = "friends")
-        }, [...d[8] || (d[8] = [
+          onClick: d[2] || (d[2] = (u) => i.value = "friends")
+        }, [...d[9] || (d[9] = [
           l("svg", {
             width: "24",
             height: "24",
@@ -6786,14 +6832,14 @@ const Vp = {
             l("path", { d: "M18.2 9.3h1.9v2h2v1.9h-2v2h-1.9v-2h-2v-1.9h2z" })
           ], -1),
           l("span", null, "新朋友", -1)
-        ])], 10, sh)
+        ])], 10, lh)
       ])
     ]));
   }
-}), ih = {
+}), fh = {
   class: "sp-messages",
   "data-sp-test": "messages-app"
-}, ah = /* @__PURE__ */ be({
+}, dh = /* @__PURE__ */ be({
   __name: "MessagesApp",
   setup(e) {
     const t = /* @__PURE__ */ le(null);
@@ -6809,52 +6855,52 @@ const Vp = {
     function o() {
       t.value = null;
     }
-    return (s, r) => (y(), b("div", ih, [
-      t.value ? (y(), Pt(Ou, {
+    return (s, r) => (y(), b("div", fh, [
+      t.value ? (y(), Pt(Du, {
         key: t.value.key,
         conversation: t.value,
         onBack: o
-      }, null, 8, ["conversation"])) : (y(), Pt(rh, {
+      }, null, 8, ["conversation"])) : (y(), Pt(ch, {
         key: 1,
         onSelect: n
       }))
     ]));
   }
-}), lh = {
+}), ph = {
   id: "messages",
   title: "消息",
   icon: "💬",
   order: 10,
-  component: ah,
+  component: dh,
   chrome: "none"
-}, ch = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, fh = /* @__PURE__ */ be({
+}, uh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, hh = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    return (t, n) => (y(), b("div", ch, [...n[0] || (n[0] = [
+    return (t, n) => (y(), b("div", uh, [...n[0] || (n[0] = [
       Be('<div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;"><section style="display:flex;flex-direction:column;gap:8px;padding:18px 16px;border:1px dashed #c7d2fe;border-radius:18px;background:linear-gradient(135deg,#eef2ff 0%,#ffffff 78%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#6366f1;">0.1 alpha · 功能占位</span><span style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:#ffffff;border:1px solid #dbe2f0;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;">入口已就绪</span></div><h3 style="margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:#0f172a;">本模块将在 0.1.0 后续版本迁移</h3><p style="margin:0;font-size:13px;line-height:1.7;color:#475569;overflow-wrap:anywhere;"> 当前版本先完成独立模块入口，论坛的板块、帖子与回复等功能尚未迁移；这个页面不会读取或写入论坛数据。 </p></section><section style="display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">当前状态</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">模块入口</span><span style="font-weight:600;color:#0f172a;">已就绪</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">业务功能</span><span style="font-weight:600;color:#0f172a;">待迁移</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">数据读写</span><span style="font-weight:600;color:#0f172a;">未启用</span></div></section><p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;"> 0.1 alpha 先保证各模块有独立、稳定的入口；完整功能与数据会在后续版本逐步接入。 </p></div>', 1)
     ])]));
   }
-}), dh = {
+}), gh = {
   id: "forum",
   title: "论坛",
   icon: "🗣️",
   order: 20,
-  component: fh
-}, ph = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, uh = /* @__PURE__ */ be({
+  component: hh
+}, mh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, xh = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    return (t, n) => (y(), b("div", ph, [...n[0] || (n[0] = [
+    return (t, n) => (y(), b("div", mh, [...n[0] || (n[0] = [
       Be('<div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;"><section style="display:flex;flex-direction:column;gap:8px;padding:18px 16px;border:1px dashed #fbcfe8;border-radius:18px;background:linear-gradient(135deg,#fdf2f8 0%,#ffffff 78%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#be185d;">0.1 alpha · 功能占位</span><span style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:#ffffff;border:1px solid #f5d0e6;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;">入口已就绪</span></div><h3 style="margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:#0f172a;">本模块将在 0.1.0 后续版本迁移</h3><p style="margin:0;font-size:13px;line-height:1.7;color:#475569;overflow-wrap:anywhere;"> 当前版本先完成独立模块入口，动态的发布、浏览、点赞与评论等功能尚未迁移；这个页面不会读取或写入动态数据。 </p></section><section style="display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">当前状态</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">模块入口</span><span style="font-weight:600;color:#0f172a;">已就绪</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">业务功能</span><span style="font-weight:600;color:#0f172a;">待迁移</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">数据读写</span><span style="font-weight:600;color:#0f172a;">未启用</span></div></section><p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;"> 0.1 alpha 先保证各模块有独立、稳定的入口；完整功能与数据会在后续版本逐步接入。 </p></div>', 1)
     ])]));
   }
-}), hh = {
+}), yh = {
   id: "dynamic",
   title: "动态",
   icon: "✨",
   order: 30,
-  component: uh
-}, ul = ["name", "title", "label", "place", "location"], gh = ["description", "desc", "intro", "summary", "note"], hl = ["subLocations", "subPlaces", "children", "locations", "places", "spots", "items"];
-function Io(e) {
+  component: xh
+}, ul = ["name", "title", "label", "place", "location"], bh = ["description", "desc", "intro", "summary", "note"], hl = ["subLocations", "subPlaces", "children", "locations", "places", "spots", "items"];
+function Ro(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 function gl(e) {
@@ -6876,7 +6922,7 @@ function ml(e, t) {
       r && n.push(r);
       continue;
     }
-    if (!Io(o)) continue;
+    if (!Ro(o)) continue;
     const s = Ls(o, ul);
     s && n.push(s);
     for (const r of hl)
@@ -6884,68 +6930,68 @@ function ml(e, t) {
   }
   return n;
 }
-function mh(e) {
+function vh(e) {
   for (const t of hl)
     if (Array.isArray(e[t])) return ml(e[t], 0);
   return [];
 }
-function xh(e) {
-  if (!Io(e)) return [];
+function wh(e) {
+  if (!Ro(e)) return [];
   if (Array.isArray(e.districts)) return e.districts;
   for (const t of ["areas", "regions", "places", "locations"])
     if (Array.isArray(e[t])) return e[t];
   return [];
 }
-function yh(e) {
-  const t = Io(e) ? gl(e.name) : "", n = [];
-  for (const o of xh(e)) {
+function _h(e) {
+  const t = Ro(e) ? gl(e.name) : "", n = [];
+  for (const o of wh(e)) {
     if (typeof o == "string") {
       const i = o.trim();
       i && n.push({ key: `place-${n.length}`, name: i, description: "", subPlaces: [] });
       continue;
     }
-    if (!Io(o)) continue;
-    const s = Ls(o, ul), r = mh(o);
+    if (!Ro(o)) continue;
+    const s = Ls(o, ul), r = vh(o);
     !s && r.length === 0 || n.push({
       key: `place-${n.length}`,
       name: s || "未命名地点",
-      description: Ls(o, gh),
+      description: Ls(o, bh),
       subPlaces: r
     });
   }
   return { mapName: t, places: n };
 }
-const bh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, vh = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, wh = {
+const kh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, $h = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, Sh = {
   key: 0,
   style: { display: "flex", "flex-direction": "column", gap: "3px", padding: "14px 15px", border: "1px solid #e0e7ff", "border-radius": "16px", background: "linear-gradient(135deg,#eef2ff 0%,#fdf2f8 100%)", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }
-}, _h = { style: { "font-size": "22px", "font-weight": "700", "line-height": "1.35", "letter-spacing": "0.02em", color: "#0f172a", "overflow-wrap": "anywhere" } }, kh = { style: { "font-size": "12px", "line-height": "1.5", color: "#64748b" } }, $h = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Sh = { style: { display: "flex", "align-items": "flex-start", gap: "9px" } }, Ch = { style: { "min-width": "0", flex: "1 1 auto" } }, Ah = { style: { "font-size": "15px", "font-weight": "600", "line-height": "1.45", color: "#0f172a", "overflow-wrap": "anywhere" } }, Eh = {
+}, Ch = { style: { "font-size": "22px", "font-weight": "700", "line-height": "1.35", "letter-spacing": "0.02em", color: "#0f172a", "overflow-wrap": "anywhere" } }, Ah = { style: { "font-size": "12px", "line-height": "1.5", color: "#64748b" } }, Eh = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Mh = { style: { display: "flex", "align-items": "flex-start", gap: "9px" } }, Th = { style: { "min-width": "0", flex: "1 1 auto" } }, zh = { style: { "font-size": "15px", "font-weight": "600", "line-height": "1.45", color: "#0f172a", "overflow-wrap": "anywhere" } }, Nh = {
   key: 0,
   style: { "margin-top": "4px", "font-size": "12px", "line-height": "1.55", color: "#64748b", "overflow-wrap": "anywhere" }
-}, Mh = {
+}, Ih = {
   key: 0,
   style: { "margin-left": "26px", "padding-top": "8px", "border-top": "1px dashed #e2e8f0" }
-}, Th = { style: { display: "flex", "flex-wrap": "wrap", gap: "6px" } }, zh = {
+}, Rh = { style: { display: "flex", "flex-wrap": "wrap", gap: "6px" } }, Oh = {
   key: 2,
   style: { margin: "auto 0", display: "flex", "flex-direction": "column", "align-items": "center", gap: "8px", padding: "36px 18px", border: "1px dashed #cbd5e1", "border-radius": "16px", background: "#ffffff", "text-align": "center" }
-}, Nh = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, Ih = /* @__PURE__ */ be({
+}, jh = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, Dh = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    const t = H(() => {
+    const t = F(() => {
       var r, i;
-      return yh(((i = (r = C.state) == null ? void 0 : r.assets) == null ? void 0 : i.map) ?? null);
-    }), n = H(() => t.value.mapName), o = H(() => t.value.places), s = H(() => C.state !== null);
-    return (r, i) => (y(), b("div", bh, [
-      l("div", vh, [
-        n.value ? (y(), b("section", wh, [
+      return _h(((i = (r = C.state) == null ? void 0 : r.assets) == null ? void 0 : i.map) ?? null);
+    }), n = F(() => t.value.mapName), o = F(() => t.value.places), s = F(() => C.state !== null);
+    return (r, i) => (y(), b("div", kh, [
+      l("div", $h, [
+        n.value ? (y(), b("section", Sh, [
           i[0] || (i[0] = l("div", { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px" } }, [
             l("span", { style: { "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#6366f1" } }, "内置地图"),
             l("span", { style: { flex: "0 0 auto", padding: "2px 7px", "border-radius": "999px", background: "rgba(255,255,255,0.82)", border: "1px solid #dbe2f0", color: "#64748b", "font-size": "10px", "font-weight": "700", "white-space": "nowrap" } }, "只读")
           ], -1)),
-          l("div", _h, k(n.value), 1),
-          l("div", kh, k(o.value.length > 0 ? `共 ${o.value.length} 个地区` : "地图已读取，暂无地点条目"), 1)
+          l("div", Ch, k(n.value), 1),
+          l("div", Ah, k(o.value.length > 0 ? `共 ${o.value.length} 个地区` : "地图已读取，暂无地点条目"), 1)
         ])) : Y("", !0),
         o.value.length > 0 ? (y(), b(P, { key: 1 }, [
-          l("div", $h, [
+          l("div", Eh, [
             i[1] || (i[1] = l("span", null, "地区", -1)),
             l("span", null, "共 " + k(o.value.length) + " 个", 1)
           ]),
@@ -6953,19 +6999,19 @@ const bh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
             key: a.key,
             style: { display: "flex", "flex-direction": "column", gap: "8px", padding: "13px 14px", border: "1px solid #e6eaf3", "border-radius": "14px", background: "#ffffff", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }
           }, [
-            l("div", Sh, [
+            l("div", Mh, [
               i[2] || (i[2] = l("span", {
                 style: { flex: "0 0 auto", "font-size": "17px", "line-height": "1.3" },
                 "aria-hidden": "true"
               }, "📍", -1)),
-              l("div", Ch, [
-                l("div", Ah, k(a.name), 1),
-                a.description ? (y(), b("div", Eh, k(a.description), 1)) : Y("", !0)
+              l("div", Th, [
+                l("div", zh, k(a.name), 1),
+                a.description ? (y(), b("div", Nh, k(a.description), 1)) : Y("", !0)
               ])
             ]),
-            a.subPlaces.length > 0 ? (y(), b("div", Mh, [
+            a.subPlaces.length > 0 ? (y(), b("div", Ih, [
               i[3] || (i[3] = l("div", { style: { "margin-bottom": "6px", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.06em", color: "#94a3b8" } }, "子地点", -1)),
-              l("div", Th, [
+              l("div", Rh, [
                 (y(!0), b(P, null, se(a.subPlaces, (c, f) => (y(), b("span", {
                   key: `${a.key}-sub-${f}`,
                   style: { display: "inline-block", "max-width": "100%", padding: "3px 8px", "border-radius": "999px", background: "#f1f5f9", color: "#475569", "font-size": "12px", "line-height": "1.4", "overflow-wrap": "anywhere" }
@@ -6974,48 +7020,48 @@ const bh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
             ])) : Y("", !0)
           ]))), 128)),
           i[4] || (i[4] = l("p", { style: { margin: "2px 2px 0", "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, "以上为角色卡内置地图素材，当前版本只读展示。", -1))
-        ], 64)) : (y(), b("div", zh, [
+        ], 64)) : (y(), b("div", Oh, [
           i[5] || (i[5] = l("span", {
             style: { "font-size": "34px", "line-height": "1.2" },
             "aria-hidden": "true"
           }, "🗺️", -1)),
           i[6] || (i[6] = l("div", { style: { "font-size": "15px", "font-weight": "600", color: "#0f172a" } }, "暂无地图数据", -1)),
-          l("div", Nh, k(s.value ? "这张角色卡还没有内置地图地点。" : "角色卡数据还没有读取完成，稍后再看看。"), 1)
+          l("div", jh, k(s.value ? "这张角色卡还没有内置地图地点。" : "角色卡数据还没有读取完成，稍后再看看。"), 1)
         ]))
       ])
     ]));
   }
-}), Rh = {
+}), Ph = {
   id: "map",
   title: "地图",
   icon: "🗺️",
   order: 40,
-  component: Ih
-}, Oh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, jh = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, Dh = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Ph = {
+  component: Dh
+}, Lh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, Fh = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, Hh = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Bh = {
   "aria-live": "polite",
   style: { display: "flex", "flex-direction": "column", gap: "4px", padding: "13px 14px", border: "1px solid #e0e7ff", "border-radius": "16px", background: "linear-gradient(135deg,#eef2ff 0%,#ffffff 70%)", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }
-}, Lh = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px" } }, Fh = {
+}, Vh = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px" } }, Uh = {
   key: 0,
   style: { flex: "0 0 auto", padding: "2px 7px", "border-radius": "999px", background: "#dcfce7", color: "#15803d", "font-size": "10px", "font-weight": "700", "white-space": "nowrap" }
-}, Hh = {
+}, qh = {
   key: 0,
   style: { "font-size": "16px", "font-weight": "700", "line-height": "1.4", color: "#0f172a", "overflow-wrap": "anywhere" }
-}, Bh = {
+}, Yh = {
   key: 1,
   style: { "font-size": "15px", "font-weight": "600", "line-height": "1.4", color: "#94a3b8" }
-}, Vh = {
+}, Kh = {
   key: 2,
   style: { "font-size": "12px", "line-height": "1.4", color: "#64748b", "overflow-wrap": "anywhere" }
-}, Uh = { style: { "margin-top": "4px", "font-size": "12px", "line-height": "1.55", color: "#475569", "overflow-wrap": "anywhere" } }, qh = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Yh = { style: { display: "flex", "flex-direction": "column", gap: "8px" } }, Kh = ["aria-pressed", "aria-label", "onClick"], Wh = {
+}, Wh = { style: { "margin-top": "4px", "font-size": "12px", "line-height": "1.55", color: "#475569", "overflow-wrap": "anywhere" } }, Gh = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Jh = { style: { display: "flex", "flex-direction": "column", gap: "8px" } }, Xh = ["aria-pressed", "aria-label", "onClick"], Qh = {
   style: { flex: "0 0 auto", width: "30px", height: "30px", display: "flex", "align-items": "center", "justify-content": "center", "border-radius": "10px", background: "#f1f5f9", color: "#4f46e5", "font-size": "13px" },
   "aria-hidden": "true"
-}, Gh = { style: { "min-width": "0", flex: "1 1 auto", display: "flex", "flex-direction": "column", gap: "2px" } }, Jh = { style: { "font-size": "14px", "font-weight": "600", "line-height": "1.4", color: "#0f172a", "overflow-wrap": "anywhere" } }, Xh = { style: { "font-size": "12px", "line-height": "1.4", color: "#64748b", "overflow-wrap": "anywhere" } }, Qh = { style: { flex: "0 0 auto", "font-size": "11px", "font-weight": "600", color: "#4f46e5", "white-space": "nowrap" } }, Zh = {
+}, Zh = { style: { "min-width": "0", flex: "1 1 auto", display: "flex", "flex-direction": "column", gap: "2px" } }, eg = { style: { "font-size": "14px", "font-weight": "600", "line-height": "1.4", color: "#0f172a", "overflow-wrap": "anywhere" } }, tg = { style: { "font-size": "12px", "line-height": "1.4", color: "#64748b", "overflow-wrap": "anywhere" } }, ng = { style: { flex: "0 0 auto", "font-size": "11px", "font-weight": "600", color: "#4f46e5", "white-space": "nowrap" } }, og = {
   key: 1,
   style: { margin: "auto 0", display: "flex", "flex-direction": "column", "align-items": "center", gap: "8px", padding: "36px 18px", border: "1px dashed #cbd5e1", "border-radius": "16px", background: "#ffffff", "text-align": "center" }
-}, eg = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, tg = /* @__PURE__ */ be({
+}, sg = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, rg = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    const t = H(() => {
+    const t = F(() => {
       var _, A;
       const w = (A = (_ = C.state) == null ? void 0 : _.assets) == null ? void 0 : A.music;
       if (!Array.isArray(w)) return [];
@@ -7028,12 +7074,12 @@ const bh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
         x.push({ index: x.length, title: Q, artist: V, url: B });
       }
       return x;
-    }), n = H(() => t.value.length), o = H(() => C.state !== null), s = /* @__PURE__ */ le(null), r = /* @__PURE__ */ le(!1), i = /* @__PURE__ */ le(""), a = H(() => {
+    }), n = F(() => t.value.length), o = F(() => C.state !== null), s = /* @__PURE__ */ le(null), r = /* @__PURE__ */ le(!1), i = /* @__PURE__ */ le(""), a = F(() => {
       const w = s.value;
       return w === null ? null : t.value.find((x) => x.index === w) ?? null;
-    }), c = H(() => a.value ? i.value ? i.value : r.value ? "正在播放" : "已暂停" : "点击下方曲目即可播放或暂停。");
-    let f = null, d = 0;
-    function p() {
+    }), c = F(() => a.value ? i.value ? i.value : r.value ? "正在播放" : "已暂停" : "点击下方曲目即可播放或暂停。");
+    let f = null, p = 0;
+    function h() {
       if (!f) return;
       const w = f;
       f = null, w.onended = null, w.onerror = null;
@@ -7046,23 +7092,23 @@ const bh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
       } catch {
       }
     }
-    function h() {
-      d += 1, p(), s.value = null, r.value = !1, i.value = "";
+    function d() {
+      p += 1, h(), s.value = null, r.value = !1, i.value = "";
     }
-    async function m(w) {
+    async function u(w) {
       if (typeof Audio > "u") {
         r.value = !1, i.value = "当前环境不支持音频播放。";
         return;
       }
-      const x = ++d, _ = new Audio(w.url);
+      const x = ++p, _ = new Audio(w.url);
       _.onended = () => {
-        x === d && (r.value = !1, i.value = "已播放完毕");
+        x === p && (r.value = !1, i.value = "已播放完毕");
       }, _.onerror = () => {
-        x === d && (r.value = !1, i.value = "无法播放这首音频，可能是地址失效或当前环境不支持。");
+        x === p && (r.value = !1, i.value = "无法播放这首音频，可能是地址失效或当前环境不支持。");
       }, f = _;
       try {
         const A = _.play();
-        if (A && typeof A.then == "function" && await A, x !== d) {
+        if (A && typeof A.then == "function" && await A, x !== p) {
           try {
             _.pause();
           } catch {
@@ -7071,11 +7117,11 @@ const bh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
         }
         r.value = !0;
       } catch {
-        if (x !== d) return;
+        if (x !== p) return;
         r.value = !1, i.value = "无法播放这首音频，可能是地址失效或当前环境不支持。";
       }
     }
-    function g(w) {
+    function m(w) {
       const x = t.value.find((_) => _.index === w);
       if (x) {
         if (s.value === w && f && r.value) {
@@ -7086,92 +7132,92 @@ const bh = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
           r.value = !1, i.value = "";
           return;
         }
-        p(), d += 1, s.value = w, r.value = !1, i.value = "", m(x);
+        h(), p += 1, s.value = w, r.value = !1, i.value = "", u(x);
       }
     }
     return Xe(t, (w) => {
-      s.value !== null && !w.some((x) => x.index === s.value) && h();
-    }), Xe(() => C.state, () => h()), wa(() => h()), Xn(() => h()), (w, x) => (y(), b("div", Oh, [
-      l("div", jh, [
+      s.value !== null && !w.some((x) => x.index === s.value) && d();
+    }), Xe(() => C.state, () => d()), wa(() => d()), Xn(() => d()), (w, x) => (y(), b("div", Lh, [
+      l("div", Fh, [
         n.value > 0 ? (y(), b(P, { key: 0 }, [
-          l("div", Dh, [
+          l("div", Hh, [
             x[0] || (x[0] = l("span", null, "内置音乐", -1)),
             l("span", null, "共 " + k(n.value) + " 首", 1)
           ]),
-          l("section", Ph, [
-            l("div", Lh, [
+          l("section", Bh, [
+            l("div", Vh, [
               x[1] || (x[1] = l("span", { style: { "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#6366f1" } }, "当前曲目", -1)),
-              r.value ? (y(), b("span", Fh, "正在播放")) : Y("", !0)
+              r.value ? (y(), b("span", Uh, "正在播放")) : Y("", !0)
             ]),
-            a.value ? (y(), b("div", Hh, k(a.value.title), 1)) : (y(), b("div", Bh, "未选择曲目")),
-            a.value ? (y(), b("div", Vh, k(a.value.artist), 1)) : Y("", !0),
-            l("div", Uh, k(c.value), 1)
+            a.value ? (y(), b("div", qh, k(a.value.title), 1)) : (y(), b("div", Yh, "未选择曲目")),
+            a.value ? (y(), b("div", Kh, k(a.value.artist), 1)) : Y("", !0),
+            l("div", Wh, k(c.value), 1)
           ]),
-          l("div", qh, [
+          l("div", Gh, [
             x[2] || (x[2] = l("span", null, "全部曲目", -1)),
             l("span", null, k(n.value) + " 首 · 点击播放", 1)
           ]),
-          l("div", Yh, [
+          l("div", Jh, [
             (y(!0), b(P, null, se(t.value, (_) => (y(), b("button", {
               key: _.index,
               type: "button",
               "aria-pressed": s.value === _.index && r.value,
               "aria-label": `${s.value === _.index && r.value ? "暂停" : "播放"} ${_.title} - ${_.artist}`,
               style: ye([{ "box-sizing": "border-box", display: "flex", "align-items": "center", gap: "10px", width: "100%", padding: "10px 12px", border: "1px solid #e6eaf3", "border-radius": "14px", background: "#ffffff", "text-align": "left", cursor: "pointer", font: "inherit", color: "inherit", appearance: "none", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }, s.value === _.index ? "background:#eef2ff;border-color:#c7d2fe;" : ""]),
-              onClick: (A) => g(_.index)
+              onClick: (A) => m(_.index)
             }, [
-              l("span", Wh, k(s.value === _.index && r.value ? "⏸" : "▶"), 1),
-              l("span", Gh, [
-                l("span", Jh, k(_.title), 1),
-                l("span", Xh, k(_.artist), 1)
+              l("span", Qh, k(s.value === _.index && r.value ? "⏸" : "▶"), 1),
+              l("span", Zh, [
+                l("span", eg, k(_.title), 1),
+                l("span", tg, k(_.artist), 1)
               ]),
-              l("span", Qh, k(s.value === _.index && r.value ? "暂停" : "播放"), 1)
-            ], 12, Kh))), 128))
+              l("span", ng, k(s.value === _.index && r.value ? "暂停" : "播放"), 1)
+            ], 12, Xh))), 128))
           ]),
           x[3] || (x[3] = l("p", { style: { margin: "2px 2px 0", "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, " 音频使用角色卡内置地址；当前版本仅支持播放 / 暂停，不提供歌单管理。 ", -1))
-        ], 64)) : (y(), b("div", Zh, [
+        ], 64)) : (y(), b("div", og, [
           x[4] || (x[4] = l("span", {
             style: { "font-size": "34px", "line-height": "1.2" },
             "aria-hidden": "true"
           }, "🎵", -1)),
           x[5] || (x[5] = l("div", { style: { "font-size": "15px", "font-weight": "600", color: "#0f172a" } }, "暂无音乐", -1)),
-          l("div", eg, k(o.value ? "这张角色卡还没有内置音乐。" : "角色卡数据还没有读取完成，稍后再看看。"), 1)
+          l("div", sg, k(o.value ? "这张角色卡还没有内置音乐。" : "角色卡数据还没有读取完成，稍后再看看。"), 1)
         ]))
       ])
     ]));
   }
-}), ng = {
+}), ig = {
   id: "music",
   title: "音乐",
   icon: "🎵",
   order: 50,
-  component: tg
-}, og = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, sg = /* @__PURE__ */ be({
+  component: rg
+}, ag = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, lg = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    return (t, n) => (y(), b("div", og, [...n[0] || (n[0] = [
+    return (t, n) => (y(), b("div", ag, [...n[0] || (n[0] = [
       Be('<div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;"><section style="display:flex;flex-direction:column;gap:8px;padding:18px 16px;border:1px dashed #fecaca;border-radius:18px;background:linear-gradient(135deg,#fef2f2 0%,#ffffff 78%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#b91c1c;">0.1 alpha · 功能占位</span><span style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:#ffffff;border:1px solid #fecaca;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;">入口已就绪</span></div><h3 style="margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:#0f172a;">本模块将在 0.1.0 后续版本迁移</h3><p style="margin:0;font-size:13px;line-height:1.7;color:#475569;overflow-wrap:anywhere;"> 当前版本先完成独立模块入口，直播列表、直播间与弹幕互动等功能尚未迁移；这个页面不会读取或写入直播数据。 </p></section><section style="display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">当前状态</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">模块入口</span><span style="font-weight:600;color:#0f172a;">已就绪</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">业务功能</span><span style="font-weight:600;color:#0f172a;">待迁移</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">数据读写</span><span style="font-weight:600;color:#0f172a;">未启用</span></div></section><p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;"> 0.1 alpha 先保证各模块有独立、稳定的入口；完整功能与数据会在后续版本逐步接入。 </p></div>', 1)
     ])]));
   }
-}), rg = {
+}), cg = {
   id: "live",
   title: "直播",
   icon: "📺",
   order: 60,
-  component: sg
-}, ig = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, ag = /* @__PURE__ */ be({
+  component: lg
+}, fg = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, dg = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    return (t, n) => (y(), b("div", ig, [...n[0] || (n[0] = [
+    return (t, n) => (y(), b("div", fg, [...n[0] || (n[0] = [
       Be('<div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;"><section style="display:flex;flex-direction:column;gap:8px;padding:18px 16px;border:1px dashed #bae6fd;border-radius:18px;background:linear-gradient(135deg,#f0f9ff 0%,#ffffff 78%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#0369a1;">0.1 alpha · 功能占位</span><span style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:#ffffff;border:1px solid #bae6fd;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;">入口已就绪</span></div><h3 style="margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:#0f172a;">本模块将在 0.1.0 后续版本迁移</h3><p style="margin:0;font-size:13px;line-height:1.7;color:#475569;overflow-wrap:anywhere;"> 当前版本先完成独立模块入口，相机拍摄、滤镜与图片保存等功能尚未迁移；这个页面不会访问相机，也不会读取或写入图片数据。 </p></section><section style="display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">当前状态</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">模块入口</span><span style="font-weight:600;color:#0f172a;">已就绪</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">业务功能</span><span style="font-weight:600;color:#0f172a;">待迁移</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">数据读写</span><span style="font-weight:600;color:#0f172a;">未启用</span></div></section><p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;"> 0.1 alpha 先保证各模块有独立、稳定的入口；完整功能与数据会在后续版本逐步接入。 </p></div>', 1)
     ])]));
   }
-}), lg = {
+}), pg = {
   id: "camera",
   title: "相机",
   icon: "📷",
   order: 70,
-  component: ag
+  component: dg
 }, bi = ["日", "一", "二", "三", "四", "五", "六"], vi = 64;
 function Ye(e) {
   return String(e).padStart(2, "0");
@@ -7196,24 +7242,24 @@ function xl(e) {
   const t = /* @__PURE__ */ new Date();
   return { date: Fs(t), year: t.getFullYear(), month: t.getMonth() + 1, day: t.getDate() };
 }
-function cg(e) {
+function ug(e) {
   return e === "all" || e === "private" || e === "group";
 }
-function fg(e) {
+function hg(e) {
   const t = e.replace(/\s+/g, " ").trim();
   if (t === "") return "（无正文）";
   const n = Array.from(t);
   return n.length > vi ? `${n.slice(0, vi).join("")}…` : t;
 }
-function dg(e) {
+function gg(e) {
   if (typeof e != "object" || e === null) return [];
   const t = e.records;
   return Array.isArray(t) ? t : [];
 }
-function pg(e) {
+function mg(e) {
   var n;
   const t = [];
-  for (const o of dg(e)) {
+  for (const o of gg(e)) {
     if (typeof o != "object" || o === null) continue;
     const s = o;
     if (s.kind !== "private" && s.kind !== "group" || typeof s.text != "string" || typeof s.dateTime != "string") continue;
@@ -7230,27 +7276,27 @@ function pg(e) {
   }
   return t;
 }
-function ug(e, t) {
+function xg(e, t) {
   return `${e}年 ${t}月`;
 }
-function hg(e) {
+function yg(e) {
   const t = yn(e);
   return t ? new Date(t.year, t.month - 1, t.day).getDay() : 0;
 }
 function yl(e, t, n) {
   return e === n.year && t === n.month ? n.date : `${e}-${Ye(t)}-01`;
 }
-function gg(e, t = {}) {
-  const n = xl(t.today), o = cg(t.kind) ? t.kind : "all";
+function bg(e, t = {}) {
+  const n = xl(t.today), o = ug(t.kind) ? t.kind : "all";
   let s = Number.isInteger(t.viewYear) ? Number(t.viewYear) : n.year, r = Number.isInteger(t.viewMonth) ? Number(t.viewMonth) : n.month;
   r < 1 && (r = 12, s -= 1), r > 12 && (r = 1, s += 1);
-  const i = pg(e), a = /* @__PURE__ */ new Map(), c = /* @__PURE__ */ new Map();
+  const i = mg(e), a = /* @__PURE__ */ new Map(), c = /* @__PURE__ */ new Map();
   for (const L of i) {
     const G = L.kind === "private" ? a : c;
     G.set(L.dateTime, (G.get(L.dateTime) ?? 0) + 1);
   }
-  const f = (L, G) => G === "private" ? o === "group" ? 0 : a.get(L) ?? 0 : o === "private" ? 0 : c.get(L) ?? 0, d = yn(t.selectedDate), p = d ? d.date : yl(s, r, n), h = new Date(s, r - 1, 1).getDay(), m = new Date(s, r, 0).getDate(), g = new Date(s, r - 1, 0).getDate(), w = [];
-  let x = 1 - h;
+  const f = (L, G) => G === "private" ? o === "group" ? 0 : a.get(L) ?? 0 : o === "private" ? 0 : c.get(L) ?? 0, p = yn(t.selectedDate), h = p ? p.date : yl(s, r, n), d = new Date(s, r - 1, 1).getDay(), u = new Date(s, r, 0).getDate(), m = new Date(s, r - 1, 0).getDate(), w = [];
+  let x = 1 - d;
   for (let L = 0; L < 6; L += 1) {
     const G = [];
     for (let ve = 0; ve < 7; ve += 1) {
@@ -7258,11 +7304,11 @@ function gg(e, t = {}) {
       x += 1;
       let K, ie, Fe;
       if (oe < 1) {
-        ie = g + oe;
+        ie = m + oe;
         const _e = r === 1 ? s - 1 : s, ae = r === 1 ? 12 : r - 1;
         K = `${_e}-${Ye(ae)}-${Ye(ie)}`, Fe = !1;
-      } else if (oe > m) {
-        ie = oe - m;
+      } else if (oe > u) {
+        ie = oe - u;
         const _e = r === 12 ? s + 1 : s, ae = r === 12 ? 1 : r + 1;
         K = `${_e}-${Ye(ae)}-${Ye(ie)}`, Fe = !1;
       } else
@@ -7273,7 +7319,7 @@ function gg(e, t = {}) {
         day: ie,
         inMonth: Fe,
         isToday: K === n.date,
-        isSelected: K === p,
+        isSelected: K === h,
         count: zt + Ht,
         privateCount: zt,
         groupCount: Ht
@@ -7281,28 +7327,28 @@ function gg(e, t = {}) {
     }
     w.push({ key: `week-${L}`, days: G });
   }
-  const _ = i.filter((L) => L.dateTime === p && (o === "all" || L.kind === o)).sort((L, G) => L.time !== G.time ? L.time < G.time ? -1 : 1 : L.id < G.id ? -1 : L.id > G.id ? 1 : 0).map((L) => ({
+  const _ = i.filter((L) => L.dateTime === h && (o === "all" || L.kind === o)).sort((L, G) => L.time !== G.time ? L.time < G.time ? -1 : 1 : L.id < G.id ? -1 : L.id > G.id ? 1 : 0).map((L) => ({
     id: L.id,
     kind: L.kind,
     kindLabel: L.kind === "group" ? "群聊" : "私聊",
     conversationName: L.conversationName || "未命名会话",
     sender: L.sender,
     time: L.time,
-    summary: fg(L.text),
+    summary: hg(L.text),
     fullText: L.text.replace(/\s+/g, " ").trim()
-  })), A = _.length, S = yn(p), B = bi[hg(p)] ?? "", Q = S ? `${S.month}月${S.day}日 周${B}的聊天记录` : "聊天记录";
+  })), A = _.length, S = yn(h), B = bi[yg(h)] ?? "", Q = S ? `${S.month}月${S.day}日 周${B}的聊天记录` : "聊天记录";
   let V = 0;
-  for (let L = 1; L <= m; L += 1) {
+  for (let L = 1; L <= u; L += 1) {
     const G = `${s}-${Ye(r)}-${Ye(L)}`;
     V += f(G, "private") + f(G, "group");
   }
   return {
     year: s,
     month: r,
-    monthLabel: ug(s, r),
+    monthLabel: xg(s, r),
     weekdayLabels: [...t.weekdayLabels ?? bi],
     weeks: w,
-    selectedDate: p,
+    selectedDate: h,
     selectedTitle: Q,
     selectedItems: _,
     selectedTotal: A,
@@ -7310,60 +7356,60 @@ function gg(e, t = {}) {
     kind: o
   };
 }
-function mg(e) {
+function vg(e) {
   const t = yn(e);
   return t ? { year: t.year, month: t.month } : null;
 }
-function xg(e, t, n = /* @__PURE__ */ new Date()) {
+function wg(e, t, n = /* @__PURE__ */ new Date()) {
   const o = xl(n);
   return yl(e, t, o);
 }
-const yg = {
+const _g = {
   class: "calendar-app",
   "data-sp-test": "calendar-app",
   style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "linear-gradient(180deg,#e8f1fd 0%,#f2f6fd 40%,#f5f8fc 100%)", color: "#0f172a", "font-family": "inherit" }
-}, bg = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "6px 12px 18px", display: "flex", "flex-direction": "column", gap: "10px" } }, vg = {
+}, kg = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "6px 12px 18px", display: "flex", "flex-direction": "column", gap: "10px" } }, $g = {
   "data-sp-test": "cal-chips",
   role: "group",
   "aria-label": "消息类型筛选",
   style: { display: "flex", gap: "8px", "flex-wrap": "wrap" }
-}, wg = ["data-sp-test", "aria-pressed", "onClick"], _g = { style: { flex: "0 0 auto", "border-radius": "18px", background: "#ffffff", "box-shadow": "0 2px 12px rgba(70,100,160,0.08)", padding: "12px 9px 10px" } }, kg = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", "margin-bottom": "8px", padding: "0 4px" } }, $g = {
+}, Sg = ["data-sp-test", "aria-pressed", "onClick"], Cg = { style: { flex: "0 0 auto", "border-radius": "18px", background: "#ffffff", "box-shadow": "0 2px 12px rgba(70,100,160,0.08)", padding: "12px 9px 10px" } }, Ag = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", "margin-bottom": "8px", padding: "0 4px" } }, Eg = {
   "data-sp-test": "cal-title",
   style: { "font-size": "16px", "font-weight": "700", "letter-spacing": "0.3px", color: "#1f2937" }
-}, Sg = { style: { display: "grid", "grid-template-columns": "repeat(7,1fr)", "margin-bottom": "2px" } }, Cg = ["data-sp-test", "data-in-month", "aria-label", "aria-pressed", "title", "onClick"], Ag = {
+}, Mg = { style: { display: "grid", "grid-template-columns": "repeat(7,1fr)", "margin-bottom": "2px" } }, Tg = ["data-sp-test", "data-in-month", "aria-label", "aria-pressed", "title", "onClick"], zg = {
   key: 1,
   style: { display: "block", height: "13px", "margin-top": "1px" }
-}, Eg = {
+}, Ng = {
   "data-sp-test": "cal-month-count",
   style: { "margin-top": "7px", "text-align": "center", "font-size": "10.5px", color: "#98a0ad" }
-}, Mg = { style: { flex: "0 0 auto", "border-radius": "18px", background: "#ffffff", "box-shadow": "0 2px 12px rgba(70,100,160,0.08)", padding: "12px 12px 12px" } }, Tg = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px", "margin-bottom": "8px" } }, zg = {
+}, Ig = { style: { flex: "0 0 auto", "border-radius": "18px", background: "#ffffff", "box-shadow": "0 2px 12px rgba(70,100,160,0.08)", padding: "12px 12px 12px" } }, Rg = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px", "margin-bottom": "8px" } }, Og = {
   "data-sp-test": "cal-day-title",
   style: { margin: "0", "font-size": "13.5px", "font-weight": "700", color: "#1f2937" }
-}, Ng = {
+}, jg = {
   "data-sp-test": "cal-day-count",
   style: { flex: "none", "font-size": "11px", color: "#4f6ef0", background: "#eef3ff", padding: "2px 9px", "border-radius": "999px", "font-weight": "600" }
-}, Ig = {
+}, Dg = {
   key: 0,
   "data-sp-test": "cal-empty",
   style: { padding: "16px 8px", "text-align": "center", "font-size": "12px", "line-height": "1.6", color: "#94a3b8" }
-}, Rg = {
+}, Pg = {
   key: 1,
   "data-sp-test": "cal-events",
   style: { display: "flex", "flex-direction": "column", gap: "8px" }
-}, Og = ["data-message-id", "data-kind", "title"], jg = { style: { flex: "1", "min-width": "0" } }, Dg = { style: { display: "flex", "align-items": "baseline", gap: "6px" } }, Pg = { style: { "font-size": "12px", "font-weight": "700", color: "#1f2937", "overflow-wrap": "anywhere" } }, Lg = {
+}, Lg = ["data-message-id", "data-kind", "title"], Fg = { style: { flex: "1", "min-width": "0" } }, Hg = { style: { display: "flex", "align-items": "baseline", gap: "6px" } }, Bg = { style: { "font-size": "12px", "font-weight": "700", color: "#1f2937", "overflow-wrap": "anywhere" } }, Vg = {
   key: 0,
   style: { "font-size": "10.5px", color: "#94a3b8", "overflow-wrap": "anywhere" }
-}, Fg = { style: { "margin-left": "auto", flex: "none", "font-size": "10.5px", color: "#94a3b8", "white-space": "nowrap" } }, Hg = { style: { "margin-top": "2px", "font-size": "12px", "line-height": "1.6", color: "#475569", "overflow-wrap": "anywhere" } }, Bg = /* @__PURE__ */ be({
+}, Ug = { style: { "margin-left": "auto", flex: "none", "font-size": "10.5px", color: "#94a3b8", "white-space": "nowrap" } }, qg = { style: { "margin-top": "2px", "font-size": "12px", "line-height": "1.6", color: "#475569", "overflow-wrap": "anywhere" } }, Yg = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
     const t = /* @__PURE__ */ new Date(), n = /* @__PURE__ */ le(t.getFullYear()), o = /* @__PURE__ */ le(t.getMonth() + 1), s = /* @__PURE__ */ le(Fs(t)), r = /* @__PURE__ */ le("all"), i = [
       { value: "all", label: "全部", dot: "#5b7cfa" },
       { value: "private", label: "私聊", dot: "#f472b6" },
       { value: "group", label: "群聊", dot: "#34d399" }
-    ], a = H(
+    ], a = F(
       () => {
-        var g, w;
-        return gg((w = (g = C.state) == null ? void 0 : g.modules) == null ? void 0 : w.messages, {
+        var m, w;
+        return bg((w = (m = C.state) == null ? void 0 : m.modules) == null ? void 0 : w.messages, {
           today: /* @__PURE__ */ new Date(),
           viewYear: n.value,
           viewMonth: o.value,
@@ -7372,17 +7418,17 @@ const yg = {
         });
       }
     );
-    function c(g) {
-      let w = n.value, x = o.value + g;
-      x < 1 && (x = 12, w -= 1), x > 12 && (x = 1, w += 1), n.value = w, o.value = x, s.value = xg(w, x, /* @__PURE__ */ new Date());
+    function c(m) {
+      let w = n.value, x = o.value + m;
+      x < 1 && (x = 12, w -= 1), x > 12 && (x = 1, w += 1), n.value = w, o.value = x, s.value = wg(w, x, /* @__PURE__ */ new Date());
     }
-    function f(g) {
-      s.value = g.date;
-      const w = mg(g.date);
+    function f(m) {
+      s.value = m.date;
+      const w = vg(m.date);
       w && (w.year !== n.value || w.month !== o.value) && (n.value = w.year, o.value = w.month);
     }
-    function d(g) {
-      const w = r.value === g;
+    function p(m) {
+      const w = r.value === m;
       return {
         display: "inline-flex",
         alignItems: "center",
@@ -7399,7 +7445,7 @@ const yg = {
         fontFamily: "inherit"
       };
     }
-    function p(g) {
+    function h(m) {
       const w = {
         height: "46px",
         padding: "0",
@@ -7416,15 +7462,15 @@ const yg = {
         cursor: "pointer",
         boxSizing: "border-box"
       };
-      return g.isSelected ? {
+      return m.isSelected ? {
         ...w,
         background: "#5b7cfa",
         color: "#ffffff",
         fontWeight: "700",
         boxShadow: "0 3px 9px rgba(91,124,250,.35)"
-      } : g.inMonth ? g.isToday ? { ...w, color: "#4f6ef0", fontWeight: "700", border: "1px solid #bcd0ff", background: "#f3f7ff" } : { ...w, color: "#334155", fontWeight: "500" } : { ...w, color: "#cbd5e1", fontWeight: "400" };
+      } : m.inMonth ? m.isToday ? { ...w, color: "#4f6ef0", fontWeight: "700", border: "1px solid #bcd0ff", background: "#f3f7ff" } : { ...w, color: "#334155", fontWeight: "500" } : { ...w, color: "#cbd5e1", fontWeight: "400" };
     }
-    const h = {
+    const d = {
       width: "32px",
       height: "32px",
       borderRadius: "11px",
@@ -7439,29 +7485,29 @@ const yg = {
       cursor: "pointer",
       fontFamily: "inherit"
     };
-    function m(g) {
+    function u(m) {
       return {
         flex: "0 0 auto",
         marginTop: "1px",
         padding: "2px 7px",
         borderRadius: "999px",
-        background: g === "private" ? "#fce7f3" : "#d1fae5",
-        color: g === "private" ? "#be185d" : "#047857",
+        background: m === "private" ? "#fce7f3" : "#d1fae5",
+        color: m === "private" ? "#be185d" : "#047857",
         fontSize: "10px",
         fontWeight: "700",
         lineHeight: "1.5",
         whiteSpace: "nowrap"
       };
     }
-    return (g, w) => (y(), b("div", yg, [
-      l("div", bg, [
-        l("div", vg, [
+    return (m, w) => (y(), b("div", _g, [
+      l("div", kg, [
+        l("div", $g, [
           (y(), b(P, null, se(i, (x) => l("button", {
             key: x.value,
             type: "button",
             "data-sp-test": "cal-chip-" + x.value,
             "aria-pressed": r.value === x.value,
-            style: ye(d(x.value)),
+            style: ye(p(x.value)),
             onClick: (_) => r.value = x.value
           }, [
             l("span", {
@@ -7469,29 +7515,29 @@ const yg = {
               style: ye({ width: "8px", height: "8px", borderRadius: "50%", background: x.dot, display: "inline-block" })
             }, null, 4),
             Ge(" " + k(x.label), 1)
-          ], 12, wg)), 64))
+          ], 12, Sg)), 64))
         ]),
-        l("section", _g, [
-          l("div", kg, [
+        l("section", Cg, [
+          l("div", Ag, [
             l("button", {
               type: "button",
               "data-sp-test": "cal-prev",
               "aria-label": "上个月",
               title: "上个月",
-              style: h,
+              style: d,
               onClick: w[0] || (w[0] = (x) => c(-1))
             }, "‹"),
-            l("div", $g, k(a.value.monthLabel), 1),
+            l("div", Eg, k(a.value.monthLabel), 1),
             l("button", {
               type: "button",
               "data-sp-test": "cal-next",
               "aria-label": "下个月",
               title: "下个月",
-              style: h,
+              style: d,
               onClick: w[1] || (w[1] = (x) => c(1))
             }, "›")
           ]),
-          l("div", Sg, [
+          l("div", Mg, [
             (y(!0), b(P, null, se(a.value.weekdayLabels, (x) => (y(), b("div", {
               key: x,
               style: { "text-align": "center", "font-size": "11px", color: "#8b93a1", padding: "3px 0" }
@@ -7509,7 +7555,7 @@ const yg = {
               "aria-label": _.date + (_.count > 0 ? "，" + _.count + " 条手机消息" : ""),
               "aria-pressed": _.isSelected,
               title: _.date + (_.count > 0 ? " · " + _.count + " 条手机消息" : ""),
-              style: ye(p(_)),
+              style: ye(h(_)),
               onClick: (A) => f(_)
             }, [
               l("span", null, k(_.day), 1),
@@ -7530,17 +7576,17 @@ const yg = {
                   padding: "0 3px",
                   boxSizing: "border-box"
                 })
-              }, k(_.count), 5)) : (y(), b("span", Ag))
-            ], 12, Cg))), 128))
+              }, k(_.count), 5)) : (y(), b("span", zg))
+            ], 12, Tg))), 128))
           ]))), 128)),
-          l("div", Eg, "本月共 " + k(a.value.monthMessageCount) + " 条手机消息", 1)
+          l("div", Ng, "本月共 " + k(a.value.monthMessageCount) + " 条手机消息", 1)
         ]),
-        l("section", Mg, [
-          l("div", Tg, [
-            l("h3", zg, k(a.value.selectedTitle), 1),
-            l("span", Ng, k(a.value.selectedTotal) + " 条", 1)
+        l("section", Ig, [
+          l("div", Rg, [
+            l("h3", Og, k(a.value.selectedTitle), 1),
+            l("span", jg, k(a.value.selectedTotal) + " 条", 1)
           ]),
-          a.value.selectedItems.length === 0 ? (y(), b("div", Ig, " 这一天没有" + k(r.value === "all" ? "" : r.value === "private" ? "私聊" : "群聊") + "手机消息 ", 1)) : (y(), b("div", Rg, [
+          a.value.selectedItems.length === 0 ? (y(), b("div", Dg, " 这一天没有" + k(r.value === "all" ? "" : r.value === "private" ? "私聊" : "群聊") + "手机消息 ", 1)) : (y(), b("div", Pg, [
             (y(!0), b(P, null, se(a.value.selectedItems, (x) => (y(), b("article", {
               key: x.id,
               "data-sp-test": "cal-event",
@@ -7550,65 +7596,65 @@ const yg = {
               style: { display: "flex", "align-items": "flex-start", gap: "8px", padding: "9px 10px", "border-radius": "12px", background: "#f8fafc", border: "1px solid #eef1f6" }
             }, [
               l("span", {
-                style: ye(m(x.kind))
+                style: ye(u(x.kind))
               }, k(x.kindLabel), 5),
-              l("div", jg, [
-                l("div", Dg, [
-                  l("span", Pg, k(x.conversationName), 1),
-                  x.sender && x.sender !== x.conversationName ? (y(), b("span", Lg, "· " + k(x.sender), 1)) : Y("", !0),
-                  l("span", Fg, k(x.time), 1)
+              l("div", Fg, [
+                l("div", Hg, [
+                  l("span", Bg, k(x.conversationName), 1),
+                  x.sender && x.sender !== x.conversationName ? (y(), b("span", Vg, "· " + k(x.sender), 1)) : Y("", !0),
+                  l("span", Ug, k(x.time), 1)
                 ]),
-                l("div", Hg, k(x.summary), 1)
+                l("div", qg, k(x.summary), 1)
               ])
-            ], 8, Og))), 128))
+            ], 8, Lg))), 128))
           ]))
         ]),
         w[2] || (w[2] = l("p", { style: { margin: "0 3px", "font-size": "10.5px", "line-height": "1.65", color: "#98a0ad" } }, " 聊天日历：按手机消息总账的发送日期聚合，有消息的日期带蓝色数字标记。AI 日程/事件格式尚未定义，本版不显示日程；点日期可查看当天记录。 ", -1))
       ])
     ]));
   }
-}), Vg = {
+}), Kg = {
   id: "calendar",
   title: "日历",
   icon: "📅",
   order: 80,
-  component: Bg
-}, Ug = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, qg = /* @__PURE__ */ be({
+  component: Yg
+}, Wg = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, Gg = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    return (t, n) => (y(), b("div", Ug, [...n[0] || (n[0] = [
+    return (t, n) => (y(), b("div", Wg, [...n[0] || (n[0] = [
       Be('<div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;"><section style="display:flex;flex-direction:column;gap:8px;padding:18px 16px;border:1px dashed #fde68a;border-radius:18px;background:linear-gradient(135deg,#fffbeb 0%,#ffffff 78%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#b45309;">0.1 alpha · 功能占位</span><span style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:#ffffff;border:1px solid #fde68a;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;">入口已就绪</span></div><h3 style="margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:#0f172a;">本模块将在 0.1.0 后续版本迁移</h3><p style="margin:0;font-size:13px;line-height:1.7;color:#475569;overflow-wrap:anywhere;"> 当前版本先完成独立模块入口，日记的撰写、回顾与管理等功能尚未迁移；这个页面不会读取或写入日记数据。 </p></section><section style="display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">当前状态</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">模块入口</span><span style="font-weight:600;color:#0f172a;">已就绪</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">业务功能</span><span style="font-weight:600;color:#0f172a;">待迁移</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">数据读写</span><span style="font-weight:600;color:#0f172a;">未启用</span></div></section><p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;"> 0.1 alpha 先保证各模块有独立、稳定的入口；完整功能与数据会在后续版本逐步接入。 </p></div>', 1)
     ])]));
   }
-}), Yg = {
+}), Jg = {
   id: "diary",
   title: "日记",
   icon: "📔",
   order: 90,
-  component: qg
-}, Kg = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, Wg = /* @__PURE__ */ be({
+  component: Gg
+}, Xg = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, Qg = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    return (t, n) => (y(), b("div", Kg, [...n[0] || (n[0] = [
+    return (t, n) => (y(), b("div", Xg, [...n[0] || (n[0] = [
       Be('<div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;"><section style="display:flex;flex-direction:column;gap:8px;padding:18px 16px;border:1px dashed #ddd6fe;border-radius:18px;background:linear-gradient(135deg,#f5f3ff 0%,#ffffff 78%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#6d28d9;">0.1 alpha · 功能占位</span><span style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:#ffffff;border:1px solid #ddd6fe;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;">入口已就绪</span></div><h3 style="margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:#0f172a;">本模块将在 0.1.0 后续版本迁移</h3><p style="margin:0;font-size:13px;line-height:1.7;color:#475569;overflow-wrap:anywhere;"> 当前版本先完成独立模块入口，辅助工具与快捷入口尚未迁移；这个页面不会读取或写入任何设置或工具数据。 </p></section><section style="display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">当前状态</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">模块入口</span><span style="font-weight:600;color:#0f172a;">已就绪</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">业务功能</span><span style="font-weight:600;color:#0f172a;">待迁移</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">数据读写</span><span style="font-weight:600;color:#0f172a;">未启用</span></div></section><p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;"> 0.1 alpha 先保证各模块有独立、稳定的入口；完整功能与数据会在后续版本逐步接入。 </p></div>', 1)
     ])]));
   }
-}), Gg = {
+}), Zg = {
   id: "utility",
   title: "辅助功能",
   icon: "🎛️",
   order: 100,
-  component: Wg
+  component: Qg
 }, wi = 72;
 function Hs(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
-function Jg(e) {
+function e1(e) {
   return typeof e == "string" ? e.trim() : "";
 }
 function Ut(e, t) {
   for (const n of t) {
-    const o = Jg(e[n]);
+    const o = e1(e[n]);
     if (o) return o;
   }
   return "";
@@ -7616,7 +7662,7 @@ function Ut(e, t) {
 function et(e) {
   return String(e).padStart(2, "0");
 }
-function Xg(e) {
+function t1(e) {
   const t = /^[0-9A-F]{4}(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})[0-9A-F]{2}$/.exec(e);
   if (!t) return null;
   const n = 2e3 + Number(t[1]), o = Number(t[2]), s = Number(t[3]), r = Number(t[4]), i = Number(t[5]), a = Number(t[6]);
@@ -7631,7 +7677,7 @@ function Xg(e) {
     timeMs: c.getTime()
   };
 }
-function Qg(e) {
+function n1(e) {
   const t = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(e.trim());
   if (!t) return 0;
   const n = new Date(
@@ -7644,15 +7690,15 @@ function Qg(e) {
   ).getTime();
   return Number.isFinite(n) ? n : 0;
 }
-function Zg(e) {
+function o1(e) {
   let t = Number.NaN;
   return typeof e == "number" ? t = e : typeof e == "string" && /^\d{10,13}$/.test(e.trim()) && (t = Number(e.trim())), !Number.isFinite(t) || t <= 0 ? 0 : t < 1e12 ? t * 1e3 : t;
 }
-function e1(e) {
+function s1(e) {
   const t = new Date(e);
   return Number.isFinite(t.getTime()) ? `${t.getFullYear()}-${et(t.getMonth() + 1)}-${et(t.getDate())} ${et(t.getHours())}:${et(t.getMinutes())}` : "";
 }
-function t1(e) {
+function r1(e) {
   const t = /[ T](\d{1,2}:\d{2}(?::\d{2})?)/.exec(e);
   return t ? t[1] : "";
 }
@@ -7662,7 +7708,7 @@ function _i(e) {
   const n = Array.from(t);
   return { summary: n.length > wi ? `${n.slice(0, wi).join("")}…` : t, fullText: t };
 }
-function n1(e, t) {
+function i1(e, t) {
   if (typeof e == "string") {
     const { summary: _, fullText: A } = _i(e);
     return {
@@ -7681,19 +7727,19 @@ function n1(e, t) {
     };
   }
   if (!Hs(e)) return null;
-  const n = Ut(e, ["id", "messageId", "msgId"]), o = Ut(e, ["kind", "conversationKind", "type"]), s = o === "group" ? "群聊" : o === "private" ? "私聊" : "", r = o === "group" ? "group" : o === "private" ? "private" : "all", i = Ut(e, ["conversationName", "conversation", "chatName", "groupName", "targetName", "target"]) || "未命名会话", a = Ut(e, ["sender", "senderName", "nickname", "speaker", "from"]), c = Ut(e, ["text", "content", "body", "message", "raw"]), f = Xg(n), d = Ut(e, ["dateTime", "datetime", "sentDateTime", "sentAt"]).replace("T", " "), p = Ut(e, ["time", "sentTime"]), h = Zg(e.timestamp ?? e.createdAt ?? e.sentAt ?? e.at ?? e.ts);
-  let m = 0;
-  d && (m = Qg(d)), !m && h && (m = h), !m && f && (m = f.timeMs);
-  let g = "";
-  if (d) {
-    const _ = d.slice(0, 10);
+  const n = Ut(e, ["id", "messageId", "msgId"]), o = Ut(e, ["kind", "conversationKind", "type"]), s = o === "group" ? "群聊" : o === "private" ? "私聊" : "", r = o === "group" ? "group" : o === "private" ? "private" : "all", i = Ut(e, ["conversationName", "conversation", "chatName", "groupName", "targetName", "target"]) || "未命名会话", a = Ut(e, ["sender", "senderName", "nickname", "speaker", "from"]), c = Ut(e, ["text", "content", "body", "message", "raw"]), f = t1(n), p = Ut(e, ["dateTime", "datetime", "sentDateTime", "sentAt"]).replace("T", " "), h = Ut(e, ["time", "sentTime"]), d = o1(e.timestamp ?? e.createdAt ?? e.sentAt ?? e.at ?? e.ts);
+  let u = 0;
+  p && (u = n1(p)), !u && d && (u = d), !u && f && (u = f.timeMs);
+  let m = "";
+  if (p) {
+    const _ = p.slice(0, 10);
     if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(_)) {
-      const S = p || (f == null ? void 0 : f.time) || t1(d);
-      g = S ? `${_} ${S}` : d;
+      const S = h || (f == null ? void 0 : f.time) || r1(p);
+      m = S ? `${_} ${S}` : p;
     } else
-      g = p && d !== p ? `${d} ${p}` : d;
-  } else f ? g = `${f.dateTime.slice(0, 10)} ${p || f.time}` : h ? g = e1(h) : p && (g = p);
-  g || (g = "时间未知");
+      m = h && p !== h ? `${p} ${h}` : p;
+  } else f ? m = `${f.dateTime.slice(0, 10)} ${h || f.time}` : d ? m = s1(d) : h && (m = h);
+  m || (m = "时间未知");
   const { summary: w, fullText: x } = _i(c);
   return {
     key: `${n || "row"}-${t}`,
@@ -7701,98 +7747,98 @@ function n1(e, t) {
     kindLabel: s,
     conversation: i,
     sender: a,
-    timeLabel: g,
+    timeLabel: m,
     summary: w,
     fullText: x,
     unread: e.unread === !0,
     kind: r,
-    sortMs: m,
+    sortMs: u,
     order: t
   };
 }
-function o1(e) {
+function a1(e) {
   if (e == null) return { list: [], readable: !0 };
   if (Array.isArray(e)) return { list: e, readable: !0 };
   if (!Hs(e)) return { list: [], readable: !1 };
   const t = e.records;
   return t == null ? { list: [], readable: !0 } : Array.isArray(t) ? { list: t, readable: !0 } : Hs(t) ? { list: Object.values(t), readable: !0 } : { list: [], readable: !1 };
 }
-function s1(e, t = 50, n = {}) {
-  const { list: o, readable: s } = o1(e), r = o.length, i = typeof n.query == "string" ? n.query.trim().toLowerCase() : "", a = n.kind === "private" || n.kind === "group" ? n.kind : "all", c = n.unreadOnly === !0, f = i !== "" || a !== "all" || c;
+function l1(e, t = 50, n = {}) {
+  const { list: o, readable: s } = a1(e), r = o.length, i = typeof n.query == "string" ? n.query.trim().toLowerCase() : "", a = n.kind === "private" || n.kind === "group" ? n.kind : "all", c = n.unreadOnly === !0, f = i !== "" || a !== "all" || c;
   if (!s || r === 0) return { total: r, matched: 0, rows: [], hasMore: !1, readable: s, filtered: f };
-  const d = [];
-  for (let g = 0; g < o.length; g++) {
-    const w = n1(o[g], g);
-    w && d.push(w);
+  const p = [];
+  for (let m = 0; m < o.length; m++) {
+    const w = i1(o[m], m);
+    w && p.push(w);
   }
-  const p = d.filter((g) => !(a !== "all" && g.kind !== a || c && !g.unread || i !== "" && ![g.id, g.conversation, g.sender, g.fullText, g.summary].join(`
+  const h = p.filter((m) => !(a !== "all" && m.kind !== a || c && !m.unread || i !== "" && ![m.id, m.conversation, m.sender, m.fullText, m.summary].join(`
 `).toLowerCase().includes(i)));
-  p.sort((g, w) => g.sortMs !== w.sortMs ? w.sortMs - g.sortMs : w.order - g.order);
-  const h = Number.isFinite(t) && t > 0 ? Math.floor(t) : 50, m = p.slice(0, h).map((g) => ({
-    key: g.key,
-    id: g.id,
-    kindLabel: g.kindLabel,
-    conversation: g.conversation,
-    sender: g.sender,
-    timeLabel: g.timeLabel,
-    summary: g.summary,
-    fullText: g.fullText,
-    unread: g.unread
+  h.sort((m, w) => m.sortMs !== w.sortMs ? w.sortMs - m.sortMs : w.order - m.order);
+  const d = Number.isFinite(t) && t > 0 ? Math.floor(t) : 50, u = h.slice(0, d).map((m) => ({
+    key: m.key,
+    id: m.id,
+    kindLabel: m.kindLabel,
+    conversation: m.conversation,
+    sender: m.sender,
+    timeLabel: m.timeLabel,
+    summary: m.summary,
+    fullText: m.fullText,
+    unread: m.unread
   }));
   return {
     total: r,
-    matched: p.length,
-    rows: m,
-    hasMore: p.length > h,
+    matched: h.length,
+    rows: u,
+    hasMore: h.length > d,
     readable: !0,
     filtered: f
   };
 }
-const r1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, i1 = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, a1 = { style: { display: "flex", "flex-direction": "column", gap: "4px", padding: "13px 15px", border: "1px solid #e0e7ff", "border-radius": "16px", background: "linear-gradient(135deg,#eef2ff 0%,#ffffff 72%)", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" } }, l1 = { style: { display: "flex", "align-items": "baseline", gap: "6px" } }, c1 = { style: { "font-size": "30px", "font-weight": "700", "line-height": "1.15", color: "#0f172a" } }, f1 = { style: { "font-size": "12px", "line-height": "1.55", color: "#64748b" } }, d1 = {
+const c1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, f1 = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, d1 = { style: { display: "flex", "flex-direction": "column", gap: "4px", padding: "13px 15px", border: "1px solid #e0e7ff", "border-radius": "16px", background: "linear-gradient(135deg,#eef2ff 0%,#ffffff 72%)", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" } }, p1 = { style: { display: "flex", "align-items": "baseline", gap: "6px" } }, u1 = { style: { "font-size": "30px", "font-weight": "700", "line-height": "1.15", color: "#0f172a" } }, h1 = { style: { "font-size": "12px", "line-height": "1.55", color: "#64748b" } }, g1 = {
   key: 0,
   role: "alert",
   "data-sp-test": "delete-error",
   style: { "margin-top": "4px", padding: "5px 9px", "border-radius": "9px", background: "#fef2f2", color: "#b91c1c", "font-size": "11px", "line-height": "1.5" }
-}, p1 = {
+}, m1 = {
   "data-sp-test": "mm-filters",
   style: { display: "flex", "flex-direction": "column", gap: "8px", padding: "10px 11px", border: "1px solid #e6eaf3", "border-radius": "14px", background: "#ffffff", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }
-}, u1 = { style: { display: "flex", "align-items": "center", gap: "6px", "flex-wrap": "wrap" } }, h1 = ["data-sp-test", "aria-pressed", "onClick"], g1 = { style: { "margin-left": "auto", display: "inline-flex", "align-items": "center", gap: "4px", "font-size": "11px", "line-height": "1.6", color: "#64748b", cursor: "pointer" } }, m1 = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, x1 = { "data-sp-test": "mm-count" }, y1 = {
+}, x1 = { style: { display: "flex", "align-items": "center", gap: "6px", "flex-wrap": "wrap" } }, y1 = ["data-sp-test", "aria-pressed", "onClick"], b1 = { style: { "margin-left": "auto", display: "inline-flex", "align-items": "center", gap: "4px", "font-size": "11px", "line-height": "1.6", color: "#64748b", cursor: "pointer" } }, v1 = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, w1 = { "data-sp-test": "mm-count" }, _1 = {
   key: 0,
   style: { display: "flex", "flex-direction": "column", "align-items": "center", gap: "6px", padding: "24px 16px", border: "1px dashed #cbd5e1", "border-radius": "16px", background: "#ffffff", "text-align": "center" }
-}, b1 = {
+}, k1 = {
   style: { "font-size": "26px", "line-height": "1.2" },
   "aria-hidden": "true"
-}, v1 = { style: { "font-size": "14px", "font-weight": "600", color: "#0f172a" } }, w1 = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, _1 = {
+}, $1 = { style: { "font-size": "14px", "font-weight": "600", color: "#0f172a" } }, S1 = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, C1 = {
   key: 1,
   style: { display: "flex", "flex-direction": "column", gap: "8px" }
-}, k1 = ["title"], $1 = { style: { display: "flex", "align-items": "center", gap: "6px", "flex-wrap": "wrap" } }, S1 = {
+}, A1 = ["title"], E1 = { style: { display: "flex", "align-items": "center", gap: "6px", "flex-wrap": "wrap" } }, M1 = {
   key: 1,
   "data-sp-test": "mm-unread-tag",
   style: { flex: "0 0 auto", padding: "2px 6px", "border-radius": "999px", background: "#fee2e2", color: "#dc2626", "font-size": "10px", "font-weight": "700", "line-height": "1.5", "white-space": "nowrap" }
-}, C1 = { style: { "min-width": "0", "font-size": "13px", "font-weight": "600", "line-height": "1.45", color: "#0f172a", "overflow-wrap": "anywhere" } }, A1 = {
+}, T1 = { style: { "min-width": "0", "font-size": "13px", "font-weight": "600", "line-height": "1.45", color: "#0f172a", "overflow-wrap": "anywhere" } }, z1 = {
   key: 2,
   style: { "min-width": "0", "font-size": "11px", "line-height": "1.45", color: "#94a3b8", "overflow-wrap": "anywhere" }
-}, E1 = { style: { "margin-left": "auto", flex: "0 0 auto", "font-size": "11px", "line-height": "1.45", color: "#94a3b8", "white-space": "nowrap" } }, M1 = ["data-message-id", "aria-label", "title", "onClick"], T1 = { style: { "font-size": "13px", "line-height": "1.65", color: "#334155", "overflow-wrap": "anywhere" } }, z1 = {
+}, N1 = { style: { "margin-left": "auto", flex: "0 0 auto", "font-size": "11px", "line-height": "1.45", color: "#94a3b8", "white-space": "nowrap" } }, I1 = ["data-message-id", "aria-label", "title", "onClick"], R1 = { style: { "font-size": "13px", "line-height": "1.65", color: "#334155", "overflow-wrap": "anywhere" } }, O1 = {
   key: 0,
   "data-sp-test": "delete-hint",
   style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px", "padding-top": "4px", "border-top": "1px dashed #fecaca", "font-size": "10.5px", "line-height": "1.5", color: "#b45309" }
-}, N1 = {
+}, j1 = {
   key: 1,
   style: { margin: "auto 0", display: "flex", "flex-direction": "column", "align-items": "center", gap: "8px", padding: "36px 18px", border: "1px dashed #cbd5e1", "border-radius": "16px", background: "#ffffff", "text-align": "center" }
-}, I1 = {
+}, D1 = {
   key: 2,
   style: { margin: "auto 0", display: "flex", "flex-direction": "column", "align-items": "center", gap: "8px", padding: "36px 18px", border: "1px dashed #cbd5e1", "border-radius": "16px", background: "#ffffff", "text-align": "center" }
-}, R1 = /* @__PURE__ */ be({
+}, P1 = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
     const t = /* @__PURE__ */ le(""), n = /* @__PURE__ */ le("all"), o = /* @__PURE__ */ le(!1), s = [
       { value: "all", label: "全部" },
       { value: "private", label: "私聊" },
       { value: "group", label: "群聊" }
-    ], r = H(
+    ], r = F(
       () => {
         var w, x;
-        return s1((x = (w = C.state) == null ? void 0 : w.modules) == null ? void 0 : x.messages, 50, {
+        return l1((x = (w = C.state) == null ? void 0 : w.modules) == null ? void 0 : x.messages, 50, {
           query: t.value,
           kind: n.value,
           unreadOnly: o.value
@@ -7817,19 +7863,19 @@ const r1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
       };
     }
     const c = /* @__PURE__ */ le(null), f = /* @__PURE__ */ le(null);
-    function d(w) {
+    function p(w) {
       if (!w.id) return;
       if (f.value = null, c.value !== w.id) {
         c.value = w.id;
         return;
       }
-      const x = gp(w.id);
+      const x = mp(w.id);
       c.value = null, x.ok || (f.value = x.error ?? "删除失败，请稍后重试。");
     }
-    function p() {
+    function h() {
       c.value = null;
     }
-    function h(w) {
+    function d(w) {
       const x = c.value === w.id;
       return {
         flex: "0 0 auto",
@@ -7846,31 +7892,31 @@ const r1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
         whiteSpace: "nowrap"
       };
     }
-    const m = H(() => {
+    const u = F(() => {
       const w = r.value;
       return w.total === 0 ? "" : w.filtered ? `筛选后匹配 ${w.matched} 条，显示 ${w.rows.length} 条（总账 ${w.total} 条）` : w.rows.length === w.total ? "按时间倒序显示全部记录" : w.hasMore ? `按时间倒序显示最近 ${w.rows.length} 条` : `按时间倒序显示 ${w.rows.length} 条可读记录`;
     });
-    function g(w) {
+    function m(w) {
       return w === "群聊" ? "background:#ecfdf5;color:#047857;" : w === "私聊" ? "background:#eef2ff;color:#4f46e5;" : "background:#f1f5f9;color:#64748b;";
     }
-    return (w, x) => (y(), b("div", r1, [
-      l("div", i1, [
+    return (w, x) => (y(), b("div", c1, [
+      l("div", f1, [
         r.value.readable && r.value.total > 0 ? (y(), b(P, { key: 0 }, [
-          l("section", a1, [
+          l("section", d1, [
             x[3] || (x[3] = l("div", { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px" } }, [
               l("span", { style: { "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#6366f1" } }, "消息总账"),
               l("span", { style: { flex: "0 0 auto", padding: "2px 7px", "border-radius": "999px", background: "rgba(255,255,255,0.82)", border: "1px solid #dbe2f0", color: "#64748b", "font-size": "10px", "font-weight": "700", "white-space": "nowrap" } }, "可删除")
             ], -1)),
-            l("div", l1, [
-              l("span", c1, k(r.value.total), 1),
+            l("div", p1, [
+              l("span", u1, k(r.value.total), 1),
               x[2] || (x[2] = l("span", { style: { "font-size": "12px", "font-weight": "600", color: "#64748b" } }, "条记录", -1))
             ]),
-            l("div", f1, k(m.value), 1),
+            l("div", h1, k(u.value), 1),
             x[4] || (x[4] = l("div", { style: { "margin-top": "4px", "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, " 点记录右侧「删除」再点「确认删除」可从手机总账移除这条；不会改动酒馆聊天正文，刷新/重扫也不会再出现。 ", -1)),
-            f.value ? (y(), b("div", d1, " ⚠️ " + k(f.value), 1)) : Y("", !0)
+            f.value ? (y(), b("div", g1, " ⚠️ " + k(f.value), 1)) : Y("", !0)
           ]),
-          l("div", p1, [
-            _o(l("input", {
+          l("div", m1, [
+            ko(l("input", {
               "onUpdate:modelValue": x[0] || (x[0] = (_) => t.value = _),
               type: "search",
               "data-sp-test": "mm-search",
@@ -7880,7 +7926,7 @@ const r1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
             }, null, 512), [
               [Xa, t.value]
             ]),
-            l("div", u1, [
+            l("div", x1, [
               (y(), b(P, null, se(s, (_) => l("button", {
                 key: _.value,
                 type: "button",
@@ -7888,9 +7934,9 @@ const r1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
                 "aria-pressed": n.value === _.value,
                 style: ye(a(n.value === _.value)),
                 onClick: (A) => n.value = _.value
-              }, k(_.label), 13, h1)), 64)),
-              l("label", g1, [
-                _o(l("input", {
+              }, k(_.label), 13, y1)), 64)),
+              l("label", b1, [
+                ko(l("input", {
                   "onUpdate:modelValue": x[1] || (x[1] = (_) => o.value = _),
                   type: "checkbox",
                   "data-sp-test": "mm-unread-only",
@@ -7909,14 +7955,14 @@ const r1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
               }, "清除筛选")) : Y("", !0)
             ])
           ]),
-          l("div", m1, [
+          l("div", v1, [
             x[6] || (x[6] = l("span", null, "最近消息", -1)),
-            l("span", x1, k(r.value.filtered ? "匹配 " + r.value.matched + " · 显示 " + r.value.rows.length + " / 总账 " + r.value.total : "显示 " + r.value.rows.length + " / " + r.value.total) + " 条", 1)
+            l("span", w1, k(r.value.filtered ? "匹配 " + r.value.matched + " · 显示 " + r.value.rows.length + " / 总账 " + r.value.total : "显示 " + r.value.rows.length + " / " + r.value.total) + " 条", 1)
           ]),
-          r.value.rows.length === 0 ? (y(), b("div", y1, [
-            l("span", b1, k(r.value.filtered ? "🔎" : "🗂️"), 1),
-            l("div", v1, k(r.value.filtered ? "没有符合条件的消息" : "暂无可读记录"), 1),
-            l("div", w1, k(r.value.filtered ? "换个关键词或筛选条件试试；搜索范围为内容、会话名、发言人和消息编号。" : "记录格式无法识别时不会显示，也不会被本页修改。"), 1),
+          r.value.rows.length === 0 ? (y(), b("div", _1, [
+            l("span", k1, k(r.value.filtered ? "🔎" : "🗂️"), 1),
+            l("div", $1, k(r.value.filtered ? "没有符合条件的消息" : "暂无可读记录"), 1),
+            l("div", S1, k(r.value.filtered ? "换个关键词或筛选条件试试；搜索范围为内容、会话名、发言人和消息编号。" : "记录格式无法识别时不会显示，也不会被本页修改。"), 1),
             r.value.filtered ? (y(), b("button", {
               key: 0,
               type: "button",
@@ -7924,21 +7970,21 @@ const r1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
               style: { "margin-top": "2px", padding: "5px 14px", border: "none", "border-radius": "10px", background: "#6366f1", color: "#fff", "font-size": "12px", "font-weight": "600", cursor: "pointer", "font-family": "inherit" },
               onClick: i
             }, "清除筛选，查看全部")) : Y("", !0)
-          ])) : (y(), b("div", _1, [
+          ])) : (y(), b("div", C1, [
             (y(!0), b(P, null, se(r.value.rows, (_) => (y(), b("article", {
               key: _.key,
               title: _.fullText,
               style: { display: "flex", "flex-direction": "column", gap: "6px", padding: "11px 12px", border: "1px solid #e6eaf3", "border-radius": "14px", background: "#ffffff", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }
             }, [
-              l("div", $1, [
+              l("div", E1, [
                 _.kindLabel ? (y(), b("span", {
                   key: 0,
-                  style: ye([{ flex: "0 0 auto", padding: "2px 7px", "border-radius": "999px", "font-size": "10px", "font-weight": "700", "line-height": "1.5", "white-space": "nowrap" }, g(_.kindLabel)])
+                  style: ye([{ flex: "0 0 auto", padding: "2px 7px", "border-radius": "999px", "font-size": "10px", "font-weight": "700", "line-height": "1.5", "white-space": "nowrap" }, m(_.kindLabel)])
                 }, k(_.kindLabel), 5)) : Y("", !0),
-                _.unread ? (y(), b("span", S1, "未读")) : Y("", !0),
-                l("span", C1, k(_.conversation), 1),
-                _.sender && _.sender !== _.conversation ? (y(), b("span", A1, "· " + k(_.sender), 1)) : Y("", !0),
-                l("span", E1, k(_.timeLabel), 1),
+                _.unread ? (y(), b("span", M1, "未读")) : Y("", !0),
+                l("span", T1, k(_.conversation), 1),
+                _.sender && _.sender !== _.conversation ? (y(), b("span", z1, "· " + k(_.sender), 1)) : Y("", !0),
+                l("span", N1, k(_.timeLabel), 1),
                 _.id ? (y(), b("button", {
                   key: 3,
                   type: "button",
@@ -7946,31 +7992,31 @@ const r1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
                   "data-message-id": _.id,
                   "aria-label": (c.value === _.id ? "确认删除消息 " : "删除消息 ") + _.id,
                   title: c.value === _.id ? "再点一次确认删除（只删手机总账，不影响酒馆聊天）" : "从手机消息总账删除这条",
-                  style: ye(h(_)),
-                  onClick: (A) => d(_)
-                }, k(c.value === _.id ? "确认删除" : "删除"), 13, M1)) : Y("", !0)
+                  style: ye(d(_)),
+                  onClick: (A) => p(_)
+                }, k(c.value === _.id ? "确认删除" : "删除"), 13, I1)) : Y("", !0)
               ]),
-              l("div", T1, k(_.summary), 1),
-              c.value === _.id ? (y(), b("div", z1, [
+              l("div", R1, k(_.summary), 1),
+              c.value === _.id ? (y(), b("div", O1, [
                 x[7] || (x[7] = l("span", null, "再点一次「确认删除」：只删手机总账，酒馆聊天正文不动，刷新/重扫不会复活。", -1)),
                 l("button", {
                   type: "button",
                   "data-sp-test": "delete-cancel",
                   style: { flex: "0 0 auto", padding: "2px 8px", border: "1px solid #e2e8f0", "border-radius": "8px", background: "#fff", color: "#64748b", "font-size": "10.5px", cursor: "pointer" },
-                  onClick: p
+                  onClick: h
                 }, "取消")
               ])) : Y("", !0)
-            ], 8, k1))), 128))
+            ], 8, A1))), 128))
           ])),
           x[8] || (x[8] = l("p", { style: { margin: "2px 2px 0", "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, " 显示已入库的消息；最新消息排在最上方，最多显示最近 50 条。删除只影响手机总账。 ", -1))
-        ], 64)) : r.value.readable ? (y(), b("div", I1, [...x[10] || (x[10] = [
+        ], 64)) : r.value.readable ? (y(), b("div", D1, [...x[10] || (x[10] = [
           l("span", {
             style: { "font-size": "34px", "line-height": "1.2" },
             "aria-hidden": "true"
           }, "🗂️", -1),
           l("div", { style: { "font-size": "15px", "font-weight": "600", color: "#0f172a" } }, "暂无消息记录", -1),
           l("div", { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, " 消息总账里还没有已入库的记录。收到并保存消息后会自动出现。 ", -1)
-        ])])) : (y(), b("div", N1, [...x[9] || (x[9] = [
+        ])])) : (y(), b("div", j1, [...x[9] || (x[9] = [
           l("span", {
             style: { "font-size": "34px", "line-height": "1.2" },
             "aria-hidden": "true"
@@ -7981,20 +8027,20 @@ const r1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
       ])
     ]));
   }
-}), O1 = {
+}), L1 = {
   id: "message-manager",
   title: "消息管理",
   icon: "🗂️",
   order: 110,
-  component: R1
-}, bl = 1200, Ro = 20, Bs = 40, j1 = "…";
+  component: P1
+}, bl = 1200, Oo = 20, Bs = 40, F1 = "…";
 function Lt(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 function Rt(e) {
   return typeof e == "string" && e.trim() !== "" ? e.trim() : void 0;
 }
-const D1 = /^[0-9A-F]{18}$/;
+const H1 = /^[0-9A-F]{18}$/;
 function Vs(e, t, n, o) {
   return typeof e != "number" || !Number.isFinite(e) ? t : Math.min(Math.max(Math.floor(e), n), o);
 }
@@ -8005,10 +8051,10 @@ function vl(e) {
   const n = t.messages;
   return !Lt(n) || !Array.isArray(n.records) ? [] : n.records;
 }
-function P1(e) {
+function B1(e) {
   if (!Lt(e)) return null;
   const t = Rt(e.id);
-  if (!t || !D1.test(t)) return null;
+  if (!t || !H1.test(t)) return null;
   const n = e.kind === "group" ? "group" : e.kind === "private" ? "private" : null;
   if (n === null) return null;
   const o = Rt(e.conversationName) ?? "", s = Rt(e.sender) ?? o, r = Rt(e.time) ?? "", i = typeof e.text == "string" ? e.text : "";
@@ -8038,12 +8084,12 @@ function _r(e) {
   }
   return n;
 }
-function wl(e, t = Ro) {
+function wl(e, t = Oo) {
   const n = vl(e);
   if (n.length === 0) return [];
   const o = /* @__PURE__ */ new Map();
   for (const i of n) {
-    const a = P1(i);
+    const a = B1(i);
     a !== null && o.set(a.id, a);
   }
   if (o.size === 0) return [];
@@ -8058,7 +8104,7 @@ function _l(e) {
   const o = n.referenceLimit;
   return typeof o == "number" && Number.isFinite(o) && o > 0 ? Math.floor(o) : void 0;
 }
-function L1(e) {
+function V1(e) {
   var s, r;
   if (!e) return "none";
   const t = ((r = (s = e.settings) == null ? void 0 : s.enabledModules) == null ? void 0 : r.prompts) !== !1 ? "on" : "off", n = vl(e);
@@ -8080,11 +8126,11 @@ function L1(e) {
     String(e.updatedAt ?? "")
   ].join("\0");
 }
-function F1(e, t = Bs) {
+function U1(e, t = Bs) {
   const n = Vs(t, Bs, 1, 500), o = String(e ?? "").replace(/@[0-9A-Fa-f]{18}(?![0-9A-Fa-f])/g, " ").replace(/\s+/g, " ").trim();
   if (o === "") return "（无正文）";
   const s = Array.from(o);
-  return s.length <= n ? o : s.slice(0, n).join("") + j1;
+  return s.length <= n ? o : s.slice(0, n).join("") + F1;
 }
 function ki(e, t, n) {
   if (t.length === 0) return `${e}：暂无`;
@@ -8093,11 +8139,11 @@ function ki(e, t, n) {
   const s = t.slice(0, o).join("、");
   return o < t.length ? `${e}：${s} 等 ${t.length} 个` : `${e}：${s}`;
 }
-function H1(e, t) {
-  const n = F1(e.text, t);
+function q1(e, t) {
+  const n = U1(e.text, t);
   return `${e.id} ${e.sender} ${e.time} ${n}`;
 }
-const B1 = [
+const Y1 = [
   "【小手机 · 手机聊天写法】",
   "需要表现手机里的聊天时，把聊天记录写进正文，插件会自动解析并入库。",
   "",
@@ -8121,27 +8167,27 @@ const B1 = [
 ].join(`
 `);
 function hs(e, t, n, o) {
-  const s = wr(e), r = _r(e), i = [B1, ""];
+  const s = wr(e), r = _r(e), i = [Y1, ""];
   return i.push(ki("可用私聊对象（网名）", s, n)), i.push(ki("可用群聊", r, o)), i.push(""), t.length === 0 ? i.push("可引用编号：暂无历史消息可引用（本次不要写 @编号）。") : (i.push(`可引用编号（共 ${t.length} 条，格式：编号 网名 时间 正文摘要，可直接用 @编号 引用）：`), i.push(...t)), i.join(`
 `);
 }
 function kl(e, t = {}) {
-  const n = Vs(t.maxChars, bl, 200, 2e4), o = Vs(t.summaryChars, Bs, 1, 500), s = t.referenceLimit ?? Ro, r = typeof s == "number" && Number.isFinite(s) ? Math.floor(s) : Ro, i = wr(e), a = _r(e), f = wl(e, r).map((g) => H1(g, o));
-  let d = i.length, p = a.length, h = f.slice(), m = hs(e, h, d, p);
-  for (; m.length > n && h.length > 0; )
-    h = h.slice(1), m = hs(e, h, d, p);
-  for (const g of [0.5, 0.25, 0]) {
-    if (m.length <= n) break;
-    d = Math.floor(i.length * g), p = Math.floor(a.length * g), m = hs(e, h, d, p);
+  const n = Vs(t.maxChars, bl, 200, 2e4), o = Vs(t.summaryChars, Bs, 1, 500), s = t.referenceLimit ?? Oo, r = typeof s == "number" && Number.isFinite(s) ? Math.floor(s) : Oo, i = wr(e), a = _r(e), f = wl(e, r).map((m) => q1(m, o));
+  let p = i.length, h = a.length, d = f.slice(), u = hs(e, d, p, h);
+  for (; u.length > n && d.length > 0; )
+    d = d.slice(1), u = hs(e, d, p, h);
+  for (const m of [0.5, 0.25, 0]) {
+    if (u.length <= n) break;
+    p = Math.floor(i.length * m), h = Math.floor(a.length * m), u = hs(e, d, p, h);
   }
-  return m.length > n && (m = m.slice(0, n)), m;
+  return u.length > n && (u = u.slice(0, n)), u;
 }
-const Oo = "smallphone", V1 = {
+const jo = "smallphone", K1 = {
   IN_CHAT: 1
-}, U1 = {
+}, W1 = {
   SYSTEM: 0
-}, Us = V1.IN_CHAT, qs = 4, Ys = U1.SYSTEM, Ks = !1;
-function q1() {
+}, Us = K1.IN_CHAT, qs = 4, Ys = W1.SYSTEM, Ks = !1;
+function G1() {
   var t, n, o;
   return ((o = (n = (t = C.state) == null ? void 0 : t.settings) == null ? void 0 : n.enabledModules) == null ? void 0 : o.prompts) !== !1;
 }
@@ -8159,12 +8205,12 @@ function Qo() {
   const e = globalThis.setExtensionPrompt;
   return typeof e == "function" ? e : null;
 }
-function Y1() {
+function J1() {
   return Qo() !== null;
 }
-let Xt = "", pn = Oo;
+let Xt = "", un = jo;
 function Sl(e, t, n) {
-  const o = q1(), s = {
+  const o = G1(), s = {
     ...n,
     referenceLimit: n.referenceLimit ?? $l()
   }, r = o ? kl(C.state, s) : "";
@@ -8172,14 +8218,14 @@ function Sl(e, t, n) {
 }
 let Fn = null, Cl = [], Ws = {};
 function Al(e = {}) {
-  const t = typeof e.key == "string" && e.key !== "" ? e.key : Oo;
+  const t = typeof e.key == "string" && e.key !== "" ? e.key : jo;
   Ws = {
     // 不在这里固化角色卡配置：留空时 applyPrompt 每次刷新都会重新 readReferenceLimit()，
     // 这样切卡 / 改了条数配置后能自然跟上。
     referenceLimit: e.referenceLimit,
     maxChars: e.maxChars,
     summaryChars: e.summaryChars
-  }, pn = t, El();
+  }, un = t, El();
   const n = Qo();
   if (n === null)
     return $i || ($i = !0, console.warn(
@@ -8187,14 +8233,14 @@ function Al(e = {}) {
     )), Gs;
   const o = () => {
     try {
-      Sl(n, pn, Ws);
+      Sl(n, un, Ws);
     } catch (s) {
       console.warn("[小手机] 刷新提示词注入失败：", s);
     }
   };
   try {
     Fn = Xe(
-      () => L1(C.state),
+      () => V1(C.state),
       () => o(),
       { flush: "post" }
     );
@@ -8214,11 +8260,11 @@ function Al(e = {}) {
       }
   return o(), Gs;
 }
-function K1() {
+function X1() {
   const e = Qo();
   if (e !== null)
     try {
-      Sl(e, pn, Ws);
+      Sl(e, un, Ws);
     } catch (t) {
       console.warn("[小手机] 刷新提示词注入失败：", t);
     }
@@ -8241,64 +8287,64 @@ function Gs() {
   El();
   const e = Qo();
   if (e === null) {
-    Xt = "", pn = Oo;
+    Xt = "", un = jo;
     return;
   }
   try {
-    Xt !== "" && e(pn, "", Us, qs, Ks, Ys);
+    Xt !== "" && e(un, "", Us, qs, Ks, Ys);
   } catch (t) {
     console.warn("[小手机] 清空提示词注入失败：", t);
   } finally {
-    Xt = "", pn = Oo;
+    Xt = "", un = jo;
   }
 }
-const W1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, G1 = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, J1 = { style: { display: "flex", "flex-direction": "column", gap: "10px", padding: "14px 15px", border: "1px solid #e0e7ff", "border-radius": "16px", background: "linear-gradient(135deg,#eef2ff 0%,#ffffff 72%)", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" } }, X1 = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px" } }, Q1 = { style: { flex: "0 0 auto", padding: "2px 7px", "border-radius": "999px", background: "rgba(255,255,255,0.82)", border: "1px solid #dbe2f0", color: "#64748b", "font-size": "10px", "font-weight": "700", "white-space": "nowrap" } }, Z1 = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "10px" } }, em = ["aria-pressed", "disabled"], tm = {
+const Q1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, Z1 = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, em = { style: { display: "flex", "flex-direction": "column", gap: "10px", padding: "14px 15px", border: "1px solid #e0e7ff", "border-radius": "16px", background: "linear-gradient(135deg,#eef2ff 0%,#ffffff 72%)", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" } }, tm = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px" } }, nm = { style: { flex: "0 0 auto", padding: "2px 7px", "border-radius": "999px", background: "rgba(255,255,255,0.82)", border: "1px solid #dbe2f0", color: "#64748b", "font-size": "10px", "font-weight": "700", "white-space": "nowrap" } }, om = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "10px" } }, sm = ["aria-pressed", "disabled"], rm = {
   key: 0,
   style: { padding: "8px 10px", "border-radius": "10px", background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", "font-size": "11px", "line-height": "1.6" }
-}, nm = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "10px", "font-size": "12px", "line-height": "1.7" } }, om = { style: { "font-weight": "400", color: "#94a3b8" } }, sm = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "10px", "font-size": "12px", "line-height": "1.7" } }, rm = { style: { "font-weight": "400", color: "#94a3b8" } }, im = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "10px", "font-size": "12px", "line-height": "1.7" } }, am = { style: { display: "flex", gap: "8px" } }, lm = {
+}, im = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "10px", "font-size": "12px", "line-height": "1.7" } }, am = { style: { "font-weight": "400", color: "#94a3b8" } }, lm = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "10px", "font-size": "12px", "line-height": "1.7" } }, cm = { style: { "font-weight": "400", color: "#94a3b8" } }, fm = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "10px", "font-size": "12px", "line-height": "1.7" } }, dm = { style: { display: "flex", gap: "8px" } }, pm = {
   key: 0,
   style: { padding: "8px 10px", "border-radius": "10px", background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", "font-size": "11px", "line-height": "1.6" }
-}, cm = {
+}, um = {
   "data-smallphone-prompt-preview": "",
   style: { margin: "0", "max-height": "320px", "overflow-y": "auto", "overflow-x": "hidden", padding: "10px 11px", border: "1px solid #e6eaf3", "border-radius": "10px", background: "#f8fafc", color: "#334155", "font-family": "ui-monospace,SFMono-Regular,Menlo,Consolas,'PingFang SC','Microsoft YaHei',monospace", "font-size": "11.5px", "line-height": "1.65", "white-space": "pre-wrap", "overflow-wrap": "anywhere" }
-}, Si = "display:flex;flex-direction:column;gap:8px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);", Ci = "font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;", gs = "font-size:12px;font-weight:600;color:#0f172a;", fm = /* @__PURE__ */ be({
+}, Si = "display:flex;flex-direction:column;gap:8px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);", Ci = "font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;", gs = "font-size:12px;font-weight:600;color:#0f172a;", hm = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    const t = H(() => $l() ?? Ro), n = H(() => kl(C.state, { referenceLimit: t.value })), o = H(() => wl(C.state, t.value).length), s = bl, r = H(() => n.value.length), i = H(() => r.value >= s), a = H(() => {
-      var h, m, g;
-      return ((g = (m = (h = C.state) == null ? void 0 : h.settings) == null ? void 0 : m.enabledModules) == null ? void 0 : g.prompts) !== !1;
+    const t = F(() => $l() ?? Oo), n = F(() => kl(C.state, { referenceLimit: t.value })), o = F(() => wl(C.state, t.value).length), s = bl, r = F(() => n.value.length), i = F(() => r.value >= s), a = F(() => {
+      var d, u, m;
+      return ((m = (u = (d = C.state) == null ? void 0 : d.settings) == null ? void 0 : u.enabledModules) == null ? void 0 : m.prompts) !== !1;
     }), c = /* @__PURE__ */ le(!0), f = /* @__PURE__ */ le("idle");
-    qo(() => {
-      c.value = Y1(), Al();
+    Yo(() => {
+      c.value = J1(), Al();
     });
-    function d() {
-      const h = C.state;
-      h && (!h.settings || typeof h.settings != "object" || ((!h.settings.enabledModules || typeof h.settings.enabledModules != "object") && (h.settings.enabledModules = {}), h.settings.enabledModules.prompts = !a.value, mn(), K1()));
+    function p() {
+      const d = C.state;
+      d && (!d.settings || typeof d.settings != "object" || ((!d.settings.enabledModules || typeof d.settings.enabledModules != "object") && (d.settings.enabledModules = {}), d.settings.enabledModules.prompts = !a.value, on(), X1()));
     }
-    async function p() {
+    async function h() {
       f.value = "idle";
-      const h = n.value;
+      const d = n.value;
       try {
-        const m = typeof navigator < "u" ? navigator.clipboard : void 0;
-        if (!m || typeof m.writeText != "function") throw new Error("clipboard unavailable");
-        await m.writeText(h), f.value = "copied";
+        const u = typeof navigator < "u" ? navigator.clipboard : void 0;
+        if (!u || typeof u.writeText != "function") throw new Error("clipboard unavailable");
+        await u.writeText(d), f.value = "copied";
       } catch {
         f.value = "failed";
       }
     }
-    return Xe(f, (h) => {
-      h !== "idle" && setTimeout(() => {
-        f.value === h && (f.value = "idle");
+    return Xe(f, (d) => {
+      d !== "idle" && setTimeout(() => {
+        f.value === d && (f.value = "idle");
       }, 2e3);
-    }), (h, m) => (y(), b("div", W1, [
-      l("div", G1, [
-        l("section", J1, [
-          l("div", X1, [
-            m[0] || (m[0] = l("span", { style: { "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#6366f1" } }, "酒馆提示词注入", -1)),
-            l("span", Q1, k(a.value ? "已开启" : "已关闭"), 1)
+    }), (d, u) => (y(), b("div", Q1, [
+      l("div", Z1, [
+        l("section", em, [
+          l("div", tm, [
+            u[0] || (u[0] = l("span", { style: { "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#6366f1" } }, "酒馆提示词注入", -1)),
+            l("span", nm, k(a.value ? "已开启" : "已关闭"), 1)
           ]),
-          l("div", Z1, [
-            m[1] || (m[1] = l("div", { style: { "min-width": "0", display: "flex", "flex-direction": "column", gap: "2px" } }, [
+          l("div", om, [
+            u[1] || (u[1] = l("div", { style: { "min-width": "0", display: "flex", "flex-direction": "column", gap: "2px" } }, [
               l("span", { style: { "font-size": "13px", "font-weight": "600", "line-height": "1.5", color: "#0f172a" } }, "注入到酒馆提示词"),
               l("span", { style: { "font-size": "11px", "line-height": "1.6", color: "#64748b" } }, " in-chat · depth 4 · system 角色；关闭后会立即清空已注入内容。 ")
             ], -1)),
@@ -8307,64 +8353,64 @@ const W1 = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
               "aria-pressed": a.value,
               disabled: !re(C).state,
               style: ye([{ flex: "0 0 auto", width: "52px", height: "30px", "border-radius": "999px", border: "1px solid transparent", cursor: "pointer", position: "relative", transition: "background 0.15s ease" }, a.value ? "background:#6366f1;" : "background:#cbd5e1;"]),
-              onClick: d
+              onClick: p
             }, [
               l("span", {
                 style: ye([{ position: "absolute", top: "3px", width: "24px", height: "24px", "border-radius": "999px", background: "#ffffff", "box-shadow": "0 1px 3px rgba(15,23,42,0.2)", transition: "left 0.15s ease" }, a.value ? "left:25px;" : "left:3px;"])
               }, null, 4)
-            ], 12, em)
+            ], 12, sm)
           ]),
-          c.value ? Y("", !0) : (y(), b("div", tm, " 当前环境没有检测到酒馆 setExtensionPrompt：注入会自动跳过，可用下方「复制提示词」手动粘贴。 "))
+          c.value ? Y("", !0) : (y(), b("div", rm, " 当前环境没有检测到酒馆 setExtensionPrompt：注入会自动跳过，可用下方「复制提示词」手动粘贴。 "))
         ]),
         l("section", { style: Si }, [
           l("div", { style: Ci }, "当前提示词"),
-          l("div", nm, [
-            m[2] || (m[2] = l("span", { style: { color: "#94a3b8" } }, "可引用编号", -1)),
+          l("div", im, [
+            u[2] || (u[2] = l("span", { style: { color: "#94a3b8" } }, "可引用编号", -1)),
             l("span", { style: gs }, [
               Ge(k(o.value) + " 条", 1),
-              l("span", om, "（上限 " + k(t.value) + "）", 1)
+              l("span", am, "（上限 " + k(t.value) + "）", 1)
             ])
           ]),
-          l("div", sm, [
-            m[3] || (m[3] = l("span", { style: { color: "#94a3b8" } }, "提示词长度", -1)),
+          l("div", lm, [
+            u[3] || (u[3] = l("span", { style: { color: "#94a3b8" } }, "提示词长度", -1)),
             l("span", {
               style: ye(i.value ? "font-size:12px;font-weight:600;color:#b45309;" : gs)
             }, [
               Ge(k(r.value) + " 字符", 1),
-              l("span", rm, "（上限 " + k(re(s)) + "）", 1)
+              l("span", cm, "（上限 " + k(re(s)) + "）", 1)
             ], 4)
           ]),
-          l("div", im, [
-            m[4] || (m[4] = l("span", { style: { color: "#94a3b8" } }, "历史消息", -1)),
+          l("div", fm, [
+            u[4] || (u[4] = l("span", { style: { color: "#94a3b8" } }, "历史消息", -1)),
             l("span", { style: gs }, k(o.value === 0 ? "暂无，本次不写 @编号" : "可引用"), 1)
           ])
         ]),
-        l("div", am, [
+        l("div", dm, [
           l("button", {
             type: "button",
             style: { flex: "1 1 auto", padding: "10px 12px", "border-radius": "12px", border: "1px solid #6366f1", background: "#6366f1", color: "#ffffff", "font-size": "13px", "font-weight": "600", cursor: "pointer" },
-            onClick: p
+            onClick: h
           }, k(f.value === "copied" ? "已复制" : "复制提示词"), 1)
         ]),
-        f.value === "failed" ? (y(), b("div", lm, " 浏览器拒绝了剪贴板访问，已改为在下方显示全文，请手动选中复制。 ")) : Y("", !0),
+        f.value === "failed" ? (y(), b("div", pm, " 浏览器拒绝了剪贴板访问，已改为在下方显示全文，请手动选中复制。 ")) : Y("", !0),
         l("section", { style: Si }, [
           l("div", { style: { display: "flex", "align-items": "center", "justify-content": "space-between", gap: "8px" } }, [
             l("span", { style: Ci }, "提示词预览"),
-            m[5] || (m[5] = l("span", { style: { "font-size": "10px", "font-weight": "700", color: "#94a3b8", "white-space": "nowrap" } }, "只读", -1))
+            u[5] || (u[5] = l("span", { style: { "font-size": "10px", "font-weight": "700", color: "#94a3b8", "white-space": "nowrap" } }, "只读", -1))
           ]),
-          l("pre", cm, k(n.value), 1),
-          m[6] || (m[6] = l("div", { style: { "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, " 内容随角色卡联系人、群聊与已入库消息自动生成；AI 只写「HH:mm 正文」，编号由插件补全。 ", -1))
+          l("pre", um, k(n.value), 1),
+          u[6] || (u[6] = l("div", { style: { "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, " 内容随角色卡联系人、群聊与已入库消息自动生成；AI 只写「HH:mm 正文」，编号由插件补全。 ", -1))
         ]),
-        m[7] || (m[7] = l("p", { style: { margin: "2px 2px 0", "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, " 注入使用固定的 key（smallphone）；切换角色卡、收到新消息或开关模块时会自动刷新。 ", -1))
+        u[7] || (u[7] = l("p", { style: { margin: "2px 2px 0", "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, " 注入使用固定的 key（smallphone）；切换角色卡、收到新消息或开关模块时会自动刷新。 ", -1))
       ])
     ]));
   }
-}), dm = {
+}), gm = {
   id: "prompts",
   title: "提示词",
   icon: "📜",
   order: 120,
-  component: fm
+  component: hm
 }, Ai = ["#4f46e5", "#be185d", "#b45309", "#047857", "#1d4ed8", "#6d28d9", "#b91c1c", "#0f766e"];
 function Ml(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
@@ -8372,20 +8418,20 @@ function Ml(e) {
 function Et(e) {
   return typeof e == "string" ? e.trim() : "";
 }
-function pm(e) {
+function mm(e) {
   let t = 0;
   for (let n = 0; n < e.length; n++)
     t = t * 31 + e.charCodeAt(n) >>> 0;
   return t;
 }
 function Tl(e) {
-  return Ai[pm(e) % Ai.length];
+  return Ai[mm(e) % Ai.length];
 }
 function zl(e) {
   const t = Array.from(e.trim())[0];
   return t ? t.toUpperCase() : "?";
 }
-function um(e) {
+function xm(e) {
   const t = typeof e == "number" ? e : typeof e == "string" && e.trim() !== "" ? Number(e) : Number.NaN;
   if (!Number.isFinite(t) || t < 0) return "";
   const n = Math.trunc(t);
@@ -8407,13 +8453,13 @@ function Ei(e) {
 function Mi(e) {
   return e.replace(/\{\{\s*user\s*\}\}/gi, "我");
 }
-function hm(e) {
+function ym(e) {
   if (!Array.isArray(e)) return [];
   const t = [];
   for (let n = 0; n < e.length; n++) {
     const o = e[n];
     if (!Ml(o)) continue;
-    const s = Et(o.id) || `contact-${n + 1}`, r = Et(o.nickname), i = Et(o.name), a = r || i || "未命名联系人", c = um(o.roleCode), f = [];
+    const s = Et(o.id) || `contact-${n + 1}`, r = Et(o.nickname), i = Et(o.name), a = r || i || "未命名联系人", c = xm(o.roleCode), f = [];
     i && i !== a && f.push(i), c && f.push(`角色码 ${c}`), t.push({
       key: `c-${n}-${s}`,
       id: s,
@@ -8426,7 +8472,7 @@ function hm(e) {
   }
   return t;
 }
-function gm(e) {
+function bm(e) {
   if (!Array.isArray(e)) return [];
   const t = [];
   for (let n = 0; n < e.length; n++) {
@@ -8446,60 +8492,60 @@ function gm(e) {
   }
   return t;
 }
-const mm = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, xm = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, ym = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, bm = {
+const vm = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, wm = { style: { flex: "1 1 auto", "min-height": "0", "overflow-y": "auto", padding: "14px 14px 20px", display: "flex", "flex-direction": "column", gap: "10px" } }, _m = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, km = {
   key: 0,
   "aria-live": "polite",
   style: { display: "flex", "align-items": "center", gap: "11px", padding: "12px 12px 12px 13px", border: "1px solid #fde68a", "border-radius": "16px", background: "linear-gradient(135deg,#fffbeb 0%,#ffffff 80%)", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }
-}, vm = { style: { flex: "0 0 auto", width: "40px", height: "40px", "border-radius": "50%", overflow: "hidden", display: "flex", "align-items": "center", "justify-content": "center", background: "#fef3c7" } }, wm = ["src"], _m = { style: { "min-width": "0", flex: "1 1 auto" } }, km = { style: { "font-size": "15px", "font-weight": "700", "line-height": "1.4", color: "#0f172a", "overflow-wrap": "anywhere" } }, $m = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Sm = {
+}, $m = { style: { flex: "0 0 auto", width: "40px", height: "40px", "border-radius": "50%", overflow: "hidden", display: "flex", "align-items": "center", "justify-content": "center", background: "#fef3c7" } }, Sm = ["src"], Cm = { style: { "min-width": "0", flex: "1 1 auto" } }, Am = { style: { "font-size": "15px", "font-weight": "700", "line-height": "1.4", color: "#0f172a", "overflow-wrap": "anywhere" } }, Em = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "2px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Mm = {
   key: 1,
   style: { display: "flex", "flex-direction": "column", gap: "8px" }
-}, Cm = ["aria-pressed", "aria-label", "onClick"], Am = { style: { flex: "0 0 auto", width: "44px", height: "44px", "border-radius": "50%", overflow: "hidden", display: "flex", "align-items": "center", "justify-content": "center", background: "#e2e8f0" } }, Em = ["src", "onError"], Mm = { style: { "min-width": "0", flex: "1 1 auto", display: "flex", "flex-direction": "column", gap: "2px" } }, Tm = { style: { "font-size": "15px", "font-weight": "600", "line-height": "1.4", color: "#0f172a", "overflow-wrap": "anywhere" } }, zm = {
+}, Tm = ["aria-pressed", "aria-label", "onClick"], zm = { style: { flex: "0 0 auto", width: "44px", height: "44px", "border-radius": "50%", overflow: "hidden", display: "flex", "align-items": "center", "justify-content": "center", background: "#e2e8f0" } }, Nm = ["src", "onError"], Im = { style: { "min-width": "0", flex: "1 1 auto", display: "flex", "flex-direction": "column", gap: "2px" } }, Rm = { style: { "font-size": "15px", "font-weight": "600", "line-height": "1.4", color: "#0f172a", "overflow-wrap": "anywhere" } }, Om = {
   key: 0,
   style: { "font-size": "11px", "line-height": "1.4", color: "#94a3b8", "overflow-wrap": "anywhere" }
-}, Nm = {
+}, jm = {
   key: 2,
   style: { display: "flex", "flex-direction": "column", "align-items": "center", gap: "6px", padding: "24px 16px", border: "1px dashed #cbd5e1", "border-radius": "16px", background: "#ffffff", "text-align": "center" }
-}, Im = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, Rm = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "6px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Om = {
+}, Dm = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, Pm = { style: { display: "flex", "align-items": "center", "justify-content": "space-between", padding: "6px 2px 0", "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#64748b" } }, Lm = {
   key: 3,
   style: { display: "flex", "flex-direction": "column", gap: "8px" }
-}, jm = { style: { display: "flex", "align-items": "center", gap: "10px" } }, Dm = { style: { flex: "0 0 auto", width: "40px", height: "40px", "border-radius": "12px", overflow: "hidden", display: "flex", "align-items": "center", "justify-content": "center", background: "#e2e8f0" } }, Pm = ["src", "onError"], Lm = { style: { "min-width": "0", flex: "1 1 auto" } }, Fm = { style: { "font-size": "15px", "font-weight": "600", "line-height": "1.4", color: "#0f172a", "overflow-wrap": "anywhere" } }, Hm = {
+}, Fm = { style: { display: "flex", "align-items": "center", gap: "10px" } }, Hm = { style: { flex: "0 0 auto", width: "40px", height: "40px", "border-radius": "12px", overflow: "hidden", display: "flex", "align-items": "center", "justify-content": "center", background: "#e2e8f0" } }, Bm = ["src", "onError"], Vm = { style: { "min-width": "0", flex: "1 1 auto" } }, Um = { style: { "font-size": "15px", "font-weight": "600", "line-height": "1.4", color: "#0f172a", "overflow-wrap": "anywhere" } }, qm = {
   key: 0,
   style: { "margin-top": "2px", "font-size": "12px", "line-height": "1.5", color: "#64748b", "overflow-wrap": "anywhere" }
-}, Bm = {
+}, Ym = {
   key: 0,
   style: { "padding-top": "8px", "border-top": "1px dashed #e2e8f0", "font-size": "11px", "line-height": "1.6", color: "#64748b", "overflow-wrap": "anywhere" }
-}, Vm = {
+}, Km = {
   key: 4,
   style: { display: "flex", "flex-direction": "column", "align-items": "center", gap: "6px", padding: "24px 16px", border: "1px dashed #cbd5e1", "border-radius": "16px", background: "#ffffff", "text-align": "center" }
-}, Um = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, qm = /* @__PURE__ */ be({
+}, Wm = { style: { "font-size": "12px", "line-height": "1.6", color: "#64748b" } }, Gm = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    const t = H(() => {
-      var d, p;
-      return hm((p = (d = C.state) == null ? void 0 : d.profile) == null ? void 0 : p.contacts);
-    }), n = H(() => {
-      var d, p;
-      return gm((p = (d = C.state) == null ? void 0 : d.profile) == null ? void 0 : p.groups);
-    }), o = H(() => C.state !== null), s = /* @__PURE__ */ le({}), r = /* @__PURE__ */ le(null), i = H(() => t.value.find((d) => d.key === r.value) ?? null);
-    function a(d) {
-      s.value[d] || (s.value = { ...s.value, [d]: !0 });
+    const t = F(() => {
+      var p, h;
+      return ym((h = (p = C.state) == null ? void 0 : p.profile) == null ? void 0 : h.contacts);
+    }), n = F(() => {
+      var p, h;
+      return bm((h = (p = C.state) == null ? void 0 : p.profile) == null ? void 0 : h.groups);
+    }), o = F(() => C.state !== null), s = /* @__PURE__ */ le({}), r = /* @__PURE__ */ le(null), i = F(() => t.value.find((p) => p.key === r.value) ?? null);
+    function a(p) {
+      s.value[p] || (s.value = { ...s.value, [p]: !0 });
     }
-    function c(d) {
-      r.value = d.key;
+    function c(p) {
+      r.value = p.key;
     }
     function f() {
       r.value = null;
     }
-    return Xe(t, (d) => {
-      r.value && !d.some((p) => p.key === r.value) && (r.value = null);
-    }), (d, p) => (y(), b("div", mm, [
-      l("div", xm, [
-        l("div", ym, [
-          p[1] || (p[1] = l("span", null, "角色卡联系人", -1)),
+    return Xe(t, (p) => {
+      r.value && !p.some((h) => h.key === r.value) && (r.value = null);
+    }), (p, h) => (y(), b("div", vm, [
+      l("div", wm, [
+        l("div", _m, [
+          h[1] || (h[1] = l("span", null, "角色卡联系人", -1)),
           l("span", null, "联系人 " + k(t.value.length) + " · 群聊 " + k(n.value.length), 1)
         ]),
-        i.value ? (y(), b("section", bm, [
-          l("span", vm, [
+        i.value ? (y(), b("section", km, [
+          l("span", $m, [
             i.value.avatar && !s.value[i.value.key] ? (y(), b("img", {
               key: 0,
               src: i.value.avatar,
@@ -8508,16 +8554,16 @@ const mm = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
               decoding: "async",
               referrerpolicy: "no-referrer",
               style: { width: "100%", height: "100%", "object-fit": "cover", display: "block" },
-              onError: p[0] || (p[0] = (h) => a(i.value.key))
-            }, null, 40, wm)) : (y(), b("span", {
+              onError: h[0] || (h[0] = (d) => a(i.value.key))
+            }, null, 40, Sm)) : (y(), b("span", {
               key: 1,
               style: ye([{ background: i.value.tint }, { width: "100%", height: "100%", display: "flex", "align-items": "center", "justify-content": "center", color: "#ffffff", "font-size": "15px", "font-weight": "700" }])
             }, k(i.value.initial), 5))
           ]),
-          l("div", _m, [
-            p[2] || (p[2] = l("div", { style: { "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#b45309" } }, "通话", -1)),
-            l("div", km, k(i.value.displayName), 1),
-            p[3] || (p[3] = l("div", { style: { "margin-top": "2px", "font-size": "13px", "font-weight": "600", "line-height": "1.5", color: "#92400e" } }, "0.1 alpha 暂未接入通话", -1))
+          l("div", Cm, [
+            h[2] || (h[2] = l("div", { style: { "font-size": "11px", "font-weight": "700", "letter-spacing": "0.08em", color: "#b45309" } }, "通话", -1)),
+            l("div", Am, k(i.value.displayName), 1),
+            h[3] || (h[3] = l("div", { style: { "margin-top": "2px", "font-size": "13px", "font-weight": "600", "line-height": "1.5", color: "#92400e" } }, "0.1 alpha 暂未接入通话", -1))
           ]),
           l("button", {
             type: "button",
@@ -8526,134 +8572,134 @@ const mm = { style: { height: "100%", "min-height": "0", display: "flex", "flex-
             onClick: f
           }, "✕")
         ])) : Y("", !0),
-        l("div", $m, [
-          p[4] || (p[4] = l("span", null, "联系人", -1)),
+        l("div", Em, [
+          h[4] || (h[4] = l("span", null, "联系人", -1)),
           l("span", null, k(t.value.length) + " 位", 1)
         ]),
-        t.value.length > 0 ? (y(), b("div", Sm, [
-          (y(!0), b(P, null, se(t.value, (h) => (y(), b("button", {
-            key: h.key,
+        t.value.length > 0 ? (y(), b("div", Mm, [
+          (y(!0), b(P, null, se(t.value, (d) => (y(), b("button", {
+            key: d.key,
             type: "button",
-            "aria-pressed": r.value === h.key,
-            "aria-label": `${h.displayName}：查看通话提示`,
-            style: ye([{ "box-sizing": "border-box", display: "flex", "align-items": "center", gap: "10px", width: "100%", padding: "9px 10px", border: "1px solid #e6eaf3", "border-radius": "14px", background: "#ffffff", "text-align": "left", cursor: "pointer", font: "inherit", color: "inherit", appearance: "none", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }, r.value === h.key ? "background:#eef2ff;border-color:#c7d2fe;" : ""]),
-            onClick: (m) => c(h)
+            "aria-pressed": r.value === d.key,
+            "aria-label": `${d.displayName}：查看通话提示`,
+            style: ye([{ "box-sizing": "border-box", display: "flex", "align-items": "center", gap: "10px", width: "100%", padding: "9px 10px", border: "1px solid #e6eaf3", "border-radius": "14px", background: "#ffffff", "text-align": "left", cursor: "pointer", font: "inherit", color: "inherit", appearance: "none", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }, r.value === d.key ? "background:#eef2ff;border-color:#c7d2fe;" : ""]),
+            onClick: (u) => c(d)
           }, [
-            l("span", Am, [
-              h.avatar && !s.value[h.key] ? (y(), b("img", {
+            l("span", zm, [
+              d.avatar && !s.value[d.key] ? (y(), b("img", {
                 key: 0,
-                src: h.avatar,
+                src: d.avatar,
                 alt: "",
                 loading: "lazy",
                 decoding: "async",
                 referrerpolicy: "no-referrer",
                 style: { width: "100%", height: "100%", "object-fit": "cover", display: "block" },
-                onError: (m) => a(h.key)
-              }, null, 40, Em)) : (y(), b("span", {
+                onError: (u) => a(d.key)
+              }, null, 40, Nm)) : (y(), b("span", {
                 key: 1,
-                style: ye([{ background: h.tint }, { width: "100%", height: "100%", display: "flex", "align-items": "center", "justify-content": "center", color: "#ffffff", "font-size": "16px", "font-weight": "700" }])
-              }, k(h.initial), 5))
+                style: ye([{ background: d.tint }, { width: "100%", height: "100%", display: "flex", "align-items": "center", "justify-content": "center", color: "#ffffff", "font-size": "16px", "font-weight": "700" }])
+              }, k(d.initial), 5))
             ]),
-            l("span", Mm, [
-              l("span", Tm, k(h.displayName), 1),
-              h.meta ? (y(), b("span", zm, k(h.meta), 1)) : Y("", !0)
+            l("span", Im, [
+              l("span", Rm, k(d.displayName), 1),
+              d.meta ? (y(), b("span", Om, k(d.meta), 1)) : Y("", !0)
             ]),
-            p[5] || (p[5] = l("span", {
+            h[5] || (h[5] = l("span", {
               style: { flex: "0 0 auto", width: "28px", height: "28px", display: "flex", "align-items": "center", "justify-content": "center", "border-radius": "10px", background: "#f1f5f9", "font-size": "14px" },
               "aria-hidden": "true"
             }, "📞", -1))
-          ], 12, Cm))), 128))
-        ])) : (y(), b("div", Nm, [
-          p[6] || (p[6] = l("span", {
+          ], 12, Tm))), 128))
+        ])) : (y(), b("div", jm, [
+          h[6] || (h[6] = l("span", {
             style: { "font-size": "26px", "line-height": "1.2" },
             "aria-hidden": "true"
           }, "📞", -1)),
-          p[7] || (p[7] = l("div", { style: { "font-size": "14px", "font-weight": "600", color: "#0f172a" } }, "暂无联系人", -1)),
-          l("div", Im, k(o.value ? "这张角色卡还没有内置联系人。" : "角色卡数据还没有读取完成，稍后再看看。"), 1)
+          h[7] || (h[7] = l("div", { style: { "font-size": "14px", "font-weight": "600", color: "#0f172a" } }, "暂无联系人", -1)),
+          l("div", Dm, k(o.value ? "这张角色卡还没有内置联系人。" : "角色卡数据还没有读取完成，稍后再看看。"), 1)
         ])),
-        l("div", Rm, [
-          p[8] || (p[8] = l("span", null, "群聊", -1)),
+        l("div", Pm, [
+          h[8] || (h[8] = l("span", null, "群聊", -1)),
           l("span", null, k(n.value.length) + " 个", 1)
         ]),
-        n.value.length > 0 ? (y(), b("div", Om, [
-          (y(!0), b(P, null, se(n.value, (h) => (y(), b("article", {
-            key: h.key,
+        n.value.length > 0 ? (y(), b("div", Lm, [
+          (y(!0), b(P, null, se(n.value, (d) => (y(), b("article", {
+            key: d.key,
             style: { display: "flex", "flex-direction": "column", gap: "8px", padding: "11px 12px", border: "1px solid #e6eaf3", "border-radius": "14px", background: "#ffffff", "box-shadow": "0 1px 2px rgba(15,23,42,0.04)" }
           }, [
-            l("div", jm, [
-              l("span", Dm, [
-                h.avatar && !s.value[h.key] ? (y(), b("img", {
+            l("div", Fm, [
+              l("span", Hm, [
+                d.avatar && !s.value[d.key] ? (y(), b("img", {
                   key: 0,
-                  src: h.avatar,
+                  src: d.avatar,
                   alt: "",
                   loading: "lazy",
                   decoding: "async",
                   referrerpolicy: "no-referrer",
                   style: { width: "100%", height: "100%", "object-fit": "cover", display: "block" },
-                  onError: (m) => a(h.key)
-                }, null, 40, Pm)) : (y(), b("span", {
+                  onError: (u) => a(d.key)
+                }, null, 40, Bm)) : (y(), b("span", {
                   key: 1,
-                  style: ye([{ background: h.tint }, { width: "100%", height: "100%", display: "flex", "align-items": "center", "justify-content": "center", color: "#ffffff", "font-size": "15px", "font-weight": "700" }])
-                }, k(h.initial), 5))
+                  style: ye([{ background: d.tint }, { width: "100%", height: "100%", display: "flex", "align-items": "center", "justify-content": "center", color: "#ffffff", "font-size": "15px", "font-weight": "700" }])
+                }, k(d.initial), 5))
               ]),
-              l("div", Lm, [
-                l("div", Fm, k(h.name), 1),
-                h.description ? (y(), b("div", Hm, k(h.description), 1)) : Y("", !0)
+              l("div", Vm, [
+                l("div", Um, k(d.name), 1),
+                d.description ? (y(), b("div", qm, k(d.description), 1)) : Y("", !0)
               ]),
-              p[9] || (p[9] = l("span", { style: { flex: "0 0 auto", padding: "2px 7px", "border-radius": "999px", background: "#f1f5f9", color: "#64748b", "font-size": "10px", "font-weight": "700", "white-space": "nowrap" } }, "群聊", -1))
+              h[9] || (h[9] = l("span", { style: { flex: "0 0 auto", padding: "2px 7px", "border-radius": "999px", background: "#f1f5f9", color: "#64748b", "font-size": "10px", "font-weight": "700", "white-space": "nowrap" } }, "群聊", -1))
             ]),
-            h.members.length > 0 ? (y(), b("div", Bm, [
-              p[10] || (p[10] = l("span", { style: { "font-weight": "700", color: "#94a3b8" } }, "成员", -1)),
-              Ge(" " + k(h.members.join("、")), 1)
+            d.members.length > 0 ? (y(), b("div", Ym, [
+              h[10] || (h[10] = l("span", { style: { "font-weight": "700", color: "#94a3b8" } }, "成员", -1)),
+              Ge(" " + k(d.members.join("、")), 1)
             ])) : Y("", !0)
           ]))), 128))
-        ])) : (y(), b("div", Vm, [
-          p[11] || (p[11] = l("span", {
+        ])) : (y(), b("div", Km, [
+          h[11] || (h[11] = l("span", {
             style: { "font-size": "26px", "line-height": "1.2" },
             "aria-hidden": "true"
           }, "👥", -1)),
-          p[12] || (p[12] = l("div", { style: { "font-size": "14px", "font-weight": "600", color: "#0f172a" } }, "暂无群聊", -1)),
-          l("div", Um, k(o.value ? "这张角色卡还没有内置群聊。" : "角色卡数据还没有读取完成，稍后再看看。"), 1)
+          h[12] || (h[12] = l("div", { style: { "font-size": "14px", "font-weight": "600", color: "#0f172a" } }, "暂无群聊", -1)),
+          l("div", Wm, k(o.value ? "这张角色卡还没有内置群聊。" : "角色卡数据还没有读取完成，稍后再看看。"), 1)
         ])),
-        p[13] || (p[13] = l("p", { style: { margin: "2px 2px 0", "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, " 以上为角色卡内置联系人与群聊，当前版本只读展示。 ", -1))
+        h[13] || (h[13] = l("p", { style: { margin: "2px 2px 0", "font-size": "11px", "line-height": "1.6", color: "#94a3b8" } }, " 以上为角色卡内置联系人与群聊，当前版本只读展示。 ", -1))
       ])
     ]));
   }
-}), Ym = {
+}), Jm = {
   id: "phone",
   title: "电话",
   icon: "📞",
   order: 130,
-  component: qm
-}, Km = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, Wm = /* @__PURE__ */ be({
+  component: Gm
+}, Xm = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, Qm = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    return (t, n) => (y(), b("div", Km, [...n[0] || (n[0] = [
+    return (t, n) => (y(), b("div", Xm, [...n[0] || (n[0] = [
       Be('<div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;"><section style="display:flex;flex-direction:column;gap:8px;padding:18px 16px;border:1px dashed #bfdbfe;border-radius:18px;background:linear-gradient(135deg,#eff6ff 0%,#ffffff 78%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#1d4ed8;">0.1 alpha · 功能占位</span><span style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:#ffffff;border:1px solid #bfdbfe;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;">入口已就绪</span></div><h3 style="margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:#0f172a;">本模块将在 0.1.0 后续版本迁移</h3><p style="margin:0;font-size:13px;line-height:1.7;color:#475569;overflow-wrap:anywhere;"> 当前版本先完成独立模块入口，邮箱列表、邮件收发与详情等功能尚未迁移；这个页面不会读取或写入邮件数据。 </p></section><section style="display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">当前状态</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">模块入口</span><span style="font-weight:600;color:#0f172a;">已就绪</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">业务功能</span><span style="font-weight:600;color:#0f172a;">待迁移</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">数据读写</span><span style="font-weight:600;color:#0f172a;">未启用</span></div></section><p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;"> 0.1 alpha 先保证各模块有独立、稳定的入口；完整功能与数据会在后续版本逐步接入。 </p></div>', 1)
     ])]));
   }
-}), Gm = {
+}), Zm = {
   id: "email",
   title: "邮箱",
   icon: "✉️",
   order: 140,
-  component: Wm
-}, Jm = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, Xm = /* @__PURE__ */ be({
+  component: Qm
+}, ex = { style: { height: "100%", "min-height": "0", display: "flex", "flex-direction": "column", overflow: "hidden", background: "#f5f7fb", color: "#0f172a", "font-family": "system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" } }, tx = /* @__PURE__ */ be({
   __name: "View",
   setup(e) {
-    return (t, n) => (y(), b("div", Jm, [...n[0] || (n[0] = [
+    return (t, n) => (y(), b("div", ex, [...n[0] || (n[0] = [
       Be('<div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;"><section style="display:flex;flex-direction:column;gap:8px;padding:18px 16px;border:1px dashed #99f6e4;border-radius:18px;background:linear-gradient(135deg,#f0fdfa 0%,#ffffff 78%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#0f766e;">0.1 alpha · 功能占位</span><span style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:#ffffff;border:1px solid #99f6e4;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;">入口已就绪</span></div><h3 style="margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:#0f172a;">本模块将在 0.1.0 后续版本迁移</h3><p style="margin:0;font-size:13px;line-height:1.7;color:#475569;overflow-wrap:anywhere;"> 当前版本先完成独立模块入口，内置浏览器与网页浏览功能尚未迁移；这个页面不会访问网络，也不会读取或写入浏览数据。 </p></section><section style="display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"><div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">当前状态</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">模块入口</span><span style="font-weight:600;color:#0f172a;">已就绪</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">业务功能</span><span style="font-weight:600;color:#0f172a;">待迁移</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;"><span style="color:#94a3b8;">数据读写</span><span style="font-weight:600;color:#0f172a;">未启用</span></div></section><p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;"> 0.1 alpha 先保证各模块有独立、稳定的入口；完整功能与数据会在后续版本逐步接入。 </p></div>', 1)
     ])]));
   }
-}), Qm = {
+}), nx = {
   id: "browser",
   title: "浏览器",
   icon: "🌐",
   order: 150,
-  component: Xm
-}, Zm = "0.1.1", ex = {
-  version: Zm
-}, Ti = ex.version;
+  component: tx
+}, ox = "0.1.1", sx = {
+  version: ox
+}, Ti = sx.version;
 function He(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e) ? e : {};
 }
@@ -8667,7 +8713,7 @@ function Nl(e) {
   const t = Number(e);
   return !Number.isInteger(t) || t < 0 || t > 255 ? "--" : t.toString(16).toUpperCase().padStart(2, "0");
 }
-function tx(e) {
+function rx(e) {
   const t = He(He(He(e).profile).user), n = Nl(t.roleCode ?? 0);
   return [
     { key: "name", label: "用户名字", value: ue(t.name) || "—" },
@@ -8680,7 +8726,7 @@ function tx(e) {
     { key: "avatar", label: "头像地址", value: ue(t.avatar) || "—" }
   ];
 }
-function nx(e) {
+function ix(e) {
   const t = Wt(He(He(e).profile).contacts), n = [];
   for (const o of t) {
     const s = He(o), r = ue(s.name), i = ue(s.nickname);
@@ -8694,7 +8740,7 @@ function nx(e) {
   }
   return n;
 }
-function ox(e) {
+function ax(e) {
   const t = Wt(He(He(e).profile).groups), n = [];
   for (const o of t) {
     const s = He(o), r = ue(s.name);
@@ -8709,75 +8755,75 @@ function ox(e) {
   }
   return n;
 }
-function sx(e) {
+function lx(e) {
   const t = He(He(e).assets), n = Wt(t.randomAvatars).filter((a) => typeof a == "string" && a !== "").map((a, c) => ({ url: a, label: `随机头像 ${c + 1}` })), o = Wt(t.backgrounds).filter((a) => typeof a == "string" && a !== "").map((a, c) => ({ url: a, label: `背景 ${c + 1}` })), s = Wt(t.fonts).map((a) => He(a)).filter((a) => ue(a.name) !== "" || ue(a.url) !== "").map((a) => ({ name: ue(a.name) || "未命名字体", url: ue(a.url) })), r = Wt(t.music).map((a) => He(a)).filter((a) => ue(a.title) !== "" || ue(a.url) !== "").map((a) => ({ title: ue(a.title) || "未命名曲目", artist: ue(a.artist), url: ue(a.url) })), i = Wt(t.stickers).map((a) => He(a)).filter((a) => ue(a.name) !== "" || ue(a.url) !== "").map((a) => ({ name: ue(a.name) || "未命名表情", url: ue(a.url) }));
   return { avatars: n, backgrounds: o, fonts: s, music: r, stickers: i };
 }
-const rx = {
+const cx = {
   class: "settings-app sp-settings",
   "data-sp-test": "settings-app"
-}, ix = { class: "old-header settings-header" }, ax = { class: "settings-scroll" }, lx = {
+}, fx = { class: "old-header settings-header" }, dx = { class: "settings-scroll" }, px = {
   class: "settings-section",
   "aria-label": "角色卡内置数据",
   "data-sp-test": "builtin-stats"
-}, cx = { class: "settings-card" }, fx = ["data-stat-key", "data-sp-test", "aria-expanded", "aria-label", "onClick"], dx = { class: "settings-row-text" }, px = { class: "settings-row-title" }, ux = { class: "settings-row-sub" }, hx = ["data-sp-test"], gx = ["data-field"], mx = { class: "settings-kv-label" }, xx = { class: "settings-kv-value" }, yx = { class: "settings-detail-subtitle" }, bx = {
+}, ux = { class: "settings-card" }, hx = ["data-stat-key", "data-sp-test", "aria-expanded", "aria-label", "onClick"], gx = { class: "settings-row-text" }, mx = { class: "settings-row-title" }, xx = { class: "settings-row-sub" }, yx = ["data-sp-test"], bx = ["data-field"], vx = { class: "settings-kv-label" }, wx = { class: "settings-kv-value" }, _x = { class: "settings-detail-subtitle" }, kx = {
   key: 0,
   class: "settings-empty-line"
-}, vx = ["src"], wx = { class: "settings-contact-main" }, _x = { class: "settings-contact-name" }, kx = { class: "settings-contact-sub" }, $x = ["title"], Sx = { class: "settings-detail-subtitle" }, Cx = {
+}, $x = ["src"], Sx = { class: "settings-contact-main" }, Cx = { class: "settings-contact-name" }, Ax = { class: "settings-contact-sub" }, Ex = ["title"], Mx = { class: "settings-detail-subtitle" }, Tx = {
   key: 1,
   class: "settings-empty-line"
-}, Ax = ["src"], Ex = { class: "settings-contact-main" }, Mx = { class: "settings-contact-name" }, Tx = { class: "settings-contact-sub" }, zx = { class: "settings-detail-subtitle" }, Nx = {
+}, zx = ["src"], Nx = { class: "settings-contact-main" }, Ix = { class: "settings-contact-name" }, Rx = { class: "settings-contact-sub" }, Ox = { class: "settings-detail-subtitle" }, jx = {
   key: 0,
   class: "settings-empty-line"
-}, Ix = {
+}, Dx = {
   key: 1,
   class: "settings-thumb-grid"
-}, Rx = { class: "settings-thumb" }, Ox = ["src", "alt", "title"], jx = { class: "settings-detail-subtitle" }, Dx = {
+}, Px = { class: "settings-thumb" }, Lx = ["src", "alt", "title"], Fx = { class: "settings-detail-subtitle" }, Hx = {
   key: 2,
   class: "settings-empty-line"
-}, Px = {
+}, Bx = {
   key: 3,
   class: "settings-thumb-grid"
-}, Lx = { class: "settings-thumb" }, Fx = ["src", "alt", "title"], Hx = { class: "settings-detail-subtitle" }, Bx = {
+}, Vx = { class: "settings-thumb" }, Ux = ["src", "alt", "title"], qx = { class: "settings-detail-subtitle" }, Yx = {
   key: 4,
   class: "settings-empty-line"
-}, Vx = { class: "settings-kv-label" }, Ux = { class: "settings-kv-value" }, qx = {
+}, Kx = { class: "settings-kv-label" }, Wx = { class: "settings-kv-value" }, Gx = {
   key: 0,
   style: { "margin-left": "6px", color: "#4f6ef0", "font-size": "10.5px" }
-}, Yx = {
+}, Jx = {
   key: 0,
   class: "settings-empty-line"
-}, Kx = { class: "settings-music-index" }, Wx = { class: "settings-contact-main" }, Gx = { class: "settings-music-title" }, Jx = { class: "settings-music-artist" }, Xx = {
+}, Xx = { class: "settings-music-index" }, Qx = { class: "settings-contact-main" }, Zx = { class: "settings-music-title" }, e0 = { class: "settings-music-artist" }, t0 = {
   key: 0,
   class: "settings-empty-line"
-}, Qx = {
+}, n0 = {
   key: 1,
   class: "settings-sticker-grid"
-}, Zx = ["title"], e0 = ["src", "alt"], t0 = { class: "settings-thumb-name" }, n0 = {
+}, o0 = ["title"], s0 = ["src", "alt"], r0 = { class: "settings-thumb-name" }, i0 = {
   class: "settings-section",
   "aria-label": "模块开关"
-}, o0 = { class: "settings-section-title" }, s0 = {
+}, a0 = { class: "settings-section-title" }, l0 = {
   class: "settings-card",
   "data-sp-test": "module-toggles",
   role: "group",
   "aria-label": "模块开关列表"
-}, r0 = ["data-module-id"], i0 = { class: "settings-row-text" }, a0 = { class: "settings-row-title" }, l0 = { class: "toggle-switch" }, c0 = ["data-sp-test", "data-module-id", "checked", "aria-label", "onChange"], f0 = { class: "settings-footer" }, d0 = ["data-version"], p0 = /* @__PURE__ */ be({
+}, c0 = ["data-module-id"], f0 = { class: "settings-row-text" }, d0 = { class: "settings-row-title" }, p0 = { class: "toggle-switch" }, u0 = ["data-sp-test", "data-module-id", "checked", "aria-label", "onChange"], h0 = { class: "settings-footer" }, g0 = ["data-version"], m0 = /* @__PURE__ */ be({
   __name: "SettingsApp",
   setup(e) {
-    const t = H(
+    const t = F(
       () => {
         var x, _;
         return ((_ = (x = C.state) == null ? void 0 : x.settings) == null ? void 0 : _.enabledModules) ?? {};
       }
-    ), n = H(
+    ), n = F(
       () => Pn.filter((x) => t.value[x.id] !== !1).length
-    ), o = H(() => {
+    ), o = F(() => {
       var S;
       const x = (S = C.state) == null ? void 0 : S.profile.user;
       if (!x) return "未读取到用户数据";
       const _ = typeof x.nickname == "string" ? x.nickname.trim() : "", A = typeof x.name == "string" ? x.name.trim() : "";
       return `当前用户：${_ || A || "我"}${x.font ? " · 字体 " + x.font : ""}`;
-    }), s = H(() => {
+    }), s = F(() => {
       const x = C.state, _ = (x == null ? void 0 : x.profile.contacts.length) ?? 0, A = (x == null ? void 0 : x.profile.groups.length) ?? 0;
       return {
         profileRows: [
@@ -8793,26 +8839,26 @@ const rx = {
       const _ = x;
       r.value = r.value === _ ? null : _;
     }
-    const a = H(() => tx(C.state)), c = H(() => nx(C.state)), f = H(() => ox(C.state)), d = H(() => sx(C.state)), p = ["#f78fa7", "#7da2f5", "#f6b56b", "#71cfa4", "#b39df5", "#66c2e6"];
-    function h(x) {
+    const a = F(() => rx(C.state)), c = F(() => ix(C.state)), f = F(() => ax(C.state)), p = F(() => lx(C.state)), h = ["#f78fa7", "#7da2f5", "#f6b56b", "#71cfa4", "#b39df5", "#66c2e6"];
+    function d(x) {
       let _ = 0;
       for (const A of x) _ = _ * 31 + A.codePointAt(0) >>> 0;
-      return p[_ % p.length];
+      return h[_ % h.length];
     }
-    function m(x) {
+    function u(x) {
       return Array.from(x.trim())[0] ?? "?";
     }
-    function g(x) {
+    function m(x) {
       return t.value[x] !== !1;
     }
     function w(x, _) {
       const A = C.state;
       if (!A) return;
       const S = _.target, B = (S == null ? void 0 : S.checked) ?? !1;
-      (!A.settings || typeof A.settings != "object") && (A.settings = { enabledModules: {} }), (!A.settings.enabledModules || typeof A.settings.enabledModules != "object") && (A.settings.enabledModules = {}), A.settings.enabledModules[x] = B, mn();
+      (!A.settings || typeof A.settings != "object") && (A.settings = { enabledModules: {} }), (!A.settings.enabledModules || typeof A.settings.enabledModules != "object") && (A.settings.enabledModules = {}), A.settings.enabledModules[x] = B, on();
     }
-    return (x, _) => (y(), b("div", rx, [
-      l("header", ix, [
+    return (x, _) => (y(), b("div", cx, [
+      l("header", fx, [
         l("button", {
           type: "button",
           class: "header-back",
@@ -8842,9 +8888,9 @@ const rx = {
           "aria-hidden": "true"
         }, null, -1))
       ]),
-      l("div", ax, [
-        l("section", lx, [
-          l("div", cx, [
+      l("div", dx, [
+        l("section", px, [
+          l("div", ux, [
             (y(!0), b(P, null, se(s.value.profileRows, (A) => (y(), b(P, {
               key: A.key
             }, [
@@ -8861,9 +8907,9 @@ const rx = {
                   class: Ce(["settings-row-icon", "settings-row-icon--" + A.tone]),
                   "aria-hidden": "true"
                 }, k(A.icon), 3),
-                l("span", dx, [
-                  l("span", px, k(A.title), 1),
-                  l("span", ux, k(A.sub), 1)
+                l("span", gx, [
+                  l("span", mx, k(A.title), 1),
+                  l("span", xx, k(A.sub), 1)
                 ]),
                 _[4] || (_[4] = l("span", {
                   class: "settings-row-chevron",
@@ -8882,7 +8928,7 @@ const rx = {
                     l("path", { d: "m9 5 7 7-7 7" })
                   ])
                 ], -1))
-              ], 10, fx),
+              ], 10, hx),
               r.value === A.key ? (y(), b("div", {
                 key: 0,
                 class: "settings-detail",
@@ -8893,11 +8939,11 @@ const rx = {
                   class: "settings-kv",
                   "data-field": S.key
                 }, [
-                  l("span", mx, k(S.label), 1),
-                  l("span", xx, k(S.value), 1)
-                ], 8, gx))), 128)) : A.key === "characters" ? (y(), b(P, { key: 1 }, [
-                  l("div", yx, "联系人（" + k(c.value.length) + "）", 1),
-                  c.value.length === 0 ? (y(), b("p", bx, "角色卡里没有联系人信息。")) : Y("", !0),
+                  l("span", vx, k(S.label), 1),
+                  l("span", wx, k(S.value), 1)
+                ], 8, bx))), 128)) : A.key === "characters" ? (y(), b(P, { key: 1 }, [
+                  l("div", _x, "联系人（" + k(c.value.length) + "）", 1),
+                  c.value.length === 0 ? (y(), b("p", kx, "角色卡里没有联系人信息。")) : Y("", !0),
                   (y(!0), b(P, null, se(c.value, (S) => (y(), b("div", {
                     key: "c-" + S.id + S.nickname,
                     class: "settings-contact",
@@ -8905,7 +8951,7 @@ const rx = {
                   }, [
                     l("span", {
                       class: "settings-mini-avatar",
-                      style: ye({ background: h(S.nickname || S.name) })
+                      style: ye({ background: d(S.nickname || S.name) })
                     }, [
                       S.avatar ? (y(), b("img", {
                         key: 0,
@@ -8913,21 +8959,21 @@ const rx = {
                         alt: "",
                         loading: "lazy",
                         draggable: "false"
-                      }, null, 8, vx)) : (y(), b(P, { key: 1 }, [
-                        Ge(k(m(S.nickname || S.name)), 1)
+                      }, null, 8, $x)) : (y(), b(P, { key: 1 }, [
+                        Ge(k(u(S.nickname || S.name)), 1)
                       ], 64))
                     ], 4),
-                    l("span", wx, [
-                      l("span", _x, k(S.nickname || S.name), 1),
-                      l("span", kx, k(S.name || "—") + k(S.id ? " · 内部ID " + S.id : ""), 1)
+                    l("span", Sx, [
+                      l("span", Cx, k(S.nickname || S.name), 1),
+                      l("span", Ax, k(S.name || "—") + k(S.id ? " · 内部ID " + S.id : ""), 1)
                     ]),
                     l("span", {
                       class: "settings-role",
                       title: "角色码 " + S.roleLabel
-                    }, "角色码 " + k(S.roleLabel), 9, $x)
+                    }, "角色码 " + k(S.roleLabel), 9, Ex)
                   ]))), 128)),
-                  l("div", Sx, "群聊（" + k(f.value.length) + "）", 1),
-                  f.value.length === 0 ? (y(), b("p", Cx, "角色卡里没有群聊信息。")) : Y("", !0),
+                  l("div", Mx, "群聊（" + k(f.value.length) + "）", 1),
+                  f.value.length === 0 ? (y(), b("p", Tx, "角色卡里没有群聊信息。")) : Y("", !0),
                   (y(!0), b(P, null, se(f.value, (S) => (y(), b("div", {
                     key: "g-" + S.id + S.name,
                     class: "settings-contact",
@@ -8935,7 +8981,7 @@ const rx = {
                   }, [
                     l("span", {
                       class: "settings-mini-avatar",
-                      style: ye({ background: h(S.name) })
+                      style: ye({ background: d(S.name) })
                     }, [
                       S.avatar ? (y(), b("img", {
                         key: 0,
@@ -8943,83 +8989,83 @@ const rx = {
                         alt: "",
                         loading: "lazy",
                         draggable: "false"
-                      }, null, 8, Ax)) : (y(), b(P, { key: 1 }, [
-                        Ge(k(m(S.name)), 1)
+                      }, null, 8, zx)) : (y(), b(P, { key: 1 }, [
+                        Ge(k(u(S.name)), 1)
                       ], 64))
                     ], 4),
-                    l("span", Ex, [
-                      l("span", Mx, k(S.name), 1),
-                      l("span", Tx, k(S.membersLabel), 1)
+                    l("span", Nx, [
+                      l("span", Ix, k(S.name), 1),
+                      l("span", Rx, k(S.membersLabel), 1)
                     ])
                   ]))), 128))
                 ], 64)) : A.key === "library" ? (y(), b(P, { key: 2 }, [
-                  l("div", zx, "随机头像（" + k(d.value.avatars.length) + "）", 1),
-                  d.value.avatars.length === 0 ? (y(), b("p", Nx, "暂无随机头像。")) : (y(), b("div", Ix, [
-                    (y(!0), b(P, null, se(d.value.avatars, (S, B) => (y(), b("figure", {
+                  l("div", Ox, "随机头像（" + k(p.value.avatars.length) + "）", 1),
+                  p.value.avatars.length === 0 ? (y(), b("p", jx, "暂无随机头像。")) : (y(), b("div", Dx, [
+                    (y(!0), b(P, null, se(p.value.avatars, (S, B) => (y(), b("figure", {
                       key: "a-" + B + S.url,
                       class: "settings-thumb-figure",
                       style: { margin: "0", "min-width": "0" }
                     }, [
-                      l("div", Rx, [
+                      l("div", Px, [
                         l("img", {
                           src: S.url,
                           alt: S.label,
                           title: S.label + " · " + S.url,
                           loading: "lazy",
                           draggable: "false"
-                        }, null, 8, Ox)
+                        }, null, 8, Lx)
                       ])
                     ]))), 128))
                   ])),
-                  l("div", jx, "背景（" + k(d.value.backgrounds.length) + "）", 1),
-                  d.value.backgrounds.length === 0 ? (y(), b("p", Dx, "暂无背景。")) : (y(), b("div", Px, [
-                    (y(!0), b(P, null, se(d.value.backgrounds, (S, B) => (y(), b("figure", {
+                  l("div", Fx, "背景（" + k(p.value.backgrounds.length) + "）", 1),
+                  p.value.backgrounds.length === 0 ? (y(), b("p", Hx, "暂无背景。")) : (y(), b("div", Bx, [
+                    (y(!0), b(P, null, se(p.value.backgrounds, (S, B) => (y(), b("figure", {
                       key: "b-" + B + S.url,
                       class: "settings-thumb-figure",
                       style: { margin: "0", "min-width": "0" }
                     }, [
-                      l("div", Lx, [
+                      l("div", Vx, [
                         l("img", {
                           src: S.url,
                           alt: S.label,
                           title: S.label + " · " + S.url,
                           loading: "lazy",
                           draggable: "false"
-                        }, null, 8, Fx)
+                        }, null, 8, Ux)
                       ])
                     ]))), 128))
                   ])),
-                  l("div", Hx, "字体（" + k(d.value.fonts.length) + "）", 1),
-                  d.value.fonts.length === 0 ? (y(), b("p", Bx, "暂无字体。")) : Y("", !0),
-                  (y(!0), b(P, null, se(d.value.fonts, (S, B) => {
+                  l("div", qx, "字体（" + k(p.value.fonts.length) + "）", 1),
+                  p.value.fonts.length === 0 ? (y(), b("p", Yx, "暂无字体。")) : Y("", !0),
+                  (y(!0), b(P, null, se(p.value.fonts, (S, B) => {
                     var Q;
                     return y(), b("div", {
                       key: "f-" + B + S.name,
                       class: "settings-kv"
                     }, [
-                      l("span", Vx, k(B + 1) + ".", 1),
-                      l("span", Ux, [
+                      l("span", Kx, k(B + 1) + ".", 1),
+                      l("span", Wx, [
                         Ge(k(S.name), 1),
-                        ((Q = re(C).state) == null ? void 0 : Q.profile.user.font) === S.name ? (y(), b("span", qx, "（当前使用）")) : Y("", !0)
+                        ((Q = re(C).state) == null ? void 0 : Q.profile.user.font) === S.name ? (y(), b("span", Gx, "（当前使用）")) : Y("", !0)
                       ])
                     ]);
                   }), 128))
                 ], 64)) : A.key === "music" ? (y(), b(P, { key: 3 }, [
-                  d.value.music.length === 0 ? (y(), b("p", Yx, "音乐库是空的。")) : Y("", !0),
-                  (y(!0), b(P, null, se(d.value.music, (S, B) => (y(), b("div", {
+                  p.value.music.length === 0 ? (y(), b("p", Jx, "音乐库是空的。")) : Y("", !0),
+                  (y(!0), b(P, null, se(p.value.music, (S, B) => (y(), b("div", {
                     key: "m-" + B + S.title,
                     class: "settings-music-row",
                     "data-sp-test": "settings-music-row"
                   }, [
-                    l("span", Kx, k(B + 1), 1),
-                    l("span", Wx, [
-                      l("span", Gx, k(S.title), 1),
-                      l("span", Jx, k(S.artist || "未知歌手"), 1)
+                    l("span", Xx, k(B + 1), 1),
+                    l("span", Qx, [
+                      l("span", Zx, k(S.title), 1),
+                      l("span", e0, k(S.artist || "未知歌手"), 1)
                     ])
                   ]))), 128))
                 ], 64)) : A.key === "stickers" ? (y(), b(P, { key: 4 }, [
-                  d.value.stickers.length === 0 ? (y(), b("p", Xx, "表情包库是空的。")) : (y(), b("div", Qx, [
-                    (y(!0), b(P, null, se(d.value.stickers, (S, B) => (y(), b("span", {
+                  p.value.stickers.length === 0 ? (y(), b("p", t0, "表情包库是空的。")) : (y(), b("div", n0, [
+                    (y(!0), b(P, null, se(p.value.stickers, (S, B) => (y(), b("span", {
                       key: "s-" + B + S.name + S.url,
                       class: "settings-sticker",
                       title: S.name,
@@ -9030,22 +9076,22 @@ const rx = {
                         alt: S.name,
                         loading: "lazy",
                         draggable: "false"
-                      }, null, 8, e0),
-                      l("span", t0, k(S.name), 1)
-                    ], 8, Zx))), 128))
+                      }, null, 8, s0),
+                      l("span", r0, k(S.name), 1)
+                    ], 8, o0))), 128))
                   ]))
                 ], 64)) : Y("", !0)
-              ], 8, hx)) : Y("", !0)
+              ], 8, yx)) : Y("", !0)
             ], 64))), 128))
           ]),
           _[5] || (_[5] = l("p", { class: "settings-tip" }, "点上面几行可查看角色卡内置素材明细（只读，不在这里修改）；素材来自角色卡自带数据。", -1))
         ]),
-        l("section", n0, [
-          l("h3", o0, [
+        l("section", i0, [
+          l("h3", a0, [
             _[6] || (_[6] = Ge("模块开关 ", -1)),
             l("small", null, "已开启 " + k(n.value) + " / " + k(re(Pn).length), 1)
           ]),
-          l("div", s0, [
+          l("div", l0, [
             (y(!0), b(P, null, se(re(Pn), (A) => (y(), b("label", {
               key: A.id,
               class: "settings-row settings-row--toggle sp-toggle-row",
@@ -9055,20 +9101,20 @@ const rx = {
                 class: Ce(["settings-row-icon settings-row-icon--mini", "settings-row-icon--tone-" + A.order % 5]),
                 "aria-hidden": "true"
               }, k(A.icon), 3),
-              l("span", i0, [
-                l("span", a0, k(A.title), 1),
+              l("span", f0, [
+                l("span", d0, k(A.title), 1),
                 _[7] || (_[7] = l("span", { class: "settings-row-sub" }, "关闭后首页不再显示这个应用", -1))
               ]),
-              l("span", l0, [
+              l("span", p0, [
                 l("input", {
                   type: "checkbox",
                   class: "toggle-switch-input sp-toggle-input",
                   "data-sp-test": "toggle-" + A.id,
                   "data-module-id": A.id,
-                  checked: g(A.id),
+                  checked: m(A.id),
                   "aria-label": "在首页显示" + A.title,
                   onChange: (S) => w(A.id, S)
-                }, null, 40, c0),
+                }, null, 40, u0),
                 _[8] || (_[8] = l("span", {
                   class: "toggle-switch-track",
                   "aria-hidden": "true"
@@ -9076,50 +9122,50 @@ const rx = {
                   l("span", { class: "toggle-switch-knob" })
                 ], -1))
               ])
-            ], 8, r0))), 128))
+            ], 8, c0))), 128))
           ]),
           _[9] || (_[9] = l("p", { class: "settings-tip" }, "关闭「设置」后，可在首页底部点「重新打开设置」返回本页。", -1))
         ]),
-        l("footer", f0, [
+        l("footer", h0, [
           l("p", {
             class: "sp-version",
             "data-sp-test": "version",
             "data-version": re(Ti)
-          }, "小手机 " + k(re(Ti)), 9, d0),
+          }, "小手机 " + k(re(Ti)), 9, g0),
           _[10] || (_[10] = l("p", { class: "settings-foot-note" }, " 只有 AI 楼层写出的手机消息会入库；我发出的手机消息只在预发送时展开，不进入消息总账。 ", -1))
         ])
       ])
     ]));
   }
-}), u0 = {
+}), x0 = {
   id: "settings",
   title: "设置",
   icon: "⚙️",
   order: 160,
-  component: p0,
+  component: m0,
   chrome: "none"
 }, zi = {
-  messages: lh,
-  forum: dh,
-  dynamic: hh,
-  map: Rh,
-  music: ng,
-  live: rg,
-  camera: lg,
-  calendar: Vg,
-  diary: Yg,
-  utility: Gg,
-  "message-manager": O1,
-  prompts: dm,
-  phone: Ym,
-  email: Gm,
-  browser: Qm,
-  settings: u0
+  messages: ph,
+  forum: gh,
+  dynamic: yh,
+  map: Ph,
+  music: ig,
+  live: cg,
+  camera: pg,
+  calendar: Kg,
+  diary: Jg,
+  utility: Zg,
+  "message-manager": L1,
+  prompts: gm,
+  phone: Jm,
+  email: Zm,
+  browser: nx,
+  settings: x0
 };
 function Ni(e) {
   return typeof e == "object" && e !== null || typeof e == "function";
 }
-function h0(e, t) {
+function y0(e, t) {
   if (Ni(t)) {
     const n = t;
     return Ni(n.component) ? n.component : t;
@@ -9133,19 +9179,19 @@ const Il = Pn.map((e) => {
   var t;
   return {
     ...e,
-    component: h0(e.id, zi[e.id]),
+    component: y0(e.id, zi[e.id]),
     chrome: (t = zi[e.id]) == null ? void 0 : t.chrome
   };
-}).sort((e, t) => e.order - t.order), g0 = ["width", "height"], m0 = {
+}).sort((e, t) => e.order - t.order), b0 = ["width", "height"], v0 = {
   key: 3,
   d: "M12 1.9c-3.9 0-7 3-7 6.9 0 5 7 13.3 7 13.3s7-8.3 7-13.3c0-3.9-3.1-6.9-7-6.9zm0 9.5a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"
-}, x0 = {
+}, w0 = {
   key: 4,
   d: "M9 3.1 20 1v13.1a3.7 3.7 0 1 1-2.3-3.4V5.1L11.3 6v10.2A3.7 3.7 0 1 1 9 12.8z"
-}, y0 = {
+}, _0 = {
   key: 12,
   d: "M6.6 2.6a2.2 2.2 0 0 1 2.6.8l1.6 2.8a2.1 2.1 0 0 1-.3 2.6l-1.3 1.2c.7 1.6 2.1 3.1 3.7 3.9l1.3-1.1a2.1 2.1 0 0 1 2.6-.2l2.7 1.7c1 .7 1.2 2.1.4 3.1l-1.2 1.4c-.8 1-2.2 1.5-3.5 1.2C9 18.6 5.4 15.1 3.4 9.5 3 8.3 3.4 7 4.4 6.1z"
-}, b0 = {
+}, k0 = {
   key: 16,
   x: "4",
   y: "4",
@@ -9159,7 +9205,7 @@ const Il = Pn.map((e) => {
     size: {}
   },
   setup(e) {
-    const t = e, n = H(() => t.size ?? 26);
+    const t = e, n = F(() => t.size ?? 26);
     return (o, s) => (y(), b("svg", {
       class: "sp-app-svg",
       width: n.value,
@@ -9210,7 +9256,7 @@ const Il = Pn.map((e) => {
         }, null, -1)),
         s[9] || (s[9] = l("path", { d: "M4 10.6a9.4 9.4 0 0 1 9.4 9.4h-2.7A6.7 6.7 0 0 0 4 13.3z" }, null, -1)),
         s[10] || (s[10] = l("path", { d: "M4 4.8C13 4.8 19.6 11 19.8 19.6h-2.7C16.8 12.4 11.5 7.5 4 7.5z" }, null, -1))
-      ], 64)) : e.id === "map" ? (y(), b("path", m0)) : e.id === "music" ? (y(), b("path", x0)) : e.id === "live" ? (y(), b(P, { key: 5 }, [
+      ], 64)) : e.id === "map" ? (y(), b("path", v0)) : e.id === "music" ? (y(), b("path", w0)) : e.id === "live" ? (y(), b(P, { key: 5 }, [
         s[11] || (s[11] = l("rect", {
           x: "2",
           y: "6",
@@ -9275,7 +9321,7 @@ const Il = Pn.map((e) => {
         }, null, -1))
       ], 64)) : e.id === "prompts" ? (y(), b(P, { key: 11 }, [
         s[25] || (s[25] = Be('<path d="M6 2.6h8.1l4.9 4.9v13.9H6z"></path><path d="M14 2.8v5h4.8z" fill="rgba(0,0,0,.3)"></path><g fill="rgba(0,0,0,.32)"><rect x="8.6" y="11.2" width="7" height="1.5" rx=".7"></rect><rect x="8.6" y="14.4" width="7" height="1.5" rx=".7"></rect><rect x="8.6" y="17.6" width="4.6" height="1.5" rx=".7"></rect></g>', 3))
-      ], 64)) : e.id === "phone" ? (y(), b("path", y0)) : e.id === "email" ? (y(), b(P, { key: 13 }, [
+      ], 64)) : e.id === "phone" ? (y(), b("path", _0)) : e.id === "email" ? (y(), b(P, { key: 13 }, [
         s[26] || (s[26] = l("rect", {
           x: "2.2",
           y: "4.8",
@@ -9315,14 +9361,14 @@ const Il = Pn.map((e) => {
           r: "3.4",
           fill: "rgba(0,0,0,.34)"
         }, null, -1))
-      ], 64)) : (y(), b("rect", b0))
-    ], 8, g0));
+      ], 64)) : (y(), b("rect", k0))
+    ], 8, b0));
   }
 });
 function Rl() {
   const e = /* @__PURE__ */ le(/* @__PURE__ */ new Date());
   let t = null;
-  return qo(() => {
+  return Yo(() => {
     e.value = /* @__PURE__ */ new Date(), t = setInterval(() => {
       e.value = /* @__PURE__ */ new Date();
     }, 1e3);
@@ -9334,147 +9380,147 @@ function Ol(e) {
   const t = (n) => String(n).padStart(2, "0");
   return `${t(e.getHours())}:${t(e.getMinutes())}`;
 }
-const v0 = { class: "home-scroll" }, w0 = {
+const $0 = { class: "home-scroll" }, S0 = {
   class: "home-widgets",
   "data-sp-test": "home-widgets"
-}, _0 = { class: "home-widget home-widget--clock" }, k0 = { class: "widget-clock-time" }, $0 = { class: "widget-clock-date" }, S0 = {
+}, C0 = { class: "home-widget home-widget--clock" }, A0 = { class: "widget-clock-time" }, E0 = { class: "widget-clock-date" }, M0 = {
   key: 0,
   class: "app-grid",
   role: "list",
   "data-sp-test": "module-grid"
-}, C0 = ["data-sp-test", "data-module-id", "aria-label", "title", "onClick"], A0 = { class: "app-icon" }, E0 = ["aria-label"], M0 = { class: "app-title sp-app-title" }, T0 = {
+}, T0 = ["data-sp-test", "data-module-id", "aria-label", "title", "onClick"], z0 = { class: "app-icon" }, N0 = ["aria-label"], I0 = { class: "app-title sp-app-title" }, R0 = {
   key: 1,
   class: "sp-home-empty home-empty",
   "data-sp-test": "home-empty"
-}, z0 = { class: "home-bottom" }, N0 = {
+}, O0 = { class: "home-bottom" }, j0 = {
   key: 1,
   class: "home-dock",
   "aria-label": "常用应用",
   "data-sp-test": "home-dock"
-}, I0 = ["data-sp-test", "data-module-id", "aria-label", "title", "onClick"], R0 = { class: "app-icon" }, O0 = ["aria-label"], j0 = { class: "app-title sp-app-title" }, D0 = /* @__PURE__ */ be({
+}, D0 = ["data-sp-test", "data-module-id", "aria-label", "title", "onClick"], P0 = { class: "app-icon" }, L0 = ["aria-label"], F0 = { class: "app-title sp-app-title" }, H0 = /* @__PURE__ */ be({
   __name: "HomeScreen",
   setup(e) {
-    const t = ["phone", "email", "browser", "settings"], n = Rl(), o = H(() => Ol(n.value)), s = H(() => {
-      const h = n.value;
-      return `${h.getFullYear()}年${h.getMonth() + 1}月${h.getDate()}日`;
-    }), r = H(() => {
-      var m, g;
-      const h = ((g = (m = C.state) == null ? void 0 : m.settings) == null ? void 0 : g.enabledModules) ?? {};
-      return [...Il].filter((w) => h[w.id] !== !1).sort((w, x) => w.order - x.order);
-    }), i = H(() => r.value.filter((h) => !t.includes(h.id))), a = H(() => r.value.filter((h) => t.includes(h.id))), c = H(() => {
-      var h, m, g;
-      return ((g = (m = (h = C.state) == null ? void 0 : h.settings) == null ? void 0 : m.enabledModules) == null ? void 0 : g.settings) === !1;
-    }), f = H(() => {
-      var g, w;
-      const h = (g = C.state) == null ? void 0 : g.modules, m = (w = h == null ? void 0 : h.messages) == null ? void 0 : w.records;
-      return Array.isArray(m) ? m.filter((x) => x && typeof x == "object" && x.unread === !0).length : 0;
-    }), d = H(() => {
-      var h, m;
-      return ((m = (h = C.state) == null ? void 0 : h.profile.user) == null ? void 0 : m.phoneBg) ?? "";
-    }), p = H(
-      () => d.value ? { backgroundImage: `url("${d.value.replace(/"/g, "%22")}")` } : {}
+    const t = ["phone", "email", "browser", "settings"], n = Rl(), o = F(() => Ol(n.value)), s = F(() => {
+      const d = n.value;
+      return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+    }), r = F(() => {
+      var u, m;
+      const d = ((m = (u = C.state) == null ? void 0 : u.settings) == null ? void 0 : m.enabledModules) ?? {};
+      return [...Il].filter((w) => d[w.id] !== !1).sort((w, x) => w.order - x.order);
+    }), i = F(() => r.value.filter((d) => !t.includes(d.id))), a = F(() => r.value.filter((d) => t.includes(d.id))), c = F(() => {
+      var d, u, m;
+      return ((m = (u = (d = C.state) == null ? void 0 : d.settings) == null ? void 0 : u.enabledModules) == null ? void 0 : m.settings) === !1;
+    }), f = F(() => {
+      var m, w;
+      const d = (m = C.state) == null ? void 0 : m.modules, u = (w = d == null ? void 0 : d.messages) == null ? void 0 : w.records;
+      return Array.isArray(u) ? u.filter((x) => x && typeof x == "object" && x.unread === !0).length : 0;
+    }), p = F(() => {
+      var d, u;
+      return ((u = (d = C.state) == null ? void 0 : d.profile.user) == null ? void 0 : u.phoneBg) ?? "";
+    }), h = F(
+      () => p.value ? { backgroundImage: `url("${p.value.replace(/"/g, "%22")}")` } : {}
     );
-    return (h, m) => (y(), b("div", {
-      class: Ce(["home-screen sp-home", { "home-screen--wallpaper": d.value !== "" }]),
+    return (d, u) => (y(), b("div", {
+      class: Ce(["home-screen sp-home", { "home-screen--wallpaper": p.value !== "" }]),
       "data-sp-test": "home",
-      style: ye(p.value)
+      style: ye(h.value)
     }, [
-      l("div", v0, [
-        l("div", w0, [
-          l("div", _0, [
-            l("div", k0, k(o.value), 1),
-            l("div", $0, k(s.value), 1)
+      l("div", $0, [
+        l("div", S0, [
+          l("div", C0, [
+            l("div", A0, k(o.value), 1),
+            l("div", E0, k(s.value), 1)
           ]),
-          m[2] || (m[2] = l("div", { class: "home-widget home-widget--weather" }, [
+          u[2] || (u[2] = l("div", { class: "home-widget home-widget--weather" }, [
             l("div", { class: "widget-weather-temp" }, "20°C"),
             l("div", { class: "widget-weather-text" }, "晴朗")
           ], -1))
         ]),
-        i.value.length > 0 ? (y(), b("div", S0, [
-          (y(!0), b(P, null, se(i.value, (g) => (y(), b("button", {
-            key: g.id,
+        i.value.length > 0 ? (y(), b("div", M0, [
+          (y(!0), b(P, null, se(i.value, (m) => (y(), b("button", {
+            key: m.id,
             type: "button",
             role: "listitem",
             class: "app-item",
-            "data-sp-test": "module-" + g.id,
-            "data-module-id": g.id,
-            "aria-label": "打开" + g.title,
-            title: "打开" + g.title,
-            onClick: (w) => re(ao)(g.id)
+            "data-sp-test": "module-" + m.id,
+            "data-module-id": m.id,
+            "aria-label": "打开" + m.title,
+            title: "打开" + m.title,
+            onClick: (w) => re(lo)(m.id)
           }, [
-            l("span", A0, [
+            l("span", z0, [
               ke(Ii, {
-                id: g.id,
+                id: m.id,
                 size: 27
               }, null, 8, ["id"])
             ]),
-            g.id === "messages" && f.value > 0 ? (y(), b("span", {
+            m.id === "messages" && f.value > 0 ? (y(), b("span", {
               key: 0,
               class: "app-badge",
               "data-sp-test": "home-unread",
               "aria-label": "消息有 " + f.value + " 条未读"
-            }, k(f.value > 99 ? "99+" : f.value), 9, E0)) : Y("", !0),
-            l("span", M0, k(g.title), 1)
-          ], 8, C0))), 128))
-        ])) : (y(), b("div", T0, [
-          m[3] || (m[3] = l("div", {
+            }, k(f.value > 99 ? "99+" : f.value), 9, N0)) : Y("", !0),
+            l("span", I0, k(m.title), 1)
+          ], 8, T0))), 128))
+        ])) : (y(), b("div", R0, [
+          u[3] || (u[3] = l("div", {
             class: "sp-home-empty-icon",
             "aria-hidden": "true"
           }, "🫥", -1)),
-          m[4] || (m[4] = l("p", { class: "sp-home-empty-title" }, "所有应用都已关闭", -1)),
-          m[5] || (m[5] = l("p", { class: "sp-home-empty-hint" }, "点下方按钮重新打开设置，就能把应用一个个开回来。", -1)),
+          u[4] || (u[4] = l("p", { class: "sp-home-empty-title" }, "所有应用都已关闭", -1)),
+          u[5] || (u[5] = l("p", { class: "sp-home-empty-hint" }, "点下方按钮重新打开设置，就能把应用一个个开回来。", -1)),
           l("button", {
             type: "button",
             class: "home-restore-btn",
             "data-sp-test": "restore-settings",
             "aria-label": "重新打开设置",
-            onClick: m[0] || (m[0] = (g) => re(ao)("settings"))
+            onClick: u[0] || (u[0] = (m) => re(lo)("settings"))
           }, "重新打开设置")
         ]))
       ]),
-      l("div", z0, [
+      l("div", O0, [
         c.value ? (y(), b("button", {
           key: 0,
           type: "button",
           class: "home-restore-link",
           "data-sp-test": "restore-settings",
           "aria-label": "重新打开设置",
-          onClick: m[1] || (m[1] = (g) => re(ao)("settings"))
+          onClick: u[1] || (u[1] = (m) => re(lo)("settings"))
         }, "⚙ 重新打开设置")) : Y("", !0),
-        a.value.length > 0 ? (y(), b("nav", N0, [
-          (y(!0), b(P, null, se(a.value, (g) => (y(), b("button", {
-            key: g.id,
+        a.value.length > 0 ? (y(), b("nav", j0, [
+          (y(!0), b(P, null, se(a.value, (m) => (y(), b("button", {
+            key: m.id,
             type: "button",
             class: "app-item dock-item",
-            "data-sp-test": "module-" + g.id,
-            "data-module-id": g.id,
-            "aria-label": "打开" + g.title,
-            title: "打开" + g.title,
-            onClick: (w) => re(ao)(g.id)
+            "data-sp-test": "module-" + m.id,
+            "data-module-id": m.id,
+            "aria-label": "打开" + m.title,
+            title: "打开" + m.title,
+            onClick: (w) => re(lo)(m.id)
           }, [
-            l("span", R0, [
+            l("span", P0, [
               ke(Ii, {
-                id: g.id,
+                id: m.id,
                 size: 27
               }, null, 8, ["id"])
             ]),
-            g.id === "messages" && f.value > 0 ? (y(), b("span", {
+            m.id === "messages" && f.value > 0 ? (y(), b("span", {
               key: 0,
               class: "app-badge",
               "data-sp-test": "home-unread",
               "aria-label": "消息有 " + f.value + " 条未读"
-            }, k(f.value > 99 ? "99+" : f.value), 9, O0)) : Y("", !0),
-            l("span", j0, k(g.title), 1)
-          ], 8, I0))), 128))
+            }, k(f.value > 99 ? "99+" : f.value), 9, L0)) : Y("", !0),
+            l("span", F0, k(m.title), 1)
+          ], 8, D0))), 128))
         ])) : Y("", !0),
-        m[6] || (m[6] = l("p", { class: "home-note sp-home-note" }, "小手机 · 消息与设置保存在当前角色卡", -1))
+        u[6] || (u[6] = l("p", { class: "home-note sp-home-note" }, "小手机 · 消息与设置保存在当前角色卡", -1))
       ])
     ], 6));
   }
-}), P0 = ["data-module-id"], L0 = {
+}), B0 = ["data-module-id"], V0 = {
   key: 0,
   class: "old-header module-header"
-}, F0 = { class: "header-title sp-module-title-text" }, H0 = ["data-module-id"], B0 = /* @__PURE__ */ be({
+}, U0 = { class: "header-title sp-module-title-text" }, q0 = ["data-module-id"], Y0 = /* @__PURE__ */ be({
   __name: "ModuleHost",
   props: {
     module: {}
@@ -9485,7 +9531,7 @@ const v0 = { class: "home-scroll" }, w0 = {
       "data-module-id": e.module.id,
       "data-sp-test": "module-view"
     }, [
-      e.module.chrome !== "none" ? (y(), b("header", L0, [
+      e.module.chrome !== "none" ? (y(), b("header", V0, [
         l("button", {
           type: "button",
           class: "header-back sp-back-button",
@@ -9509,7 +9555,7 @@ const v0 = { class: "home-scroll" }, w0 = {
             l("path", { d: "M15 5 8 12l7 7" })
           ], -1)
         ])]),
-        l("h1", F0, k(e.module.title), 1),
+        l("h1", U0, k(e.module.title), 1),
         n[2] || (n[2] = l("span", {
           class: "header-right",
           "aria-hidden": "true"
@@ -9522,109 +9568,109 @@ const v0 = { class: "home-scroll" }, w0 = {
         (y(), Pt(Yc(e.module.component), {
           key: e.module.id
         }))
-      ], 10, H0)
-    ], 10, P0));
+      ], 10, q0)
+    ], 10, B0));
   }
-}), V0 = { class: "phone-container" }, U0 = { class: "phone-frame" }, q0 = { class: "phone-screen sp-screen" }, Y0 = {
+}), K0 = { class: "phone-container" }, W0 = { class: "phone-frame" }, G0 = { class: "phone-screen sp-screen" }, J0 = {
   class: "phone-statusbar sp-statusbar",
   "aria-hidden": "true"
-}, K0 = {
+}, X0 = {
   class: "status-time sp-status-time",
   "data-sp-test": "clock",
   "aria-label": "当前时间"
-}, W0 = {
+}, Q0 = {
   key: 0,
   class: "sp-banner sp-banner-error",
   role: "alert",
   "data-sp-test": "error"
-}, G0 = { class: "sp-banner-text" }, J0 = {
+}, Z0 = { class: "sp-banner-text" }, ey = {
   key: 1,
   class: "sp-banner sp-banner-warn",
   role: "alert",
   "data-sp-test": "save-error"
-}, X0 = { class: "sp-banner-text" }, Q0 = {
+}, ty = { class: "sp-banner-text" }, ny = {
   key: 2,
   class: "sp-placeholder",
   "data-sp-test": "loading"
-}, Z0 = {
+}, oy = {
   key: 3,
   class: "sp-placeholder",
   "data-sp-test": "no-state"
-}, ey = /* @__PURE__ */ be({
+}, sy = /* @__PURE__ */ be({
   __name: "PhoneShell",
   setup(e) {
-    const t = Rl(), n = H(() => Ol(t.value)), o = H(() => {
+    const t = Rl(), n = F(() => Ol(t.value)), o = F(() => {
       if (!C.state) return null;
-      const h = C.activeModule;
-      return h ? Il.find((m) => m.id === h) ?? null : null;
-    }), s = H(() => {
-      var h;
-      return ((h = o.value) == null ? void 0 : h.chrome) === "none";
+      const d = C.activeModule;
+      return d ? Il.find((u) => u.id === d) ?? null : null;
+    }), s = F(() => {
+      var d;
+      return ((d = o.value) == null ? void 0 : d.chrome) === "none";
     }), r = /* @__PURE__ */ le(0), i = /* @__PURE__ */ le(0);
     let a = null;
-    function c(h) {
-      a = { x: h.clientX, y: h.clientY, baseX: r.value, baseY: i.value }, window.addEventListener("pointermove", f), window.addEventListener("pointerup", d, { once: !0 }), h.preventDefault();
+    function c(d) {
+      a = { x: d.clientX, y: d.clientY, baseX: r.value, baseY: i.value }, window.addEventListener("pointermove", f), window.addEventListener("pointerup", p, { once: !0 }), d.preventDefault();
     }
-    function f(h) {
-      a && (r.value = a.baseX + (h.clientX - a.x), i.value = a.baseY + (h.clientY - a.y));
+    function f(d) {
+      a && (r.value = a.baseX + (d.clientX - a.x), i.value = a.baseY + (d.clientY - a.y));
     }
-    function d() {
+    function p() {
       a = null, window.removeEventListener("pointermove", f);
     }
     Xn(() => {
-      window.removeEventListener("pointermove", f), window.removeEventListener("pointerup", d);
+      window.removeEventListener("pointermove", f), window.removeEventListener("pointerup", p);
     });
-    const p = H(() => ({
+    const h = F(() => ({
       transform: `translate(${r.value}px, ${i.value}px)`
     }));
-    return (h, m) => (y(), b("div", {
+    return (d, u) => (y(), b("div", {
       class: "phone-wrapper sp-phone",
       "data-sp-test": "phone",
       role: "dialog",
       "aria-label": "小手机",
-      style: ye(p.value)
+      style: ye(h.value)
     }, [
-      l("div", V0, [
-        l("div", U0, [
-          m[6] || (m[6] = l("div", {
+      l("div", K0, [
+        l("div", W0, [
+          u[6] || (u[6] = l("div", {
             class: "phone-notch",
             "aria-hidden": "true"
           }, [
             l("span", { class: "phone-speaker" }),
             l("span", { class: "phone-camera" })
           ], -1)),
-          l("div", q0, [
-            l("header", Y0, [
-              l("span", K0, k(n.value), 1),
-              m[1] || (m[1] = Be('<span class="status-icons"><svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"></rect><rect x="4.5" y="6" width="3" height="6" rx="1"></rect><rect x="9" y="3.5" width="3" height="8.5" rx="1"></rect><rect x="13.5" y="1" width="3" height="11" rx="1"></rect></svg><svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.2a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8zM4.4 6.7l1.3 1.3a3.3 3.3 0 0 1 4.6 0l1.3-1.3a5.2 5.2 0 0 0-7.2 0zM1.5 3.8l1.3 1.3a7.4 7.4 0 0 1 10.4 0l1.3-1.3a9.3 9.3 0 0 0-13 0z"></path></svg><svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".7" y=".7" width="21" height="10.6" rx="3" stroke="currentColor" stroke-width="1.2"></rect><rect x="2.3" y="2.3" width="16" height="7.4" rx="1.6" fill="currentColor"></rect><path d="M23.3 4.1v3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></span>', 1))
+          l("div", G0, [
+            l("header", J0, [
+              l("span", X0, k(n.value), 1),
+              u[1] || (u[1] = Be('<span class="status-icons"><svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"></rect><rect x="4.5" y="6" width="3" height="6" rx="1"></rect><rect x="9" y="3.5" width="3" height="8.5" rx="1"></rect><rect x="13.5" y="1" width="3" height="11" rx="1"></rect></svg><svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.2a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8zM4.4 6.7l1.3 1.3a3.3 3.3 0 0 1 4.6 0l1.3-1.3a5.2 5.2 0 0 0-7.2 0zM1.5 3.8l1.3 1.3a7.4 7.4 0 0 1 10.4 0l1.3-1.3a9.3 9.3 0 0 0-13 0z"></path></svg><svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".7" y=".7" width="21" height="10.6" rx="3" stroke="currentColor" stroke-width="1.2"></rect><rect x="2.3" y="2.3" width="16" height="7.4" rx="1.6" fill="currentColor"></rect><path d="M23.3 4.1v3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></span>', 1))
             ]),
-            re(C).error ? (y(), b("div", W0, [
-              m[2] || (m[2] = l("span", {
+            re(C).error ? (y(), b("div", Q0, [
+              u[2] || (u[2] = l("span", {
                 class: "sp-banner-icon",
                 "aria-hidden": "true"
               }, "⚠️", -1)),
-              l("span", G0, k(re(C).error), 1)
+              l("span", Z0, k(re(C).error), 1)
             ])) : Y("", !0),
-            re(C).saveError ? (y(), b("div", J0, [
-              m[3] || (m[3] = l("span", {
+            re(C).saveError ? (y(), b("div", ey, [
+              u[3] || (u[3] = l("span", {
                 class: "sp-banner-icon",
                 "aria-hidden": "true"
               }, "💾", -1)),
-              l("span", X0, "保存失败：" + k(re(C).saveError), 1)
+              l("span", ty, "保存失败：" + k(re(C).saveError), 1)
             ])) : Y("", !0),
             l("div", {
               class: Ce(["sp-body", { "sp-body--own-chrome": s.value }])
             }, [
-              o.value ? (y(), Pt(B0, {
+              o.value ? (y(), Pt(Y0, {
                 key: 0,
                 module: o.value
-              }, null, 8, ["module"])) : re(C).state ? (y(), Pt(D0, { key: 1 })) : re(C).ready ? (y(), b("div", Z0, [...m[5] || (m[5] = [
+              }, null, 8, ["module"])) : re(C).state ? (y(), Pt(H0, { key: 1 })) : re(C).ready ? (y(), b("div", oy, [...u[5] || (u[5] = [
                 l("div", {
                   class: "sp-placeholder-icon",
                   "aria-hidden": "true"
                 }, "📵", -1),
                 l("p", null, "请先打开一张角色卡，再回来打开小手机。", -1)
-              ])])) : (y(), b("div", Q0, [...m[4] || (m[4] = [
+              ])])) : (y(), b("div", ny, [...u[4] || (u[4] = [
                 l("div", {
                   class: "sp-placeholder-icon",
                   "aria-hidden": "true"
@@ -9641,9 +9687,9 @@ const v0 = { class: "home-scroll" }, w0 = {
         "data-sp-test": "close-phone",
         "aria-label": "关闭小手机",
         title: "关闭小手机",
-        onClick: m[0] || (m[0] = //@ts-ignore
-        (...g) => re(li) && re(li)(...g))
-      }, [...m[7] || (m[7] = [
+        onClick: u[0] || (u[0] = //@ts-ignore
+        (...m) => re(li) && re(li)(...m))
+      }, [...u[7] || (u[7] = [
         l("svg", {
           width: "14",
           height: "14",
@@ -9662,7 +9708,7 @@ const v0 = { class: "home-scroll" }, w0 = {
         "aria-label": "拖动小手机",
         title: "按住拖动小手机",
         onPointerdown: c
-      }, [...m[8] || (m[8] = [
+      }, [...u[8] || (u[8] = [
         l("svg", {
           width: "16",
           height: "16",
@@ -9674,7 +9720,7 @@ const v0 = { class: "home-scroll" }, w0 = {
       ])], 32)
     ], 4));
   }
-}), ty = /* @__PURE__ */ be({
+}), ry = /* @__PURE__ */ be({
   __name: "App",
   setup(e) {
     return Xe(
@@ -9682,26 +9728,26 @@ const v0 = { class: "home-scroll" }, w0 = {
       (t, n) => {
         t !== n && dl();
       }
-    ), (t, n) => re(C).visible ? (y(), Pt(ey, { key: 0 })) : (y(), Pt(Op, { key: 1 }));
+    ), (t, n) => re(C).visible ? (y(), Pt(sy, { key: 0 })) : (y(), Pt(Dp, { key: 1 }));
   }
-}), ny = '#smallphone-root{font-family:var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif)}.phone-wrapper,.phone-wrapper *,.sp-fab{box-sizing:border-box}.phone-wrapper{position:fixed;top:46px;right:46px;z-index:2147482999;width:384px;max-width:calc(100vw - 16px);pointer-events:none;font-family:var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif);color:#1f2937;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}.phone-wrapper>*{pointer-events:auto}.phone-wrapper .phone-container{position:relative;width:100%}.phone-wrapper .phone-frame{position:relative;width:100%;height:min(672px,calc(100vh - 72px));min-height:480px;padding:10px;border-radius:52px;background:linear-gradient(150deg,#2d2e33,#121316 42%,#1c1d21);box-shadow:0 0 0 1px #ffffff14 inset,0 2px #ffffff1f inset,0 22px 48px #090e1e8c,0 4px 12px #090e1e66}.phone-wrapper .phone-screen{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:#f2f6fd;display:flex;flex-direction:column}.phone-wrapper .phone-notch{position:absolute;top:10px;left:50%;transform:translate(-50%);width:118px;height:25px;border-radius:0 0 17px 17px;background:#0c0d10;z-index:120;display:flex;align-items:center;justify-content:center;gap:10px}.phone-wrapper .phone-speaker{width:42px;height:5px;border-radius:3px;background:#2a2c31}.phone-wrapper .phone-camera{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#3b4a6b,#10131c 60%)}.phone-wrapper .phone-statusbar{position:absolute;top:0;left:0;right:0;height:36px;z-index:45;display:flex;align-items:center;justify-content:space-between;padding:9px 24px 0;pointer-events:none;color:#15171c;font-size:13.5px;font-weight:700;letter-spacing:.2px}.phone-wrapper .status-icons{display:inline-flex;align-items:center;gap:4px}.phone-wrapper:has(.home-screen--wallpaper) .phone-statusbar{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}.phone-wrapper .phone-close-btn,.phone-wrapper .phone-drag-btn{position:absolute;right:-10px;display:flex;align-items:center;justify-content:center;border:none;cursor:pointer;color:#fff;z-index:130;transition:transform .15s ease,background .15s ease}.phone-wrapper .phone-close-btn{top:2px;width:32px;height:32px;border-radius:50%;background:linear-gradient(160deg,#8ea2e8,#6f86d6);box-shadow:0 3px 10px #283c8259}.phone-wrapper .phone-drag-btn{top:42px;width:28px;height:28px;border-radius:9px;background:linear-gradient(160deg,#8ea2e8d9,#6f86d6d9);cursor:grab}.phone-wrapper .phone-close-btn:hover,.phone-wrapper .phone-drag-btn:hover{transform:scale(1.06)}.phone-wrapper .phone-close-btn:active,.phone-wrapper .phone-drag-btn:active{transform:scale(.94)}.sp-fab{position:fixed;right:20px;bottom:22px;z-index:2147482998;display:flex;align-items:center;gap:6px;padding:10px 16px;border:none;border-radius:24px;background:linear-gradient(135deg,#6c8cff,#4f6ef0);color:#fff;font-size:14px;font-weight:600;font-family:var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif);box-shadow:0 6px 20px #4f6ef066;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}.sp-fab:hover{transform:translateY(-2px);box-shadow:0 9px 24px #4f6ef07a}.sp-fab:active{transform:scale(.96)}.sp-fab-icon{font-size:18px;line-height:1}.sp-fab-badge{position:absolute;top:-7px;right:-5px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#ff3b30;color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;box-shadow:0 2px 6px #b41e1466}.phone-wrapper .sp-body{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden}.phone-wrapper .sp-banner{display:flex;align-items:flex-start;gap:8px;margin:40px 12px 0;padding:8px 12px;border-radius:12px;font-size:12px;line-height:1.5;position:relative;z-index:70;pointer-events:auto;-webkit-user-select:text;user-select:text}.phone-wrapper .sp-banner-error{background:#fff1f0;color:#b42318;border:1px solid #ffd4d0}.phone-wrapper .sp-banner-warn{background:#fff8e6;color:#8a5a00;border:1px solid #ffe7b3}.phone-wrapper .sp-banner-icon{flex:none}.phone-wrapper .sp-placeholder{position:absolute;top:0;right:0;bottom:0;left:0;padding:38% 24px 0;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#8b93a1;font-size:13px;line-height:1.6}.phone-wrapper .sp-placeholder-icon{font-size:40px}.phone-wrapper .sp-avatar{display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden;border-radius:50%;background:linear-gradient(150deg,#c7d4ff,#8ea7f5);color:#fff;font-weight:700;line-height:1}.phone-wrapper .sp-avatar--sm{width:28px;height:28px;font-size:12px}.phone-wrapper .sp-avatar--md{width:36px;height:36px;font-size:14px}.phone-wrapper .sp-avatar--lg{width:52px;height:52px;font-size:19px}.phone-wrapper .sp-avatar--c0{background:linear-gradient(150deg,#ffb3c1,#f78fa7)}.phone-wrapper .sp-avatar--c1{background:linear-gradient(150deg,#a9c6ff,#7da2f5)}.phone-wrapper .sp-avatar--c2{background:linear-gradient(150deg,#ffd59a,#f6b56b)}.phone-wrapper .sp-avatar--c3{background:linear-gradient(150deg,#a8e6cf,#71cfa4)}.phone-wrapper .sp-avatar--c4{background:linear-gradient(150deg,#d7c2ff,#b39df5)}.phone-wrapper .sp-avatar--c5{background:linear-gradient(150deg,#9adcf2,#66c2e6)}.phone-wrapper .sp-avatar-img{width:100%;height:100%;object-fit:cover;display:block}.phone-wrapper .home-screen{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;background-color:#f4f7fc;background-image:linear-gradient(170deg,#e9f1fc,#f6f8fc 52%,#eef2f8);background-size:cover;background-position:center}.phone-wrapper .home-screen--wallpaper{background-color:#6f86b8;background-size:cover;background-position:center}.phone-wrapper .home-screen--wallpaper:before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(180deg,#121c342e,#121c341a 45%,#121c344d);pointer-events:none}.phone-wrapper .home-scroll{position:relative;z-index:1;flex:1;min-height:0;overflow-y:auto;padding:48px 18px 6px;scrollbar-width:none}.phone-wrapper .home-scroll::-webkit-scrollbar{display:none}.phone-wrapper .home-widgets{display:flex;gap:12px}.phone-wrapper .home-widget{flex:1;min-width:0;border-radius:20px;padding:16px 8px 14px;text-align:center;color:#fff;background:linear-gradient(160deg,#c9cdd4,#a9aeb6);box-shadow:0 3px 10px #3c486029,0 1px #ffffff59 inset}.phone-wrapper .home-screen--wallpaper .home-widget{background:#ffffff42;border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}.phone-wrapper .widget-clock-time{font-size:31px;font-weight:700;line-height:1.1;letter-spacing:.5px}.phone-wrapper .widget-clock-date{margin-top:5px;font-size:11.5px;opacity:.92;letter-spacing:.4px}.phone-wrapper .widget-weather-temp{font-size:30px;font-weight:700;line-height:1.15}.phone-wrapper .widget-weather-text{margin-top:4px;font-size:11.5px;opacity:.92;letter-spacing:2px}.phone-wrapper .app-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 6px;margin-top:24px}.phone-wrapper .app-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;background:none;border:none;color:inherit;font-family:inherit;cursor:pointer;min-width:0}.phone-wrapper .app-badge{position:absolute;top:-4px;left:calc(50% + 13px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3b30;color:#fff;font-size:10.5px;font-weight:700;line-height:18px;text-align:center;box-shadow:0 1px 4px #b41e1466;pointer-events:none;z-index:2}.phone-wrapper .app-icon{width:54px;height:54px;border-radius:15px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(160deg,#b9bec6,#8d949e);box-shadow:0 2px 7px #28344a29,0 1px #ffffff59 inset;transition:transform .15s ease,box-shadow .15s ease}.phone-wrapper .app-item:hover .app-icon{transform:translateY(-2px) scale(1.04);box-shadow:0 6px 14px #28344a3d,0 1px #ffffff59 inset}.phone-wrapper .app-item:active .app-icon{transform:scale(.94)}.phone-wrapper .app-title{font-size:12px;line-height:1.2;color:#8a909b;letter-spacing:.3px;white-space:nowrap}.phone-wrapper .home-screen--wallpaper .app-title{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}.phone-wrapper .home-screen--wallpaper .app-icon{background:#ffffff3d;border:1px solid rgba(255,255,255,.38);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 3px 10px #0a122838}.phone-wrapper .home-empty{margin-top:28px;text-align:center;color:#8a909b;font-size:12px;line-height:1.7}.phone-wrapper .home-screen--wallpaper .home-empty{color:#fff}.phone-wrapper .sp-home-empty-icon{font-size:34px}.phone-wrapper .sp-home-empty-title{margin:4px 0 0;font-size:14px;font-weight:600}.phone-wrapper .sp-home-empty-hint{margin:2px 0 0}.phone-wrapper .home-restore-btn{margin-top:10px;padding:8px 16px;border-radius:18px;border:none;background:#5b7cfa;color:#fff;font-size:12.5px;font-family:inherit;cursor:pointer}.phone-wrapper .home-bottom{position:relative;z-index:1;flex:none;padding:8px 14px 10px}.phone-wrapper .home-restore-link{display:block;margin:0 auto 6px;padding:6px 14px;border-radius:16px;border:none;background:#ffffffd9;color:#4f6ef0;font-size:12px;font-family:inherit;cursor:pointer}.phone-wrapper .home-dock{display:flex;align-items:flex-start;justify-content:space-around;padding:11px 6px 8px;border-radius:26px;background:#9ea4ac9e;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 6px 18px #28344a29}.phone-wrapper .home-screen--wallpaper .home-dock{background:#ffffff3d;border:1px solid rgba(255,255,255,.32)}.phone-wrapper .dock-item{gap:3px}.phone-wrapper .dock-item .app-icon{width:44px;height:44px;border-radius:0;background:transparent;box-shadow:none;color:#fff}.phone-wrapper .home-screen--wallpaper .dock-item .app-icon{background:transparent;border:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.phone-wrapper .dock-item .app-title{color:#fff;font-size:11px;text-shadow:0 1px 2px rgba(20,30,50,.35)}.phone-wrapper .home-note{margin:6px 0 0;text-align:center;font-size:10px;color:#afb4bd;letter-spacing:.2px}.phone-wrapper .home-screen--wallpaper .home-note{color:#ffffffb8;text-shadow:0 1px 2px rgba(0,0,0,.4)}.phone-wrapper .sp-module{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;background:#eef4fc}.phone-wrapper .module-view--own{background:transparent}.phone-wrapper .old-header{flex:none;display:grid;grid-template-columns:40px 1fr 40px;align-items:center;padding:38px 12px 8px;min-height:86px}.phone-wrapper .header-back{width:34px;height:34px;border-radius:50%;border:none;background:#fff;color:#5b7cfa;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px #4664b424;transition:transform .15s ease}.phone-wrapper .header-back:hover{transform:scale(1.05)}.phone-wrapper .header-back:active{transform:scale(.94)}.phone-wrapper .header-title{margin:0;text-align:center;font-size:17px;font-weight:700;color:#18202e;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .header-right{display:flex;align-items:center;justify-content:center;color:#5b7cfa;min-width:34px}.phone-wrapper .header-right--icons{gap:0;opacity:.85}.phone-wrapper .module-header{background:linear-gradient(180deg,#e9f2fd,#f1f6fd)}.phone-wrapper .sp-module-content{flex:1;min-height:0;overflow-y:auto;padding:0 0 8px}.phone-wrapper .module-content--own{overflow:hidden;display:flex;flex-direction:column;position:relative;padding:0}.phone-wrapper .sp-messages{flex:1;min-height:0;display:flex;flex-direction:column}.phone-wrapper .messages-app{flex:1;min-height:0;display:flex;flex-direction:column;background:linear-gradient(180deg,#e8f1fd,#f3f7fe 42%,#f4f6fa)}.phone-wrapper .messages-header{background:transparent}.phone-wrapper .conversation-area{flex:1;min-height:0;overflow:hidden;position:relative}.phone-wrapper .conversation-area--wallpaper{background-size:cover;background-position:center}.phone-wrapper .conversation-scroll{height:100%;overflow-y:auto;padding:4px 12px 14px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}.phone-wrapper .conversation-card{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:none;border-radius:17px;background:#fff;color:inherit;font-family:inherit;text-align:left;cursor:pointer;box-shadow:0 2px 10px #4664a014;transition:transform .12s ease,box-shadow .12s ease;flex:none}.phone-wrapper .conversation-area--wallpaper .conversation-card{background:#ffffffe6;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}.phone-wrapper .conversation-card:hover{transform:translateY(-1px);box-shadow:0 5px 16px #4664a024}.phone-wrapper .conversation-card:active{transform:scale(.985)}.phone-wrapper .conversation-card .sp-avatar{border-radius:15px}.phone-wrapper .conversation-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}.phone-wrapper .conversation-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.phone-wrapper .conversation-name{font-size:16px;font-weight:700;color:#1b2230;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .conversation-time{flex:none;font-size:11px;color:#9aa1ad;letter-spacing:.2px}.phone-wrapper .conversation-preview{font-size:12.5px;color:#7c8595;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .conversation-preview--empty{color:#b3b9c3}.phone-wrapper .conversation-tag{position:absolute;right:10px;bottom:8px;font-size:9.5px;color:#8a9bbd;background:#eef3ff;border-radius:6px;padding:1px 5px;line-height:1.5}.phone-wrapper .conv-unread-badge{position:absolute;right:12px;bottom:12px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#5b7cfa;color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;box-shadow:0 2px 6px #4664e659}.phone-wrapper .friend-online-dot{width:9px;height:9px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px #e5f8ea;flex:none}.phone-wrapper .sp-section-empty,.phone-wrapper .old-empty{margin:10px 4px;padding:18px 12px;text-align:center;color:#8b93a1;font-size:12.5px;line-height:1.7;background:#ffffffa6;border-radius:14px}.phone-wrapper .bottom-tabbar{flex:none;display:flex;background:#fff;border-top:1px solid #edf1f7;padding:5px 16px 6px;box-shadow:0 -2px 10px #4664a00d}.phone-wrapper .tab-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0 2px;border:none;background:none;color:#a3aab5;font-family:inherit;font-size:10.5px;cursor:pointer}.phone-wrapper .tab-item--active{color:#5b7cfa}.phone-wrapper .chat-detail{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;background-color:#f3f6fb;background-size:cover;background-position:center}.phone-wrapper .chat-header{flex:none;display:flex;align-items:center;gap:8px;padding:36px 12px 10px;background:#ffffffed;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 2px 10px #4664a00f;z-index:5}.phone-wrapper .chat-back{flex:none;display:flex;align-items:center;justify-content:center;padding:2px 0;border:none;background:none;color:#4f7df3;cursor:pointer}.phone-wrapper .chat-identity{flex:1;min-width:0;display:flex;align-items:center;gap:9px}.phone-wrapper .chat-identity-text{min-width:0;display:flex;flex-direction:column;gap:2px}.phone-wrapper .chat-name{font-size:15.5px;font-weight:700;color:#18202e;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}.phone-wrapper .chat-online{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#34a853;line-height:1.2}.phone-wrapper .chat-online-dot{width:6px;height:6px;border-radius:50%;background:#34c759}.phone-wrapper .chat-header-icons{flex:none;display:inline-flex;align-items:center;gap:12px;color:#2f3747;padding-right:2px}.phone-wrapper .chat-detail-body{flex:1;min-height:0;overflow-y:auto;padding:10px 11px 16px;display:flex;flex-direction:column;scrollbar-width:thin}.phone-wrapper .chat-detail-body--wallpaper{background-color:#e9eef6}.phone-wrapper .chat-date-pill{margin:8px auto 4px;padding:3px 12px;border-radius:12px;background:#78808e8c;color:#fff;font-size:10.5px;letter-spacing:.3px;line-height:1.6;flex:none}.phone-wrapper .msg-row{display:flex;align-items:flex-start;gap:8px;margin:9px 0;flex:none}.phone-wrapper .msg-row--out{justify-content:flex-end}.phone-wrapper .msg-row .sp-avatar{width:34px;height:34px;font-size:13px;box-shadow:0 1px 4px #1e2c461f}.phone-wrapper .msg-stack{display:flex;flex-direction:column;align-items:flex-start;max-width:73%;min-width:0}.phone-wrapper .msg-stack--out{align-items:flex-end}.phone-wrapper .msg-sender{font-size:10.5px;color:#6b7484;margin:0 0 3px 4px;text-shadow:0 1px 2px rgba(255,255,255,.6)}.phone-wrapper .msg-bubble{padding:9px 12px;border-radius:5px 17px 17px;background:#fff;color:#1f2937;font-size:14px;line-height:1.52;box-shadow:0 1px 4px #1e2c4617;word-break:break-word;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.phone-wrapper .msg-bubble--out{border-radius:17px 5px 17px 17px;background:linear-gradient(140deg,#6b93f8,#4e7cf0);color:#fff;box-shadow:0 2px 8px #4e7cf052}.phone-wrapper .msg-text{white-space:pre-wrap}.phone-wrapper .msg-quote{margin-bottom:6px;padding:5px 8px;border-left:3px solid #82a2fb;border-radius:6px;background:#5b7cfa14;color:#5b6577;font-size:11.5px;line-height:1.45;max-height:3.1em;overflow:hidden}.phone-wrapper .msg-sticker{display:block;max-width:128px;max-height:128px;border-radius:10px}.phone-wrapper .msg-time{margin-top:4px;font-size:10px;color:#8b93a1;line-height:1.3;letter-spacing:.2px;text-shadow:0 1px 1px rgba(255,255,255,.5)}.phone-wrapper .msg-out-meta{display:flex;align-items:center;gap:8px}.phone-wrapper .msg-status{margin-top:4px;font-size:10px;color:#6f8ef5;line-height:1.3}.phone-wrapper .msg-status--sent{color:#1f9d55}.phone-wrapper .msg-recall{margin-top:4px;padding:1px 9px;border:1px solid rgba(91,124,250,.45);border-radius:9px;background:#fffc;color:#4f6ef0;font-family:inherit;font-size:10px;line-height:1.55;cursor:pointer;transition:background .15s ease}.phone-wrapper .msg-recall:hover{background:#eef3ff}.phone-wrapper .msg-recall:active{transform:scale(.95)}.phone-wrapper .msg-local-note{margin-top:1px;font-size:9.5px;color:#9aa1ad;text-align:right}.phone-wrapper .chat-detail-body--wallpaper .msg-time,.phone-wrapper .chat-detail-body--wallpaper .msg-local-note{background:#ffffffb8;color:#5f6b7f;border-radius:7px;padding:1px 6px;text-shadow:none}.phone-wrapper .chat-detail-body--wallpaper .msg-status{background:#ffffffdb;color:#4f6ef0;border-radius:7px;padding:1px 6px}.phone-wrapper .chat-detail-body--wallpaper .msg-status--sent{color:#15803d}.phone-wrapper .chat-detail-body--wallpaper .msg-sender{background:#ffffffb8;color:#4b5563;padding:1px 6px;border-radius:7px;text-shadow:none}.phone-wrapper .chat-empty{margin:auto;padding:24px 20px;text-align:center;color:#8b93a1;max-width:280px}.phone-wrapper .sp-chat-empty-icon{font-size:36px}.phone-wrapper .sp-chat-empty-title{margin:8px 0 4px;font-size:14px;font-weight:600;color:#5b6478}.phone-wrapper .sp-chat-empty-hint{margin:0;font-size:11.5px;line-height:1.7;color:#8b93a1}.phone-wrapper .chat-composer{flex:none;padding:8px 10px 12px;background:#fff;border-top:1px solid #eef1f6;box-shadow:0 -2px 10px #4664a00d}.phone-wrapper .composer-error{margin:0 0 6px;padding:5px 10px;border-radius:10px;background:#fff1f0;color:#b42318;font-size:11.5px;line-height:1.5}.phone-wrapper .chat-input-row{display:flex;align-items:flex-end;gap:8px}.phone-wrapper .chat-plus{flex:none;width:36px;height:36px;border-radius:50%;border:none;background:#edf3ff;color:#5b7cfa;font-size:22px;font-weight:500;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .18s ease,background .18s ease}.phone-wrapper .chat-plus--open{transform:rotate(45deg);background:#e3ecff}.phone-wrapper .chat-input{flex:1;min-width:0;min-height:38px;max-height:96px;resize:none;border:1px solid #e3e8f2;border-radius:19px;padding:9px 14px;background:#f7f9fc;color:#1f2937;font-family:inherit;font-size:14px;line-height:20px;outline:none;transition:border-color .15s ease,background .15s ease}.phone-wrapper .chat-input:focus{border-color:#9bb5ff;background:#fff}.phone-wrapper .chat-send{flex:none;width:38px;height:38px;border-radius:50%;border:none;background:linear-gradient(140deg,#6b93f8,#4e7cf0);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 9px #4e7cf066;transition:transform .15s ease,opacity .15s ease}.phone-wrapper .chat-send:hover{transform:translateY(-1px)}.phone-wrapper .chat-send:active{transform:scale(.94)}.phone-wrapper .chat-send:disabled{opacity:.42;cursor:default;box-shadow:none;transform:none}.phone-wrapper .chat-tools{margin:0 0 8px;padding:6px 2px 4px;border-top:1px dashed #eef1f6}.phone-wrapper .chat-tool-options{display:flex;gap:4px}.phone-wrapper .chat-tool-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0;border:none;border-radius:12px;background:none;color:#4b5563;font-family:inherit;font-size:10.5px;cursor:pointer}.phone-wrapper .chat-tool-btn--active{background:#eef3ff;color:#4f6ef0}.phone-wrapper .chat-tool-btn--disabled{opacity:.42;cursor:default}.phone-wrapper .chat-tool-ico{font-size:22px;line-height:1.15}.phone-wrapper .sticker-panel{max-height:178px;overflow-y:auto;margin-top:6px;padding:2px;scrollbar-width:thin}.phone-wrapper .sticker-empty{margin:10px 0;text-align:center;font-size:12px;color:#9aa1ad}.phone-wrapper .sticker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.phone-wrapper .sticker-item{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;border:none;border-radius:11px;background:#f5f7fb;cursor:pointer;min-width:0}.phone-wrapper .sticker-item:hover{background:#eaeffb}.phone-wrapper .sticker-img{width:58px;height:58px;object-fit:cover;border-radius:8px;display:block;background:#e9eef7}.phone-wrapper .sticker-name{width:100%;font-size:10px;color:#6b7484;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .emoji-panel{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:160px;overflow-y:auto;margin-top:6px;padding:2px}.phone-wrapper .emoji-item{padding:5px 0;font-size:21px;line-height:1.2;border:none;border-radius:8px;background:none;cursor:pointer}.phone-wrapper .emoji-item:hover{background:#f0f4fc}.phone-wrapper .settings-app{flex:1;min-height:0;display:flex;flex-direction:column;background:linear-gradient(180deg,#e8f1fd,#f2f6fd 38%,#f4f7fc)}.phone-wrapper .settings-header{background:transparent}.phone-wrapper .settings-scroll{flex:1;min-height:0;overflow-y:auto;padding:2px 14px 18px;scrollbar-width:thin}.phone-wrapper .settings-section{margin-bottom:4px}.phone-wrapper .settings-section-title{margin:12px 4px 8px;font-size:13px;font-weight:600;color:#5f6b7f;display:flex;align-items:baseline;justify-content:space-between}.phone-wrapper .settings-section-title small{font-size:11px;font-weight:400;color:#8b93a1}.phone-wrapper .settings-card{background:#fff;border-radius:18px;padding:2px 14px;box-shadow:0 2px 12px #4664a014}.phone-wrapper .settings-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f1f3f7}.phone-wrapper .settings-row:last-child{border-bottom:none}.phone-wrapper .settings-row-icon{flex:none;width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;line-height:1;box-shadow:0 2px 6px #283c6424}.phone-wrapper .settings-row-icon--pink{background:linear-gradient(150deg,#ffa1b3,#ff6f8f)}.phone-wrapper .settings-row-icon--orange{background:linear-gradient(150deg,#ffc285,#ff9550)}.phone-wrapper .settings-row-icon--yellow{background:linear-gradient(150deg,#ffdc6e,#ffb81f)}.phone-wrapper .settings-row-icon--green{background:linear-gradient(150deg,#7ee0b8,#35c590)}.phone-wrapper .settings-row-icon--cyan{background:linear-gradient(150deg,#74d9f3,#2db6e9)}.phone-wrapper .settings-row-icon--mini{width:36px;height:36px;border-radius:11px;font-size:17px}.phone-wrapper .settings-row-icon--tone-0{background:linear-gradient(150deg,#74d9f3,#2db6e9)}.phone-wrapper .settings-row-icon--tone-1{background:linear-gradient(150deg,#ffa1b3,#ff6f8f)}.phone-wrapper .settings-row-icon--tone-2{background:linear-gradient(150deg,#ffc285,#ff9550)}.phone-wrapper .settings-row-icon--tone-3{background:linear-gradient(150deg,#7ee0b8,#35c590)}.phone-wrapper .settings-row-icon--tone-4{background:linear-gradient(150deg,#b7a7ff,#8a78f0)}.phone-wrapper .settings-row-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.phone-wrapper .settings-row-title{font-size:14.5px;font-weight:600;color:#1b2230;line-height:1.35}.phone-wrapper .settings-row-sub{font-size:11.5px;color:#8b93a1;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .settings-tip{margin:7px 6px 2px;font-size:10.5px;color:#98a0ad;line-height:1.6}.phone-wrapper .toggle-switch{position:relative;flex:none;width:44px;height:26px;display:inline-block}.phone-wrapper .settings-row--btn{width:100%;border:none;border-bottom:1px solid #f1f3f7;border-radius:0;background:none;font-family:inherit;text-align:left;cursor:pointer;color:inherit}.phone-wrapper .settings-row--btn:last-child{border-bottom:none}.phone-wrapper .settings-row--btn:hover .settings-row-title{color:#4f6ef0}.phone-wrapper .settings-row--btn:active{background:#fafbff}.phone-wrapper .settings-row-chevron{flex:none;display:inline-flex;color:#b6c0d4;transition:transform .18s ease,color .18s ease}.phone-wrapper .settings-row--btn[aria-expanded=true] .settings-row-chevron{transform:rotate(90deg);color:#5b7cfa}.phone-wrapper .settings-detail{padding:2px 0 12px;border-bottom:1px solid #f1f3f7;font-size:12px;color:#4b5563;animation:sp-detail-in .18s ease}@keyframes sp-detail-in{0%{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}.phone-wrapper .settings-kv{display:flex;gap:10px;padding:4px 0;line-height:1.55}.phone-wrapper .settings-kv-label{flex:none;width:72px;color:#94a3b8;font-size:11px;padding-top:1px}.phone-wrapper .settings-kv-value{flex:1;min-width:0;color:#334155;font-size:11.5px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.phone-wrapper .settings-detail-subtitle{margin:8px 0 2px;font-size:11px;font-weight:700;color:#64748b;letter-spacing:.3px}.phone-wrapper .settings-detail-subtitle:first-child{margin-top:0}.phone-wrapper .settings-contact{display:flex;align-items:center;gap:9px;padding:6px 0}.phone-wrapper .settings-mini-avatar{width:32px;height:32px;border-radius:10px;flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-size:13px;font-weight:700}.phone-wrapper .settings-mini-avatar img{width:100%;height:100%;object-fit:cover;display:block}.phone-wrapper .settings-contact-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.phone-wrapper .settings-contact-name{font-size:12.5px;font-weight:600;color:#1f2937;overflow-wrap:anywhere}.phone-wrapper .settings-contact-sub{font-size:10.5px;color:#8b93a1;line-height:1.5;overflow-wrap:anywhere}.phone-wrapper .settings-role{flex:none;font-size:10px;font-weight:700;color:#4f6ef0;background:#eef3ff;border-radius:6px;padding:2px 6px;white-space:nowrap}.phone-wrapper .settings-thumb-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}.phone-wrapper .settings-thumb{border-radius:10px;overflow:hidden;background:#eef2f8;aspect-ratio:1 / 1}.phone-wrapper .settings-thumb img{width:100%;height:100%;object-fit:cover;display:block}.phone-wrapper .settings-music-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed #eef1f6}.phone-wrapper .settings-music-row:last-child{border-bottom:none}.phone-wrapper .settings-music-index{flex:none;width:20px;text-align:right;color:#b0b8c6;font-size:10.5px}.phone-wrapper .settings-music-title{font-size:12px;font-weight:600;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .settings-music-artist{font-size:10.5px;color:#8b93a1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .settings-sticker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;max-height:210px;overflow-y:auto;padding:2px 2px 0;scrollbar-width:thin}.phone-wrapper .settings-sticker{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}.phone-wrapper .settings-sticker img{width:58px;height:58px;object-fit:cover;border-radius:8px;background:#eef2f8;display:block}.phone-wrapper .settings-thumb-name{width:100%;font-size:9.5px;color:#64748b;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .settings-empty-line{margin:0;padding:6px 0;font-size:11px;color:#98a0ad}.phone-wrapper .toggle-switch-input{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:2}.phone-wrapper .toggle-switch-track{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:13px;background:#d9dfe9;transition:background .2s ease;pointer-events:none}.phone-wrapper .toggle-switch-knob{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #14223c40;transition:transform .2s ease}.phone-wrapper .toggle-switch-input:checked+.toggle-switch-track{background:#5b7cfa}.phone-wrapper .toggle-switch-input:checked+.toggle-switch-track .toggle-switch-knob{transform:translate(18px)}.phone-wrapper .toggle-switch-input:focus-visible+.toggle-switch-track{box-shadow:0 0 0 3px #5b7cfa47}.phone-wrapper .settings-footer{padding:16px 6px 6px;text-align:center}.phone-wrapper .sp-version{margin:0 0 4px;font-size:12px;font-weight:600;color:#5f6b7f;letter-spacing:.3px}.phone-wrapper .settings-foot-note{margin:0;font-size:10.5px;color:#98a0ad;line-height:1.65}.phone-wrapper .module-content{background:linear-gradient(180deg,#eef4fd,#f5f8fd)}.phone-wrapper .module-content>*{max-width:100%}@media screen and (max-width:768px){.phone-wrapper{top:24px;right:8px;width:min(384px,calc(100vw - 16px))}}', oy = "phone_chat_custom_css", Js = "smallphone-legacy-font", Xs = "smallphone-legacy-chat-css", Ri = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
-let xo = "", yo = "", jl = [];
-function sy() {
+}), iy = '#smallphone-root{font-family:var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif)}.phone-wrapper,.phone-wrapper *,.sp-fab{box-sizing:border-box}.phone-wrapper{position:fixed;top:46px;right:46px;z-index:2147482999;width:384px;max-width:calc(100vw - 16px);pointer-events:none;font-family:var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif);color:#1f2937;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}.phone-wrapper>*{pointer-events:auto}.phone-wrapper .phone-container{position:relative;width:100%}.phone-wrapper .phone-frame{position:relative;width:100%;height:min(672px,calc(100vh - 72px));min-height:480px;padding:10px;border-radius:52px;background:linear-gradient(150deg,#2d2e33,#121316 42%,#1c1d21);box-shadow:0 0 0 1px #ffffff14 inset,0 2px #ffffff1f inset,0 22px 48px #090e1e8c,0 4px 12px #090e1e66}.phone-wrapper .phone-screen{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:#f2f6fd;display:flex;flex-direction:column}.phone-wrapper .phone-notch{position:absolute;top:10px;left:50%;transform:translate(-50%);width:118px;height:25px;border-radius:0 0 17px 17px;background:#0c0d10;z-index:120;display:flex;align-items:center;justify-content:center;gap:10px}.phone-wrapper .phone-speaker{width:42px;height:5px;border-radius:3px;background:#2a2c31}.phone-wrapper .phone-camera{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#3b4a6b,#10131c 60%)}.phone-wrapper .phone-statusbar{position:absolute;top:0;left:0;right:0;height:36px;z-index:45;display:flex;align-items:center;justify-content:space-between;padding:9px 24px 0;pointer-events:none;color:#15171c;font-size:13.5px;font-weight:700;letter-spacing:.2px}.phone-wrapper .status-icons{display:inline-flex;align-items:center;gap:4px}.phone-wrapper:has(.home-screen--wallpaper) .phone-statusbar{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}.phone-wrapper .phone-close-btn,.phone-wrapper .phone-drag-btn{position:absolute;right:-10px;display:flex;align-items:center;justify-content:center;border:none;cursor:pointer;color:#fff;z-index:130;transition:transform .15s ease,background .15s ease}.phone-wrapper .phone-close-btn{top:2px;width:32px;height:32px;border-radius:50%;background:linear-gradient(160deg,#8ea2e8,#6f86d6);box-shadow:0 3px 10px #283c8259}.phone-wrapper .phone-drag-btn{top:42px;width:28px;height:28px;border-radius:9px;background:linear-gradient(160deg,#8ea2e8d9,#6f86d6d9);cursor:grab}.phone-wrapper .phone-close-btn:hover,.phone-wrapper .phone-drag-btn:hover{transform:scale(1.06)}.phone-wrapper .phone-close-btn:active,.phone-wrapper .phone-drag-btn:active{transform:scale(.94)}.sp-fab{position:fixed;right:20px;bottom:22px;z-index:2147482998;display:flex;align-items:center;gap:6px;padding:10px 16px;border:none;border-radius:24px;background:linear-gradient(135deg,#6c8cff,#4f6ef0);color:#fff;font-size:14px;font-weight:600;font-family:var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif);box-shadow:0 6px 20px #4f6ef066;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}.sp-fab:hover{transform:translateY(-2px);box-shadow:0 9px 24px #4f6ef07a}.sp-fab:active{transform:scale(.96)}.sp-fab-icon{font-size:18px;line-height:1}.sp-fab-badge{position:absolute;top:-7px;right:-5px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#ff3b30;color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;box-shadow:0 2px 6px #b41e1466}.phone-wrapper .sp-body{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden}.phone-wrapper .sp-banner{display:flex;align-items:flex-start;gap:8px;margin:40px 12px 0;padding:8px 12px;border-radius:12px;font-size:12px;line-height:1.5;position:relative;z-index:70;pointer-events:auto;-webkit-user-select:text;user-select:text}.phone-wrapper .sp-banner-error{background:#fff1f0;color:#b42318;border:1px solid #ffd4d0}.phone-wrapper .sp-banner-warn{background:#fff8e6;color:#8a5a00;border:1px solid #ffe7b3}.phone-wrapper .sp-banner-icon{flex:none}.phone-wrapper .sp-placeholder{position:absolute;top:0;right:0;bottom:0;left:0;padding:38% 24px 0;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#8b93a1;font-size:13px;line-height:1.6}.phone-wrapper .sp-placeholder-icon{font-size:40px}.phone-wrapper .sp-avatar{display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden;border-radius:50%;background:linear-gradient(150deg,#c7d4ff,#8ea7f5);color:#fff;font-weight:700;line-height:1}.phone-wrapper .sp-avatar--sm{width:28px;height:28px;font-size:12px}.phone-wrapper .sp-avatar--md{width:36px;height:36px;font-size:14px}.phone-wrapper .sp-avatar--lg{width:52px;height:52px;font-size:19px}.phone-wrapper .sp-avatar--c0{background:linear-gradient(150deg,#ffb3c1,#f78fa7)}.phone-wrapper .sp-avatar--c1{background:linear-gradient(150deg,#a9c6ff,#7da2f5)}.phone-wrapper .sp-avatar--c2{background:linear-gradient(150deg,#ffd59a,#f6b56b)}.phone-wrapper .sp-avatar--c3{background:linear-gradient(150deg,#a8e6cf,#71cfa4)}.phone-wrapper .sp-avatar--c4{background:linear-gradient(150deg,#d7c2ff,#b39df5)}.phone-wrapper .sp-avatar--c5{background:linear-gradient(150deg,#9adcf2,#66c2e6)}.phone-wrapper .sp-avatar-img{width:100%;height:100%;object-fit:cover;display:block}.phone-wrapper .home-screen{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;background-color:#f4f7fc;background-image:linear-gradient(170deg,#e9f1fc,#f6f8fc 52%,#eef2f8);background-size:cover;background-position:center}.phone-wrapper .home-screen--wallpaper{background-color:#6f86b8;background-size:cover;background-position:center}.phone-wrapper .home-screen--wallpaper:before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(180deg,#121c342e,#121c341a 45%,#121c344d);pointer-events:none}.phone-wrapper .home-scroll{position:relative;z-index:1;flex:1;min-height:0;overflow-y:auto;padding:48px 18px 6px;scrollbar-width:none}.phone-wrapper .home-scroll::-webkit-scrollbar{display:none}.phone-wrapper .home-widgets{display:flex;gap:12px}.phone-wrapper .home-widget{flex:1;min-width:0;border-radius:20px;padding:16px 8px 14px;text-align:center;color:#fff;background:linear-gradient(160deg,#c9cdd4,#a9aeb6);box-shadow:0 3px 10px #3c486029,0 1px #ffffff59 inset}.phone-wrapper .home-screen--wallpaper .home-widget{background:#ffffff42;border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}.phone-wrapper .widget-clock-time{font-size:31px;font-weight:700;line-height:1.1;letter-spacing:.5px}.phone-wrapper .widget-clock-date{margin-top:5px;font-size:11.5px;opacity:.92;letter-spacing:.4px}.phone-wrapper .widget-weather-temp{font-size:30px;font-weight:700;line-height:1.15}.phone-wrapper .widget-weather-text{margin-top:4px;font-size:11.5px;opacity:.92;letter-spacing:2px}.phone-wrapper .app-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 6px;margin-top:24px}.phone-wrapper .app-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;background:none;border:none;color:inherit;font-family:inherit;cursor:pointer;min-width:0}.phone-wrapper .app-badge{position:absolute;top:-4px;left:calc(50% + 13px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3b30;color:#fff;font-size:10.5px;font-weight:700;line-height:18px;text-align:center;box-shadow:0 1px 4px #b41e1466;pointer-events:none;z-index:2}.phone-wrapper .app-icon{width:54px;height:54px;border-radius:15px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(160deg,#b9bec6,#8d949e);box-shadow:0 2px 7px #28344a29,0 1px #ffffff59 inset;transition:transform .15s ease,box-shadow .15s ease}.phone-wrapper .app-item:hover .app-icon{transform:translateY(-2px) scale(1.04);box-shadow:0 6px 14px #28344a3d,0 1px #ffffff59 inset}.phone-wrapper .app-item:active .app-icon{transform:scale(.94)}.phone-wrapper .app-title{font-size:12px;line-height:1.2;color:#8a909b;letter-spacing:.3px;white-space:nowrap}.phone-wrapper .home-screen--wallpaper .app-title{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}.phone-wrapper .home-screen--wallpaper .app-icon{background:#ffffff3d;border:1px solid rgba(255,255,255,.38);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 3px 10px #0a122838}.phone-wrapper .home-empty{margin-top:28px;text-align:center;color:#8a909b;font-size:12px;line-height:1.7}.phone-wrapper .home-screen--wallpaper .home-empty{color:#fff}.phone-wrapper .sp-home-empty-icon{font-size:34px}.phone-wrapper .sp-home-empty-title{margin:4px 0 0;font-size:14px;font-weight:600}.phone-wrapper .sp-home-empty-hint{margin:2px 0 0}.phone-wrapper .home-restore-btn{margin-top:10px;padding:8px 16px;border-radius:18px;border:none;background:#5b7cfa;color:#fff;font-size:12.5px;font-family:inherit;cursor:pointer}.phone-wrapper .home-bottom{position:relative;z-index:1;flex:none;padding:8px 14px 10px}.phone-wrapper .home-restore-link{display:block;margin:0 auto 6px;padding:6px 14px;border-radius:16px;border:none;background:#ffffffd9;color:#4f6ef0;font-size:12px;font-family:inherit;cursor:pointer}.phone-wrapper .home-dock{display:flex;align-items:flex-start;justify-content:space-around;padding:11px 6px 8px;border-radius:26px;background:#9ea4ac9e;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 6px 18px #28344a29}.phone-wrapper .home-screen--wallpaper .home-dock{background:#ffffff3d;border:1px solid rgba(255,255,255,.32)}.phone-wrapper .dock-item{gap:3px}.phone-wrapper .dock-item .app-icon{width:44px;height:44px;border-radius:0;background:transparent;box-shadow:none;color:#fff}.phone-wrapper .home-screen--wallpaper .dock-item .app-icon{background:transparent;border:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.phone-wrapper .dock-item .app-title{color:#fff;font-size:11px;text-shadow:0 1px 2px rgba(20,30,50,.35)}.phone-wrapper .home-note{margin:6px 0 0;text-align:center;font-size:10px;color:#afb4bd;letter-spacing:.2px}.phone-wrapper .home-screen--wallpaper .home-note{color:#ffffffb8;text-shadow:0 1px 2px rgba(0,0,0,.4)}.phone-wrapper .sp-module{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;background:#eef4fc}.phone-wrapper .module-view--own{background:transparent}.phone-wrapper .old-header{flex:none;display:grid;grid-template-columns:40px 1fr 40px;align-items:center;padding:38px 12px 8px;min-height:86px}.phone-wrapper .header-back{width:34px;height:34px;border-radius:50%;border:none;background:#fff;color:#5b7cfa;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px #4664b424;transition:transform .15s ease}.phone-wrapper .header-back:hover{transform:scale(1.05)}.phone-wrapper .header-back:active{transform:scale(.94)}.phone-wrapper .header-title{margin:0;text-align:center;font-size:17px;font-weight:700;color:#18202e;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .header-right{display:flex;align-items:center;justify-content:center;color:#5b7cfa;min-width:34px}.phone-wrapper .header-right--icons{gap:0;opacity:.85}.phone-wrapper .header-mark-all{width:32px;height:32px;border:none;border-radius:50%;background:#eef3ff;color:#4f6ef0;cursor:pointer;transition:transform .15s ease,background .15s ease}.phone-wrapper .header-mark-all:hover{background:#e3ecff;transform:scale(1.05)}.phone-wrapper .header-mark-all:active{transform:scale(.94)}.phone-wrapper .module-header{background:linear-gradient(180deg,#e9f2fd,#f1f6fd)}.phone-wrapper .sp-module-content{flex:1;min-height:0;overflow-y:auto;padding:0 0 8px}.phone-wrapper .module-content--own{overflow:hidden;display:flex;flex-direction:column;position:relative;padding:0}.phone-wrapper .sp-messages{flex:1;min-height:0;display:flex;flex-direction:column}.phone-wrapper .messages-app{flex:1;min-height:0;display:flex;flex-direction:column;background:linear-gradient(180deg,#e8f1fd,#f3f7fe 42%,#f4f6fa)}.phone-wrapper .messages-header{background:transparent}.phone-wrapper .conversation-area{flex:1;min-height:0;overflow:hidden;position:relative}.phone-wrapper .conversation-area--wallpaper{background-size:cover;background-position:center}.phone-wrapper .conversation-scroll{height:100%;overflow-y:auto;padding:4px 12px 14px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}.phone-wrapper .conversation-card{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:none;border-radius:17px;background:#fff;color:inherit;font-family:inherit;text-align:left;cursor:pointer;box-shadow:0 2px 10px #4664a014;transition:transform .12s ease,box-shadow .12s ease;flex:none}.phone-wrapper .conversation-area--wallpaper .conversation-card{background:#ffffffe6;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}.phone-wrapper .conversation-card:hover{transform:translateY(-1px);box-shadow:0 5px 16px #4664a024}.phone-wrapper .conversation-card:active{transform:scale(.985)}.phone-wrapper .conversation-card .sp-avatar{border-radius:15px}.phone-wrapper .conversation-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}.phone-wrapper .conversation-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.phone-wrapper .conversation-name{font-size:16px;font-weight:700;color:#1b2230;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .conversation-time{flex:none;font-size:11px;color:#9aa1ad;letter-spacing:.2px}.phone-wrapper .conversation-preview{font-size:12.5px;color:#7c8595;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .conversation-preview--empty{color:#b3b9c3}.phone-wrapper .conversation-tag{position:absolute;right:10px;bottom:8px;font-size:9.5px;color:#8a9bbd;background:#eef3ff;border-radius:6px;padding:1px 5px;line-height:1.5}.phone-wrapper .conv-unread-badge{position:absolute;right:12px;bottom:12px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#5b7cfa;color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;box-shadow:0 2px 6px #4664e659}.phone-wrapper .friend-online-dot{width:9px;height:9px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px #e5f8ea;flex:none}.phone-wrapper .sp-section-empty,.phone-wrapper .old-empty{margin:10px 4px;padding:18px 12px;text-align:center;color:#8b93a1;font-size:12.5px;line-height:1.7;background:#ffffffa6;border-radius:14px}.phone-wrapper .bottom-tabbar{flex:none;display:flex;background:#fff;border-top:1px solid #edf1f7;padding:5px 16px 6px;box-shadow:0 -2px 10px #4664a00d}.phone-wrapper .tab-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0 2px;border:none;background:none;color:#a3aab5;font-family:inherit;font-size:10.5px;cursor:pointer}.phone-wrapper .tab-item--active{color:#5b7cfa}.phone-wrapper .chat-detail{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;background-color:#f3f6fb;background-size:cover;background-position:center}.phone-wrapper .chat-header{flex:none;display:flex;align-items:center;gap:8px;padding:36px 12px 10px;background:#ffffffed;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 2px 10px #4664a00f;z-index:5}.phone-wrapper .chat-back{flex:none;display:flex;align-items:center;justify-content:center;padding:2px 0;border:none;background:none;color:#4f7df3;cursor:pointer}.phone-wrapper .chat-identity{flex:1;min-width:0;display:flex;align-items:center;gap:9px}.phone-wrapper .chat-identity-text{min-width:0;display:flex;flex-direction:column;gap:2px}.phone-wrapper .chat-name{font-size:15.5px;font-weight:700;color:#18202e;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}.phone-wrapper .chat-online{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#34a853;line-height:1.2}.phone-wrapper .chat-online-dot{width:6px;height:6px;border-radius:50%;background:#34c759}.phone-wrapper .chat-header-icons{flex:none;display:inline-flex;align-items:center;gap:12px;color:#2f3747;padding-right:2px}.phone-wrapper .chat-detail-body{flex:1;min-height:0;overflow-y:auto;padding:10px 11px 16px;display:flex;flex-direction:column;scrollbar-width:thin}.phone-wrapper .chat-detail-body--wallpaper{background-color:#e9eef6}.phone-wrapper .chat-date-pill{margin:8px auto 4px;padding:3px 12px;border-radius:12px;background:#78808e8c;color:#fff;font-size:10.5px;letter-spacing:.3px;line-height:1.6;flex:none}.phone-wrapper .msg-row{display:flex;align-items:flex-start;gap:8px;margin:9px 0;flex:none}.phone-wrapper .msg-row--out{justify-content:flex-end}.phone-wrapper .msg-row .sp-avatar{width:34px;height:34px;font-size:13px;box-shadow:0 1px 4px #1e2c461f}.phone-wrapper .msg-stack{display:flex;flex-direction:column;align-items:flex-start;max-width:73%;min-width:0}.phone-wrapper .msg-stack--out{align-items:flex-end}.phone-wrapper .msg-sender{font-size:10.5px;color:#6b7484;margin:0 0 3px 4px;text-shadow:0 1px 2px rgba(255,255,255,.6)}.phone-wrapper .msg-bubble{padding:9px 12px;border-radius:5px 17px 17px;background:#fff;color:#1f2937;font-size:14px;line-height:1.52;box-shadow:0 1px 4px #1e2c4617;word-break:break-word;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.phone-wrapper .msg-bubble--out{border-radius:17px 5px 17px 17px;background:linear-gradient(140deg,#6b93f8,#4e7cf0);color:#fff;box-shadow:0 2px 8px #4e7cf052}.phone-wrapper .msg-text{white-space:pre-wrap}.phone-wrapper .msg-quote{margin-bottom:6px;padding:5px 8px;border-left:3px solid #82a2fb;border-radius:6px;background:#5b7cfa14;color:#5b6577;font-size:11.5px;line-height:1.45;max-height:3.1em;overflow:hidden}.phone-wrapper .msg-sticker{display:block;max-width:128px;max-height:128px;border-radius:10px}.phone-wrapper .msg-time{margin-top:4px;font-size:10px;color:#8b93a1;line-height:1.3;letter-spacing:.2px;text-shadow:0 1px 1px rgba(255,255,255,.5)}.phone-wrapper .msg-out-meta{display:flex;align-items:center;gap:8px}.phone-wrapper .msg-status{margin-top:4px;font-size:10px;color:#6f8ef5;line-height:1.3}.phone-wrapper .msg-status--sent{color:#1f9d55}.phone-wrapper .msg-recall{margin-top:4px;padding:1px 9px;border:1px solid rgba(91,124,250,.45);border-radius:9px;background:#fffc;color:#4f6ef0;font-family:inherit;font-size:10px;line-height:1.55;cursor:pointer;transition:background .15s ease}.phone-wrapper .msg-recall:hover{background:#eef3ff}.phone-wrapper .msg-recall:active{transform:scale(.95)}.phone-wrapper .msg-local-note{margin-top:1px;font-size:9.5px;color:#9aa1ad;text-align:right}.phone-wrapper .chat-detail-body--wallpaper .msg-time,.phone-wrapper .chat-detail-body--wallpaper .msg-local-note{background:#ffffffb8;color:#5f6b7f;border-radius:7px;padding:1px 6px;text-shadow:none}.phone-wrapper .chat-detail-body--wallpaper .msg-status{background:#ffffffdb;color:#4f6ef0;border-radius:7px;padding:1px 6px}.phone-wrapper .chat-detail-body--wallpaper .msg-status--sent{color:#15803d}.phone-wrapper .chat-detail-body--wallpaper .msg-sender{background:#ffffffb8;color:#4b5563;padding:1px 6px;border-radius:7px;text-shadow:none}.phone-wrapper .chat-empty{margin:auto;padding:24px 20px;text-align:center;color:#8b93a1;max-width:280px}.phone-wrapper .sp-chat-empty-icon{font-size:36px}.phone-wrapper .sp-chat-empty-title{margin:8px 0 4px;font-size:14px;font-weight:600;color:#5b6478}.phone-wrapper .sp-chat-empty-hint{margin:0;font-size:11.5px;line-height:1.7;color:#8b93a1}.phone-wrapper .chat-composer{flex:none;padding:8px 10px 12px;background:#fff;border-top:1px solid #eef1f6;box-shadow:0 -2px 10px #4664a00d}.phone-wrapper .composer-error{margin:0 0 6px;padding:5px 10px;border-radius:10px;background:#fff1f0;color:#b42318;font-size:11.5px;line-height:1.5}.phone-wrapper .chat-input-row{display:flex;align-items:flex-end;gap:8px}.phone-wrapper .chat-plus{flex:none;width:36px;height:36px;border-radius:50%;border:none;background:#edf3ff;color:#5b7cfa;font-size:22px;font-weight:500;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .18s ease,background .18s ease}.phone-wrapper .chat-plus--open{transform:rotate(45deg);background:#e3ecff}.phone-wrapper .chat-input{flex:1;min-width:0;min-height:38px;max-height:96px;resize:none;border:1px solid #e3e8f2;border-radius:19px;padding:9px 14px;background:#f7f9fc;color:#1f2937;font-family:inherit;font-size:14px;line-height:20px;outline:none;transition:border-color .15s ease,background .15s ease}.phone-wrapper .chat-input:focus{border-color:#9bb5ff;background:#fff}.phone-wrapper .chat-send{flex:none;width:38px;height:38px;border-radius:50%;border:none;background:linear-gradient(140deg,#6b93f8,#4e7cf0);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 9px #4e7cf066;transition:transform .15s ease,opacity .15s ease}.phone-wrapper .chat-send:hover{transform:translateY(-1px)}.phone-wrapper .chat-send:active{transform:scale(.94)}.phone-wrapper .chat-send:disabled{opacity:.42;cursor:default;box-shadow:none;transform:none}.phone-wrapper .chat-tools{margin:0 0 8px;padding:6px 2px 4px;border-top:1px dashed #eef1f6}.phone-wrapper .chat-tool-options{display:flex;gap:4px}.phone-wrapper .chat-tool-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0;border:none;border-radius:12px;background:none;color:#4b5563;font-family:inherit;font-size:10.5px;cursor:pointer}.phone-wrapper .chat-tool-btn--active{background:#eef3ff;color:#4f6ef0}.phone-wrapper .chat-tool-btn--disabled{opacity:.42;cursor:default}.phone-wrapper .chat-tool-ico{font-size:22px;line-height:1.15}.phone-wrapper .sticker-panel{max-height:178px;overflow-y:auto;margin-top:6px;padding:2px;scrollbar-width:thin}.phone-wrapper .sticker-empty{margin:10px 0;text-align:center;font-size:12px;color:#9aa1ad}.phone-wrapper .sticker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.phone-wrapper .sticker-item{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;border:none;border-radius:11px;background:#f5f7fb;cursor:pointer;min-width:0}.phone-wrapper .sticker-item:hover{background:#eaeffb}.phone-wrapper .sticker-img{width:58px;height:58px;object-fit:cover;border-radius:8px;display:block;background:#e9eef7}.phone-wrapper .sticker-name{width:100%;font-size:10px;color:#6b7484;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .emoji-panel{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:160px;overflow-y:auto;margin-top:6px;padding:2px}.phone-wrapper .emoji-item{padding:5px 0;font-size:21px;line-height:1.2;border:none;border-radius:8px;background:none;cursor:pointer}.phone-wrapper .emoji-item:hover{background:#f0f4fc}.phone-wrapper .settings-app{flex:1;min-height:0;display:flex;flex-direction:column;background:linear-gradient(180deg,#e8f1fd,#f2f6fd 38%,#f4f7fc)}.phone-wrapper .settings-header{background:transparent}.phone-wrapper .settings-scroll{flex:1;min-height:0;overflow-y:auto;padding:2px 14px 18px;scrollbar-width:thin}.phone-wrapper .settings-section{margin-bottom:4px}.phone-wrapper .settings-section-title{margin:12px 4px 8px;font-size:13px;font-weight:600;color:#5f6b7f;display:flex;align-items:baseline;justify-content:space-between}.phone-wrapper .settings-section-title small{font-size:11px;font-weight:400;color:#8b93a1}.phone-wrapper .settings-card{background:#fff;border-radius:18px;padding:2px 14px;box-shadow:0 2px 12px #4664a014}.phone-wrapper .settings-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f1f3f7}.phone-wrapper .settings-row:last-child{border-bottom:none}.phone-wrapper .settings-row-icon{flex:none;width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;line-height:1;box-shadow:0 2px 6px #283c6424}.phone-wrapper .settings-row-icon--pink{background:linear-gradient(150deg,#ffa1b3,#ff6f8f)}.phone-wrapper .settings-row-icon--orange{background:linear-gradient(150deg,#ffc285,#ff9550)}.phone-wrapper .settings-row-icon--yellow{background:linear-gradient(150deg,#ffdc6e,#ffb81f)}.phone-wrapper .settings-row-icon--green{background:linear-gradient(150deg,#7ee0b8,#35c590)}.phone-wrapper .settings-row-icon--cyan{background:linear-gradient(150deg,#74d9f3,#2db6e9)}.phone-wrapper .settings-row-icon--mini{width:36px;height:36px;border-radius:11px;font-size:17px}.phone-wrapper .settings-row-icon--tone-0{background:linear-gradient(150deg,#74d9f3,#2db6e9)}.phone-wrapper .settings-row-icon--tone-1{background:linear-gradient(150deg,#ffa1b3,#ff6f8f)}.phone-wrapper .settings-row-icon--tone-2{background:linear-gradient(150deg,#ffc285,#ff9550)}.phone-wrapper .settings-row-icon--tone-3{background:linear-gradient(150deg,#7ee0b8,#35c590)}.phone-wrapper .settings-row-icon--tone-4{background:linear-gradient(150deg,#b7a7ff,#8a78f0)}.phone-wrapper .settings-row-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.phone-wrapper .settings-row-title{font-size:14.5px;font-weight:600;color:#1b2230;line-height:1.35}.phone-wrapper .settings-row-sub{font-size:11.5px;color:#8b93a1;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .settings-tip{margin:7px 6px 2px;font-size:10.5px;color:#98a0ad;line-height:1.6}.phone-wrapper .toggle-switch{position:relative;flex:none;width:44px;height:26px;display:inline-block}.phone-wrapper .settings-row--btn{width:100%;border:none;border-bottom:1px solid #f1f3f7;border-radius:0;background:none;font-family:inherit;text-align:left;cursor:pointer;color:inherit}.phone-wrapper .settings-row--btn:last-child{border-bottom:none}.phone-wrapper .settings-row--btn:hover .settings-row-title{color:#4f6ef0}.phone-wrapper .settings-row--btn:active{background:#fafbff}.phone-wrapper .settings-row-chevron{flex:none;display:inline-flex;color:#b6c0d4;transition:transform .18s ease,color .18s ease}.phone-wrapper .settings-row--btn[aria-expanded=true] .settings-row-chevron{transform:rotate(90deg);color:#5b7cfa}.phone-wrapper .settings-detail{padding:2px 0 12px;border-bottom:1px solid #f1f3f7;font-size:12px;color:#4b5563;animation:sp-detail-in .18s ease}@keyframes sp-detail-in{0%{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}.phone-wrapper .settings-kv{display:flex;gap:10px;padding:4px 0;line-height:1.55}.phone-wrapper .settings-kv-label{flex:none;width:72px;color:#94a3b8;font-size:11px;padding-top:1px}.phone-wrapper .settings-kv-value{flex:1;min-width:0;color:#334155;font-size:11.5px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.phone-wrapper .settings-detail-subtitle{margin:8px 0 2px;font-size:11px;font-weight:700;color:#64748b;letter-spacing:.3px}.phone-wrapper .settings-detail-subtitle:first-child{margin-top:0}.phone-wrapper .settings-contact{display:flex;align-items:center;gap:9px;padding:6px 0}.phone-wrapper .settings-mini-avatar{width:32px;height:32px;border-radius:10px;flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-size:13px;font-weight:700}.phone-wrapper .settings-mini-avatar img{width:100%;height:100%;object-fit:cover;display:block}.phone-wrapper .settings-contact-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.phone-wrapper .settings-contact-name{font-size:12.5px;font-weight:600;color:#1f2937;overflow-wrap:anywhere}.phone-wrapper .settings-contact-sub{font-size:10.5px;color:#8b93a1;line-height:1.5;overflow-wrap:anywhere}.phone-wrapper .settings-role{flex:none;font-size:10px;font-weight:700;color:#4f6ef0;background:#eef3ff;border-radius:6px;padding:2px 6px;white-space:nowrap}.phone-wrapper .settings-thumb-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}.phone-wrapper .settings-thumb{border-radius:10px;overflow:hidden;background:#eef2f8;aspect-ratio:1 / 1}.phone-wrapper .settings-thumb img{width:100%;height:100%;object-fit:cover;display:block}.phone-wrapper .settings-music-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed #eef1f6}.phone-wrapper .settings-music-row:last-child{border-bottom:none}.phone-wrapper .settings-music-index{flex:none;width:20px;text-align:right;color:#b0b8c6;font-size:10.5px}.phone-wrapper .settings-music-title{font-size:12px;font-weight:600;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .settings-music-artist{font-size:10.5px;color:#8b93a1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .settings-sticker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;max-height:210px;overflow-y:auto;padding:2px 2px 0;scrollbar-width:thin}.phone-wrapper .settings-sticker{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}.phone-wrapper .settings-sticker img{width:58px;height:58px;object-fit:cover;border-radius:8px;background:#eef2f8;display:block}.phone-wrapper .settings-thumb-name{width:100%;font-size:9.5px;color:#64748b;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone-wrapper .settings-empty-line{margin:0;padding:6px 0;font-size:11px;color:#98a0ad}.phone-wrapper .toggle-switch-input{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:2}.phone-wrapper .toggle-switch-track{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:13px;background:#d9dfe9;transition:background .2s ease;pointer-events:none}.phone-wrapper .toggle-switch-knob{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #14223c40;transition:transform .2s ease}.phone-wrapper .toggle-switch-input:checked+.toggle-switch-track{background:#5b7cfa}.phone-wrapper .toggle-switch-input:checked+.toggle-switch-track .toggle-switch-knob{transform:translate(18px)}.phone-wrapper .toggle-switch-input:focus-visible+.toggle-switch-track{box-shadow:0 0 0 3px #5b7cfa47}.phone-wrapper .settings-footer{padding:16px 6px 6px;text-align:center}.phone-wrapper .sp-version{margin:0 0 4px;font-size:12px;font-weight:600;color:#5f6b7f;letter-spacing:.3px}.phone-wrapper .settings-foot-note{margin:0;font-size:10.5px;color:#98a0ad;line-height:1.65}.phone-wrapper .module-content{background:linear-gradient(180deg,#eef4fd,#f5f8fd)}.phone-wrapper .module-content>*{max-width:100%}@media screen and (max-width:768px){.phone-wrapper{top:24px;right:8px;width:min(384px,calc(100vw - 16px))}}', ay = "phone_chat_custom_css", Js = "smallphone-legacy-font", Xs = "smallphone-legacy-chat-css", Ri = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+let yo = "", bo = "", jl = [];
+function ly() {
   var i;
   if (typeof document > "u") return;
   const e = C.state, t = typeof ((i = e == null ? void 0 : e.profile.user) == null ? void 0 : i.font) == "string" ? e.profile.user.font.trim() : "", n = (e == null ? void 0 : e.assets.fonts) ?? [], o = t ? n.find((a) => a && typeof a.url == "string" && a.name === t) : void 0, s = (o == null ? void 0 : o.url) ?? "";
   let r = document.getElementById(Js);
   if (s === "") {
-    r && r.remove(), xo = "", document.documentElement.style.setProperty("--phone-user-font", Ri);
+    r && r.remove(), yo = "", document.documentElement.style.setProperty("--phone-user-font", Ri);
     return;
   }
-  (xo !== s || r === null) && (r == null || r.remove(), r = document.createElement("link"), r.id = Js, r.rel = "stylesheet", r.href = s, r.setAttribute("data-smallphone", "legacy-font"), document.head.appendChild(r), xo = s), document.documentElement.style.setProperty("--phone-user-font", `"${t.replace(/"/g, "")}", ${Ri}`);
+  (yo !== s || r === null) && (r == null || r.remove(), r = document.createElement("link"), r.id = Js, r.rel = "stylesheet", r.href = s, r.setAttribute("data-smallphone", "legacy-font"), document.head.appendChild(r), yo = s), document.documentElement.style.setProperty("--phone-user-font", `"${t.replace(/"/g, "")}", ${Ri}`);
 }
-function ry() {
+function cy() {
   if (typeof document > "u") return;
   let e = "";
   try {
-    const n = localStorage.getItem(oy);
+    const n = localStorage.getItem(ay);
     if (n) {
       const o = JSON.parse(n);
       (o.enabled === void 0 ? !0 : !!o.enabled) && typeof o.cssText == "string" && (e = o.cssText);
@@ -9711,23 +9757,23 @@ function ry() {
   }
   let t = document.getElementById(Xs);
   if (e.trim() === "") {
-    t && t.remove(), yo = "";
+    t && t.remove(), bo = "";
     return;
   }
-  yo === e && t || (t || (t = document.createElement("style"), t.id = Xs, t.setAttribute("data-smallphone", "legacy-chat-css"), document.head.appendChild(t)), t.textContent = e, yo = e);
+  bo === e && t || (t || (t = document.createElement("style"), t.id = Xs, t.setAttribute("data-smallphone", "legacy-chat-css"), document.head.appendChild(t)), t.textContent = e, bo = e);
 }
-function jo() {
+function Do() {
   try {
-    sy(), ry();
+    ly(), cy();
   } catch (e) {
     console.warn("[小手机] 应用旧版美化设置失败：", e);
   }
 }
 function Oi() {
-  Qs(), jo();
+  Qs(), Do();
   for (const e of ["CHAT_CHANGED", "CHARACTER_EDITED"])
     try {
-      jl.push(tn(e, () => jo()));
+      jl.push(tn(e, () => Do()));
     } catch {
     }
   return Qs;
@@ -9739,21 +9785,21 @@ function Qs() {
       n();
     } catch {
     }
-  typeof document > "u" || ((e = document.getElementById(Js)) == null || e.remove(), (t = document.getElementById(Xs)) == null || t.remove(), document.documentElement.style.removeProperty("--phone-user-font"), xo = "", yo = "");
+  typeof document > "u" || ((e = document.getElementById(Js)) == null || e.remove(), (t = document.getElementById(Xs)) == null || t.remove(), document.documentElement.style.removeProperty("--phone-user-font"), yo = "", bo = "");
 }
-const ji = "smallphone-root", iy = 100, fn = globalThis;
+const ji = "smallphone-root", fy = 100, dn = globalThis;
 let Qt = !1, Zs = null;
-function ay(e) {
+function dy(e) {
   return new Promise((t) => setTimeout(t, e));
 }
-async function ly() {
+async function py() {
   for (; !Qt; ) {
     if (gr()) return !0;
-    await ay(iy);
+    await dy(fy);
   }
   return !1;
 }
-async function cy() {
+async function uy() {
   typeof document > "u" || document.body || await new Promise((e) => {
     const t = () => e();
     document.addEventListener("DOMContentLoaded", t, { once: !0 });
@@ -9769,89 +9815,89 @@ function kr() {
   } catch (t) {
     console.error("[小手机] 清理失败：", t);
   }
-  fn.__smallphone2Dispose === kr && delete fn.__smallphone2Dispose;
+  dn.__smallphone2Dispose === kr && delete dn.__smallphone2Dispose;
 }
 function Dl() {
   kr();
 }
-async function fy() {
-  var p;
-  if (await cy(), !await ly() || Qt || typeof document > "u" || !document.body) return;
-  (p = document.getElementById(ji)) == null || p.remove();
+async function hy() {
+  var h;
+  if (await uy(), !await py() || Qt || typeof document > "u" || !document.body) return;
+  (h = document.getElementById(ji)) == null || h.remove();
   const t = document.createElement("div");
   t.id = ji, t.setAttribute("data-smallphone", "host"), document.body.appendChild(t);
   const n = document.createElement("style");
-  n.id = "smallphone-styles", n.setAttribute("data-sp-inline-style", ""), n.textContent = ny, document.head.appendChild(n);
+  n.id = "smallphone-styles", n.setAttribute("data-sp-inline-style", ""), n.textContent = iy, document.head.appendChild(n);
   const o = document.createElement("div");
   o.setAttribute("data-sp-mount", ""), o.className = "smallphone-mount", t.appendChild(o);
-  const s = fd(ty);
-  s.config.errorHandler = (h) => {
-    console.error("[小手机] 界面错误：", h);
+  const s = fd(ry);
+  s.config.errorHandler = (d) => {
+    console.error("[小手机] 界面错误：", d);
   }, s.mount(o);
   let r = null, i = null, a = null, c = null;
-  const f = [], d = () => {
+  const f = [], p = () => {
     if (Qt) return;
-    const h = () => {
+    const d = () => {
       var x;
       if (Qt) return;
-      const m = Wn(), g = (m == null ? void 0 : m.avatar) ?? null, w = ((x = C.character) == null ? void 0 : x.avatar) ?? null;
-      g !== w && rl(m).then(() => {
+      const u = Wn(), m = (u == null ? void 0 : u.avatar) ?? null, w = ((x = C.character) == null ? void 0 : x.avatar) ?? null;
+      m !== w && rl(u).then(() => {
         Qt || Rs();
       }).catch((_) => {
         console.warn("[小手机] 缺少角色卡状态时重新加载失败：", _);
       });
     };
-    for (const m of ["CHAT_CHANGED", "CHARACTER_EDITED"])
+    for (const u of ["CHAT_CHANGED", "CHARACTER_EDITED"])
       try {
-        f.push(tn(m, h));
-      } catch (g) {
-        console.warn(`[小手机] 无法订阅酒馆事件 ${m}：`, g);
+        f.push(tn(u, d));
+      } catch (m) {
+        console.warn(`[小手机] 无法订阅酒馆事件 ${u}：`, m);
       }
-    Rs(), r = vp();
+    Rs(), r = _p();
     try {
       a = Al();
-    } catch (m) {
-      console.warn("[小手机] 安装提示词注入失败：", m);
+    } catch (u) {
+      console.warn("[小手机] 安装提示词注入失败：", u);
     }
   };
-  i = Np(), sl().then(() => {
-    Oi(), jo(), c = Xe(
+  i = Rp(), sl().then(() => {
+    Oi(), Do(), c = Xe(
       () => {
-        var h, m;
-        return [C.state, (m = (h = C.state) == null ? void 0 : h.profile.user) == null ? void 0 : m.font];
+        var d, u;
+        return [C.state, (u = (d = C.state) == null ? void 0 : d.profile.user) == null ? void 0 : u.font];
       },
-      () => jo(),
+      () => Do(),
       { flush: "post" }
-    ), d();
-  }).catch((h) => {
-    console.error("[小手机] 初始化角色卡状态失败：", h);
+    ), p();
+  }).catch((d) => {
+    console.error("[小手机] 初始化角色卡状态失败：", d);
     try {
       Oi();
     } catch {
     }
-    d();
+    p();
   }), Zs = () => {
     r == null || r(), r = null, i == null || i(), i = null, c == null || c(), c = null;
     try {
       Gs(), a = null;
-    } catch (h) {
-      console.warn("[小手机] 卸载提示词注入失败：", h);
+    } catch (d) {
+      console.warn("[小手机] 卸载提示词注入失败：", d);
     }
-    for (const h of f.splice(0))
+    for (const d of f.splice(0))
       try {
-        h();
-      } catch (m) {
-        console.warn("[小手机] 取消酒馆事件订阅失败：", m);
+        d();
+      } catch (u) {
+        console.warn("[小手机] 取消酒馆事件订阅失败：", u);
       }
     try {
       s.unmount();
-    } catch (h) {
-      console.warn("[小手机] 卸载 Vue 界面失败：", h);
+    } catch (d) {
+      console.warn("[小手机] 卸载 Vue 界面失败：", d);
     }
     try {
-      Go();
-    } catch (h) {
-      console.warn("[小手机] 页面关闭前保存失败：", h);
+      Jo();
+    } catch (d) {
+      console.warn("[小手机] 页面关闭前保存失败：", d);
     }
     Dd();
     try {
@@ -9864,9 +9910,9 @@ async function fy() {
 var Di;
 if (typeof document < "u" && typeof window < "u") {
   try {
-    (Di = fn.__smallphone2Dispose) == null || Di.call(fn);
+    (Di = dn.__smallphone2Dispose) == null || Di.call(dn);
   } catch (e) {
     console.warn("[小手机] 清理旧实例失败：", e);
   }
-  fn.__smallphone2Dispose = kr, window.addEventListener("pagehide", Dl), fy();
+  dn.__smallphone2Dispose = kr, window.addEventListener("pagehide", Dl), hy();
 }
