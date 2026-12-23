@@ -136,3 +136,8 @@ GitHub 的 `main`；也可以用 `node tools/serve-plugin-repo.mjs --port 11551`
 
 - `resolveConversationByName(name)`（messages/service 导出）按会话真实名/展示名解析出 ConversationSummary。
 - 消息管理行内「去聊天」调用 `openConversation(name)` 写 store.activeConversation 并切到 messages；MessagesApp 读取/监听 activeConversation 打开对应 ChatDetail，手动选会话与返回同步维护它。
+
+## 拖动位置与 Esc（0.1.1 · 模拟试玩后补）
+
+- `src/app/shell/phone-position.ts`：localStorage `smallphone_phone_drag_position` 存取 {x,y} 偏移，坏数据/不可用存储回退 (0,0)，`clampOffsetToViewport` 保证至少约 120px 可见。
+- PhoneShell 拖动松手保存偏移、挂载时恢复；手机打开期间按 Esc 关闭（卸载移除监听）。
