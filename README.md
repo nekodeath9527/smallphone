@@ -121,3 +121,8 @@ GitHub 的 `main`；也可以用 `node tools/serve-plugin-repo.mjs --port 11551`
   生成 6×7 月历（周日开头、真实前后月日期、今天/选中标记、每天私聊/群聊计数与总数）、选中日当天记录（时间升序）。
 - `View.vue`：全部/私聊/群聊筛选、翻月、点日期查看当天聊天记录、空态；只读真实消息总账。
 - 旧版日历里的 AI 日程/事件格式尚未定义，本版不显示日程也不伪造；后续定义格式后再接日程层。
+
+## 设置子项详情（0.1.1 · 模拟试玩后补）
+
+- `src/modules/settings/view-model.ts` 纯函数：`buildUserFields` / `buildContactRows` / `buildGroupRows` / `buildLibrary` / `formatRoleCode`。
+- 设置页用户数据、角色数据、头像背景库、音乐库、表情包库五行可点击展开/收起，只读显示角色卡真实数据（联系人 internal id / 角色码、群成员、缩略图、字体当前使用标记、完整音乐与表情清单）；模块开关逻辑不变。
