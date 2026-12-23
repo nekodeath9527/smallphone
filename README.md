@@ -41,13 +41,25 @@ npm run build
 
 ## 安装
 
-在酒馆「扩展 → 安装扩展」里填插件仓库地址：
+在酒馆「扩展 → 安装扩展」里填插件仓库地址（GitHub，公开仓库）：
 
 ```text
-https://www.u3928660.nyat.app:10272/smallphone.git
+https://github.com/nekodeath9527/smallphone
 ```
 
-装好后本机不必再开着发布服务；只有点「更新」时才需要重新启动它。
+酒馆会提示这是第三方扩展，确认安装即可。之后扩展列表里点「更新」也是从
+这个 GitHub 仓库拉取。
 
-本地开发时用 `node tools/serve-plugin-repo.mjs --port 11551` 起只读发布服务，
-`node tools/build-delivery.mjs` 重新打包并推送发布仓库。
+本仓库的 `main` 分支只放可直接安装的成品（`manifest.json` + `dist/`）；
+完整源码在 `source` 分支，本地开发源码在 `小手机2\源码文件夹\V0.1-重构首版`。
+
+本地开发后发布：
+
+```bash
+npm run build
+node tools/build-delivery.mjs        # 更新交付目录里的发布仓库（含 dist、README）
+```
+
+发布仓库源在 `小手机2\交付文件夹\V0.1-重构首版\发布仓库源`，可把它推到
+GitHub 的 `main`；也可以用 `node tools/serve-plugin-repo.mjs --port 11551`
+起本机只读 Git 服务（隧道地址 `https://www.u3928660.nyat.app:10272/smallphone.git`）。
