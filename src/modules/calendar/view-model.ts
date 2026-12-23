@@ -1,0 +1,321 @@
+/**
+ * 日历视图模型（纯函数，无 Vue / DOM / 酒馆依赖）。
+ *
+ * 数据来源：手机消息总账 `state.modules?.messages`（records 里的 dateTime / time / kind /
+ * conversationName / sender / text）。0.1.1 先把旧版「日历」做成真实可用的
+ * 「聊天日历」：月历 + 按天聚合的手机消息 + 私聊/群聊筛选。
+ * AI 自己的日程 / 事件格式尚未定义，所以这里不显示日程，也不伪造。
+ */
+
+export type CalendarKind = 'all' | 'private' | 'group';
+
+export interface CalendarRecordView {
+  id: string;
+  kind: 'private' | 'group';
+  conversationName: string;
+  sender: string;
+  text: string;
+  dateTime: string;
+  time: string;
+}
+
+export interface CalendarDayCell {
+  /** YYYY-MM-DD（相邻月份的格子也有真实日期） */
+  date: string;
+  day: number;
+  inMonth: boolean;
+  isToday: boolean;
+  isSelected: boolean;
+  /** 当前类型筛选下这一天的手机消息数 */
+  count: number;
+  privateCount: number;
+  groupCount: number;
+}
+
+export interface CalendarWeekRow {
+  key: string;
+  days: CalendarDayCell[];
+}
+
+export interface CalendarDayItem {
+  id: string;
+  kind: 'private' | 'group';
+  kindLabel: string;
+  conversationName: string;
+  sender: string;
+  time: string;
+  summary: string;
+  fullText: string;
+}
+
+export interface CalendarDayEventLike {
+  /** YYYY-MM-DD */
+  date?: string;
+  title?: string;
+  summary?: string;
+  kind?: string;
+  /** 旧版日程字段（若以后接入外部日程，可兼容 time / startTime） */
+  time?: string;
+}
+
+export interface CalendarViewModel {
+  year: number;
+  month: number;
+  monthLabel: string;
+  weekdayLabels: string[];
+  weeks: CalendarWeekRow[];
+  selectedDate: string;
+  selectedTitle: string;
+  selectedItems: CalendarDayItem[];
+  selectedTotal: number;
+  /** 本月（按当前类型筛选）的手机消息总数 */
+  monthMessageCount: number;
+  kind: CalendarKind;
+}
+
+export interface BuildCalendarOptions {
+  /** 今天（Date 或 YYYY-MM-DD）；缺省当前时间。测试用固定日期。 */
+  today?: Date | string;
+  /** 当前显示的月份；缺省跟今天同月。 */
+  viewYear?: number;
+  viewMonth?: number;
+  /** 选中的日期 YYYY-MM-DD；缺省今天（若不在显示月份则显示月份 1 号）。 */
+  selectedDate?: string | null;
+  kind?: CalendarKind;
+  weekdayLabels?: readonly string[];
+}
+
+const DEFAULT_WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'] as const;
+const SUMMARY_LIMIT = 64;
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+export function toDateKey(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+/** 解析 YYYY-MM-DD 或 YYYY/MM/DD 等；返回 {date, year, month, day}，失败返回 null。 */
+export function parseDateKey(value: unknown): { date: string; year: number; month: number; day: number } | null {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const probe = new Date(year, month - 1, day);
+  if (probe.getFullYear() !== year || probe.getMonth() !== month - 1 || probe.getDate() !== day) return null;
+  return { date: `${year}-${pad2(month)}-${pad2(day)}`, year, month, day };
+}
+
+function normalizeToday(today: Date | string | undefined): { date: string; year: number; month: number; day: number } {
+  if (today instanceof Date && Number.isFinite(today.getTime())) {
+    const date = toDateKey(today);
+    return { date, year: today.getFullYear(), month: today.getMonth() + 1, day: today.getDate() };
+  }
+  if (typeof today === 'string') {
+    const parsed = parseDateKey(today);
+    if (parsed) return parsed;
+  }
+  const now = new Date();
+  return { date: toDateKey(now), year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+}
+
+function isKind(value: unknown): value is CalendarKind {
+  return value === 'all' || value === 'private' || value === 'group';
+}
+
+function summarize(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat === '') return '（无正文）';
+  const chars = Array.from(flat);
+  return chars.length > SUMMARY_LIMIT ? `${chars.slice(0, SUMMARY_LIMIT).join('')}…` : flat;
+}
+
+function extractRecordList(moduleState: unknown): unknown[] {
+  if (typeof moduleState !== 'object' || moduleState === null) return [];
+  const records = (moduleState as { records?: unknown }).records;
+  return Array.isArray(records) ? records : [];
+}
+
+/** 从手机总账里取出可放进日历的记录（有合法日期、类型、正文）。 */
+export function collectCalendarRecords(moduleState: unknown): CalendarRecordView[] {
+  const list: CalendarRecordView[] = [];
+  for (const raw of extractRecordList(moduleState)) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const item = raw as Record<string, unknown>;
+    if (item.kind !== 'private' && item.kind !== 'group') continue;
+    if (typeof item.text !== 'string' || typeof item.dateTime !== 'string') continue;
+    const parsed = parseDateKey(item.dateTime);
+    if (!parsed) continue;
+    list.push({
+      id: typeof item.id === 'string' ? item.id : '',
+      kind: item.kind,
+      conversationName: typeof item.conversationName === 'string' ? item.conversationName : '',
+      sender: typeof item.sender === 'string' ? item.sender : '',
+      text: item.text,
+      dateTime: parsed.date,
+      time: typeof item.time === 'string' && item.time !== ''
+        ? item.time
+        : (/[ T](\d{1,2}:\d{2}(?::\d{2})?)/.exec(item.dateTime)?.[1] ?? ''),
+    });
+  }
+  return list;
+}
+
+function monthLabel(year: number, month: number): string {
+  return `${year}年 ${month}月`;
+}
+
+function weekdayOf(dateKey: string): number {
+  const parsed = parseDateKey(dateKey);
+  if (!parsed) return 0;
+  return new Date(parsed.year, parsed.month - 1, parsed.day).getDay();
+}
+
+function defaultSelected(year: number, month: number, today: { date: string; year: number; month: number }): string {
+  if (year === today.year && month === today.month) return today.date;
+  return `${year}-${pad2(month)}-01`;
+}
+
+/**
+ * 生成某个月的日历视图模型。
+ * - 固定 6 行 × 7 列（周日开头），含前后月份补位日期；
+ * - 每天按类型筛选统计 privateCount / groupCount / count；
+ * - selectedItems 为选中日期（按同类型筛选）的当天记录，按时间先后排序。
+ */
+export function buildCalendarViewModel(
+  moduleState: unknown,
+  options: BuildCalendarOptions = {},
+): CalendarViewModel {
+  const today = normalizeToday(options.today);
+  const kind: CalendarKind = isKind(options.kind) ? options.kind : 'all';
+  let year = Number.isInteger(options.viewYear) ? Number(options.viewYear) : today.year;
+  let month = Number.isInteger(options.viewMonth) ? Number(options.viewMonth) : today.month;
+  if (month < 1) { month = 12; year -= 1; }
+  if (month > 12) { month = 1; year += 1; }
+
+  const records = collectCalendarRecords(moduleState);
+  const privateByDate = new Map<string, number>();
+  const groupByDate = new Map<string, number>();
+  for (const record of records) {
+    const bucket = record.kind === 'private' ? privateByDate : groupByDate;
+    bucket.set(record.dateTime, (bucket.get(record.dateTime) ?? 0) + 1);
+  }
+  const countOn = (date: string, which: 'private' | 'group'): number => {
+    if (which === 'private') return kind === 'group' ? 0 : (privateByDate.get(date) ?? 0);
+    return kind === 'private' ? 0 : (groupByDate.get(date) ?? 0);
+  };
+
+  // 选中日期：传入了合法日期就用；否则今天在显示月就选今天，不在就选 1 号。
+  const parsedSelected = parseDateKey(options.selectedDate);
+  const selectedDate = parsedSelected
+    ? parsedSelected.date
+    : defaultSelected(year, month, today);
+
+  const firstWeekday = new Date(year, month - 1, 1).getDay();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const daysInPrevMonth = new Date(year, month - 1, 0).getDate();
+
+  const weeks: CalendarWeekRow[] = [];
+  let dayCursor = 1 - firstWeekday; // 可能是负数/0 → 上月；大于 daysInMonth → 下月
+  for (let row = 0; row < 6; row += 1) {
+    const days: CalendarDayCell[] = [];
+    for (let col = 0; col < 7; col += 1) {
+      const offset = dayCursor;
+      dayCursor += 1;
+      let cellDate: string;
+      let dayNumber: number;
+      let inMonth: boolean;
+      if (offset < 1) {
+        dayNumber = daysInPrevMonth + offset;
+        const prevYear = month === 1 ? year - 1 : year;
+        const prevMonth = month === 1 ? 12 : month - 1;
+        cellDate = `${prevYear}-${pad2(prevMonth)}-${pad2(dayNumber)}`;
+        inMonth = false;
+      } else if (offset > daysInMonth) {
+        dayNumber = offset - daysInMonth;
+        const nextYear = month === 12 ? year + 1 : year;
+        const nextMonth = month === 12 ? 1 : month + 1;
+        cellDate = `${nextYear}-${pad2(nextMonth)}-${pad2(dayNumber)}`;
+        inMonth = false;
+      } else {
+        dayNumber = offset;
+        cellDate = `${year}-${pad2(month)}-${pad2(dayNumber)}`;
+        inMonth = true;
+      }
+      const privateCount = inMonth ? countOn(cellDate, 'private') : 0;
+      const groupCount = inMonth ? countOn(cellDate, 'group') : 0;
+      days.push({
+        date: cellDate,
+        day: dayNumber,
+        inMonth,
+        isToday: cellDate === today.date,
+        isSelected: cellDate === selectedDate,
+        count: privateCount + groupCount,
+        privateCount,
+        groupCount,
+      });
+    }
+    weeks.push({ key: `week-${row}`, days });
+  }
+
+  // 选中日期当天的消息（按类型筛选），按时间升序。
+  const selectedItems: CalendarDayItem[] = records
+    .filter(record => record.dateTime === selectedDate && (kind === 'all' || record.kind === kind))
+    .sort((left, right) => {
+      if (left.time !== right.time) return left.time < right.time ? -1 : 1;
+      return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+    })
+    .map(record => ({
+      id: record.id,
+      kind: record.kind,
+      kindLabel: record.kind === 'group' ? '群聊' : '私聊',
+      conversationName: record.conversationName || '未命名会话',
+      sender: record.sender,
+      time: record.time,
+      summary: summarize(record.text),
+      fullText: record.text.replace(/\s+/g, ' ').trim(),
+    }));
+
+  const selectedTotal = selectedItems.length;
+  const selectedParsed = parseDateKey(selectedDate);
+  const weekdayText = DEFAULT_WEEKDAYS[weekdayOf(selectedDate)] ?? '';
+  const selectedTitle = selectedParsed
+    ? `${selectedParsed.month}月${selectedParsed.day}日 周${weekdayText}的聊天记录`
+    : '聊天记录';
+
+  // 本月筛选后的消息总数
+  let monthMessageCount = 0;
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = `${year}-${pad2(month)}-${pad2(day)}`;
+    monthMessageCount += countOn(date, 'private') + countOn(date, 'group');
+  }
+
+  return {
+    year,
+    month,
+    monthLabel: monthLabel(year, month),
+    weekdayLabels: [...(options.weekdayLabels ?? DEFAULT_WEEKDAYS)],
+    weeks,
+    selectedDate,
+    selectedTitle,
+    selectedItems,
+    selectedTotal,
+    monthMessageCount,
+    kind,
+  };
+}
+
+/** 给视图用：把选中的某天对应到它所在的年月（用于点击前后月份补位格子时切月）。 */
+export function monthOfDate(dateKey: string): { year: number; month: number } | null {
+  const parsed = parseDateKey(dateKey);
+  return parsed ? { year: parsed.year, month: parsed.month } : null;
+}
+
+/** 换月时默认选中的日期：本月包含今天选今天，否则选 1 号。 */
+export function defaultSelectedForMonth(year: number, month: number, today: Date | string = new Date()): string {
+  const normalized = normalizeToday(today);
+  return defaultSelected(year, month, normalized);
+}

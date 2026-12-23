@@ -11,14 +11,18 @@ const props = withDefaults(
 );
 
 const broken = ref(false);
+const loaded = ref(false);
 watch(
   () => props.src,
   () => {
     broken.value = false;
+    loaded.value = false;
   },
 );
 
 const showImage = computed(() => props.src !== '' && !broken.value);
+/** 图片没加载成功（加载中/失败/地址为空）时先显示首字，避免头像是一片空白。 */
+const showInitial = computed(() => !showImage.value || !loaded.value);
 const initial = computed(() => {
   const chars = Array.from((props.name ?? '').trim());
   return chars[0] ?? '?';
@@ -34,15 +38,17 @@ const colorIndex = computed(() => {
 
 <template>
   <span class="sp-avatar" :class="['sp-avatar--' + size, 'sp-avatar--c' + colorIndex]" aria-hidden="true">
+    <span v-if="showInitial" class="sp-avatar-initial">{{ initial }}</span>
     <img
       v-if="showImage"
+      v-show="loaded"
       class="sp-avatar-img"
       :src="src"
       alt=""
       loading="lazy"
       draggable="false"
+      @load="loaded = true"
       @error="broken = true"
     />
-    <span v-else class="sp-avatar-initial">{{ initial }}</span>
   </span>
 </template>

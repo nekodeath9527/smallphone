@@ -7,6 +7,11 @@ const messagesModule: PhoneModule = {
   icon: '💬',
   order: 10,
   component: MessagesApp,
+  chrome: 'none',
 };
 
 export default messagesModule;
+
+/** 对其它模块公开的消息总账能力（消息管理用它删除记录）。 */
+export { deleteStoredMessage } from './service';
+export type { DeleteStoredMessageResult } from './service';

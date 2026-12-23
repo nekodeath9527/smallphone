@@ -31,6 +31,10 @@ describe('module boundaries', () => {
           // Modules may import only shared types and the registry's public
           // data; files outside src/modules are shared infrastructure.
           if (rel === 'types' || rel === 'types.ts' || rel === 'registry' || rel === 'registry.ts') continue;
+          // Deliberately public module entry (index.ts named exports): the
+          // message-manager page deletes records through messages' published
+          // deleteStoredMessage API instead of deep-importing its internals.
+          if (rel === 'messages') continue;
           if (rel.startsWith('..')) continue;
           violations.push(`${path.relative(root, file)} -> ${spec}`);
         }

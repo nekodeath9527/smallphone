@@ -13,7 +13,7 @@
 // 必须排在最前面：Vue 的运行时代码里保留了 process.env.NODE_ENV 判断，
 // 而酒馆页面没有 process 全局；这个副作用模块先于 Vue 求值补上 shim。
 import './app/shell/env-shim';
-import { createApp, type App as VueApp } from 'vue';
+import { createApp, watch, type App as VueApp, type WatchStopHandle } from 'vue';
 import App from './app/App.vue';
 import './styles.css';
 import stylesText from './styles.css?inline';
@@ -36,6 +36,7 @@ import {
   setupPreSendRestore,
 } from './modules/messages/service';
 import { disposePhonePrompt, installPhonePrompt } from './modules/prompts';
+import { applyLegacyBeautify, installLegacyBeautify, uninstallLegacyBeautify } from './app/beautify';
 
 const HOST_ID = 'smallphone-root';
 const WAIT_INTERVAL_MS = 100;
@@ -97,23 +98,26 @@ async function bootstrap(): Promise<void> {
   // 上一次脚本求值遗留的 host（扩展热重载 / 重复加载）先清掉。
   document.getElementById(HOST_ID)?.remove();
 
-  // ---- host + shadow root ----
+  // ---- host（挂到主文档，不再用 Shadow DOM） ----
+  // 旧版小手机就在主文档里，角色卡里保留的美化 / 旧聊天自定义 CSS 都是按
+  // `.phone-wrapper .phone-container .chat-detail` 这类选择器写的；挂主文档才能继续生效。
   const host = document.createElement('div');
   host.id = HOST_ID;
   host.setAttribute('data-smallphone', 'host');
   document.body.appendChild(host);
-  const shadow = host.attachShadow({ mode: 'open' });
 
-  // 把同一份 styles.css 注入 shadow：manifest 的全局 index.css 进不了 shadow DOM，
-  // 所以手机 UI 的样式必须由这里带进来（所有规则均 .sp- 前缀）。
+  // 把同一份 styles.css 注入主文档 head（manifest 的 index.css 也会加载，这里保证
+  // 即使只求值 index.js 时样式也在；规则都限定在 .phone-wrapper / .sp- 下）。
   const styleElement = document.createElement('style');
+  styleElement.id = 'smallphone-styles';
   styleElement.setAttribute('data-sp-inline-style', '');
   styleElement.textContent = stylesText;
-  shadow.appendChild(styleElement);
+  document.head.appendChild(styleElement);
 
   const mountPoint = document.createElement('div');
   mountPoint.setAttribute('data-sp-mount', '');
-  shadow.appendChild(mountPoint);
+  mountPoint.className = 'smallphone-mount';
+  host.appendChild(mountPoint);
 
   // ---- mount Vue ----
   const app: VueApp<Element> = createApp(App);
@@ -126,6 +130,7 @@ async function bootstrap(): Promise<void> {
   let stopCapture: (() => void) | null = null;
   let stopPreSend: (() => void) | null = null;
   let stopPrompt: (() => void) | null = null;
+  let stopBeautifyWatch: WatchStopHandle | null = null;
   const eventUnsubscribers: TavernUnsubscribe[] = [];
 
   const startMessageWiring = (): void => {
@@ -179,10 +184,23 @@ async function bootstrap(): Promise<void> {
 
   void initializeStore()
     .then(() => {
+      installLegacyBeautify();
+      applyLegacyBeautify();
+      // 状态可能晚于第一次 beautify 才填好（首次保存 / 异步初始化）；字体与旧 CSS 随状态刷新。
+      stopBeautifyWatch = watch(
+        () => [phoneStore.state, phoneStore.state?.profile.user?.font] as const,
+        () => applyLegacyBeautify(),
+        { flush: 'post' },
+      );
       startMessageWiring();
     })
     .catch((error: unknown) => {
       console.error('[小手机] 初始化角色卡状态失败：', error);
+      try {
+        installLegacyBeautify();
+      } catch {
+        // 美化兼容失败不影响主流程
+      }
       // 即便 store 初始化抛错，也尽量接上捕获（capture 自身会在 state 为空时安全跳过）。
       startMessageWiring();
     });
@@ -192,6 +210,8 @@ async function bootstrap(): Promise<void> {
     stopCapture = null;
     stopPreSend?.();
     stopPreSend = null;
+    stopBeautifyWatch?.();
+    stopBeautifyWatch = null;
     try {
       disposePhonePrompt();
       stopPrompt = null;
@@ -217,6 +237,12 @@ async function bootstrap(): Promise<void> {
       console.warn('[小手机] 页面关闭前保存失败：', error);
     }
     stopStore();
+    try {
+      uninstallLegacyBeautify();
+    } catch {
+      // ignore
+    }
+    styleElement.remove();
     host.remove();
   };
 }

@@ -70,6 +70,7 @@ export const phoneModules: PhoneModule[] = PHONE_MODULE_META
   .map(meta => ({
     ...meta,
     component: resolveComponent(meta.id, MODULE_DEFAULTS[meta.id]),
+    chrome: (MODULE_DEFAULTS[meta.id] as { chrome?: 'default' | 'none' } | null)?.chrome,
   }))
   .sort((left, right) => left.order - right.order);
 

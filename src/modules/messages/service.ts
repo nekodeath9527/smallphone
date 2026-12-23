@@ -21,6 +21,7 @@ import { getContext, onTavernEvent, type TavernUnsubscribe } from '../../platfor
 import {
   encodeMessageId,
   deriveMessageIds,
+  isValidMessageId,
   parsePhoneMessages,
   type ParsedPhoneMessage,
 } from './core';
@@ -51,11 +52,25 @@ export interface StoredMessage {
   time: string;
   floor: number;
   roleCode: number;
+  /** 新消息到达时用户没在对应聊天页里看它 → 未读（打开该聊天后清除）。 */
+  unread?: boolean;
+  /**
+   * 这条手机消息是从哪个酒馆聊天、哪一层助手楼层的正文里解析出来的。
+   * 用于「重新生成/编辑 AI 回复」时，把同一楼层旧版本解析出的手机消息替换掉，
+   * 避免旧版本残留在总账里。0.1.1 之前的记录没有这两个字段。
+   */
+  sourceChatId?: string;
+  sourceFloor?: number;
 }
 
 /** `state.modules.messages` 的形状。 */
 export interface MessagesModuleState {
   records: StoredMessage[];
+  /**
+   * 用户在消息管理里主动删除的消息编号（墓碑）。刷新/回扫/重新捕获同一 AI 楼层时，
+   * 这些编号会被跳过，不会“复活”。只存编号，通常很少。
+   */
+  ignoredIds?: string[];
 }
 
 export interface CaptureResult {
@@ -65,6 +80,8 @@ export interface CaptureResult {
   added: number;
   /** 按 id 更新（含补全引用主人）的条数。 */
   updated: number;
+  /** 因所属 AI 楼层重新生成/改写而被替换掉的旧版本条数。 */
+  removed?: number;
 }
 
 export interface RescanResult extends CaptureResult {
@@ -113,10 +130,20 @@ function normalizeStoredMessage(value: unknown): StoredMessage | null {
     time: value.time,
     floor: value.floor,
     roleCode: value.roleCode,
+    ...(value.unread === true ? { unread: true as const } : {}),
+    ...(typeof value.sourceChatId === 'string' ? { sourceChatId: value.sourceChatId } : {}),
+    ...(typeof value.sourceFloor === 'number' && Number.isFinite(value.sourceFloor)
+      ? { sourceFloor: value.sourceFloor }
+      : {}),
   };
 }
 
-function toStoredMessage(parsed: ParsedPhoneMessage): StoredMessage {
+interface SourceLocation {
+  sourceChatId?: string;
+  sourceFloor?: number;
+}
+
+function toStoredMessage(parsed: ParsedPhoneMessage, unread = false, source: SourceLocation = {}): StoredMessage {
   return {
     id: parsed.id,
     kind: parsed.kind,
@@ -132,6 +159,11 @@ function toStoredMessage(parsed: ParsedPhoneMessage): StoredMessage {
     time: parsed.time,
     floor: parsed.floor,
     roleCode: parsed.roleCode,
+    ...(unread ? { unread: true as const } : {}),
+    ...(typeof source.sourceChatId === 'string' ? { sourceChatId: source.sourceChatId } : {}),
+    ...(typeof source.sourceFloor === 'number' && Number.isFinite(source.sourceFloor)
+      ? { sourceFloor: source.sourceFloor }
+      : {}),
   };
 }
 
@@ -156,6 +188,9 @@ function sameStoredMessage(left: StoredMessage, right: StoredMessage): boolean {
     left.time === right.time &&
     left.floor === right.floor &&
     left.roleCode === right.roleCode &&
+    Boolean(left.unread) === Boolean(right.unread) &&
+    left.sourceChatId === right.sourceChatId &&
+    left.sourceFloor === right.sourceFloor &&
     sameStringArray(left.quotedIds, right.quotedIds) &&
     sameStringArray(left.mentions, right.mentions) &&
     sameStringArray(left.mentionedNames, right.mentionedNames)
@@ -286,12 +321,137 @@ export function listConversations(): ConversationLists {
   return { private: privates, group: groups };
 }
 
+/**
+ * 按会话名找到会话摘要（用于从消息管理/其它页面跳进某个聊天）。
+ * 先按会话的真实 name 匹配（私聊=联系人昵称，群聊=群名），再兼容展示标题。
+ */
+export function resolveConversationByName(name: string | null | undefined): ConversationSummary | null {
+  if (typeof name !== 'string' || name.trim() === '') return null;
+  const target = name.trim();
+  const lists = listConversations();
+  return (
+    lists.private.find(item => item.name === target || item.title === target) ??
+    lists.group.find(item => item.name === target || item.title === target) ??
+    null
+  );
+}
+
 // ============================================================================
 // AI 楼层捕获
 // ============================================================================
 
 function emptyCapture(): CaptureResult {
   return { parsed: 0, added: 0, updated: 0 };
+}
+
+// ---- 未读状态：当前正在看的聊天 + 打开聊天后清除未读 ----
+
+let activeConversation: { kind: ConversationKind; name: string } | null = null;
+
+/** 聊天详情页进入/离开时调用，用于判断新到消息是否算未读。 */
+export function setActiveConversation(kind: ConversationKind | null, name: string | null = null): void {
+  activeConversation = kind !== null && typeof name === 'string' && name !== ''
+    ? { kind, name }
+    : null;
+}
+
+export function getActiveConversation(): { kind: ConversationKind; name: string } | null {
+  return activeConversation;
+}
+
+/** 打开某个聊天时把它里面所有未读消息标为已读（并保存到角色卡）。返回是否有改动。 */
+export function markConversationRead(kind: ConversationKind, name: string): boolean {
+  const modules: unknown = phoneStore.state?.modules;
+  if (!isRecord(modules)) return false;
+  const messages = modules.messages;
+  if (!isRecord(messages) || !Array.isArray(messages.records)) return false;
+  let changed = false;
+  for (const record of messages.records) {
+    if (!isRecord(record)) continue;
+    if (record.kind !== kind || record.conversationName !== name) continue;
+    if (record.unread === true) {
+      delete record.unread;
+      changed = true;
+    }
+  }
+  if (changed) scheduleSave();
+  return changed;
+}
+
+/**
+ * 一键全部已读：把所有聊天的未读记录标为已读并保存，返回本次清掉的条数。
+ * 只改未读标记，不动消息正文/记录数量。
+ */
+export function markAllConversationsRead(): number {
+  const modules: unknown = phoneStore.state?.modules;
+  if (!isRecord(modules)) return 0;
+  const messages = modules.messages;
+  if (!isRecord(messages) || !Array.isArray(messages.records)) return 0;
+  let count = 0;
+  for (const record of messages.records) {
+    if (isRecord(record) && record.unread === true) {
+      delete record.unread;
+      count += 1;
+    }
+  }
+  if (count > 0) scheduleSave();
+  return count;
+}
+
+function isConversationOpen(kind: ConversationKind, name: string): boolean {
+  return activeConversation !== null && activeConversation.kind === kind && activeConversation.name === name;
+}
+
+/** 已被用户在消息管理里删除的消息编号集合（墓碑，不再被捕获/复活）。 */
+function readIgnoredIds(): Set<string> {
+  const modules: unknown = phoneStore.state?.modules;
+  if (!isRecord(modules)) return new Set();
+  const messages = modules.messages;
+  if (!isRecord(messages) || !Array.isArray(messages.ignoredIds)) return new Set();
+  return new Set(messages.ignoredIds.filter((id): id is string => typeof id === 'string'));
+}
+
+export interface DeleteStoredMessageResult {
+  ok: boolean;
+  error?: string;
+  id?: string;
+}
+
+/**
+ * 从手机消息总账里删除一条已入库的 AI 手机消息（消息管理用）：
+ * - 只改手机总账，不动酒馆聊天正文、不删 AI 楼层；
+ * - 记录编号进 ignoredIds 墓碑，刷新/回扫/同一楼层重新捕获都不会把它复活；
+ * - 若别处引用它，引用条会按已有兜底显示“原消息未找到（编号）”。
+ * - 返回是否删除成功；编号非法/不存在返回 ok:false 与原因。
+ */
+export function deleteStoredMessage(id: string): DeleteStoredMessageResult {
+  if (typeof id !== 'string' || !isValidMessageId(id)) return { ok: false, error: '消息编号无效。' };
+  const modules: unknown = phoneStore.state?.modules;
+  if (!isRecord(modules)) return { ok: false, error: '当前没有可用的消息总账。' };
+  const messages = modules.messages;
+  if (!isRecord(messages) || !Array.isArray(messages.records)) {
+    return { ok: false, error: '当前没有可用的消息总账。' };
+  }
+  const index = messages.records.findIndex(record => isRecord(record) && record.id === id);
+  if (index < 0) return { ok: false, error: '没有找到这条消息（可能已经删除）。' };
+  messages.records.splice(index, 1);
+  if (!Array.isArray(messages.ignoredIds)) messages.ignoredIds = [];
+  const ignoredIds = messages.ignoredIds as unknown[];
+  if (!ignoredIds.includes(id)) ignoredIds.push(id);
+  scheduleSave();
+  return { ok: true, id };
+}
+
+/** 某个会话的未读数量（用于会话列表上的蓝色角标；实时响应状态变化）。 */
+export function getUnreadCount(kind: ConversationKind, name: string): number {
+  return getMessageRecords().filter(
+    record => record.kind === kind && record.conversationName === name && record.unread === true,
+  ).length;
+}
+
+/** 全部会话未读总数（用于首页「消息」图标上的红点角标）。 */
+export function getTotalUnreadCount(): number {
+  return getMessageRecords().filter(record => record.unread === true).length;
 }
 
 /** 发言人网名 -> 角色编码。联系人用自己的 roleCode；其余名字用稳定的哈希码（10–FF）。 */
@@ -321,6 +481,24 @@ export interface CaptureTextOptions {
   floor?: number;
   /** 消息所属日期（'YYYY-MM-DD' 或 Date）；缺省用今天。 */
   date?: string | Date;
+  /** 这条助手消息所在酒馆聊天的 id；缺省从当前酒馆上下文读取。 */
+  sourceChatId?: string;
+}
+
+/** 当前酒馆聊天的 id（用于定位手机消息属于哪个聊天/楼层）；取不到时为空字符串。 */
+function readChatId(): string {
+  try {
+    const context = getContext() as unknown as { chatId?: unknown; getCurrentChatId?: () => unknown };
+    const fromState = context.chatId;
+    if (typeof fromState === 'string') return fromState;
+    if (typeof context.getCurrentChatId === 'function') {
+      const value = context.getCurrentChatId();
+      if (typeof value === 'string') return value;
+    }
+  } catch {
+    // 酒馆上下文不可用（如单元测试）：视为无聊天 id。
+  }
+  return '';
 }
 
 /**
@@ -346,21 +524,51 @@ export function captureAssistantMessageText(text: string, options: CaptureTextOp
     ? Math.min(Math.max(Number(options.floor), 1), 0xffff)
     : Math.min(readChat().length + 1, 0xffff);
   const date = options.date ?? new Date();
+  const sourceChatId = typeof options.sourceChatId === 'string' ? options.sourceChatId : readChatId();
   const derived = deriveMessageIds(text, { floor, date, roleCodeForSender });
 
   const parsed = parsePhoneMessages(derived.text, {
     resolveSender: id => byId.get(id)?.sender ?? null,
-  });
-  if (parsed.length === 0) return emptyCapture();
+  }).filter(item => !readIgnoredIds().has(item.id));
 
   const messagesState = ensureMessagesState();
   if (!messagesState) return emptyCapture();
 
   let added = 0;
   let updated = 0;
+  let removed = 0;
+
+  // 「重新生成 / 编辑 AI 回复」：同一聊天、同一楼层的助手文本变了，旧版本解析出的
+  // 手机消息应整体让位给新版本，不能继续留在总账里（否则旧回复会和新回复同时出现）。
+  // 只清理来源相同的记录（sourceChatId + sourceFloor）。0.1.1 之前的旧记录没有来源标记，
+  // 只有在当前也拿不到聊天 id（sourceChatId 为空）时才按 floor 匹配，避免误删别的聊天的消息。
+  // 其它聊天、其它楼层的记录完全不受影响。
+  const incomingIds = new Set(parsed.map(item => item.id));
+  for (const [id, record] of [...byId]) {
+    const ownerChat = record.sourceChatId ?? '';
+    const ownerFloor = record.sourceFloor ?? record.floor;
+    if (ownerChat === sourceChatId && ownerFloor === floor && !incomingIds.has(id)) {
+      byId.delete(id);
+      removed += 1;
+    }
+  }
+
+  // 新文本里没有任何手机消息（例如重新生成后改成了纯剧情）：旧版本记录已在上一步清掉，
+  // 此时也要保存并返回，让界面把旧消息移除。
+  if (parsed.length === 0) {
+    if (removed === 0) return emptyCapture();
+    messagesState.records = [...byId.values()].sort(compareById);
+    scheduleSave();
+    return { parsed: 0, added: 0, updated: 0, removed };
+  }
 
   for (const item of parsed) {
-    const incoming = toStoredMessage(item);
+    // 正在看的那个聊天里的新消息直接算已读；其它聊天的新消息标成未读。
+    const incoming = toStoredMessage(
+      item,
+      !isConversationOpen(item.kind, item.conversationName),
+      { sourceChatId, sourceFloor: floor },
+    );
     const existing = byId.get(incoming.id);
     if (existing === undefined) {
       byId.set(incoming.id, incoming);
@@ -378,6 +586,10 @@ export function captureAssistantMessageText(text: string, options: CaptureTextOp
         ? (incoming.quotedSender ?? existing.quotedSender)
         : null,
     };
+    // 同一条消息重复捕获（回扫/更新）不改变它已有的未读状态：原来已读就还是已读，
+    // 原来未读就保持未读，避免刷新回扫把看过的旧消息又标成未读。
+    if (existing.unread === true) merged.unread = true;
+    else delete merged.unread;
     if (!sameStoredMessage(existing, merged)) {
       byId.set(incoming.id, merged);
       updated += 1;
@@ -394,13 +606,13 @@ export function captureAssistantMessageText(text: string, options: CaptureTextOp
     }
   }
 
-  if (added === 0 && updated === 0) {
-    return { parsed: parsed.length, added: 0, updated: 0 };
+  if (added === 0 && updated === 0 && removed === 0) {
+    return { parsed: parsed.length, added: 0, updated: 0, removed: 0 };
   }
 
   messagesState.records = [...byId.values()].sort(compareById);
   scheduleSave();
-  return { parsed: parsed.length, added, updated };
+  return { parsed: parsed.length, added, updated, removed };
 }
 
 interface ChatMessageLike {
@@ -546,6 +758,22 @@ export function setupMessageCapture(): () => void {
     }
   }
 
+  // 酒馆用户楼层真的发出去了：把“已展开到酒馆”的本地气泡升级成“已发送到酒馆”。
+  // 只改本地气泡状态；用户楼层内容依旧不进手机总账。
+  try {
+    unsubscribers.push(
+      onTavernEvent('MESSAGE_SENT', () => {
+        try {
+          markExpandedBubblesSent();
+        } catch (error) {
+          console.warn('[小手机] 处理消息已发送状态失败：', error);
+        }
+      }),
+    );
+  } catch (error) {
+    console.warn('[小手机] 无法订阅酒馆事件 MESSAGE_SENT：', error);
+  }
+
   try {
     unsubscribers.push(
       onTavernEvent('CHAT_CHANGED', () => {
@@ -595,11 +823,85 @@ export interface LocalOutgoingBubble {
   conversationName: string;
   text: string;
   createdAt: number;
-  status: 'pending' | 'expanded';
+  /**
+   * pending  手机里点了发送、酒馆输入栏还是 (编号)，尚未展开
+   * expanded 酒馆发送键/回车时已把 (编号) 展开成完整文本，但还没收到酒馆确认发出
+   * sent     已收到酒馆 MESSAGE_SENT：用户楼层真的发出去了
+   */
+  status: 'pending' | 'expanded' | 'sent';
 }
 
 /** 内存 outbox：18 位编号 -> 预发送内容。 */
 const outbox = new Map<string, OutboxEntry>();
+
+/**
+ * 预发送队列的会话级持久化（sessionStorage，仅当前标签页；刷新不清、关标签页清空）。
+ * 解决：在手机里点了发送（输入栏已有 `(编号)`）后，如果先刷新/重载页面，
+ * 内存队列丢失，输入栏里的编号没法再展开。刷新后队列和待发送气泡都还在，
+ * 点酒馆发送键/回车依旧能展开。
+ */
+export const OUTBOX_STORAGE_KEY = 'smallphone_outbox_v1';
+
+function persistOutbox(): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    if (outbox.size === 0) {
+      sessionStorage.removeItem(OUTBOX_STORAGE_KEY);
+      return;
+    }
+    sessionStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([...outbox.values()]));
+  } catch {
+    // 无存储权限 / 配额满：只是不能跨刷新保留，不影响本次预发送。
+  }
+}
+
+function isOutboxEntryShape(value: unknown): value is OutboxEntry {
+  if (typeof value !== 'object' || value === null) return false;
+  const item = value as Record<string, unknown>;
+  return (
+    typeof item.id === 'string' && isValidMessageId(item.id) &&
+    (item.kind === 'private' || item.kind === 'group') &&
+    typeof item.conversationName === 'string' && item.conversationName !== '' &&
+    typeof item.text === 'string' && item.text !== '' &&
+    typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
+  );
+}
+
+/** 从 sessionStorage 还原上一次的预发送队列和待发送气泡（刷新后继续可用）。 */
+export function restoreTransientMessagesFromStorage(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    const raw = sessionStorage.getItem(OUTBOX_STORAGE_KEY);
+    if (!raw) return;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    outbox.clear();
+    resetLocalBubbles();
+    for (const item of parsed) {
+      if (!isOutboxEntryShape(item)) continue;
+      const entry: OutboxEntry = {
+        id: item.id,
+        kind: item.kind,
+        conversationName: item.conversationName,
+        text: item.text,
+        createdAt: item.createdAt,
+      };
+      outbox.set(entry.id, entry);
+      if (!localOutgoingBubbles.some(bubble => bubble.id === entry.id)) {
+        localOutgoingBubbles.push({
+          id: entry.id,
+          kind: entry.kind,
+          conversationName: entry.conversationName,
+          text: entry.text,
+          createdAt: entry.createdAt,
+          status: 'pending',
+        });
+      }
+    }
+  } catch {
+    // 损坏的缓存直接忽略
+  }
+}
 
 /** 本地气泡列表（reactive，仅本次页面生命周期）。 */
 export const localOutgoingBubbles = reactive<LocalOutgoingBubble[]>([]);
@@ -614,15 +916,23 @@ export function getLocalOutgoingBubbles(
   );
 }
 
-/** 清空界面上的本地气泡（outbox 保留，直到页面 reload 或被使用）。 */
+/**
+ * 清理界面上的本地气泡：只移除已经展开/不再在预发送队列里的；
+ * 仍在 outbox 里的待发送气泡保留（切卡、刷新恢复时不能把还挂在输入栏上的
+ * `(编号)` 对应气泡弄丢）。
+ */
 export function resetLocalBubbles(): void {
-  localOutgoingBubbles.splice(0, localOutgoingBubbles.length);
+  for (let index = localOutgoingBubbles.length - 1; index >= 0; index -= 1) {
+    const bubble = localOutgoingBubbles[index]!;
+    if (!outbox.has(bubble.id)) localOutgoingBubbles.splice(index, 1);
+  }
 }
 
 /** 清空全部临时状态（测试 / 极端情况下用）。 */
 export function resetTransientMessages(): void {
   outbox.clear();
   resetLocalBubbles();
+  persistOutbox();
 }
 
 /** 只供测试/排查：某个编号是否仍在 outbox 中。 */
@@ -633,6 +943,64 @@ export function hasOutboxEntry(id: string): boolean {
 /** 只供测试/排查：当前 outbox 条数。 */
 export function getOutboxSize(): number {
   return outbox.size;
+}
+
+/**
+ * 酒馆真正发出用户楼层（MESSAGE_SENT 事件）时调用：把所有已展开的本地气泡标成已发送。
+ * 待发送（输入栏还挂着编号）的气泡不受影响；返回本次标记的数量。
+ */
+export function markExpandedBubblesSent(): number {
+  let count = 0;
+  for (const bubble of localOutgoingBubbles) {
+    if (bubble.status === 'expanded') {
+      bubble.status = 'sent';
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export interface RecallOutgoingResult {
+  ok: boolean;
+  error?: string;
+  id?: string;
+}
+
+/**
+ * 撤回一条「还挂在酒馆输入栏里、尚未展开」的预发送消息（旧版撤回/反悔）：
+ * - 从酒馆输入栏删掉它的 `(编号)`；如果输入栏里还有别人的编号/手打文字则保留，并整理多余空白；
+ * - 从临时预发送队列、sessionStorage、本地待发送气泡里移除它；
+ * - 已展开到输入栏（expanded）或已发送（sent）的气泡不能再这样撤回，返回 ok:false 与原因；
+ * - 不会碰酒馆聊天记录、不写手机消息总账。
+ */
+export function recallOutgoingMessage(id: string): RecallOutgoingResult {
+  if (typeof id !== 'string' || id === '') return { ok: false, error: '消息编号无效。' };
+  const entry = outbox.get(id);
+  if (entry === undefined) {
+    const bubble = localOutgoingBubbles.find(item => item.id === id);
+    if (bubble) return { ok: false, error: '这条消息已经展开到酒馆输入栏了，不能在手机里撤回。' };
+    return { ok: false, error: '没有找到这条待发送消息（可能已发送或页面已刷新）。' };
+  }
+
+  // 先改酒馆输入栏；改失败就整体放弃，保持队列与输入栏一致。
+  try {
+    if (typeof document !== 'undefined') {
+      const textarea = document.querySelector<HTMLTextAreaElement>('#send_textarea');
+      if (textarea && typeof textarea.value === 'string' && textarea.value.includes(formatPrefillCode(id))) {
+        let next = textarea.value.split(formatPrefillCode(id)).join('');
+        next = next.trim() === '' ? '' : next.replace(/\s+$/, '');
+        setTextareaValue(textarea, next);
+      }
+    }
+  } catch (error) {
+    return { ok: false, error: `无法更新酒馆输入栏：${errorText(error)}` };
+  }
+
+  outbox.delete(id);
+  const bubbleIndex = localOutgoingBubbles.findIndex(item => item.id === id);
+  if (bubbleIndex >= 0) localOutgoingBubbles.splice(bubbleIndex, 1);
+  persistOutbox();
+  return { ok: true, id };
 }
 
 function errorText(error: unknown): string {
@@ -713,10 +1081,35 @@ export interface SendPhoneMessageResult {
   error?: string;
 }
 
+/** 预发送编码在酒馆输入栏里的写法：一个 18 位编号包在一对圆括号里，可连续多个。 */
+export function formatPrefillCode(id: string): string {
+  return `(${id})`;
+}
+
+/** 只包含一个或多个预发送编码的输入栏文本？ */
+function isOnlyPrefillCodes(value: string): boolean {
+  return /^\s*(?:\([0-9A-F]{18}\)\s*)+$/.test(value);
+}
+
+/**
+ * 把新生成的预发送编码追加到酒馆输入栏：
+ * - 空输入栏：`(编号)`；
+ * - 输入栏里已经全是预发送编码：直接接着写，得到 `(编号1)(编号2)`；
+ * - 用户自己敲了文字：另起一行追加 `(编号)`，不覆盖用户文字。
+ */
+export function appendPrefillCode(currentValue: string, id: string): string {
+  const token = formatPrefillCode(id);
+  const existing = typeof currentValue === 'string' ? currentValue : '';
+  if (existing.trim() === '') return token;
+  if (isOnlyPrefillCodes(existing)) return `${existing.replace(/\s+$/, '')}${token}`;
+  return `${existing.replace(/\s+$/, '')}\n${token}`;
+}
+
 /**
  * 手机里点「发送」：
  * 1. 生成 18 位编号（角色码 00=我，楼层=chat.length+1）；
- * 2. 写入内存 outbox，并把 `#send_textarea` 的值换成该编号（派发 input/change）；
+ * 2. 写入内存 outbox，并把 `(编号)` 追加到 `#send_textarea`（已有预发送编码时不覆盖，
+ *    多个编码按 `(编号1)(编号2)` 排列；派发 input/change）；
  * 3. 清空由调用方负责；本地气泡立即加入本次会话的临时列表。
  *
  * 不写 phoneStore、不写角色卡、不碰聊天记录。
@@ -758,11 +1151,13 @@ export function sendPhoneMessage(
     if (oldest === undefined) break;
     outbox.delete(oldest);
   }
+  persistOutbox();
 
   try {
-    setTextareaValue(textarea, id);
+    setTextareaValue(textarea, appendPrefillCode(textarea.value, id));
   } catch (error) {
     outbox.delete(id);
+    persistOutbox();
     return { ok: false, error: `无法写入酒馆输入栏：${errorText(error)}` };
   }
 
@@ -778,28 +1173,73 @@ export function sendPhoneMessage(
   return { ok: true, id };
 }
 
+const PREFILL_TOKEN_RE = /\(([0-9A-F]{18})\)/g;
+
 /**
- * 如果酒馆输入栏当前是 outbox 里的 18 位编号，就就地替换成可读的完整文本。
- * 返回是否发生了替换；不在 outbox 时完全不动输入栏（返回 false）。
+ * 把酒馆输入栏里的每个 `(18位编号)` 就地替换成对应的可读消息文本。
  *
- * 只替换文本并派发 input/change，不阻止酒馆后续的发送。
+ * - 支持一个或多个编码：`(编号1)(编号2)` → 完整消息1 + 空行 + 完整消息2；
+ * - 用户自己敲的普通文字原样保留，与展开出来的消息之间用空行隔开；
+ * - 不在 outbox 里的 `(内容)` 或普通文本完全不动；
+ * - 被展开的编码会从 outbox 删除，对应本地气泡标记为已展开；
+ * - 只替换文本并派发 input/change，不阻止酒馆后续的发送。
+ *
+ * 返回是否发生了替换；没有任何可展开的编码时返回 false 且不动输入栏。
  */
 export function expandOutboxTextareaIfNeeded(
   textarea: HTMLTextAreaElement | null | undefined,
 ): boolean {
   if (!textarea || typeof textarea.value !== 'string') return false;
   const raw = textarea.value;
-  const code = raw.trim();
-  if (code === '') return false;
-  const entry = outbox.get(code);
-  if (entry === undefined) return false;
+  if (raw.trim() === '') return false;
 
-  const expanded = formatOutgoingMessage(entry);
-  setTextareaValue(textarea, expanded);
-  outbox.delete(code);
+  const expandedEntries: OutboxEntry[] = [];
+  PREFILL_TOKEN_RE.lastIndex = 0;
+  const marked = raw.replace(PREFILL_TOKEN_RE, (whole: string, id: string): string => {
+    const entry = outbox.get(id);
+    if (entry === undefined) return whole;
+    // 同一个编号在输入栏里出现多次也只展开一次；后面的重复保留原样。
+    if (expandedEntries.some(item => item.id === id)) return whole;
+    expandedEntries.push(entry);
+    return `\u0001${expandedEntries.length - 1}\u0001`;
+  });
+  if (expandedEntries.length === 0) return false;
 
-  const bubble = localOutgoingBubbles.find(item => item.id === code);
-  if (bubble) bubble.status = 'expanded';
+  const marker = /\u0001(\d+)\u0001/g;
+  let result = '';
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = marker.exec(marked)) !== null) {
+    const entry = expandedEntries[Number(match[1])]!;
+    const message = formatOutgoingMessage(entry);
+    const before = marked.slice(lastIndex, match.index);
+    if (before === '') {
+      if (result !== '') result += '\n\n';
+    } else if (/^\s+$/.test(before)) {
+      if (result !== '') result += '\n\n';
+      else result += before;
+    } else {
+      result += before;
+      result = `${result.replace(/\s+$/, '')}\n\n`;
+    }
+    result += message;
+    lastIndex = marker.lastIndex;
+  }
+  const tail = marked.slice(lastIndex);
+  if (tail !== '') {
+    if (!/^\s+$/.test(tail)) {
+      if (result !== '') result += '\n\n';
+      result += tail.replace(/^\s+/, '');
+    }
+  }
+
+  setTextareaValue(textarea, result);
+  for (const entry of expandedEntries) {
+    outbox.delete(entry.id);
+    const bubble = localOutgoingBubbles.find(item => item.id === entry.id);
+    if (bubble) bubble.status = 'expanded';
+  }
+  persistOutbox();
   return true;
 }
 
@@ -889,4 +1329,13 @@ export function teardownPreSendRestore(): void {
   const dispose = preSendDispose;
   preSendDispose = null;
   if (dispose) dispose();
+}
+
+// 页面刷新后：从 sessionStorage 恢复预发送队列与待发送气泡（仅浏览器环境）。
+if (typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
+  try {
+    restoreTransientMessagesFromStorage();
+  } catch {
+    // 存储不可用或内容损坏：忽略，不影响正常使用。
+  }
 }

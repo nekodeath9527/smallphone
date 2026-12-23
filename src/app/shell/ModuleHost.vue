@@ -6,25 +6,29 @@ defineProps<{ module: PhoneModule }>();
 </script>
 
 <template>
-  <div class="sp-module" :data-module-id="module.id" data-sp-test="module-view">
-    <header class="sp-module-header">
-      <button
-        type="button"
-        class="sp-back-button"
-        data-sp-test="module-back"
-        aria-label="返回首页"
-        title="返回首页"
-        @click="goHome"
-      >
-        <span aria-hidden="true">‹</span> 返回
-      </button>
-      <div class="sp-module-title">
-        <span class="sp-module-title-icon" aria-hidden="true">{{ module.icon }}</span>
-        <span class="sp-module-title-text">{{ module.title }}</span>
-      </div>
-      <span class="sp-module-header-spacer" aria-hidden="true"></span>
-    </header>
-    <div class="sp-module-content" :data-module-id="module.id">
+  <div
+    class="sp-module module-view"
+    :class="{ 'module-view--own': module.chrome === 'none' }"
+    :data-module-id="module.id"
+    data-sp-test="module-view"
+  >
+    <template v-if="module.chrome !== 'none'">
+      <header class="old-header module-header">
+        <button
+          type="button"
+          class="header-back sp-back-button"
+          data-sp-test="module-back"
+          aria-label="返回首页"
+          title="返回首页"
+          @click="goHome"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+        </button>
+        <h1 class="header-title sp-module-title-text">{{ module.title }}</h1>
+        <span class="header-right" aria-hidden="true"></span>
+      </header>
+    </template>
+    <div class="sp-module-content module-content" :class="{ 'module-content--own': module.chrome === 'none' }" :data-module-id="module.id">
       <component :is="module.component" :key="module.id" />
     </div>
   </div>

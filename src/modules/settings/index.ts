@@ -7,6 +7,7 @@ const settingsModule: PhoneModule = {
   icon: '⚙️',
   order: 160,
   component: SettingsApp,
+  chrome: 'none',
 };
 
 export default settingsModule;

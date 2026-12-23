@@ -18,13 +18,28 @@ export interface MessageManagerRow {
   timeLabel: string;
   summary: string;
   fullText: string;
+  unread: boolean;
+}
+
+export type MessageManagerKindFilter = 'all' | 'private' | 'group';
+
+export interface MessageManagerFilters {
+  /** 搜索内容/会话/发言人/消息编号，忽略大小写与首尾空白。 */
+  query?: string;
+  kind?: MessageManagerKindFilter;
+  unreadOnly?: boolean;
 }
 
 export interface MessageManagerViewModel {
+  /** 总账里的全部记录数（不受筛选影响）。 */
   total: number;
+  /** 符合当前搜索/筛选条件的记录数（未截断前）。 */
+  matched: number;
   rows: MessageManagerRow[];
   hasMore: boolean;
   readable: boolean;
+  /** 是否启用了任一搜索/筛选条件。 */
+  filtered: boolean;
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -126,6 +141,8 @@ function summarize(raw: string): { summary: string; fullText: string } {
 interface PreparedRow extends MessageManagerRow {
   sortMs: number;
   order: number;
+  /** 原始类型，用于私聊/群聊筛选（未识别的为空串）。 */
+  kind: MessageManagerKindFilter;
 }
 
 function normalizeRecord(raw: unknown, index: number): PreparedRow | null {
@@ -140,6 +157,8 @@ function normalizeRecord(raw: unknown, index: number): PreparedRow | null {
       timeLabel: '时间未知',
       summary,
       fullText,
+      unread: false,
+      kind: 'all',
       sortMs: 0,
       order: index,
     };
@@ -149,6 +168,7 @@ function normalizeRecord(raw: unknown, index: number): PreparedRow | null {
   const id = pick(raw, ['id', 'messageId', 'msgId']);
   const kindRaw = pick(raw, ['kind', 'conversationKind', 'type']);
   const kindLabel = kindRaw === 'group' ? '群聊' : kindRaw === 'private' ? '私聊' : '';
+  const kind: MessageManagerKindFilter = kindRaw === 'group' ? 'group' : kindRaw === 'private' ? 'private' : 'all';
   const conversation =
     pick(raw, ['conversationName', 'conversation', 'chatName', 'groupName', 'targetName', 'target']) ||
     '未命名会话';
@@ -195,6 +215,8 @@ function normalizeRecord(raw: unknown, index: number): PreparedRow | null {
     timeLabel,
     summary,
     fullText,
+    unread: raw.unread === true,
+    kind,
     sortMs,
     order: index,
   };
@@ -213,10 +235,19 @@ function extractRecords(moduleState: unknown): { list: unknown[]; readable: bool
   return { list: [], readable: false };
 }
 
-export function buildMessageManagerViewModel(moduleState: unknown, limit = 50): MessageManagerViewModel {
+export function buildMessageManagerViewModel(
+  moduleState: unknown,
+  limit = 50,
+  filters: MessageManagerFilters = {},
+): MessageManagerViewModel {
   const { list, readable } = extractRecords(moduleState);
   const total = list.length;
-  if (!readable || total === 0) return { total, rows: [], hasMore: false, readable };
+  const query = typeof filters.query === 'string' ? filters.query.trim().toLowerCase() : '';
+  const kindFilter: MessageManagerKindFilter =
+    filters.kind === 'private' || filters.kind === 'group' ? filters.kind : 'all';
+  const unreadOnly = filters.unreadOnly === true;
+  const filtered = query !== '' || kindFilter !== 'all' || unreadOnly;
+  if (!readable || total === 0) return { total, matched: 0, rows: [], hasMore: false, readable, filtered };
 
   const prepared: PreparedRow[] = [];
   for (let index = 0; index < list.length; index++) {
@@ -224,14 +255,25 @@ export function buildMessageManagerViewModel(moduleState: unknown, limit = 50): 
     if (row) prepared.push(row);
   }
 
+  // 先按搜索词 / 会话类型 / 只看未读筛选，再排序与截断；total 始终是总账全部条数。
+  const matchedRows = prepared.filter(row => {
+    if (kindFilter !== 'all' && row.kind !== kindFilter) return false;
+    if (unreadOnly && !row.unread) return false;
+    if (query !== '') {
+      const haystack = [row.id, row.conversation, row.sender, row.fullText, row.summary].join('\n').toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+
   // 最近的消息排在最上面；时间相同或缺失时，后写入的排在前面。
-  prepared.sort((left, right) => {
+  matchedRows.sort((left, right) => {
     if (left.sortMs !== right.sortMs) return right.sortMs - left.sortMs;
     return right.order - left.order;
   });
 
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 50;
-  const rows: MessageManagerRow[] = prepared.slice(0, safeLimit).map(row => ({
+  const rows: MessageManagerRow[] = matchedRows.slice(0, safeLimit).map(row => ({
     key: row.key,
     id: row.id,
     kindLabel: row.kindLabel,
@@ -240,7 +282,15 @@ export function buildMessageManagerViewModel(moduleState: unknown, limit = 50): 
     timeLabel: row.timeLabel,
     summary: row.summary,
     fullText: row.fullText,
+    unread: row.unread,
   }));
 
-  return { total, rows, hasMore: prepared.length > safeLimit, readable: true };
+  return {
+    total,
+    matched: matchedRows.length,
+    rows,
+    hasMore: matchedRows.length > safeLimit,
+    readable: true,
+    filtered,
+  };
 }

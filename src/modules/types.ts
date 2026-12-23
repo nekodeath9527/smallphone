@@ -12,4 +12,9 @@ export interface PhoneModule {
   icon: string;
   order: number;
   component: Component;
+  /**
+   * 'none' = the module draws its own old-phone header (messages / settings).
+   * Omitted = the shell wraps it with the default old-style app header.
+   */
+  chrome?: 'default' | 'none';
 }

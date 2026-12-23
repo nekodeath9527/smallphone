@@ -1,14 +1,114 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { phoneStore } from '../../app/store';
-import { buildMessageManagerViewModel } from './view-model';
+import { computed, ref } from 'vue';
+import { openConversation, phoneStore } from '../../app/store';
+import { deleteStoredMessage } from '../messages';
+import { buildMessageManagerViewModel, type MessageManagerRow } from './view-model';
 
-// 只读：只读取 state.modules.messages.records，不改动、不删除任何消息。
-const model = computed(() => buildMessageManagerViewModel(phoneStore.state?.modules?.messages, 50));
+const searchQuery = ref('');
+const kindFilter = ref<'all' | 'private' | 'group'>('all');
+const unreadOnly = ref(false);
+
+const kindOptions: Array<{ value: 'all' | 'private' | 'group'; label: string }> = [
+  { value: 'all', label: '全部' },
+  { value: 'private', label: '私聊' },
+  { value: 'group', label: '群聊' },
+];
+
+// 读取 state.modules.messages.records；删除走 messages 模块公开的 deleteStoredMessage。
+const model = computed(() =>
+  buildMessageManagerViewModel(phoneStore.state?.modules?.messages, 50, {
+    query: searchQuery.value,
+    kind: kindFilter.value,
+    unreadOnly: unreadOnly.value,
+  }),
+);
+
+function resetFilters(): void {
+  searchQuery.value = '';
+  kindFilter.value = 'all';
+  unreadOnly.value = false;
+}
+
+function chipStyle(active: boolean): Record<string, string> {
+  return {
+    padding: '3px 11px',
+    borderRadius: '999px',
+    border: active ? '1px solid #6366f1' : '1px solid #e2e8f0',
+    background: active ? '#6366f1' : '#ffffff',
+    color: active ? '#ffffff' : '#64748b',
+    fontSize: '11px',
+    fontWeight: '600',
+    lineHeight: '1.6',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+  };
+}
+
+const pendingDeleteId = ref<string | null>(null);
+const deleteError = ref<string | null>(null);
+
+/** 两步确认：第一次点「删除」变成「确认删除」，再点一次才真正删除。 */
+function askOrDelete(row: MessageManagerRow): void {
+  if (!row.id) return;
+  deleteError.value = null;
+  if (pendingDeleteId.value !== row.id) {
+    pendingDeleteId.value = row.id;
+    return;
+  }
+  const result = deleteStoredMessage(row.id);
+  pendingDeleteId.value = null;
+  if (!result.ok) deleteError.value = result.error ?? '删除失败，请稍后重试。';
+}
+
+function cancelDelete(): void {
+  pendingDeleteId.value = null;
+}
+
+/** 跳到对应聊天（由 messages 模块读取 store.activeConversation 后打开该会话）。 */
+function openChat(row: MessageManagerRow): void {
+  if (!row.conversation || row.conversation === '未命名会话') return;
+  openConversation(row.conversation);
+}
+
+const openChatStyle: Record<string, string> = {
+  flex: '0 0 auto',
+  padding: '3px 9px',
+  borderRadius: '9px',
+  border: '1px solid #c7d5ff',
+  background: '#f3f7ff',
+  color: '#4f6ef0',
+  fontSize: '10.5px',
+  fontWeight: '600',
+  lineHeight: '1.5',
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+  fontFamily: 'inherit',
+};
+
+function deleteButtonStyle(row: MessageManagerRow): Record<string, string> {
+  const confirming = pendingDeleteId.value === row.id;
+  return {
+    flex: '0 0 auto',
+    marginLeft: '2px',
+    padding: '3px 9px',
+    borderRadius: '9px',
+    border: confirming ? '1px solid #ef4444' : '1px solid #e2e8f0',
+    background: confirming ? '#ef4444' : '#ffffff',
+    color: confirming ? '#ffffff' : '#64748b',
+    fontSize: '10.5px',
+    fontWeight: '600',
+    lineHeight: '1.5',
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+  };
+}
 
 const rangeLabel = computed(() => {
   const current = model.value;
   if (current.total === 0) return '';
+  if (current.filtered) {
+    return `筛选后匹配 ${current.matched} 条，显示 ${current.rows.length} 条（总账 ${current.total} 条）`;
+  }
   if (current.rows.length === current.total) return '按时间倒序显示全部记录';
   if (current.hasMore) return `按时间倒序显示最近 ${current.rows.length} 条`;
   return `按时间倒序显示 ${current.rows.length} 条可读记录`;
@@ -34,7 +134,7 @@ function kindStyle(label: string): string {
             <span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#6366f1;">消息总账</span>
             <span
               style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,0.82);border:1px solid #dbe2f0;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;"
-            >只读</span>
+            >可删除</span>
           </div>
           <div style="display:flex;align-items:baseline;gap:6px;">
             <span style="font-size:30px;font-weight:700;line-height:1.15;color:#0f172a;">{{ model.total }}</span>
@@ -42,23 +142,66 @@ function kindStyle(label: string): string {
           </div>
           <div style="font-size:12px;line-height:1.55;color:#64748b;">{{ rangeLabel }}</div>
           <div style="margin-top:4px;font-size:11px;line-height:1.6;color:#94a3b8;">
-            本页为只读视图：不提供删除、编辑或归档操作，不会改动消息总账。
+            点记录右侧「删除」再点「确认删除」可从手机总账移除这条；不会改动酒馆聊天正文，刷新/重扫也不会再出现。
+          </div>
+          <div v-if="deleteError" role="alert" data-sp-test="delete-error" style="margin-top:4px;padding:5px 9px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:11px;line-height:1.5;">
+            ⚠️ {{ deleteError }}
           </div>
         </section>
 
+        <div data-sp-test="mm-filters" style="display:flex;flex-direction:column;gap:8px;padding:10px 11px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);">
+          <input
+            v-model="searchQuery"
+            type="search"
+            data-sp-test="mm-search"
+            aria-label="搜索消息"
+            placeholder="搜索：内容 / 会话 / 发言人 / 编号"
+            style="width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#0f172a;font-size:12.5px;line-height:1.5;outline:none;font-family:inherit;"
+          />
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button
+              v-for="option in kindOptions"
+              :key="option.value"
+              type="button"
+              :data-sp-test="'mm-kind-' + option.value"
+              :aria-pressed="kindFilter === option.value"
+              :style="chipStyle(kindFilter === option.value)"
+              @click="kindFilter = option.value"
+            >{{ option.label }}</button>
+            <label style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:1.6;color:#64748b;cursor:pointer;">
+              <input v-model="unreadOnly" type="checkbox" data-sp-test="mm-unread-only" style="margin:0;accent-color:#6366f1;" />
+              只看未读
+            </label>
+            <button
+              v-if="model.filtered"
+              type="button"
+              data-sp-test="mm-clear"
+              style="padding:3px 9px;border:1px solid #e2e8f0;border-radius:999px;background:#fff;color:#64748b;font-size:11px;font-weight:600;line-height:1.6;cursor:pointer;font-family:inherit;"
+              @click="resetFilters"
+            >清除筛选</button>
+          </div>
+        </div>
+
         <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 2px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">
           <span>最近消息</span>
-          <span>显示 {{ model.rows.length }} / {{ model.total }} 条</span>
+          <span data-sp-test="mm-count">{{ model.filtered ? ('匹配 ' + model.matched + ' · 显示 ' + model.rows.length + ' / 总账 ' + model.total) : ('显示 ' + model.rows.length + ' / ' + model.total) }} 条</span>
         </div>
 
         <div
           v-if="model.rows.length === 0"
           style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:24px 16px;border:1px dashed #cbd5e1;border-radius:16px;background:#ffffff;text-align:center;"
-        >
-          <span style="font-size:26px;line-height:1.2;" aria-hidden="true">🗂️</span>
-          <div style="font-size:14px;font-weight:600;color:#0f172a;">暂无可读记录</div>
-          <div style="font-size:12px;line-height:1.6;color:#64748b;">记录格式无法识别时不会显示，也不会被本页修改。</div>
-        </div>
+          >
+            <span style="font-size:26px;line-height:1.2;" aria-hidden="true">{{ model.filtered ? '🔎' : '🗂️' }}</span>
+            <div style="font-size:14px;font-weight:600;color:#0f172a;">{{ model.filtered ? '没有符合条件的消息' : '暂无可读记录' }}</div>
+            <div style="font-size:12px;line-height:1.6;color:#64748b;">{{ model.filtered ? '换个关键词或筛选条件试试；搜索范围为内容、会话名、发言人和消息编号。' : '记录格式无法识别时不会显示，也不会被本页修改。' }}</div>
+            <button
+              v-if="model.filtered"
+              type="button"
+              data-sp-test="mm-clear-empty"
+              style="margin-top:2px;padding:5px 14px;border:none;border-radius:10px;background:#6366f1;color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;"
+              @click="resetFilters"
+            >清除筛选，查看全部</button>
+          </div>
 
         <div v-else style="display:flex;flex-direction:column;gap:8px;">
           <article
@@ -73,19 +216,48 @@ function kindStyle(label: string): string {
                 style="flex:0 0 auto;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;line-height:1.5;white-space:nowrap;"
                 :style="kindStyle(row.kindLabel)"
               >{{ row.kindLabel }}</span>
+              <span
+                v-if="row.unread"
+                data-sp-test="mm-unread-tag"
+                style="flex:0 0 auto;padding:2px 6px;border-radius:999px;background:#fee2e2;color:#dc2626;font-size:10px;font-weight:700;line-height:1.5;white-space:nowrap;"
+              >未读</span>
               <span style="min-width:0;font-size:13px;font-weight:600;line-height:1.45;color:#0f172a;overflow-wrap:anywhere;">{{ row.conversation }}</span>
               <span
                 v-if="row.sender && row.sender !== row.conversation"
                 style="min-width:0;font-size:11px;line-height:1.45;color:#94a3b8;overflow-wrap:anywhere;"
               >· {{ row.sender }}</span>
               <span style="margin-left:auto;flex:0 0 auto;font-size:11px;line-height:1.45;color:#94a3b8;white-space:nowrap;">{{ row.timeLabel }}</span>
+              <button
+                v-if="row.conversation && row.conversation !== '未命名会话'"
+                type="button"
+                data-sp-test="mm-open-chat"
+                :data-conversation-name="row.conversation"
+                :aria-label="'进入与' + row.conversation + '的聊天'"
+                title="进入这个聊天"
+                :style="openChatStyle"
+                @click="openChat(row)"
+              >去聊天</button>
+              <button
+                v-if="row.id"
+                type="button"
+                data-sp-test="delete-message"
+                :data-message-id="row.id"
+                :aria-label="(pendingDeleteId === row.id ? '确认删除消息 ' : '删除消息 ') + row.id"
+                :title="pendingDeleteId === row.id ? '再点一次确认删除（只删手机总账，不影响酒馆聊天）' : '从手机消息总账删除这条'"
+                :style="deleteButtonStyle(row)"
+                @click="askOrDelete(row)"
+              >{{ pendingDeleteId === row.id ? '确认删除' : '删除' }}</button>
             </div>
             <div style="font-size:13px;line-height:1.65;color:#334155;overflow-wrap:anywhere;">{{ row.summary }}</div>
+            <div v-if="pendingDeleteId === row.id" data-sp-test="delete-hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px dashed #fecaca;font-size:10.5px;line-height:1.5;color:#b45309;">
+              <span>再点一次「确认删除」：只删手机总账，酒馆聊天正文不动，刷新/重扫不会复活。</span>
+              <button type="button" data-sp-test="delete-cancel" style="flex:0 0 auto;padding:2px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:10.5px;cursor:pointer;" @click="cancelDelete">取消</button>
+            </div>
           </article>
         </div>
 
         <p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;">
-          只读显示已入库的消息；最新消息排在最上方，最多显示最近 50 条。
+          显示已入库的消息；最新消息排在最上方，最多显示最近 50 条。删除只影响手机总账。
         </p>
       </template>
 
@@ -107,7 +279,7 @@ function kindStyle(label: string): string {
         <span style="font-size:34px;line-height:1.2;" aria-hidden="true">🗂️</span>
         <div style="font-size:15px;font-weight:600;color:#0f172a;">暂无消息记录</div>
         <div style="font-size:12px;line-height:1.6;color:#64748b;">
-          消息总账里还没有已入库的记录。本页只读，不提供删除；收到并保存消息后会自动出现。
+          消息总账里还没有已入库的记录。收到并保存消息后会自动出现。
         </div>
       </div>
     </div>
