@@ -101,3 +101,10 @@ node tools/build-delivery.mjs        # 更新交付目录里的发布仓库（�
 发布仓库源在 `小手机2\交付文件夹\V0.1-重构首版\发布仓库源`，可把它推到
 GitHub 的 `main`；也可以用 `node tools/serve-plugin-repo.mjs --port 11551`
 起本机只读 Git 服务（隧道地址 `https://www.u3928660.nyat.app:10272/smallphone.git`）。
+
+## 消息删除（0.1.1 · 模拟试玩后补）
+
+- 消息管理页每条记录可两步确认删除（删除 → 确认删除），通过 messages 模块公开的 `deleteStoredMessage(id)`。
+- 只从手机总账移除，不改酒馆聊天；编号写入 `state.modules.messages.ignoredIds` 墓碑并保存，
+  回扫/刷新/同楼层重捕获都不会复活；重新生成的新消息正常入库。
+- 被删消息的引用条走既有兜底：`回复 X：原消息未找到（编号）`；未读角标同步更新。
