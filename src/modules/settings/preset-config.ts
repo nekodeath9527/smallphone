@@ -613,6 +613,21 @@ export function loadOtherSettings(storage?: StorageLike | null): OtherSettingsLo
   };
 }
 
+/**
+ * 读取某个视图的格式指导（旧版 `AutoFill` 的等价读取；供 `platform/external-ai.ts` 使用）。
+ * 没配置 / 未知视图时返回空串；异常时返回空串，不抛错。
+ */
+export function readAutoFillFormatGuide(view: string, storage?: StorageLike | null): string {
+  if (typeof view !== 'string' || view.trim() === '') return '';
+  try {
+    const guide = loadOtherSettings(storage).formatGuide;
+    const value = (guide as Record<string, unknown>)[view];
+    return typeof value === 'string' ? value : '';
+  } catch {
+    return '';
+  }
+}
+
 /** 保存 `phone_other_settings`（保留 formatGuideDrawing 等未知字段）。 */
 export function saveOtherSettings(
   formatGuide: FormatGuide,

@@ -4,11 +4,14 @@
  * 底栏 5 项都是真实页面：首页 / 发现 / ＋发布 / 通知 / 我的；
  * 旧 F6 已修复：「我的」进入当前用户个人主页，绝不回手机首页。
  * 数据在 state.modules.dynamic；所有交互本地持久化，不调外部 API。
+ * 1.0.0 补充（与旧版 V6.19 fetchDynamicDataFromAi 对应）：顶部新增「AI 刷新」，
+ *   走「设置 → API 配置」的外部 AI 生成 2–4 条新动态并经 ingestDynamic 入库。
  */
-import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { goHome, openConversation, phoneStore, scheduleSave } from '../../app/store';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import { resolvePhoneUserDisplayName } from '../../shared/user-name';
+import { generateDynamicPosts } from './generation';
 import {
   DYNAMIC_DEFAULT_SIGNATURE,
   DYNAMIC_DISCOVER_FILTERS,
@@ -272,6 +275,41 @@ function refresh(): void {
   resetScroll();
   showToast('刷新成功');
 }
+
+// ---- AI 刷新（1.0.0：外部 AI 生成新动态，与旧版 fetchDynamicDataFromAi 对应） ----
+const generating = ref(false);
+const generateNotice = ref('');
+const generateNoticeOk = ref(false);
+let alive = true;
+
+async function runGenerate(): Promise<void> {
+  if (generating.value) return;
+  generating.value = true;
+  generateNotice.value = '';
+  generateNoticeOk.value = false;
+  try {
+    const result = await generateDynamicPosts();
+    if (!alive) return; // 组件可能已卸载：不碰已卸载的 DOM
+    if (result.ok) {
+      generateNoticeOk.value = true;
+      generateNotice.value = '已通过 AI 生成新内容';
+      showToast('已通过 AI 生成新内容');
+    } else {
+      generateNoticeOk.value = false;
+      generateNotice.value = result.error ?? '生成失败，请稍后再试。';
+    }
+  } catch (error) {
+    if (!alive) return;
+    generateNoticeOk.value = false;
+    generateNotice.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (alive) generating.value = false;
+  }
+}
+
+onUnmounted(() => {
+  alive = false;
+});
 
 /** 转发（旧版 ↻）：旧版只切换内存 Map、刷新即丢；新版持久化進 sharedPostIds。 */
 function toggleShare(postId: string): void {
@@ -592,7 +630,24 @@ onMounted(() => {
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
       </button>
+      <button
+        v-if="view === 'home'"
+        type="button"
+        class="dyn-ai-generate"
+        data-sp-test="dynamic-generate"
+        :disabled="generating"
+        :aria-label="generating ? '正在生成动态内容' : 'AI 刷新动态'"
+        :title="generating ? '正在生成…' : 'AI 刷新（用外部 AI 生成新动态）'"
+        @click="runGenerate"
+      >{{ generating ? '生成中…' : 'AI 刷新' }}</button>
     </header>
+    <div
+      v-if="generateNotice && view === 'home'"
+      class="dyn-generate-notice"
+      :class="{ ok: generateNoticeOk, error: !generateNoticeOk }"
+      role="status"
+      data-sp-test="dynamic-generate-notice"
+    >{{ generateNotice }}</div>
 
     <!-- 滚动内容区 -->
     <div ref="bodyScrollRef" class="dyn-body" :class="{ 'dyn-body--flush': view === 'profile' }">
@@ -1425,6 +1480,34 @@ onMounted(() => {
   transition: transform 0.15s ease;
 }
 .dyn-refresh:active { transform: scale(0.93) rotate(90deg); }
+.dyn-ai-generate {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: end;
+  margin-top: 4px;
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid #c9d8f5;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #4f6ef0;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(70, 100, 180, 0.1);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.dyn-ai-generate:active { transform: scale(0.96); }
+.dyn-ai-generate:disabled { opacity: 0.6; cursor: not-allowed; }
+.dyn-generate-notice {
+  margin: 0 12px 4px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.dyn-generate-notice.ok { background: #e9f8ef; border: 1px solid #bfe8cd; color: #2e7d4f; }
+.dyn-generate-notice.error { background: #fff1f0; border: 1px solid #ffd9d5; color: #b83a3a; }
 
 .dyn-body {
   flex: 1 1 auto;

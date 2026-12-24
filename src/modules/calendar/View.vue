@@ -1,7 +1,13 @@
 <script setup lang="ts">
+/**
+ * 日历视图（旧 V6.19 浅色主题）：月历 + 聊天记录 + 四色日程层 + 本地新建/编辑/删除。
+ * 1.0.0 补充（与旧版 V6.19 日历生成对应）：日程卡新增「AI 生成日程」，
+ *   走「设置 → API 配置」的外部 AI 生成 2–5 条日程并经 ingestCalendarContent 入库。
+ */
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
+import { generateCalendarEvents } from './generation';
 import {
   buildCalendarListViewModel,
   buildCalendarViewModel,
@@ -340,6 +346,43 @@ onBeforeUnmount(() => {
   if (feedbackTimer) clearTimeout(feedbackTimer);
   feedbackTimer = null;
 });
+
+// ---------------------------------------------------------------------------
+// AI 生成日程（1.0.0：外部 AI 生成 2–5 条日程，与旧版日历生成对应）
+// ---------------------------------------------------------------------------
+const generating = ref(false);
+const generateNotice = ref('');
+const generateNoticeOk = ref(false);
+let generateAlive = true;
+
+async function runGenerate(): Promise<void> {
+  if (generating.value) return;
+  generating.value = true;
+  generateNotice.value = '';
+  generateNoticeOk.value = false;
+  try {
+    const result = await generateCalendarEvents();
+    if (!generateAlive) return; // 组件可能已卸载：不碰已卸载的 DOM
+    if (result.ok) {
+      generateNoticeOk.value = true;
+      generateNotice.value = `已通过 AI 生成 ${result.added ?? 0} 条日程`;
+      showFeedback(`已通过 AI 生成 ${result.added ?? 0} 条日程`);
+    } else {
+      generateNoticeOk.value = false;
+      generateNotice.value = result.error ?? '生成失败，请稍后再试。';
+    }
+  } catch (error) {
+    if (!generateAlive) return;
+    generateNoticeOk.value = false;
+    generateNotice.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (generateAlive) generating.value = false;
+  }
+}
+
+onBeforeUnmount(() => {
+  generateAlive = false;
+});
 </script>
 
 <template>
@@ -498,6 +541,26 @@ onBeforeUnmount(() => {
           <span v-if="model.monthEventCount > 0" data-sp-test="cal-month-event-count">· {{ model.monthEventCount }} 项日程</span>
         </div>
       </section>
+
+      <!-- AI 生成日程（1.0.0） -->
+      <div class="calv-generate-row">
+        <button
+          type="button"
+          class="calv-generate-btn"
+          data-sp-test="calendar-generate"
+          :disabled="generating"
+          :aria-label="generating ? '正在通过 AI 生成日程' : 'AI 生成日程'"
+          :title="generating ? '正在生成…' : 'AI 生成日程（用外部 AI 生成 2–5 条日程）'"
+          @click="runGenerate"
+        >{{ generating ? '生成中…' : '🤖 AI 生成日程' }}</button>
+      </div>
+      <div
+        v-if="generateNotice"
+        class="calv-generate-notice"
+        :class="{ ok: generateNoticeOk, error: !generateNoticeOk }"
+        role="status"
+        data-sp-test="calendar-generate-notice"
+      >{{ generateNotice }}</div>
 
       <!-- 选中日日程（AI 导入 + 本地新建） -->
       <section v-if="viewMode === 'calendar'" class="calv-card" data-sp-test="cal-schedule">
@@ -779,6 +842,20 @@ onBeforeUnmount(() => {
 .calv-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65); }
 .calv-dots-placeholder { display: block; height: 8px; margin-top: 3px; }
 .calv-month-foot { display: flex; justify-content: center; align-items: center; gap: 5px; margin-top: 5px; font-size: 10.5px; color: #98a0ad; }
+.calv-generate-row { display: flex; justify-content: flex-end; margin-top: -4px; }
+.calv-generate-btn {
+  border: 1px solid #dbe6fb; background: #f3f7ff; color: #4f6ef0;
+  font-size: 11px; font-weight: 600; padding: 4px 12px; border-radius: 999px;
+  cursor: pointer; font-family: inherit;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.calv-generate-btn:active { transform: scale(0.97); }
+.calv-generate-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.calv-generate-notice {
+  padding: 6px 10px; border-radius: 10px; font-size: 11px; line-height: 1.55;
+}
+.calv-generate-notice.ok { background: #e9f8ef; border: 1px solid #bfe8cd; color: #2e7d4f; }
+.calv-generate-notice.error { background: #fff1f0; border: 1px solid #ffd9d5; color: #b83a3a; }
 .calv-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .calv-card-head h3 { margin: 0; font-size: 13.5px; font-weight: 700; color: #1f2937; }
 .calv-add-btn {

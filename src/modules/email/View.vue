@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { goHome, phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
+import { generateEmails } from './generation';
 import {
   EMAIL_DEMO_DATE,
   EMAIL_FILTERS,
@@ -66,6 +67,37 @@ const composer = ref<ComposerDraft | null>(null);
 const signatureDraft = ref(state.value.settings.signature);
 const toast = ref('');
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+// ----- 1.0.0 外部 AI 取信（旧 V6.19 的 AI 刷新收件能力） -----
+/** 「AI 取信」生成中标记；生成中禁用按钮防重复点击。 */
+const aiFetching = ref(false);
+/** AI 取信的结果 / 错误提示条（独立于 2.2s 的 toast，错误可停留更久）。 */
+const aiNotice = ref('');
+let aiNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function showAiNotice(message: string): void {
+  aiNotice.value = message;
+  if (aiNoticeTimer) clearTimeout(aiNoticeTimer);
+  aiNoticeTimer = setTimeout(() => {
+    aiNotice.value = '';
+    aiNoticeTimer = null;
+  }, 5200);
+}
+
+/** 邮箱工具栏「AI 取信」：调外部 AI 生成 1–3 封新收件（未读，写入 modules.email）。 */
+async function fetchMailsFromAi(): Promise<void> {
+  if (aiFetching.value) return;
+  aiFetching.value = true;
+  try {
+    const result = await generateEmails();
+    if (result.ok) touchEmailModuleState();
+    showAiNotice(result.message);
+  } catch (error) {
+    showAiNotice(error instanceof Error ? error.message : String(error));
+  } finally {
+    aiFetching.value = false;
+  }
+}
 
 const listPage = computed(() =>
   selectInboxEmails(state.value, { query: ui.query, filter: ui.filter, page: ui.page }),
@@ -161,6 +193,18 @@ function persist(next: EmailState): void {
   if (!root) return;
   setModuleState(root, 'email', next);
   scheduleSave();
+}
+
+/**
+ * 外部 AI 生成入库后，用「写回同一引用」的方式让 `state` computed 重新求值：
+ * `setModuleState` 是普通赋值（无响应式触发），Vue 对同引用的对象属性不会重算。
+ */
+function touchEmailModuleState(): void {
+  const root = phoneStore.state;
+  if (!root) return;
+  const email = (root.modules as Record<string, unknown>).email;
+  if (!email || typeof email !== 'object') return;
+  (root.modules as Record<string, unknown>).email = { ...(email as EmailState) };
 }
 
 function ensureInitial(): void {
@@ -442,6 +486,10 @@ onBeforeUnmount(() => {
     clearTimeout(toastTimer);
     toastTimer = null;
   }
+  if (aiNoticeTimer) {
+    clearTimeout(aiNoticeTimer);
+    aiNoticeTimer = null;
+  }
 });
 </script>
 
@@ -617,11 +665,20 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="em-mini-btn"
+              data-sp-test="email-generate"
+              :disabled="aiFetching"
+              :title="aiFetching ? '正在请求外部 AI…' : '调外部 AI 生成 1–3 封新收件（需先在设置 → API 配置里配置）'"
+              @click="fetchMailsFromAi"
+            >{{ aiFetching ? '生成中…' : 'AI 取信' }}</button>
+            <button
+              type="button"
+              class="em-mini-btn"
               data-sp-test="email-ai-refresh"
               title="复制一段请求，发给酒馆主 AI 让它写入新邮件"
               @click="copyAiRequest('refresh')"
             >向主 AI 请求新邮件</button>
           </div>
+          <p v-if="aiNotice" class="em-hint em-ai-notice" data-sp-test="email-generate-notice" role="status">{{ aiNotice }}</p>
         </div>
 
         <div v-if="listPage.items.length > 0" class="em-mail-list">
@@ -1370,6 +1427,16 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* AI 取信的结果 / 错误提示条（比 toast 停留更久，错误可读）。 */
+.em-ai-notice {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(240, 106, 124, 0.35);
+  color: #8a4351;
+  font-size: 12px;
 }
 .em-mail-sender-block {
   flex: 1 1 auto;

@@ -7,11 +7,14 @@
  * - 顶部右侧「刷新」（旧版 navbar 的 refresh-btn）：旧版重新请求 AI，新版无外部 API，
  *   改为「重新载入本机 state + 清空搜索 + 回顶」，语义是让 AI ingest 的新内容立刻可见；
  * - 发帖成功后立即打开该帖详情（旧版发布成功即进入帖子详情）。
+ * 1.0.0 补充（与旧版 V6.19 fetchForumDataFromAi 对应）：顶部新增「AI 刷新」，
+ *   走「设置 → API 配置」的外部 AI 生成 2–5 条新帖并经 ingestForum 入库。
  */
-import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { goHome, phoneStore, scheduleSave } from '../../app/store';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import { resolvePhoneUserDisplayName } from '../../shared/user-name';
+import { generateForumPosts } from './generation';
 import {
   FORUM_CATEGORIES,
   FORUM_TABS,
@@ -190,6 +193,41 @@ function refresh(): void {
   if (listScrollRef.value) listScrollRef.value.scrollTop = 0;
   showToast('已刷新');
 }
+
+// ---- AI 刷新（1.0.0：外部 AI 生成新帖，与旧版 fetchForumDataFromAi 对应） ----
+const generating = ref(false);
+const generateNotice = ref('');
+const generateNoticeOk = ref(false);
+let alive = true;
+
+async function runGenerate(): Promise<void> {
+  if (generating.value) return;
+  generating.value = true;
+  generateNotice.value = '';
+  generateNoticeOk.value = false;
+  try {
+    const result = await generateForumPosts();
+    if (!alive) return; // 组件可能已卸载：不碰已卸载的 DOM
+    if (result.ok) {
+      generateNoticeOk.value = true;
+      generateNotice.value = '已通过 AI 生成新内容';
+      showToast('已通过 AI 生成新内容');
+    } else {
+      generateNoticeOk.value = false;
+      generateNotice.value = result.error ?? '生成失败，请稍后再试。';
+    }
+  } catch (error) {
+    if (!alive) return;
+    generateNoticeOk.value = false;
+    generateNotice.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (alive) generating.value = false;
+  }
+}
+
+onUnmounted(() => {
+  alive = false;
+});
 
 // ---- 发布新帖 ----
 const draft = reactive({
@@ -403,8 +441,25 @@ onMounted(() => {
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
       </button>
+      <button
+        v-if="!isDetail"
+        type="button"
+        class="spf-ai-generate"
+        data-sp-test="forum-generate"
+        :disabled="generating"
+        :aria-label="generating ? '正在生成论坛内容' : 'AI 刷新论坛'"
+        :title="generating ? '正在生成…' : 'AI 刷新（用外部 AI 生成新帖子）'"
+        @click="runGenerate"
+      >{{ generating ? '生成中…' : 'AI 刷新' }}</button>
       <span v-else class="spf-header-side" aria-hidden="true"></span>
     </header>
+    <div
+      v-if="generateNotice && !isDetail"
+      class="spf-generate-notice"
+      :class="{ ok: generateNoticeOk, error: !generateNoticeOk }"
+      role="status"
+      data-sp-test="forum-generate-notice"
+    >{{ generateNotice }}</div>
 
     <!-- ============ 列表 ============ -->
     <template v-if="!isDetail">
@@ -882,6 +937,34 @@ onMounted(() => {
   transition: transform 0.15s ease;
 }
 .spf-refresh:active { transform: scale(0.93) rotate(45deg); }
+.spf-ai-generate {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: end;
+  margin-top: 4px;
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid #c9d8f5;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #4f6ef0;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(70, 100, 180, 0.1);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.spf-ai-generate:active { transform: scale(0.96); }
+.spf-ai-generate:disabled { opacity: 0.6; cursor: not-allowed; }
+.spf-generate-notice {
+  margin: 0 12px 4px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.spf-generate-notice.ok { background: #e9f8ef; border: 1px solid #bfe8cd; color: #2e7d4f; }
+.spf-generate-notice.error { background: #fff1f0; border: 1px solid #ffd9d5; color: #b83a3a; }
 
 /* tabs */
 .spf-tabbar {

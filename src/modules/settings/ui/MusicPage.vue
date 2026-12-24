@@ -3,9 +3,11 @@
  * 设置 · 音乐库（可编辑）
  *
  * 曲目列表 `assets.music`（title / artist / url）：
- * - 添加：歌曲名称 + 歌手 + 音频链接表单（新版不联网搜索曲库）；
+ * - 添加：歌曲名称 + 歌手 + 音频链接表单；
  * - 编辑：行内编辑表单（草稿 + 保存）；上移 / 下移排序；两步删除；
  * - 所有结构变更就地写 state 并 `scheduleSave()`，底部「保存音乐库」再次确认保存。
+ * 1.0.0 补充（与旧版 V6.19 联网曲库搜索一致）：新增「联网搜索」区，走 vkeys.cn 公共接口
+ * 两步取歌（搜索 + 取直链），点「添加」写进 assets.music；失败 / 无结果给提示，不假装成功。
  */
 import { computed, ref } from 'vue';
 import { phoneStore, scheduleSave } from '../../../app/store';
@@ -16,6 +18,7 @@ import {
   removeMusicAt,
   updateMusicEntry,
 } from '../library-editor';
+import { searchNetease, addSearchItemToLibrary, type MusicSearchItem } from '../music-search';
 import { asArray, asRecord, str } from '../state-read';
 
 const revision = ref(0);
@@ -31,6 +34,64 @@ const editTitle = ref('');
 const editArtist = ref('');
 const editUrl = ref('');
 const pendingRemove = ref<number | null>(null);
+
+// ---- 联网搜索（1.0.0：vkeys.cn 公共接口，与旧版一致） ----
+const searchWord = ref('');
+const searching = ref(false);
+const searchItems = ref<MusicSearchItem[]>([]);
+const searchNotice = ref<string | null>(null);
+const searchNoticeIsError = ref(false);
+const addedKeys = ref<string[]>([]);
+
+function searchKey(item: MusicSearchItem): string {
+  return `${item.title}|${item.artist}|${item.url}`;
+}
+
+function setSearchNotice(text: string | null, isError = false): void {
+  searchNotice.value = text;
+  searchNoticeIsError.value = isError;
+}
+
+async function runSearch(): Promise<void> {
+  if (searching.value) return;
+  const word = searchWord.value.trim();
+  if (word === '') {
+    setSearchNotice('请输入要搜索的歌曲名或歌手。', true);
+    return;
+  }
+  searching.value = true;
+  searchItems.value = [];
+  setSearchNotice(null);
+  try {
+    const result = await searchNetease(word);
+    if (result.ok) {
+      searchItems.value = result.items;
+      addedKeys.value = [];
+      setSearchNotice(`搜索到 ${result.items.length} 首可用歌曲（已验证音频链接）。`);
+    } else {
+      searchItems.value = [];
+      setSearchNotice(result.error ?? '联网搜索失败，请稍后再试。', true);
+    }
+  } catch (error) {
+    searchItems.value = [];
+    setSearchNotice(error instanceof Error ? error.message : String(error), true);
+  } finally {
+    searching.value = false;
+  }
+}
+
+/** 把一条搜索结果写进 assets.music（title/artist/url）+ scheduleSave + 提示。 */
+function addSearchResult(item: MusicSearchItem): void {
+  const result = addSearchItemToLibrary(phoneStore.state, item);
+  if (!result.ok || !result.entry) {
+    setSearchNotice(result.error ?? '添加歌曲失败。', true);
+    return;
+  }
+  bump();
+  scheduleSave();
+  addedKeys.value = [...addedKeys.value, searchKey(item)];
+  setSearchNotice(`已添加「${result.entry.title}」到音乐库。`);
+}
 
 const music = computed(() => {
   void revision.value;
@@ -186,7 +247,63 @@ function saveMusic(): void {
     <template v-if="stateAvailable">
       <div class="settings-detail-subtitle">音乐库（{{ music.length }} 首）</div>
       <div class="settings-info-note">
-        新版不联网搜索曲库：请手动填写歌曲名称、歌手与音频链接；搜索 / 播放 / 一起听在「音乐」App 里操作。
+        联网曲库搜索来自 vkeys.cn 公共接口，与旧版一致：仅在你点「联网搜索」时发起请求；
+        手动添加 / 编辑 / 排序 / 删除不联网。
+      </div>
+
+      <!-- 联网搜索（1.0.0：vkeys.cn，与旧版一致） -->
+      <div class="settings-card settings-form" data-sp-test="music-search-area">
+        <h4 class="settings-subhead">联网搜索（网易云音源）</h4>
+        <label class="settings-field">
+          <span class="settings-field-label">关键词</span>
+          <input
+            v-model="searchWord"
+            class="settings-input"
+            type="text"
+            placeholder="歌曲名或歌手"
+            data-sp-test="music-search-input"
+            aria-label="联网搜索关键词"
+            @keydown.enter.prevent="runSearch"
+          />
+        </label>
+        <div class="settings-actions">
+          <button
+            type="button"
+            class="settings-btn"
+            data-sp-test="music-search-btn"
+            :disabled="searching"
+            @click="runSearch"
+          >{{ searching ? '搜索中…' : '联网搜索' }}</button>
+        </div>
+        <div
+          v-if="searchNotice"
+          class="music-search-notice"
+          :class="{ 'music-search-notice--error': searchNoticeIsError }"
+          role="status"
+          data-sp-test="music-search-notice"
+        >{{ searchNoticeIsError ? '⚠️ ' : '✅ ' }}{{ searchNotice }}</div>
+        <div v-if="searchItems.length > 0" class="music-search-results" data-sp-test="music-search-results">
+          <div
+            v-for="item in searchItems"
+            :key="searchKey(item)"
+            class="music-search-item"
+            data-sp-test="music-search-item"
+            :data-title="item.title"
+          >
+            <span class="music-search-main">
+              <span class="settings-music-title">{{ item.title }}</span>
+              <span class="settings-music-artist">{{ item.artist }} · {{ item.source }}</span>
+            </span>
+            <button
+              type="button"
+              class="settings-btn settings-btn--sm"
+              :class="{ 'settings-btn--ghost': addedKeys.includes(searchKey(item)) }"
+              data-sp-test="music-search-add"
+              :disabled="addedKeys.includes(searchKey(item))"
+              @click="addSearchResult(item)"
+            >{{ addedKeys.includes(searchKey(item)) ? '已添加' : '添加' }}</button>
+          </div>
+        </div>
       </div>
 
       <div class="settings-card settings-form" data-sp-test="music-add-form">
@@ -384,4 +501,26 @@ function saveMusic(): void {
 .settings-music-url { font-size: 9.5px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-music-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; max-width: 55%; }
 .settings-music-edit { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.music-search-notice {
+  padding: 6px 9px;
+  border-radius: 9px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  overflow-wrap: anywhere;
+}
+.music-search-notice--error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.music-search-results { display: flex; flex-direction: column; gap: 6px; }
+.music-search-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid #eef2f7;
+  border-radius: 11px;
+  background: #fff;
+}
+.music-search-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 </style>

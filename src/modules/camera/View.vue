@@ -10,6 +10,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { goHome, phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
 import { resolvePhoneUserDisplayName } from '../../shared/user-name';
+import { generateCameraScene } from './generation';
 import SceneArt from './SceneArt.vue';
 import {
   CAMERA_MODES,
@@ -337,6 +338,47 @@ function onResetDraft(): void {
   draftOpen.value = false;
   showNotice('已清空拍摄描述与画面人物');
 }
+
+// ---------- AI 生成画面（1.0.0：外部 AI 把草稿描述扩写成画面文本，与旧版相机 AI 对应） ----------
+const generatingScene = ref(false);
+const generateSceneNotice = ref('');
+const generateSceneNoticeOk = ref(false);
+let generateSceneAlive = true;
+
+async function runGenerateScene(): Promise<void> {
+  if (generatingScene.value) return;
+  // 先把当前输入保存进草稿（生成基于草稿描述；无草稿时提示先填写）。
+  if (cleanCameraText(draftDescription.value) !== '') {
+    apply(setCameraDraftDescription(state.value, draftDescription.value, Date.now()));
+  }
+  generatingScene.value = true;
+  generateSceneNotice.value = '';
+  generateSceneNoticeOk.value = false;
+  try {
+    const result = await generateCameraScene();
+    if (!generateSceneAlive) return; // 组件可能已卸载：不碰已卸载的 DOM
+    if (!result.ok) {
+      generateSceneNoticeOk.value = false;
+      generateSceneNotice.value = result.error ?? '生成失败，请稍后再试。';
+      return;
+    }
+    const description = result.description ?? '';
+    draftDescription.value = description;
+    apply(setCameraDraftDescription(state.value, description, Date.now()));
+    generateSceneNoticeOk.value = true;
+    generateSceneNotice.value = '已把画面写回拍摄描述，保存后按快门生效。';
+  } catch (error) {
+    if (!generateSceneAlive) return;
+    generateSceneNoticeOk.value = false;
+    generateSceneNotice.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (generateSceneAlive) generatingScene.value = false;
+  }
+}
+
+onBeforeUnmount(() => {
+  generateSceneAlive = false;
+});
 
 function onSelectMode(next: CameraMode): void {
   if (next === mode.value) return;
@@ -1055,6 +1097,24 @@ function videoDuration(item: CameraMedia | null): number {
           </label>
 
           <p class="cam-draft-hint">描述会作为下一次快门的配文，并按描述自动匹配本地场景；不会调用摄像头或绘图 API。</p>
+
+          <div class="cam-draft-ai">
+            <button
+              type="button"
+              class="cam-draft-ai-btn"
+              data-sp-test="camera-generate-scene"
+              :disabled="generatingScene"
+              @click="runGenerateScene"
+            >{{ generatingScene ? 'AI 生成中…' : '🤖 AI 生成画面' }}</button>
+            <span class="cam-draft-ai-hint">用「设置 → API 配置」的外部 AI 把描述扩写成画面文本。</span>
+            <div
+              v-if="generateSceneNotice"
+              class="cam-draft-ai-notice"
+              :class="{ ok: generateSceneNoticeOk, error: !generateSceneNoticeOk }"
+              role="status"
+              data-sp-test="camera-generate-notice"
+            >{{ generateSceneNotice }}</div>
+          </div>
 
           <button
             v-if="!draftEmpty"
@@ -2755,6 +2815,39 @@ function videoDuration(item: CameraMedia | null): number {
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.42);
 }
+.cam-draft-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+}
+.cam-draft-ai-btn {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 184, 237, 0.45);
+  background: rgba(108, 140, 213, 0.18);
+  color: #cfe0ff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cam-draft-ai-btn:disabled { opacity: 0.55; cursor: default; }
+.cam-draft-ai-hint {
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.38);
+}
+.cam-draft-ai-notice {
+  align-self: stretch;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.cam-draft-ai-notice.ok { background: rgba(70, 200, 140, 0.14); border: 1px solid rgba(70, 200, 140, 0.4); color: #9be7c3; }
+.cam-draft-ai-notice.error { background: rgba(255, 99, 99, 0.12); border: 1px solid rgba(255, 99, 99, 0.36); color: #ffb3b3; }
 .cam-draft-reset {
   align-self: flex-start;
   height: 28px;

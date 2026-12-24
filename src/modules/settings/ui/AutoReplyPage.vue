@@ -38,9 +38,11 @@ import {
   type WorldbookEntry,
   type WorldbookEntryDraft,
 } from '../../../platform/worldbook';
+import { runAutoReplyGeneration } from '../../../app/auto-reply';
 
 const loading = ref(false);
 const busy = ref(false);
+const generating = ref(false);
 const apiAvailable = ref(false);
 const error = ref('');
 const notice = ref('');
@@ -330,6 +332,39 @@ async function syncWorldbook(): Promise<void> {
   }
 }
 
+/**
+ * 「立即生成」：不等酒馆 GENERATION_ENDED，手动触发一轮手机内部生成（旧版自动消息）。
+ * 与自动触发共用 runAutoReplyGeneration：未开启应用 / 未配置 API 时给出可读提示。
+ */
+async function runNow(): Promise<void> {
+  if (generating.value) return;
+  generating.value = true;
+  clearNotices();
+  try {
+    const result = await runAutoReplyGeneration();
+    if (!result.ran) {
+      const reasons: Record<string, string> = {
+        'no-state': '还没有读取到角色卡状态，无法生成。请回到角色卡后重试。',
+        disabled: '没有开启任何「主动发消息」应用：请先打开至少一个开关并保存。',
+        'not-configured': '未配置外部 API：请到「API 配置」填写地址、密钥与模型并保存后再试。',
+      };
+      setError(reasons[result.reason ?? ''] ?? '本次未运行。');
+      return;
+    }
+    if (result.error) {
+      setError(`生成失败：${result.error}`);
+      return;
+    }
+    const parts: string[] = [];
+    if (result.addedMessages > 0) parts.push(`新消息 ${result.addedMessages} 条`);
+    if (result.wroteDynamic) parts.push('新动态已写入');
+    if (result.wroteLive) parts.push('新直播间已写入');
+    setNotice(parts.length > 0 ? `已生成：${parts.join('；')}。打开对应 App 即可查看。` : '外部 AI 没有返回新内容，可再试一次。');
+  } finally {
+    generating.value = false;
+  }
+}
+
 onMounted(() => {
   void initialLoad();
 });
@@ -420,6 +455,9 @@ onMounted(() => {
       <button type="button" class="settings-btn" data-sp-test="autoreply-save" :disabled="busy || loading" @click="saveSettings">保存设置</button>
       <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="autoreply-sync-worldbook" :disabled="busy || loading" @click="syncWorldbook">
         {{ busy ? '处理中…' : '同步世界书' }}
+      </button>
+      <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="autoreply-generate-now" :disabled="generating || busy || loading" @click="runNow">
+        {{ generating ? '生成中…' : '立即生成' }}
       </button>
     </div>
 

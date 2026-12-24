@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { goHome, openConversation, phoneStore, scheduleSave } from '../../app/store';
 import { getModuleState, setModuleState } from '../../core/card-state';
+import { generateMapSnapshot } from './generation';
 import {
   ancestorsOfPlace,
   buildMapGrid,
@@ -43,6 +44,12 @@ const noteDraft = ref('');
 const toast = ref('');
 const broken = ref<Record<string, boolean>>({});
 const refreshing = ref(false);
+// ----- 1.0.0 外部 AI 刷新地图（旧 V6.19 的 AI 刷新能力） -----
+/** 「AI 刷新」生成中标记；生成中禁用按钮防重复点击。 */
+const aiGenerating = ref(false);
+/** AI 刷新的结果 / 错误提示条（与 toast 同位置，但停留更久方便读错误）。 */
+const aiNotice = ref('');
+let aiNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 const searchInput = ref<HTMLInputElement | null>(null);
 /** 正在查看的人物详情（旧版人物弹层：头像 / 姓名 / 位置 / 状态 / 发消息）。 */
 const selectedCharacter = ref<MapCharacter | null>(null);
@@ -305,6 +312,30 @@ function onRefresh(): void {
   }, 380);
 }
 
+/** 展示 AI 刷新的结果 / 错误（组件卸载安全：只改响应式值与 timer）。 */
+function showAiNotice(message: string): void {
+  aiNotice.value = message;
+  if (aiNoticeTimer) clearTimeout(aiNoticeTimer);
+  aiNoticeTimer = setTimeout(() => {
+    aiNotice.value = '';
+    aiNoticeTimer = null;
+  }, 5200);
+}
+
+/** 地图页「AI 刷新」：调外部 AI 生成当前全量快照并 ingest（type map）。 */
+async function onGenerateMap(): Promise<void> {
+  if (aiGenerating.value) return;
+  aiGenerating.value = true;
+  try {
+    const result = await generateMapSnapshot();
+    showAiNotice(result.message);
+  } catch (error) {
+    showAiNotice(error instanceof Error ? error.message : String(error));
+  } finally {
+    aiGenerating.value = false;
+  }
+}
+
 function nodeGlyph(node: MapPlaceNode): string {
   return glyphForMapNode(node);
 }
@@ -372,6 +403,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (toastTimer) clearTimeout(toastTimer);
   if (refreshTimer) clearTimeout(refreshTimer);
+  if (aiNoticeTimer) clearTimeout(aiNoticeTimer);
 });
 
 // 供模板/调试引用的纯函数（避免未使用告警）。
@@ -428,8 +460,21 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
         >
           <svg :class="{ spin: refreshing }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.4L4 8" /><path d="M4 4v4h4" /><path d="M4 13a8 8 0 0 0 14.5 4.4L20 16" /><path d="M20 20v-4h-4" /></svg>
         </button>
+        <button
+          type="button"
+          class="map-head-btn map-head-btn--ai"
+          data-sp-test="map-generate"
+          aria-label="AI 刷新地图"
+          :title="aiGenerating ? '正在请求外部 AI…' : '调外部 AI 重新生成地图快照（需先在设置 → API 配置里配置）'"
+          :disabled="aiGenerating"
+          @click="onGenerateMap"
+        >
+          <svg :class="{ spin: aiGenerating }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /><circle cx="12" cy="12" r="3.2" /></svg>
+        </button>
       </div>
     </header>
+    <!-- AI 刷新结果 / 错误提示条（贴在头部下方，停留更久方便读错误）。 -->
+    <div v-if="aiNotice" class="map-ai-notice" data-sp-test="map-generate-notice" role="status">{{ aiNotice }}</div>
 
     <!-- 搜索面板 -->
     <div v-if="panel === 'search'" class="map-body" data-sp-test="map-search-panel">
@@ -924,6 +969,22 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
 .map-head-back:hover { background: linear-gradient(150deg, #77a6ea 0%, #5b8bd6 100%); }
 .spin { animation: map-spin 0.8s linear infinite; }
 @keyframes map-spin { to { transform: rotate(360deg); } }
+
+/* AI 刷新按钮与结果提示条 */
+.map-head-btn--ai { color: #7a5cc4; border-color: rgba(146, 120, 220, 0.45); }
+.map-head-btn--ai:hover { background: #f4f0ff; }
+.map-ai-notice {
+  flex: none;
+  margin: 4px 12px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(122, 92, 196, 0.35);
+  color: #584391;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 1px 4px rgba(88, 67, 145, 0.12);
+}
 
 .map-body {
   flex: 1 1 auto;

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
+import { generateDiaryEntry } from './generation';
 import {
   addDiaryEntry,
   buildDiaryPrompt,
@@ -394,6 +395,49 @@ onBeforeUnmount(() => {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = null;
 });
+
+// ---------------------------------------------------------------------------
+// AI 生成日记（1.0.0：外部 AI 选一个联系人写今天日记，与旧版日记生成对应）
+// ---------------------------------------------------------------------------
+const generating = ref(false);
+const generateNotice = ref('');
+const generateNoticeOk = ref(false);
+let generateAlive = true;
+
+async function runGenerate(): Promise<void> {
+  if (generating.value) return;
+  generating.value = true;
+  generateNotice.value = '';
+  generateNoticeOk.value = false;
+  try {
+    const result = await generateDiaryEntry();
+    if (!generateAlive) return; // 组件可能已卸载：不碰已卸载的 DOM
+    if (result.ok) {
+      generateNoticeOk.value = true;
+      generateNotice.value = `已生成${result.character ? `${result.character}的` : ''}今日日记`;
+      showToast(`已生成${result.character ? `${result.character}的` : ''}今日日记`);
+      // 生成后切到该作者的日记列表（若有此联系人）。
+      if (result.character && characters.value.some(item => item.name === result.character)) {
+        selectedName.value = result.character;
+        detailId.value = null;
+      }
+      scrollTop();
+    } else {
+      generateNoticeOk.value = false;
+      generateNotice.value = result.error ?? '生成失败，请稍后再试。';
+    }
+  } catch (error) {
+    if (!generateAlive) return;
+    generateNoticeOk.value = false;
+    generateNotice.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (generateAlive) generating.value = false;
+  }
+}
+
+onBeforeUnmount(() => {
+  generateAlive = false;
+});
 </script>
 
 <template>
@@ -563,7 +607,21 @@ onBeforeUnmount(() => {
       <div class="diaryv-actions-sub">
         <button type="button" class="diaryv-link-btn" data-sp-test="diary-new" @click="openNew('write')">＋ 写日记</button>
         <button type="button" class="diaryv-link-btn" data-sp-test="diary-copy-prompt" @click="copyPrompt">复制给主 AI 的提示词</button>
+        <button
+          type="button"
+          class="diaryv-link-btn"
+          data-sp-test="diary-generate"
+          :disabled="generating"
+          @click="runGenerate"
+        >{{ generating ? 'AI 生成中…' : '🤖 AI 生成日记' }}</button>
       </div>
+      <div
+        v-if="generateNotice"
+        class="diaryv-generate-notice"
+        :class="{ ok: generateNoticeOk, error: !generateNoticeOk }"
+        role="status"
+        data-sp-test="diary-generate-notice"
+      >{{ generateNotice }}</div>
       <p v-if="copyStatus" class="diaryv-copy-status" data-sp-test="diary-copy-status">{{ copyStatus }}</p>
       <p class="diaryv-hint">无外部 AI：本页不假装生成。日记由你本地撰写并保存到角色卡；也可复制提示词交给酒馆主 AI，它回复里的 diary 块会自动导入。</p>
     </div>
@@ -769,6 +827,10 @@ onBeforeUnmount(() => {
 .diaryv-actions-sub { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
 .diaryv-link-btn { border: none; background: transparent; color: #5977c8; font-size: 11.5px; font-weight: 600; padding: 3px 2px; cursor: pointer; font-family: inherit; text-decoration: underline; text-decoration-color: rgba(89, 119, 200, 0.35); text-underline-offset: 2px; }
 .diaryv-copy-status { margin: 0; font-size: 10.5px; line-height: 1.55; color: #4c7a52; background: #f0f8f0; border-radius: 8px; padding: 4px 8px; }
+.diaryv-generate-notice { padding: 6px 10px; border-radius: 10px; font-size: 11px; line-height: 1.55; text-align: center; }
+.diaryv-generate-notice.ok { background: #e9f8ef; border: 1px solid #bfe8cd; color: #2e7d4f; }
+.diaryv-generate-notice.error { background: #fff1f0; border: 1px solid #ffd9d5; color: #b83a3a; }
+.diaryv-link-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .diaryv-hint { margin: 0; text-align: center; font-size: 10px; line-height: 1.55; color: #98a6ba; }
 
 /* 详情 */

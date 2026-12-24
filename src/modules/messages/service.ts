@@ -1233,6 +1233,69 @@ export function captureAssistantMessageText(text: string, options: CaptureTextOp
   return { parsed: parsed.length, added, updated, removed };
 }
 
+export interface IngestAutoReplyMessagesOptions {
+  /** 消息只写 HH:mm，日期取这一天的本地墙上日期；缺省用当前时间。 */
+  date?: number | string | Date;
+}
+
+export interface IngestAutoReplyMessagesResult {
+  /** 实际新增的条数。 */
+  added: number;
+}
+
+/**
+ * 自动回复（手机内部生成消息，旧版 V6.19 的「自动消息」）的私聊 / 群聊入库：
+ * - 输入与 AI 楼层正文同格式（`私聊：网名\nHH:mm 正文` / `群聊：群名\nHH:mm 发言人 正文`），
+ *   多个会话可放在一段文本里；内部复用解析器 + 编号推导（deriveMessageIds）+ 按 18 位编号去重排序；
+ * - 这类消息是手机内部生成的，**不写 sourceChatId / sourceFloor**（不挂楼层），
+ *   避免被「同楼层重新生成对账」清掉；
+ * - 新消息一律标未读（打开对应聊天后清除）；
+ * - 只写内存总账，**不调用 scheduleSave**（由 runAutoReplyGeneration 在最后统一调一次）。
+ */
+export function ingestAutoReplyMessages(
+  text: string,
+  options: IngestAutoReplyMessagesOptions = {},
+): IngestAutoReplyMessagesResult {
+  const empty: IngestAutoReplyMessagesResult = { added: 0 };
+  if (typeof text !== 'string' || text.trim() === '') return empty;
+  if (!phoneStore.state) return empty;
+
+  // 先基于现有有效记录建索引，供 @编号 解析 quotedSender；此时还不写状态。
+  const byId = new Map<string, StoredMessage>();
+  for (const item of readRawRecords()) {
+    const record = normalizeStoredMessage(item);
+    if (record !== null) byId.set(record.id, record);
+  }
+
+  // 编号里的楼层与真实酒馆楼层没有对应关系（不参与重生成对账），取「聊天长度 + 1」
+  // 只是让新一批编号自然落在总账尾部；拿不到聊天时回退第 1 层。
+  const floor = Math.min(readChat().length + 1, 0xffff);
+  // 毫秒时间戳 -> Date；字符串/Date 原样交给 deriveMessageIds。
+  const rawDate: number | string | Date = options.date ?? new Date();
+  const date = typeof rawDate === 'number' ? new Date(rawDate) : rawDate;
+  const derived = deriveMessageIds(text, { floor, date, roleCodeForSender });
+
+  const parsed = parsePhoneMessages(derived.text, {
+    resolveSender: id => byId.get(id)?.sender ?? null,
+  }).filter(item => !readIgnoredIds().has(item.id));
+
+  const messagesState = ensureMessagesState();
+  if (!messagesState) return empty;
+
+  let added = 0;
+  for (const item of parsed) {
+    // 手机内部生成的消息一律算未读；与楼层捕获不同，这里没有「正在看」的会话可豁免。
+    const incoming = toStoredMessage(item, true);
+    if (byId.has(incoming.id)) continue;
+    byId.set(incoming.id, incoming);
+    added += 1;
+  }
+
+  if (added === 0) return empty;
+  messagesState.records = [...byId.values()].sort(compareById);
+  return { added };
+}
+
 interface ChatMessageLike {
   mes: string;
   is_user?: unknown;

@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App } from 'vue';
 
 /**
@@ -314,7 +314,7 @@ describe('设置 · 音乐库（0.2.5）', () => {
     const { host, unmount } = await mountPage(MusicPage);
     expect(q(host, 'settings-subpage')?.getAttribute('data-settings-page')).toBe('music');
     expect(qa(host, 'music-row')).toHaveLength(2);
-    expect(q(host, 'settings-subpage')?.textContent).toContain('不联网搜索曲库');
+    expect(q(host, 'settings-subpage')?.textContent).toContain('vkeys.cn 公共接口');
     expect(q(host, 'music-title-input')).not.toBeNull();
     expect(q(host, 'music-artist-input')).not.toBeNull();
     expect(q(host, 'music-url-input')).not.toBeNull();

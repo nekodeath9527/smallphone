@@ -10,6 +10,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue';
 import { phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
+import { generatePlotCharacters, writePlotCharactersToWorldbook, type PlotCharacterPayload } from './generation';
 import {
   CHARACTER_FORM_FIELDS,
   ROLE_CODE_MAX,
@@ -473,6 +474,56 @@ async function copyDraftSetting(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// AI 生成人物设定（1.0.0：外部 AI 生成 1–3 个人物 → 填充现有草稿/预览；
+// 可选勾选「同时写入世界书」→ 往主世界书写 constant 条目，与旧版一致）
+// ---------------------------------------------------------------------------
+const generatingAi = ref(false);
+const generateAiNotice = ref('');
+const generateAiNoticeOk = ref(false);
+const generateAiWriteWorldbook = ref(false);
+let generateAiAlive = true;
+
+async function runGenerateAi(): Promise<void> {
+  if (generatingAi.value) return;
+  generatingAi.value = true;
+  generateAiNotice.value = '';
+  generateAiNoticeOk.value = false;
+  try {
+    const result = await generatePlotCharacters();
+    if (!generateAiAlive) return; // 组件可能已卸载：不碰已卸载的 DOM
+    if (!result.ok) {
+      generateAiNoticeOk.value = false;
+      generateAiNotice.value = result.error ?? '生成失败，请稍后再试。';
+      return;
+    }
+    const characters = result.characters ?? [];
+    let notice = `已通过 AI 生成 ${characters.length} 个人物，写入草稿预览（确认后可加入通讯录）`;
+    if (generateAiWriteWorldbook.value) {
+      const saved = await writePlotCharactersToWorldbook(characters as PlotCharacterPayload[]);
+      if (!generateAiAlive) return;
+      if (saved.ok) {
+        notice += `；已写入世界书「${saved.bookName}」（${saved.written ?? 0} 条）`;
+      } else {
+        generateAiNoticeOk.value = false;
+        generateAiNotice.value = `${notice}。但世界书写入失败：${saved.error ?? '未知原因'}`;
+        return;
+      }
+    }
+    generateAiNoticeOk.value = true;
+    generateAiNotice.value = notice;
+    flash(notice);
+    previewOpen.value = true;
+    scrollToPreview();
+  } catch (error) {
+    if (!generateAiAlive) return;
+    generateAiNoticeOk.value = false;
+    generateAiNotice.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (generateAiAlive) generatingAi.value = false;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 展示辅助
 // ---------------------------------------------------------------------------
 function initialOf(name: string): string {
@@ -505,6 +556,7 @@ function draftSummary(draft: CharacterDraft): string {
 onBeforeUnmount(() => {
   if (feedbackTimer) clearTimeout(feedbackTimer);
   feedbackTimer = null;
+  generateAiAlive = false;
 });
 </script>
 
@@ -608,6 +660,17 @@ onBeforeUnmount(() => {
 
         <div class="util-actions">
           <button type="button" class="util-btn util-btn-primary" data-sp-test="utility-generate" @click="submitForm">{{ editingId ? '保存草稿修改' : '生成草稿' }}</button>
+          <button
+            type="button"
+            class="util-btn util-btn-soft"
+            data-sp-test="utility-generate-ai"
+            :disabled="generatingAi"
+            @click="runGenerateAi"
+          >{{ generatingAi ? 'AI 生成中…' : '🤖 AI 生成人物设定' }}</button>
+          <label class="util-worldbook-check" data-sp-test="utility-generate-worldbook" title="勾选后：AI 生成成功的同时把人物设定写入主世界书">
+            <input v-model="generateAiWriteWorldbook" type="checkbox" data-sp-test="utility-generate-worldbook-input" />
+            <span>同时写入世界书</span>
+          </label>
           <button type="button" class="util-btn util-btn-soft" data-sp-test="utility-fill-pending" @click="fillPending">空字段填「待定」</button>
           <button type="button" class="util-btn util-btn-soft" data-sp-test="utility-copy-prompt" @click="copyPrompt">复制给主 AI 的提示词</button>
           <button type="button" class="util-btn util-btn-ghost" data-sp-test="utility-reset" @click="resetForm">清空表单</button>
@@ -616,6 +679,13 @@ onBeforeUnmount(() => {
           「生成草稿」= 把你填写的内容整理成结构化草稿并存进本机历史，不会补写、不会调用 AI。姓名与网名都留空时，草稿会以「未命名角色」占位，之后仍可编辑。
         </p>
         <p v-if="copyStatus" class="util-copy-status" role="status" data-sp-test="utility-copy-status">{{ copyStatus }}</p>
+        <p
+          v-if="generateAiNotice"
+          class="util-generate-notice"
+          :class="{ ok: generateAiNoticeOk, error: !generateAiNoticeOk }"
+          role="status"
+          data-sp-test="utility-generate-notice"
+        >{{ generateAiNotice }}</p>
         <p v-if="formError" class="util-error" role="alert" data-sp-test="utility-form-error">{{ formError }}</p>
 
         <!-- 草稿预览 -->
@@ -908,6 +978,19 @@ onBeforeUnmount(() => {
   margin: 0 1px; padding: 7px 10px; border-radius: 11px; font-size: 10.5px; line-height: 1.6;
   color: #317b57; background: #effaf3; border: 1px solid #cdeedb; overflow-wrap: anywhere;
 }
+.util-generate-notice {
+  margin: 0 1px; padding: 7px 10px; border-radius: 11px; font-size: 10.5px; line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.util-generate-notice.ok { color: #317b57; background: #effaf3; border: 1px solid #cdeedb; }
+.util-generate-notice.error { color: #b64545; background: #fff1f1; border: 1px solid #f7d6d6; }
+.util-worldbook-check {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid #dbe7fc; background: #ffffff; color: #4f6acb;
+  font-size: 11px; font-weight: 700; padding: 6px 11px; border-radius: 999px;
+  cursor: pointer; user-select: none;
+}
+.util-worldbook-check input { accent-color: #4f6acb; margin: 0; }
 .util-error {
   margin: 0 1px; padding: 7px 10px; border-radius: 11px; font-size: 11px; line-height: 1.6;
   color: #b64545; background: #fff1f1; border: 1px solid #f7d6d6; overflow-wrap: anywhere;

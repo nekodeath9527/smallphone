@@ -1,6 +1,16 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`0.2.5`（旧版设置里所有可设置项全部可编辑；清理提示词/演示数据里的测试消息残留）
+版本：`1.0.0`（手机内部生成：自动回复 / 各 App AI 刷新与生成 / 联网曲库搜索，全部走「设置 → API 配置」的外部 AI，与旧脚本 V6.19 机制一致）
+
+> **1.0.0 重点**：用户要求「继续做未完成的小手机内部生成消息之类的，这些都跟小手机脚本一致」，并「以人类的视角玩酒馆找痛点」。
+> - **外部 AI 适配层** `platform/external-ai.ts`（旧版 `callAiWithPreset` 的一致实现）：OpenAI 兼容 / Gemini 双格式、主/副 API 按 20 个视图映射（`viewApiMap`）、格式指导自动读「预设配置 → 自动填充」旧键 `phone_other_settings.formatGuide[view]`、超时/HTTP/空回复可读报错、`extractJsonPayload` 解析围栏/裸 JSON、可注入 fetch 供测试。
+> - **自动回复（手机内部生成消息）** `app/auto-reply.ts`：酒馆 GENERATION_ENDED 后延迟 1.2s，按 `settings.autoReply.enabledApps` 合并一次外部 AI 调用，生成私聊/群聊消息（复用消息解析/编号/排序，unread，不挂楼层不被重生成清掉）、动态、直播间；自动回复页新增「立即生成」按钮；防重跑。
+> - **各 App AI 生成/刷新**（均走 external-ai；手动生成 floor=null 持久保留、blockHash 幂等去重）：论坛「AI 刷新」/ 动态「AI 刷新」/ 直播广场「AI 刷新」/ 邮箱「AI 取信」（未读角标联动）/ 地图「AI 刷新」（全量快照，保留收藏笔记）/ 日历「AI 生成日程」/ 日记「AI 生成日记」/ 辅助功能「AI 生成人物设定」（可勾选写入主世界书 `<人物|名>名` 条目，与旧版同格式）/ 相机「AI 生成画面」（扩写拍摄描述）/ 浏览器搜索框直接走 AI（本地命中合并显示）。
+> - **联网曲库搜索**：设置 → 音乐库新增「联网搜索」（vkeys.cn 公共接口，与旧版同款两步取链+可达性验证），可注入 fetch。
+> - **人类视角试玩**：真酒馆全 App 点击走查（首页/消息/论坛详情点赞/动态/直播弹幕/邮箱详情/地图/日历/日记/相机/辅助/浏览器/设置 16 页），痛点复核 4 项均为 QA 脚本选择器误报，产品无阻断问题。
+> - **QA**：external-ai 14 条 + 自动回复 13 条 + 四组 App 生成 82 条 + 联网曲库 9 条；真酒馆配 OpenAI 兼容 mock（`_work/mock-openai.mjs`）实测全部生成路径（论坛 5 帖、动态 3 条、直播 2 间、邮件 4 封、地图 4 地点、日历 3 条、日记 1 篇、浏览器 4 结果、自动回复 2 消息+1 动态+1 直播间）；截图 `测试截图_1.0.0/`。
+> - **质量门禁**：`npx vue-tsc --noEmit` exit 0；`npx vitest run` → **103 files / 1443 passed**；`npm run build` 通过（307 modules；`dist/index.js` 2,133.71 kB / gzip 518.33 kB，`index.css` 394.20 kB / gzip 61.30 kB）。
+> - 边界：外部 AI 配置只保存本机；「获取模型 / 各 App 生成刷新 / 联网曲库」会真实联网；主剧情仍由酒馆当前模型负责；旧版「绘图生图 / 一起听对白 / 通话对白」未接（绘图配置可保存，接真实生图属下一轮）；相机生成只写本地草稿。
 
 > **0.2.5 重点**：用户要求「把旧小手机脚本设置里所有可设置的部分都做到小手机2扩展里」，并清掉酒馆测试时发现的测试消息残留。
 > - **设置页全部可编辑**：用户数据 / 角色数据 / 头像背景库 / 音乐库 / 表情包库 / 角色图片库 / 地图数据从只读改为真增删改+保存；API 配置 / 绘图配置 / 预设配置（含自动填充）/ 世界书管理 / 插入世界书提示词 / 自动回复从「说明页」改为真实表单/世界书读写；其他设置补全显示设置与时间变量绑定。
@@ -33,8 +43,8 @@
 ```bash
 npm install --registry=https://registry.npmmirror.com
 npm run typecheck
-npm test            # 90 files / 1334 passed（0.2.5）
-npm run build       # dist/index.js ≈ 2.05 MB（gzip ≈ 491 kB）、dist/index.css ≈ 387 kB（gzip ≈ 60 kB）
+npm test            # 103 files / 1443 passed（1.0.0）
+npm run build       # dist/index.js ≈ 2.13 MB（gzip ≈ 518 kB）、dist/index.css ≈ 394 kB（gzip ≈ 61 kB）
 ```
 
 构建产物在 `dist/index.js`、`dist/index.css`，由根目录的 `manifest.json` 加载。

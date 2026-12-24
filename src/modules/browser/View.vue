@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { goHome, openConversation, phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
+import { generateSearchResults } from './generation';
 import {
   BROWSER_QUICK_LINKS,
   applyLocalSearch,
@@ -54,6 +55,22 @@ const shareOpen = ref(false);
 const contentRef = ref<HTMLElement | null>(null);
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
+// ----- 1.0.0 外部 AI 搜索（旧 V6.19 浏览器 AI 搜索能力） -----
+/** AI 搜索生成中标记；生成中禁用两个搜索提交按钮，防重复请求。 */
+const aiSearching = ref(false);
+/** AI 搜索的结果 / 错误提示条（结果页与首页共用；错误可停留更久）。 */
+const aiNotice = ref('');
+let aiNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function showAiNotice(message: string): void {
+  aiNotice.value = message;
+  if (aiNoticeTimer) clearTimeout(aiNoticeTimer);
+  aiNoticeTimer = setTimeout(() => {
+    aiNotice.value = '';
+    aiNoticeTimer = null;
+  }, 5200);
+}
+
 const showNewTab = computed(() => ui.activeTab === 'new' && ui.newTabOpen);
 const currentPage = computed(() => ui.current.page);
 const address = computed(() => getBrowserAddress(ui));
@@ -86,6 +103,18 @@ function persist(next: BrowserState): void {
   if (!root) return;
   setModuleState(root, 'browser', next);
   scheduleSave();
+}
+
+/**
+ * 外部 AI 搜索入库后，用「写回同一引用」的方式让 `state` computed 重新求值：
+ * `setModuleState` 是普通赋值（无响应式触发），Vue 对同引用的对象属性不会重算。
+ */
+function touchBrowserModuleState(): void {
+  const root = phoneStore.state;
+  if (!root) return;
+  const browser = (root.modules as Record<string, unknown>).browser;
+  if (!browser || typeof browser !== 'object') return;
+  (root.modules as Record<string, unknown>).browser = { ...(browser as BrowserState) };
 }
 
 function ensureInitial(): void {
@@ -161,14 +190,20 @@ function performSearch(rawQuery: string): void {
       return;
     }
     homeInput.value = command.query;
-    runLocalSearch(command.query);
+    void runSearch(command.query);
     return;
   }
-  runLocalSearch(cleaned);
+  void runSearch(cleaned);
 }
 
-/** 真正执行一次本地搜索（不处理伪协议）。 */
-function runLocalSearch(cleaned: string): void {
+/**
+ * 真正执行一次搜索（不处理伪协议）：
+ * 1. 本地命中已保存结果时照旧先展示（applyLocalSearch + 结果页）；
+ * 2. 同时调外部 AI 生成同词新结果并 ingest（type browser）；URL 只是文本，不真实联网；
+ * 3. 未配置 API 时保留纯本地搜索行为（无命中给「未配置」提示）。
+ */
+async function runSearch(cleaned: string): Promise<void> {
+  // 先按本地行为记录历史并展示命中（即使无命中也切到结果页空态）。
   const result = applyLocalSearch(state.value, cleaned, Date.now());
   if (result.state !== state.value) persist(result.state);
   const query = result.search?.query ?? cleaned;
@@ -178,6 +213,35 @@ function runLocalSearch(cleaned: string): void {
   homeError.value = '';
   newTabError.value = '';
   scrollTop();
+  // 已在生成中则不再叠加请求；本地命中照旧展示。
+  if (aiSearching.value) return;
+  aiSearching.value = true;
+  try {
+    const generated = await generateSearchResults(query);
+    if (generated.ok) {
+      // AI 结果已 ingest：先刷新模块引用让 computed 重算，再切结果页看新命中。
+      touchBrowserModuleState();
+      Object.assign(ui, browserShowResults(ui, query));
+      scrollTop();
+      showAiNotice(generated.message);
+      return;
+    }
+    if (generated.reason === 'not-configured') {
+      if ((generated.localResults?.length ?? 0) > 0) {
+        // 未配置 API：本地有命中就照旧显示，不打扰。
+        showAiNotice('');
+        return;
+      }
+      showAiNotice(generated.message);
+      return;
+    }
+    // 请求失败 / 坏 JSON / 空结果：本地命中已经在页面上，只补一条提示。
+    showAiNotice(generated.message);
+  } catch (error) {
+    showAiNotice(error instanceof Error ? error.message : String(error));
+  } finally {
+    aiSearching.value = false;
+  }
 }
 
 function submitHomeSearch(): void {
@@ -398,6 +462,10 @@ onBeforeUnmount(() => {
     clearTimeout(toastTimer);
     toastTimer = null;
   }
+  if (aiNoticeTimer) {
+    clearTimeout(aiNoticeTimer);
+    aiNoticeTimer = null;
+  }
 });
 </script>
 
@@ -486,7 +554,7 @@ onBeforeUnmount(() => {
               @input="onNewTabInput"
             />
             <button v-if="newTabInput" type="button" class="br-input-clear" data-sp-test="browser-newtab-clear" aria-label="清空搜索框" @click="clearNewTabInput">×</button>
-            <button type="button" class="br-search-btn" data-sp-test="browser-newtab-submit" aria-label="搜索" @click="submitNewTabSearch">
+            <button type="button" class="br-search-btn" data-sp-test="browser-newtab-submit" aria-label="搜索" :disabled="aiSearching" @click="submitNewTabSearch">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></svg>
             </button>
           </div>
@@ -560,12 +628,14 @@ onBeforeUnmount(() => {
               @input="onHomeInput"
             />
             <button v-if="homeInput" type="button" class="br-input-clear" data-sp-test="browser-home-clear" aria-label="清空搜索框" @click="clearHomeInput">×</button>
-            <button type="button" class="br-search-btn" data-sp-test="browser-search-submit" aria-label="搜索" @click="submitHomeSearch">
+            <button type="button" class="br-search-btn" data-sp-test="browser-search-submit" aria-label="搜索" :disabled="aiSearching" @click="submitHomeSearch">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></svg>
             </button>
           </div>
         </form>
         <div v-if="homeError" class="br-inline-error" data-sp-test="browser-home-error" role="alert">{{ homeError }}</div>
+        <p v-if="aiSearching" class="br-hint br-ai-hint" data-sp-test="browser-generate-loading" role="status">生成中…</p>
+        <p v-else-if="aiNotice" class="br-hint br-ai-hint" data-sp-test="browser-generate-notice" role="status">{{ aiNotice }}</p>
 
         <template v-if="BROWSER_QUICK_LINKS.length > 0">
           <div class="br-section-title">快速搜索 <span>本地入口</span></div>
@@ -624,6 +694,8 @@ onBeforeUnmount(() => {
           <button type="button" class="br-text-btn" data-sp-test="browser-results-edit" @click="editSearch">修改搜索</button>
         </div>
         <div class="br-results-count" data-sp-test="browser-results-count">找到 {{ resultItems.length }} 个结果</div>
+        <p v-if="aiSearching" class="br-hint br-ai-hint" data-sp-test="browser-generate-loading" role="status">生成中…</p>
+        <p v-else-if="aiNotice" class="br-hint br-ai-hint" data-sp-test="browser-generate-notice" role="status">{{ aiNotice }}</p>
 
         <div v-if="resultItems.length > 0" class="br-results-list">
           <button
@@ -1274,6 +1346,16 @@ onBeforeUnmount(() => {
   line-height: 1.65;
   color: #9cb0ca;
   overflow-wrap: anywhere;
+}
+/* AI 搜索的 loading / 结果提示条（比普通提示更醒目一点）。 */
+.br-ai-hint {
+  margin: 4px 2px 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(228, 238, 252, 0.7);
+  border: 1px solid rgba(143, 184, 237, 0.4);
+  color: #5c7fb0;
+  font-size: 11px;
 }
 /* ---------- 新标签页 ---------- */
 .br-newtab-head { display: flex; align-items: center; gap: 9px; padding: 2px 2px 0; }
