@@ -1,13 +1,13 @@
 {
   "display_name": "小手机",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "loading_order": 100,
   "requires": [],
   "optional": [],
   "js": "dist/index.js",
   "css": "dist/index.css",
   "author": "小手机",
-  "homePage": "https://www.u3928660.nyat.app:10272/",
+  "homePage": "https://github.com/nekodeath9527/smallphone",
   "auto_update": true,
   "minimum_client_version": "1.12.13"
 }

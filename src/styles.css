@@ -7,9 +7,10 @@
  * 继续保留，旧自定义 CSS 与字体/背景/头像/表情包可以直接作用到新 UI。
  */
 
-/* ---------- 外框与通用 ---------- */
+/* ---------- 外框与通用（旧 V6.19 外观兼容） ---------- */
 #smallphone-root {
-  font-family: var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif);
+  --phone-font-family: var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif);
+  font-family: var(--phone-font-family);
 }
 .phone-wrapper,
 .phone-wrapper *,
@@ -18,139 +19,357 @@
 }
 .phone-wrapper {
   position: fixed;
-  top: 46px;
-  right: 46px;
+  top: 50px;
+  right: 50px;
   z-index: 2147482999;
-  width: 384px;
+  width: 360px;
   max-width: calc(100vw - 16px);
   pointer-events: none;
-  font-family: var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif);
+  --phone-drag-x: 0px;
+  --phone-drag-y: 0px;
+  --phone-font-family: var(--phone-user-font, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif);
+  font-family: var(--phone-font-family);
   color: #1f2937;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
-.phone-wrapper > * {
+.phone-wrapper > :not(.phone-charm) {
   pointer-events: auto;
 }
+/* 旧版整机尺寸：360×600，8px #363636 边框，radius 36；phoneBg 现在作用于整机壳。 */
 .phone-wrapper .phone-container {
   position: relative;
-  width: 100%;
+  z-index: 1;
+  width: 360px;
+  max-width: 100%;
+  height: 600px;
+  border: 8px solid #363636;
+  border-radius: 36px;
+  background-color: #fff;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+  font-family: var(--phone-font-family, var(--phone-user-font, "Microsoft YaHei", sans-serif));
+  pointer-events: auto;
 }
+/* 旧版字体规则：用户字体覆盖手机内所有文字（图标/代码/行内公式除外），
+   让角色卡 user.font 在模块自带的 inline font-family 上也生效。 */
+.phone-wrapper .phone-container *:not(i):not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not(pre):not(code):not(kbd):not(samp):not(svg):not(svg *) {
+  font-family: inherit !important;
+}
+/* 新结构仍保留 phone-frame，但不额外吃尺寸，由 phone-container 承担旧边框。 */
 .phone-wrapper .phone-frame {
   position: relative;
+  flex: 1 1 auto;
   width: 100%;
-  height: min(672px, calc(100vh - 72px));
-  min-height: 480px;
-  padding: 10px;
-  border-radius: 52px;
-  background: linear-gradient(150deg, #2d2e33 0%, #121316 42%, #1c1d21 100%);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
-    0 2px 0 rgba(255, 255, 255, 0.12) inset,
-    0 22px 48px rgba(9, 14, 30, 0.55),
-    0 4px 12px rgba(9, 14, 30, 0.4);
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border-radius: 28px;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
 }
 .phone-wrapper .phone-screen {
   position: relative;
+  flex: 1 1 auto;
   width: 100%;
   height: 100%;
-  border-radius: 42px;
+  min-height: 0;
+  border-radius: 28px;
   overflow: hidden;
   background: #f2f6fd;
   display: flex;
   flex-direction: column;
 }
+/* 旧丝带：只放外框外侧作为装饰，放在外壳层下方，不覆盖任何可读文本/操作。 */
+.phone-wrapper .phone-charm {
+  position: absolute;
+  top: 26px;
+  right: -49px;
+  width: 160px;
+  height: 160px;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgyPSIxIiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iaHNsKDE5OSw1MCUsODMlKSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iaHNsKDI2NCw0NSUsNjklKSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxwYXRoIGZpbGw9InVybCgjZykiIGQ9Ik0wIDBIMjAwVjIwMEgwWiIvPjxjaXJjbGUgY3g9IjEwMCIgY3k9IjcyIiByPSIzNyIgZmlsbD0id2hpdGUiIG9wYWNpdHk9Ii43Ii8+PGNpcmNsZSBjeD0iMTAwIiBjeT0iMjAwIiByPSI3OSIgZmlsbD0id2hpdGUiIG9wYWNpdHk9Ii43Ii8+PC9zdmc+");
+  background-size: contain;
+  background-repeat: no-repeat;
+  z-index: 0;
+  pointer-events: none;
+  transform-origin: top center;
+  transform: rotate(-50deg);
+}
 .phone-wrapper .phone-notch {
   position: absolute;
-  top: 10px;
+  top: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 118px;
-  height: 25px;
-  border-radius: 0 0 17px 17px;
-  background: #0c0d10;
-  z-index: 120;
+  width: 160px;
+  height: 13px;
+  border-radius: 0 0 12px 12px;
+  background: #363636;
+  z-index: 300;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
+  pointer-events: none;
 }
+.phone-wrapper .notch-sensor {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #222;
+  border: 1px solid #444;
+}
+.phone-wrapper .notch-speaker {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: #222;
+}
+.phone-wrapper .notch-forum {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #222;
+  border: 2px solid #444;
+}
+/* 保留新结构类名的兼容尺寸；旧类 .notch-* 是现用样式。 */
 .phone-wrapper .phone-speaker {
-  width: 42px;
-  height: 5px;
-  border-radius: 3px;
-  background: #2a2c31;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: #222;
 }
 .phone-wrapper .phone-camera {
-  width: 9px;
-  height: 9px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #3b4a6b 0%, #10131c 60%);
+  background: #222;
+  border: 1px solid #444;
 }
-.phone-wrapper .phone-statusbar {
+/* 状态栏：旧 24px 深色半透明 + 白字/图标，同时保留 .phone-statusbar 别名。 */
+.phone-wrapper .phone-statusbar,
+.phone-wrapper .status-bar {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 36px;
-  z-index: 45;
+  height: 24px;
+  z-index: 200;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 24px 0;
+  padding: 0 16px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1;
   pointer-events: none;
-  color: #15171c;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
 }
+.phone-wrapper .status-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  pointer-events: auto;
+}
+.phone-wrapper .status-bar-right,
 .phone-wrapper .status-icons {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
-.phone-wrapper:has(.home-screen--wallpaper) .phone-statusbar {
+.phone-wrapper .status-time {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.phone-wrapper .status-time.clickable {
+  cursor: pointer;
+}
+.phone-wrapper .status-time.clickable:hover {
+  opacity: 0.9;
+}
+.phone-wrapper .status-icon-svg {
+  display: block;
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  flex: none;
 }
 
-/* 外框上的关闭 / 拖动按钮（旧版位置：右上角悬浮） */
+/* 外框上的关闭 / 拖动按钮：旧版灰半透明 32×32、右上角悬浮。 */
 .phone-wrapper .phone-close-btn,
 .phone-wrapper .phone-drag-btn {
   position: absolute;
-  right: -10px;
+  right: -12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: none;
-  cursor: pointer;
-  color: #fff;
-  z-index: 130;
-  transition: transform 0.15s ease, background 0.15s ease;
-}
-.phone-wrapper .phone-close-btn {
-  top: 2px;
   width: 32px;
   height: 32px;
-  border-radius: 50%;
-  background: linear-gradient(160deg, #8ea2e8, #6f86d6);
-  box-shadow: 0 3px 10px rgba(40, 60, 130, 0.35);
+  border: none;
+  border-radius: 8px;
+  background: rgba(120, 120, 120, 0.3);
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  z-index: 130;
+  pointer-events: auto;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.phone-wrapper .phone-close-btn {
+  top: -12px;
 }
 .phone-wrapper .phone-drag-btn {
-  top: 42px;
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  background: linear-gradient(160deg, rgba(142, 162, 232, 0.85), rgba(111, 134, 214, 0.85));
+  top: 28px;
   cursor: grab;
+  touch-action: none;
 }
 .phone-wrapper .phone-close-btn:hover,
 .phone-wrapper .phone-drag-btn:hover {
-  transform: scale(1.06);
+  background: rgba(100, 100, 100, 0.5);
+  color: rgba(255, 255, 255, 0.8);
+  transform: scale(1.05);
 }
 .phone-wrapper .phone-close-btn:active,
 .phone-wrapper .phone-drag-btn:active {
-  transform: scale(0.94);
+  background: rgba(80, 80, 80, 0.6);
+  transform: scale(0.95);
+}
+.phone-wrapper .phone-drag-btn:active {
+  cursor: grabbing;
+  background: rgba(59, 130, 246, 0.6);
+  color: rgba(255, 255, 255, 0.9);
+}
+/* 旧版设置：关闭/拖拽按钮可移进刘海区域。当前卡内无该开关，仅保留样式钩子。 */
+.phone-wrapper.controls-in-notch .phone-close-btn {
+  top: 10px;
+  right: 10px;
+  transform: none;
+}
+.phone-wrapper.controls-in-notch .phone-drag-btn {
+  top: 10px;
+  left: 10px;
+  right: auto;
+  transform: none;
+}
+.phone-wrapper.controls-in-notch .phone-close-btn:hover,
+.phone-wrapper.controls-in-notch .phone-drag-btn:hover {
+  transform: scale(1.05);
+}
+.phone-wrapper.controls-in-notch .phone-close-btn:active,
+.phone-wrapper.controls-in-notch .phone-drag-btn:active {
+  transform: scale(0.95);
+}
+/* 非首页底部手势条（旧版只有非 home 页显示）。 */
+.phone-wrapper .home-indicator-area {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  cursor: default;
+  pointer-events: none;
+}
+.phone-wrapper .home-indicator {
+  width: 120px;
+  height: 4px;
+  background-color: rgba(255, 255, 255, 0.5);
+  border-radius: 2px;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.16);
+}
+/* 状态栏时间弹层：旧版 .time-jump-* 类；实按钮只在首页可点，内容为当前日期/星期。 */
+.phone-wrapper .time-jump-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px 28px;
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.phone-wrapper .time-jump-modal {
+  width: 100%;
+  max-width: 300px;
+  border-radius: 18px;
+  padding: 14px 14px 12px;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(20, 20, 20, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.phone-wrapper .time-jump-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.phone-wrapper .time-jump-desc {
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.82;
+  line-height: 1.55;
+}
+.phone-wrapper .time-jump-current {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.phone-wrapper .time-jump-current-time {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.5px;
+}
+.phone-wrapper .time-jump-current-date {
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.86;
+}
+.phone-wrapper .time-jump-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.phone-wrapper .time-jump-btn {
+  height: 32px;
+  border-radius: 12px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.phone-wrapper .time-jump-btn:hover {
+  opacity: 0.95;
+}
+.phone-wrapper .time-jump-btn:active {
+  transform: scale(0.98);
+}
+.phone-wrapper .time-jump-btn.ghost {
+  background: transparent;
 }
 
 /* 隐藏时的悬浮入口 */
@@ -284,8 +503,9 @@
   display: block;
 }
 
-/* ---------- 首页（旧版 iOS 风） ---------- */
-.phone-wrapper .home-screen {
+/* ---------- 首页（旧 V6.19 灰玻璃风 + 旧类别名） ---------- */
+.phone-wrapper .home-screen,
+.phone-wrapper .app-home-screen {
   position: absolute;
   inset: 0;
   display: flex;
@@ -304,7 +524,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(18, 28, 52, 0.18) 0%, rgba(18, 28, 52, 0.10) 45%, rgba(18, 28, 52, 0.30) 100%);
+  background: linear-gradient(180deg, rgba(18, 28, 52, 0.10) 0%, rgba(18, 28, 52, 0.04) 45%, rgba(18, 28, 52, 0.18) 100%);
   pointer-events: none;
 }
 .phone-wrapper .home-scroll {
@@ -317,48 +537,60 @@
   scrollbar-width: none;
 }
 .phone-wrapper .home-scroll::-webkit-scrollbar { display: none; }
-.phone-wrapper .home-widgets {
+.phone-wrapper .home-widgets,
+.phone-wrapper .home-screen .widget-container {
   display: flex;
   gap: 12px;
 }
-.phone-wrapper .home-widget {
+.phone-wrapper .home-widget,
+.phone-wrapper .home-screen .widget {
   flex: 1;
   min-width: 0;
-  border-radius: 20px;
-  padding: 16px 8px 14px;
+  border-radius: 16px;
+  padding: 12px 8px;
   text-align: center;
   color: #fff;
-  background: linear-gradient(160deg, #c9cdd4 0%, #a9aeb6 100%);
-  box-shadow: 0 3px 10px rgba(60, 72, 96, 0.16), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
 .phone-wrapper .home-screen--wallpaper .home-widget {
-  background: rgba(255, 255, 255, 0.26);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.10);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
-.phone-wrapper .widget-clock-time {
-  font-size: 31px;
+.phone-wrapper .widget-clock-time,
+.phone-wrapper .home-screen .widget-clock .time {
+  font-size: 24px;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: 0.5px;
+  letter-spacing: 0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
-.phone-wrapper .widget-clock-date {
+.phone-wrapper .widget-clock-date,
+.phone-wrapper .home-screen .widget-clock .date {
   margin-top: 5px;
-  font-size: 11.5px;
-  opacity: 0.92;
-  letter-spacing: 0.4px;
+  font-size: 12px;
+  opacity: 0.8;
+  letter-spacing: 0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
-.phone-wrapper .widget-weather-temp {
-  font-size: 30px;
+.phone-wrapper .widget-weather-temp,
+.phone-wrapper .home-screen .widget-weather .temp {
+  font-size: 24px;
   font-weight: 700;
   line-height: 1.15;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
-.phone-wrapper .widget-weather-text {
+.phone-wrapper .widget-weather-text,
+.phone-wrapper .home-screen .widget-weather .condition {
   margin-top: 4px;
-  font-size: 11.5px;
-  opacity: 0.92;
-  letter-spacing: 2px;
+  font-size: 12px;
+  opacity: 0.8;
+  letter-spacing: 0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 .phone-wrapper .app-grid {
   display: grid;
@@ -366,7 +598,9 @@
   gap: 20px 6px;
   margin-top: 24px;
 }
-.phone-wrapper .app-item {
+.phone-wrapper .app-item,
+.phone-wrapper .home-screen .app-block,
+.phone-wrapper .home-screen .bottom-bar > .app {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -379,6 +613,14 @@
   font-family: inherit;
   cursor: pointer;
   min-width: 0;
+}
+.phone-wrapper .home-screen .app-block {
+  padding: 8px;
+  border-radius: 16px;
+  transition: transform 0.2s ease;
+}
+.phone-wrapper .home-screen .app-block:hover {
+  transform: scale(1.05);
 }
 .phone-wrapper .app-badge {
   position: absolute;
@@ -399,20 +641,22 @@
   z-index: 2;
 }
 .phone-wrapper .app-icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 15px;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: linear-gradient(160deg, #b9bec6 0%, #8d949e 100%);
-  box-shadow: 0 2px 7px rgba(40, 52, 74, 0.16), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .phone-wrapper .app-item:hover .app-icon {
   transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 6px 14px rgba(40, 52, 74, 0.24), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
+  box-shadow: 0 6px 14px rgba(20, 30, 50, 0.25);
 }
 .phone-wrapper .app-item:active .app-icon {
   transform: scale(0.94);
@@ -420,20 +664,21 @@
 .phone-wrapper .app-title {
   font-size: 12px;
   line-height: 1.2;
-  color: #8a909b;
-  letter-spacing: 0.3px;
+  color: #fff;
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
   white-space: nowrap;
 }
 .phone-wrapper .home-screen--wallpaper .app-title {
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 .phone-wrapper .home-screen--wallpaper .app-icon {
-  background: rgba(255, 255, 255, 0.24);
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 3px 10px rgba(10, 18, 40, 0.22);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
 }
 .phone-wrapper .home-empty {
   margin-top: 28px;
@@ -479,31 +724,34 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-around;
-  padding: 11px 6px 8px;
-  border-radius: 26px;
-  background: rgba(158, 164, 172, 0.62);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 6px 18px rgba(40, 52, 74, 0.16);
+  padding: 10px 6px 8px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
 }
 .phone-wrapper .home-screen--wallpaper .home-dock {
-  background: rgba(255, 255, 255, 0.24);
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.10);
 }
 .phone-wrapper .dock-item { gap: 3px; }
 .phone-wrapper .dock-item .app-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   color: #fff;
 }
 .phone-wrapper .home-screen--wallpaper .dock-item .app-icon {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.25);
   border: none;
-  box-shadow: none;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .phone-wrapper .dock-item .app-title {
   color: #fff;
@@ -520,6 +768,23 @@
 .phone-wrapper .home-screen--wallpaper .home-note {
   color: rgba(255, 255, 255, 0.72);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.phone-wrapper .home-screen .icon-container {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.phone-wrapper .home-screen .bottom-bar {
+  flex: none;
+}
+.phone-wrapper .home-screen .bottom-bar > .app > span:last-child {
+  font-size: 12px;
+  line-height: 1.2;
+  color: #fff;
+  text-align: center;
+  margin-top: 4px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 /* ---------- 通用旧版页面头部 ---------- */
@@ -596,6 +861,10 @@
   min-height: 0;
   overflow-y: auto;
   padding: 0 0 8px;
+}
+.phone-wrapper .sp-module-content:not(.module-content--own) {
+  /* 给非首页底部手势条留出安全空间，避免覆盖最后一行/按钮。 */
+  padding-bottom: 24px;
 }
 .phone-wrapper .module-content--own {
   overflow: hidden;
@@ -772,6 +1041,17 @@
   cursor: pointer;
 }
 .phone-wrapper .tab-item--active { color: #5b7cfa; }
+/*
+ * 兼容旧 .bottom-tab.active；同时压住原卡状态栏正则里 `.tab-item.active` 的全局
+ * 规则（旧版手机在 shadow 内不会撞，当前挂主文档会撞）。只重置该旧规则写的
+ * 背景/字重/阴影/字色，视觉仍与当前 .tab-item--active 一致。
+ */
+.phone-wrapper .bottom-tabbar .tab-item.active {
+  background: none;
+  color: #5b7cfa;
+  font-weight: inherit;
+  box-shadow: none;
+}
 
 /* ---------- 消息：聊天详情 ---------- */
 .phone-wrapper .chat-detail {
@@ -783,6 +1063,24 @@
   background-color: #f3f6fb;
   background-size: cover;
   background-position: center;
+  /* 旧 V6.19 聊天自定义 CSS 公开变量；默认值保持 0.1.1 现有观感。 */
+  --chat-recalled-bg-color: #e0e0e0;
+  --chat-received-text-color: #1f2937;
+  --chat-sent-text-color: #fff;
+  --chat-tooltip-bg-color: rgba(0, 0, 0, 0.8);
+  --chat-tooltip-text-color: #fff;
+  --chat-transfer-bg: #f5b273;
+  --chat-transfer-bg-image: none;
+  --chat-transfer-footer-label-color: #8a6a4a;
+  --chat-transfer-icon-border-color: rgba(255, 255, 255, 0.45);
+  --chat-transfer-icon-color: #fff;
+  --chat-transfer-main-secondary-text-color: #8a6a4a;
+  --chat-transfer-main-text-color: #5a3a1a;
+  /* 旧版没有独立的时间/引用变量；补齐默认色，避免为此改动默认观感。 */
+  --chat-time-color: #8b93a1;
+  --chat-quote-text-color: #5b6577;
+  --chat-quote-accent-color: #82a2fb;
+  --chat-quote-bg: rgba(91, 124, 250, 0.08);
 }
 .phone-wrapper .chat-header {
   flex: none;
@@ -910,7 +1208,7 @@
   border-radius: 17px;
   border-top-left-radius: 5px;
   background: #fff;
-  color: #1f2937;
+  color: var(--chat-received-text-color, #1f2937);
   font-size: 14px;
   line-height: 1.52;
   box-shadow: 0 1px 4px rgba(30, 44, 70, 0.09);
@@ -922,7 +1220,7 @@
   border-radius: 17px;
   border-top-right-radius: 5px;
   background: linear-gradient(140deg, #6b93f8 0%, #4e7cf0 100%);
-  color: #fff;
+  color: var(--chat-sent-text-color, #fff);
   box-shadow: 0 2px 8px rgba(78, 124, 240, 0.32);
 }
 .phone-wrapper .msg-text {
@@ -931,10 +1229,10 @@
 .phone-wrapper .msg-quote {
   margin-bottom: 6px;
   padding: 5px 8px;
-  border-left: 3px solid #82a2fb;
+  border-left: 3px solid var(--chat-quote-accent-color, #82a2fb);
   border-radius: 6px;
-  background: rgba(91, 124, 250, 0.08);
-  color: #5b6577;
+  background: var(--chat-quote-bg, rgba(91, 124, 250, 0.08));
+  color: var(--chat-quote-text-color, #5b6577);
   font-size: 11.5px;
   line-height: 1.45;
   max-height: 3.1em;
@@ -949,10 +1247,28 @@
 .phone-wrapper .msg-time {
   margin-top: 4px;
   font-size: 10px;
-  color: #8b93a1;
+  color: var(--chat-time-color, #8b93a1);
   line-height: 1.3;
   letter-spacing: 0.2px;
   text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
+}
+/*
+ * 旧 V6.19 聊天 DOM 兼容钩子（ChatDetail 同步带旧 class）：
+ *   .message.sent/.received、.message-wrapper、.message-content、.message-time、
+ *   .message-sender-name、.quote-card、.header-info/.header-status/.status-dot、
+ *   .header-icons/.header-icon、.input-field/.send-btn/.more-btn、
+ *   .function-bar/.function-item、.sticker-picker/.emoji-picker-container。
+ * 这些别名只设「旧变量文字色」这一默认子集，默认背景/圆角/间距仍由 .msg-bubble
+ * 等现有规则决定；用 :where() 压低优先级，让旧自定义 CSS（如
+ * .chat-detail .message.sent .message-content{...}）无需 !important 也能覆盖。
+ * 旧 .chat-input 是 footer，而当前 .chat-input 是 textarea；为避免同名冲突，
+ * footer 不加 .chat-input，旧输入样式请用 .input-field / .chat-composer。
+ */
+.phone-wrapper :where(.chat-detail .message.received) .message-content {
+  color: var(--chat-received-text-color, #1f2937);
+}
+.phone-wrapper :where(.chat-detail .message.sent) .message-content {
+  color: var(--chat-sent-text-color, #fff);
 }
 .phone-wrapper .msg-out-meta {
   display: flex;
@@ -1611,6 +1927,6 @@
   .phone-wrapper {
     top: 24px;
     right: 8px;
-    width: min(384px, calc(100vw - 16px));
+    width: min(360px, calc(100vw - 16px));
   }
 }

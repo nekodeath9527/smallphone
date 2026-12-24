@@ -1,48 +1,183 @@
 <script setup lang="ts">
-// 0.1 alpha 占位页：只提供独立模块入口，不读取也不写入直播数据。
+import { computed, ref, watch } from 'vue';
+import { goHome, phoneStore, scheduleSave } from '../../app/store';
+import { getModuleState, setModuleState } from '../../core/card-state';
+import { resolvePhoneUserDisplayName } from '../../shared/user-name';
+import {
+  buildLiveHallViewModel,
+  buildLiveRoomViewModel,
+  createInitialLiveState,
+  enterLiveRoom,
+  leaveLiveRoom,
+  nextLiveContent,
+  normalizeLiveState,
+  sendLiveBarrage,
+  sendLiveSuperchat,
+  toggleLiveFollow,
+  toggleLiveLike,
+  type LiveFilterKey,
+  type LiveState,
+} from './view-model';
+import LiveHall from './ui/LiveHall.vue';
+import LiveRoom from './ui/LiveRoom.vue';
+
+/** 广场分类筛选只属于本次打开的临时 UI 状态，不写入角色卡。 */
+const filter = ref<LiveFilterKey>('all');
+
+function rawModuleState(): unknown {
+  return phoneStore.state ? getModuleState<unknown>(phoneStore.state, 'live', undefined) : undefined;
+}
+
+const liveState = computed<LiveState>(() => normalizeLiveState(rawModuleState()));
+const hall = computed(() => buildLiveHallViewModel(liveState.value, filter.value));
+const detail = computed(() => buildLiveRoomViewModel(liveState.value, liveState.value.selectedRoomId));
+
+const myName = computed(() => {
+  return resolvePhoneUserDisplayName(phoneStore.state?.profile?.user);
+});
+
+/**
+ * 首次打开：没有 modules.live 时写入内置演示状态并保存。
+ * 已有状态但结构较旧 / 缺字段时归一化后写回，保证刷新行为一致。
+ */
+function ensureLiveModuleState(): void {
+  const storeState = phoneStore.state;
+  if (!storeState) return;
+  const raw = getModuleState<unknown>(storeState, 'live', undefined);
+  if (raw === undefined) {
+    setModuleState(storeState, 'live', createInitialLiveState());
+    scheduleSave();
+    return;
+  }
+  const normalized = normalizeLiveState(raw);
+  try {
+    if (JSON.stringify(normalized) !== JSON.stringify(raw)) {
+      setModuleState(storeState, 'live', normalized);
+      scheduleSave();
+    }
+  } catch {
+    setModuleState(storeState, 'live', normalized);
+    scheduleSave();
+  }
+}
+
+ensureLiveModuleState();
+watch(() => phoneStore.state, () => ensureLiveModuleState());
+
+function commit(next: LiveState): void {
+  const storeState = phoneStore.state;
+  if (!storeState) return;
+  setModuleState(storeState, 'live', next);
+  scheduleSave();
+}
+
+function onHomeBack(): void {
+  goHome();
+}
+
+function onFilter(key: LiveFilterKey): void {
+  filter.value = key;
+}
+
+function onEnter(roomId: string): void {
+  const current = liveState.value;
+  if (current.selectedRoomId === roomId) return;
+  commit(enterLiveRoom(current, roomId));
+}
+
+function onLeaveRoom(): void {
+  const current = liveState.value;
+  if (!current.selectedRoomId) return;
+  commit(leaveLiveRoom(current));
+}
+
+function selectedRoomId(): string | null {
+  return detail.value?.id ?? null;
+}
+
+function onFollow(): void {
+  const roomId = selectedRoomId();
+  if (!roomId) return;
+  commit(toggleLiveFollow(liveState.value, roomId));
+}
+
+function onLike(): void {
+  const roomId = selectedRoomId();
+  if (!roomId) return;
+  commit(toggleLiveLike(liveState.value, roomId));
+}
+
+function onNextContent(): void {
+  const roomId = selectedRoomId();
+  if (!roomId) return;
+  const next = nextLiveContent(liveState.value, roomId);
+  if (next !== liveState.value) commit(next);
+}
+
+function onSendBarrage(text: string): void {
+  const roomId = selectedRoomId();
+  if (!roomId) return;
+  const next = sendLiveBarrage(liveState.value, roomId, text, { name: myName.value });
+  if (next !== liveState.value) commit(next);
+}
+
+function onSendSuperchat(payload: { amount: number; text: string }): void {
+  const roomId = selectedRoomId();
+  if (!roomId) return;
+  const next = sendLiveSuperchat(liveState.value, roomId, {
+    amount: payload.amount,
+    text: payload.text,
+    name: myName.value,
+  });
+  if (next !== liveState.value) commit(next);
+}
 </script>
 
 <template>
-  <div
-    style="height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:#f5f7fb;color:#0f172a;font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;"
-  >
-    <div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;">
-      <section
-        style="display:flex;flex-direction:column;gap:8px;padding:18px 16px;border:1px dashed #fecaca;border-radius:18px;background:linear-gradient(135deg,#fef2f2 0%,#ffffff 78%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"
-      >
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#b91c1c;">0.1 alpha · 功能占位</span>
-          <span
-            style="flex:0 0 auto;padding:2px 7px;border-radius:999px;background:#ffffff;border:1px solid #fecaca;color:#64748b;font-size:10px;font-weight:700;white-space:nowrap;"
-          >入口已就绪</span>
-        </div>
-        <h3 style="margin:2px 0 0;font-size:18px;font-weight:700;line-height:1.45;color:#0f172a;">本模块将在 0.1.0 后续版本迁移</h3>
-        <p style="margin:0;font-size:13px;line-height:1.7;color:#475569;overflow-wrap:anywhere;">
-          当前版本先完成独立模块入口，直播列表、直播间与弹幕互动等功能尚未迁移；这个页面不会读取或写入直播数据。
-        </p>
-      </section>
-
-      <section
-        style="display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"
-      >
-        <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">当前状态</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;">
-          <span style="color:#94a3b8;">模块入口</span>
-          <span style="font-weight:600;color:#0f172a;">已就绪</span>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;">
-          <span style="color:#94a3b8;">业务功能</span>
-          <span style="font-weight:600;color:#0f172a;">待迁移</span>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7;">
-          <span style="color:#94a3b8;">数据读写</span>
-          <span style="font-weight:600;color:#0f172a;">未启用</span>
-        </div>
-      </section>
-
-      <p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;">
-        0.1 alpha 先保证各模块有独立、稳定的入口；完整功能与数据会在后续版本逐步接入。
-      </p>
-    </div>
+  <div class="sp-live-root" data-sp-test="live-root">
+    <LiveHall
+      v-if="!detail"
+      :model="hall"
+      @back="onHomeBack"
+      @filter="onFilter"
+      @enter="onEnter"
+    />
+    <LiveRoom
+      v-else
+      :key="detail.id"
+      :detail="detail"
+      @back="onLeaveRoom"
+      @follow="onFollow"
+      @like="onLike"
+      @next-content="onNextContent"
+      @send-barrage="onSendBarrage"
+      @send-superchat="onSendSuperchat"
+    />
   </div>
 </template>
+
+<style scoped>
+.sp-live-root {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  color: #f6f2ec;
+  background:
+    radial-gradient(130% 78% at 86% -6%, #3a2356 0%, rgba(58, 35, 86, 0) 58%),
+    radial-gradient(95% 60% at 0% 104%, #1a2a52 0%, rgba(26, 42, 82, 0) 62%),
+    linear-gradient(180deg, #12172b 0%, #0c1120 55%, #0a0e1b 100%);
+  font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+</style>
+
+<style>
+/* 深色直播页里的状态栏文字改为白色；只在直播模块挂载时生效，不改其它模块。 */
+.phone-wrapper:has(.sp-live-root) .phone-statusbar {
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+</style>

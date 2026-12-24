@@ -10,6 +10,11 @@ import { clampOffsetToViewport, loadPhonePosition, savePhonePosition } from './p
 
 const now = useClock();
 const clockText = computed(() => formatClock(now.value));
+const dateText = computed(() => {
+  const d = now.value;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+});
+const weekdayText = computed(() => `星期${['日', '一', '二', '三', '四', '五', '六'][now.value.getDay()]}`);
 
 /** 当前模块；没有 state（未选卡/加载失败）时不渲染模块内容。 */
 const activeModule = computed<PhoneModule | null>(() => {
@@ -20,6 +25,26 @@ const activeModule = computed<PhoneModule | null>(() => {
 });
 
 const usesOwnChrome = computed(() => activeModule.value?.chrome === 'none');
+/** 旧版状态栏时间只在首页可点；弹层展示当前日期/星期，不伪造剧情时间跳转。 */
+const isHome = computed(() => activeModule.value === null);
+const showTimeButton = computed(() => isHome.value && phoneStore.visible);
+const timePanelOpen = ref(false);
+/** 旧版非首页底部手势条；chrome:'none' 的模块自带底部导航，这里不叠加以免挡住其操作。 */
+const showHomeIndicator = computed(() => Boolean(activeModule.value) && activeModule.value?.chrome !== 'none');
+
+function toggleTimePanel(): void {
+  if (!showTimeButton.value) return;
+  timePanelOpen.value = !timePanelOpen.value;
+}
+function closeTimePanel(): void {
+  timePanelOpen.value = false;
+}
+
+/** 旧版整机壁纸：phoneBg 绑到 .phone-container，首页仍保留自己的壁纸样式。 */
+const phoneBg = computed(() => phoneStore.state?.profile.user?.phoneBg ?? '');
+const containerStyle = computed(() =>
+  phoneBg.value ? { backgroundImage: `url("${phoneBg.value.replace(/"/g, '%22')}")` } : {},
+);
 
 // ---- 拖动手机（旧版有拖动按钮；这里保留同样的小把手） ----
 function positionStorage(): Storage | null {
@@ -51,6 +76,7 @@ function onDragEnd(): void {
   const clamped = clampOffsetToViewport(
     { x: dragX.value, y: dragY.value },
     { width: window.innerWidth, height: window.innerHeight },
+    360,
   );
   dragX.value = clamped.x;
   dragY.value = clamped.y;
@@ -60,6 +86,11 @@ function onDragEnd(): void {
 // Esc 关闭手机（焦点在酒馆输入框/页面时都生效；手机打开期间才监听）。
 function onWindowKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
+    if (timePanelOpen.value) {
+      event.stopPropagation();
+      closeTimePanel();
+      return;
+    }
     event.stopPropagation();
     closePhone();
   }
@@ -73,8 +104,10 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWindowKeydown);
 });
 
-const wrapperStyle = computed(() => ({
+const wrapperStyle = computed<Record<string, string>>(() => ({
   transform: `translate(${dragX.value}px, ${dragY.value}px)`,
+  '--phone-drag-x': `${dragX.value}px`,
+  '--phone-drag-y': `${dragY.value}px`,
 }));
 </script>
 
@@ -86,21 +119,66 @@ const wrapperStyle = computed(() => ({
     aria-label="小手机"
     :style="wrapperStyle"
   >
-    <div class="phone-container">
+    <!-- 旧版装饰丝带：在壳体之下，只露外框外侧，不吞事件、不盖文本。 -->
+    <div class="phone-charm" aria-hidden="true"></div>
+    <div class="phone-container" :style="containerStyle">
       <div class="phone-frame">
         <div class="phone-notch" aria-hidden="true">
-          <span class="phone-speaker"></span>
-          <span class="phone-camera"></span>
+          <span class="notch-sensor phone-camera"></span>
+          <span class="notch-speaker phone-speaker"></span>
+          <span class="notch-forum"></span>
         </div>
         <div class="phone-screen sp-screen">
-          <header class="phone-statusbar sp-statusbar" aria-hidden="true">
-            <span class="status-time sp-status-time" data-sp-test="clock" aria-label="当前时间">{{ clockText }}</span>
-            <span class="status-icons">
-              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="6" width="3" height="6" rx="1"/><rect x="9" y="3.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="1" width="3" height="11" rx="1"/></svg>
-              <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.2a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8zM4.4 6.7l1.3 1.3a3.3 3.3 0 0 1 4.6 0l1.3-1.3a5.2 5.2 0 0 0-7.2 0zM1.5 3.8l1.3 1.3a7.4 7.4 0 0 1 10.4 0l1.3-1.3a9.3 9.3 0 0 0-13 0z"/></svg>
-              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".7" y=".7" width="21" height="10.6" rx="3" stroke="currentColor" stroke-width="1.2"/><rect x="2.3" y="2.3" width="16" height="7.4" rx="1.6" fill="currentColor"/><path d="M23.3 4.1v3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            </span>
+          <header class="phone-statusbar sp-statusbar status-bar">
+            <div class="status-bar-left">
+              <button
+                v-if="showTimeButton"
+                type="button"
+                class="status-time sp-status-time clickable"
+                data-sp-test="clock"
+                aria-label="当前时间，点击查看日期和星期"
+                aria-controls="sp-time-panel"
+                :aria-expanded="timePanelOpen"
+                @click="toggleTimePanel"
+              >{{ clockText }}</button>
+              <span
+                v-else
+                class="status-time sp-status-time"
+                data-sp-test="clock"
+                aria-label="当前时间"
+              >{{ clockText }}</span>
+            </div>
+            <div class="status-bar-right status-icons" aria-hidden="true">
+              <svg class="status-icon-svg fas fa fa-signal" width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="6" width="3" height="6" rx="1"/><rect x="9" y="3.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="1" width="3" height="11" rx="1"/></svg>
+              <svg class="status-icon-svg fas fa fa-wifi" width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.2a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8zM4.4 6.7l1.3 1.3a3.3 3.3 0 0 1 4.6 0l1.3-1.3a5.2 5.2 0 0 0-7.2 0zM1.5 3.8l1.3 1.3a7.4 7.4 0 0 1 10.4 0l1.3-1.3a9.3 9.3 0 0 0-13 0z"/></svg>
+              <svg class="status-icon-svg fas fa fa-battery-three-quarters" width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".7" y=".7" width="21" height="10.6" rx="3" stroke="currentColor" stroke-width="1.2"/><rect x="2.3" y="2.3" width="16" height="7.4" rx="1.6" fill="currentColor"/><path d="M23.3 4.1v3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </div>
           </header>
+
+          <div
+            v-if="timePanelOpen && showTimeButton"
+            class="time-jump-overlay"
+            data-sp-test="time-panel"
+            @click.self="closeTimePanel"
+          >
+            <div
+              id="sp-time-panel"
+              class="time-jump-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sp-time-panel-title"
+            >
+              <div id="sp-time-panel-title" class="time-jump-title">当前时间</div>
+              <div class="time-jump-desc">小手机时钟跟随本机；这里显示当前时间、日期和星期。</div>
+              <div class="time-jump-current">
+                <div class="time-jump-current-time">{{ clockText }}</div>
+                <div class="time-jump-current-date">{{ dateText }} · {{ weekdayText }}</div>
+              </div>
+              <div class="time-jump-actions">
+                <button type="button" class="time-jump-btn ghost" data-sp-test="time-panel-close" @click="closeTimePanel">关闭</button>
+              </div>
+            </div>
+          </div>
 
           <div v-if="phoneStore.error" class="sp-banner sp-banner-error" role="alert" data-sp-test="error">
             <span class="sp-banner-icon" aria-hidden="true">⚠️</span>
@@ -122,6 +200,14 @@ const wrapperStyle = computed(() => ({
               <div class="sp-placeholder-icon" aria-hidden="true">📵</div>
               <p>请先打开一张角色卡，再回来打开小手机。</p>
             </div>
+          </div>
+          <div
+            v-if="showHomeIndicator"
+            class="home-indicator-area"
+            data-sp-test="home-indicator"
+            aria-hidden="true"
+          >
+            <span class="home-indicator"></span>
           </div>
         </div>
       </div>

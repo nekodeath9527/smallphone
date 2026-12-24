@@ -21,9 +21,13 @@ import { getContext, onTavernEvent, type TavernUnsubscribe } from '../../platfor
 import {
   encodeMessageId,
   deriveMessageIds,
+  isSafeAudioUrl,
   isValidMessageId,
   parsePhoneMessages,
+  resolveMessageMeta,
   type ParsedPhoneMessage,
+  type PhoneMedia,
+  type PhoneMessageType,
 } from './core';
 
 // ============================================================================
@@ -52,6 +56,17 @@ export interface StoredMessage {
   time: string;
   floor: number;
   roleCode: number;
+  /**
+   * 消息类型：'text' 普通文本 / 'voice' 语音 / 'image' 图片。
+   * 0.1.1 之前的旧记录没有这两个字段；读取时按正文标记推断，普通文本视为 'text'。
+   */
+  messageType: PhoneMessageType;
+  /** 语音（时长/可选音频地址）或图片（可选 URL）；普通文本为 null。 */
+  media: PhoneMedia | null;
+  /** 用户在本机编辑过这条消息的时间（毫秒时间戳）；没编辑过则没有。本地编辑不改酒馆正文。 */
+  editedAt?: number;
+  /** 第一次被本机编辑前的原始正文；重新捕获同一 AI 楼层时用于判断是否保留本机编辑。 */
+  originalText?: string;
   /** 新消息到达时用户没在对应聊天页里看它 → 未读（打开该聊天后清除）。 */
   unread?: boolean;
   /**
@@ -105,6 +120,20 @@ function compareById(left: StoredMessage, right: StoredMessage): number {
   return 0;
 }
 
+function sameMedia(left: PhoneMedia | null | undefined, right: PhoneMedia | null | undefined): boolean {
+  if (left === null || left === undefined || right === null || right === undefined) {
+    return (left ?? null) === (right ?? null);
+  }
+  if (left.type !== right.type) return false;
+  if (left.type === 'voice' && right.type === 'voice') {
+    return left.durationSec === right.durationSec && (left.audioUrl ?? '') === (right.audioUrl ?? '');
+  }
+  if (left.type === 'image' && right.type === 'image') {
+    return (left.url ?? '') === (right.url ?? '');
+  }
+  return false;
+}
+
 /** 把任意来源（缺少些可选字段）的持久记录规范成 StoredMessage；结构不对返回 null。 */
 function normalizeStoredMessage(value: unknown): StoredMessage | null {
   if (!isRecord(value)) return null;
@@ -115,6 +144,7 @@ function normalizeStoredMessage(value: unknown): StoredMessage | null {
   if (typeof value.dateTime !== 'string' || typeof value.time !== 'string') return null;
   if (typeof value.floor !== 'number' || !Number.isFinite(value.floor)) return null;
   if (typeof value.roleCode !== 'number' || !Number.isFinite(value.roleCode)) return null;
+  const meta = resolveMessageMeta(value.text, value.messageType, value.media);
   return {
     id: value.id,
     kind: value.kind,
@@ -130,6 +160,12 @@ function normalizeStoredMessage(value: unknown): StoredMessage | null {
     time: value.time,
     floor: value.floor,
     roleCode: value.roleCode,
+    messageType: meta.messageType,
+    media: meta.media,
+    ...(typeof value.editedAt === 'number' && Number.isFinite(value.editedAt) && value.editedAt > 0
+      ? { editedAt: value.editedAt }
+      : {}),
+    ...(typeof value.originalText === 'string' && value.editedAt !== undefined ? { originalText: value.originalText } : {}),
     ...(value.unread === true ? { unread: true as const } : {}),
     ...(typeof value.sourceChatId === 'string' ? { sourceChatId: value.sourceChatId } : {}),
     ...(typeof value.sourceFloor === 'number' && Number.isFinite(value.sourceFloor)
@@ -159,6 +195,8 @@ function toStoredMessage(parsed: ParsedPhoneMessage, unread = false, source: Sou
     time: parsed.time,
     floor: parsed.floor,
     roleCode: parsed.roleCode,
+    messageType: parsed.messageType,
+    media: parsed.media === null ? null : { ...parsed.media },
     ...(unread ? { unread: true as const } : {}),
     ...(typeof source.sourceChatId === 'string' ? { sourceChatId: source.sourceChatId } : {}),
     ...(typeof source.sourceFloor === 'number' && Number.isFinite(source.sourceFloor)
@@ -188,6 +226,10 @@ function sameStoredMessage(left: StoredMessage, right: StoredMessage): boolean {
     left.time === right.time &&
     left.floor === right.floor &&
     left.roleCode === right.roleCode &&
+    (left.messageType ?? 'text') === (right.messageType ?? 'text') &&
+    sameMedia(left.media ?? null, right.media ?? null) &&
+    (left.editedAt ?? 0) === (right.editedAt ?? 0) &&
+    (left.originalText ?? '') === (right.originalText ?? '') &&
     Boolean(left.unread) === Boolean(right.unread) &&
     left.sourceChatId === right.sourceChatId &&
     left.sourceFloor === right.sourceFloor &&
@@ -442,6 +484,89 @@ export function deleteStoredMessage(id: string): DeleteStoredMessageResult {
   return { ok: true, id };
 }
 
+export interface EditStoredMessageResult {
+  ok: boolean;
+  error?: string;
+  id?: string;
+  /** 编辑后的归一化记录（便于测试 / 调用方立刻读取）。 */
+  record?: StoredMessage;
+}
+
+/** 本机编辑一条已入库消息时允许的最大字符数。 */
+export const MAX_EDITED_TEXT_CHARS = 2000;
+
+/**
+ * 本机编辑一条已入库的 AI 手机消息（只改手机总账里的记录，不改酒馆聊天正文）：
+ * - 重新按新正文解析语音/图片类型、@引用/@提及（正文仍须符合“一行消息”规则）；
+ * - 写入 editedAt（毫秒时间戳）并保留 originalText（第一次编辑前的正文），供重新捕获时识别；
+ * - 只影响手机总账；别处引用它时引用条会立刻显示新摘要；
+ * - 同一 AI 楼层之后回扫 / 重复捕获到原始正文时保留本机编辑；楼层被重新生成为不同内容时
+ *   才按新内容覆盖并清掉编辑标记。
+ * - 编号非法 / 记录不存在 / 正文为空 / 过长 / 解析不了时返回 ok:false 与原因，不改任何数据。
+ */
+export function editStoredMessage(id: string, rawText: string): EditStoredMessageResult {
+  if (typeof id !== 'string' || !isValidMessageId(id)) return { ok: false, error: '消息编号无效。' };
+  const modules: unknown = phoneStore.state?.modules;
+  if (!isRecord(modules)) return { ok: false, error: '当前没有可用的消息总账。' };
+  const messages = modules.messages;
+  if (!isRecord(messages) || !Array.isArray(messages.records)) {
+    return { ok: false, error: '当前没有可用的消息总账。' };
+  }
+  const index = messages.records.findIndex(record => isRecord(record) && record.id === id);
+  if (index < 0) return { ok: false, error: '没有找到这条消息（可能已经删除）。' };
+  const rawRecord = messages.records[index];
+  const current = normalizeStoredMessage(rawRecord);
+  if (current === null) return { ok: false, error: '这条消息的记录无效，无法编辑。' };
+
+  if (typeof rawText !== 'string') return { ok: false, error: '消息正文必须是文字。' };
+  // 一条消息只能占一行：换行（及其两侧空白）压成单个空格；连续空白也压成一个。
+  const nextText = rawText.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  if (nextText === '') return { ok: false, error: '消息正文不能为空。' };
+  if (Array.from(nextText).length > MAX_EDITED_TEXT_CHARS) {
+    return { ok: false, error: `消息正文不能超过 ${MAX_EDITED_TEXT_CHARS} 字。` };
+  }
+  if (nextText === current.text) return { ok: true, id, record: current };
+
+  // 复用公开解析器重新解析正文（类型、引用、提及、@ 主人）；编号 / 时间 / 发言人保持原样。
+  const byId = new Map<string, StoredMessage>();
+  for (const item of messages.records) {
+    const record = normalizeStoredMessage(item);
+    if (record !== null) byId.set(record.id, record);
+  }
+  const pseudoLine =
+    current.kind === 'group'
+      ? `群聊：${current.conversationName}\n${current.id} ${current.time} ${current.sender} ${nextText}`
+      : `私聊：${current.conversationName}\n${current.id} ${current.time} ${nextText}`;
+  let parsed: ParsedPhoneMessage | undefined;
+  try {
+    parsed = parsePhoneMessages(pseudoLine, {
+      resolveSender: targetId => byId.get(targetId)?.sender ?? null,
+    })[0];
+  } catch {
+    parsed = undefined;
+  }
+  if (parsed === undefined) return { ok: false, error: '修改后的正文不符合手机消息格式，请检查后重试。' };
+
+  const editedAt = Date.now();
+  const originalText = current.originalText ?? current.text;
+  // 原始对象上可能没有新字段（旧记录），直接 Object.assign 写回 live state，保证响应式 + 可保存。
+  Object.assign(rawRecord as object, {
+    text: parsed.text,
+    messageType: parsed.messageType,
+    media: parsed.media === null ? null : { ...parsed.media },
+    quotedId: parsed.quotedId,
+    quotedIds: [...parsed.quotedIds],
+    quotedSender: parsed.quotedSender,
+    mentions: [...parsed.mentions],
+    mentionedNames: [...parsed.mentionedNames],
+    editedAt,
+    originalText,
+  });
+  scheduleSave();
+  const updated = normalizeStoredMessage(rawRecord);
+  return { ok: true, id, ...(updated !== null ? { record: updated } : {}) };
+}
+
 /** 某个会话的未读数量（用于会话列表上的蓝色角标；实时响应状态变化）。 */
 export function getUnreadCount(kind: ConversationKind, name: string): number {
   return getMessageRecords().filter(
@@ -590,6 +715,27 @@ export function captureAssistantMessageText(text: string, options: CaptureTextOp
     // 原来未读就保持未读，避免刷新回扫把看过的旧消息又标成未读。
     if (existing.unread === true) merged.unread = true;
     else delete merged.unread;
+
+    // 本机编辑过的消息：如果这次捕获到的原始正文和编辑前一样（只是回扫/重复捕获），
+    // 保留本机编辑后的正文 / 类型 / 引用信息，不让回扫把编辑冲掉；AI 楼层被重新生成
+    // 成了不同内容时，才按新内容覆盖并清掉编辑标记。
+    const editSource = typeof existing.originalText === 'string' ? existing.originalText : null;
+    if (existing.editedAt !== undefined && editSource !== null && incoming.text === editSource) {
+      merged.text = existing.text;
+      merged.messageType = existing.messageType;
+      merged.media = existing.media;
+      merged.quotedId = existing.quotedId;
+      merged.quotedIds = [...existing.quotedIds];
+      merged.quotedSender = existing.quotedSender;
+      merged.mentions = [...existing.mentions];
+      merged.mentionedNames = [...existing.mentionedNames];
+      merged.editedAt = existing.editedAt;
+      merged.originalText = existing.originalText;
+    } else if (existing.editedAt !== undefined && incoming.text !== existing.text) {
+      delete merged.editedAt;
+      delete merged.originalText;
+    }
+
     if (!sameStoredMessage(existing, merged)) {
       byId.set(incoming.id, merged);
       updated += 1;
@@ -814,6 +960,8 @@ export interface OutboxEntry {
   conversationName: string;
   text: string;
   createdAt: number;
+  /** 本机真实录音生成的临时音频地址（blob:），仅当次页面内可回放；不持久化、不展开给 AI。 */
+  audioUrl?: string;
 }
 
 /** 手机上立即显示的本地气泡（仅内存，不写 phoneStore / 角色卡）。 */
@@ -823,6 +971,8 @@ export interface LocalOutgoingBubble {
   conversationName: string;
   text: string;
   createdAt: number;
+  /** 本机真实录音的临时音频地址（blob:），仅内存；刷新后回退为无音频的语音条。 */
+  audioUrl?: string;
   /**
    * pending  手机里点了发送、酒馆输入栏还是 (编号)，尚未展开
    * expanded 酒馆发送键/回车时已把 (编号) 展开成完整文本，但还没收到酒馆确认发出
@@ -849,7 +999,13 @@ function persistOutbox(): void {
       sessionStorage.removeItem(OUTBOX_STORAGE_KEY);
       return;
     }
-    sessionStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([...outbox.values()]));
+    // 音频地址是浏览器本次会话的 blob: URL，刷新后失效，且 data:audio 可能很大：
+    // 只持久化预发送正文 / 编号 / 会话，不持久化音频。
+    const persisted = [...outbox.values()].map(entry => {
+      const { audioUrl: _audioUrl, ...rest } = entry;
+      return rest;
+    });
+    sessionStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(persisted));
   } catch {
     // 无存储权限 / 配额满：只是不能跨刷新保留，不影响本次预发送。
   }
@@ -1081,6 +1237,14 @@ export interface SendPhoneMessageResult {
   error?: string;
 }
 
+export interface SendPhoneMessageOptions {
+  /**
+   * 可选：本机真实录音的临时音频地址（blob:）。只用于本地语音条回放；
+   * 不会写进 outbox 展开文本、不会持久化、不算进消息总账。
+   */
+  audioUrl?: string;
+}
+
 /** 预发送编码在酒馆输入栏里的写法：一个 18 位编号包在一对圆括号里，可连续多个。 */
 export function formatPrefillCode(id: string): string {
   return `(${id})`;
@@ -1118,6 +1282,7 @@ export function sendPhoneMessage(
   kind: ConversationKind,
   conversationName: string,
   rawText: string,
+  options: SendPhoneMessageOptions = {},
 ): SendPhoneMessageResult {
   const text = typeof rawText === 'string' ? rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim() : '';
   if (text === '') return { ok: false, error: '请输入消息内容。' };
@@ -1142,7 +1307,10 @@ export function sendPhoneMessage(
   // 同一个 18 位编号在一秒内、同一楼层、同一角色码时理论上可能重复（连续快速发送）。
   // Map 会覆盖旧条目，界面上以最后一次为准；这里仍然保留旧条目对应的本地气泡。
   const createdAt = Date.now();
-  outbox.set(id, { id, kind, conversationName, text, createdAt });
+  // 语音/图片的正文就是规范化标记文本（`[语音 N秒] 转写` / `[图片：描述](url)`），
+  // 本地气泡与展开到酒馆的文案共用同一份 text；audioUrl 只给本地气泡回放用。
+  const audioUrl = isSafeAudioUrl(options.audioUrl) ? options.audioUrl.trim() : '';
+  outbox.set(id, { id, kind, conversationName, text, createdAt, ...(audioUrl !== '' ? { audioUrl } : {}) });
 
   // outbox 只用于临时预发送，做一个温和的上限，避免页面长时间不刷新时无限增长。
   const OUTBOX_LIMIT = 100;
@@ -1167,6 +1335,7 @@ export function sendPhoneMessage(
     conversationName,
     text,
     createdAt,
+    ...(audioUrl !== '' ? { audioUrl } : {}),
     status: 'pending',
   });
 

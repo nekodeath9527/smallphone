@@ -37,12 +37,12 @@ const colorIndex = computed(() => {
 </script>
 
 <template>
-  <span class="sp-avatar" :class="['sp-avatar--' + size, 'sp-avatar--c' + colorIndex]" aria-hidden="true">
+  <span class="sp-avatar avatar-wrapper" :class="['sp-avatar--' + size, 'sp-avatar--c' + colorIndex]" aria-hidden="true">
     <span v-if="showInitial" class="sp-avatar-initial">{{ initial }}</span>
     <img
       v-if="showImage"
       v-show="loaded"
-      class="sp-avatar-img"
+      class="sp-avatar-img avatar"
       :src="src"
       alt=""
       loading="lazy"

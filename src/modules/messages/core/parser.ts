@@ -21,10 +21,16 @@
  * - 不在任何 `私聊：` / `群聊：` 块里的普通文本、空行、Markdown 代码围栏等都原样忽略，不报错。
  * - 看起来像消息行但无效的行（编号非法、显示时间与编号不一致、群聊缺发言人或正文等）会被跳过；
  *   如需排查，可传 `onIssue` 收集原因。普通正文不会触发 `onIssue`。
- * - 正文 `text` 保留原始写法（包含 @ 引用/提及 token），因此可直接交给格式化器还原。
+ * - 正文 `text` 保留原始写法（包含 @ 引用/提及 token 与语音/图片标记），因此可直接交给格式化器还原。
+ * - 语音 / 图片：正文开头可写 `[语音 8秒] 转写` / `[图片：描述](url)`（见 media.ts）。
+ *   此时 `messageType` 为 `'voice' | 'image'`，`media` 为结构化信息；`text` 仍是整行原始正文。
+ *   普通纯文本消息的 `messageType` 恒为 `'text'`、`media` 恒为 `null`，原有行为完全不变。
+ *   私聊行里若先写了一遍对方网名再跟语音/图片标记（`21:34 奈奈 [语音 8秒] 你好`），
+ *   网名会被去掉；普通纯文本正文开头的网名照旧保留。
  */
 import type { ConversationKind } from '../../../shared/types';
 import { decodeMessageId, type DecodedMessageId } from './message-id';
+import { parseMediaBody, type PhoneMedia, type PhoneMessageType } from './media';
 
 /** 解析中发现的问题（只针对“看起来像手机消息但无效”的行，普通正文不会产生）。 */
 export type PhoneMessageParseIssueCode =
@@ -34,7 +40,8 @@ export type PhoneMessageParseIssueCode =
   | 'time-mismatch'
   | 'invalid-format'
   | 'invalid-speaker'
-  | 'invalid-quote';
+  | 'invalid-quote'
+  | 'invalid-media-url';
 
 /** 一条解析问题。 */
 export interface PhoneMessageParseIssue {
@@ -81,6 +88,10 @@ export interface ParsedPhoneMessage extends DecodedMessageId {
   mentions: string[];
   /** 最终被 @ 的网名：`mentions` + 所有能确定的引用主人（去重，先普通提及后引用主人）。 */
   mentionedNames: string[];
+  /** 消息类型：'text'=普通文本；'voice'=语音；'image'=图片。 */
+  messageType: PhoneMessageType;
+  /** 语音 / 图片的结构化信息；普通文本为 null。 */
+  media: PhoneMedia | null;
   /** 源文本行号（从 1 开始）。 */
   line: number;
 }
@@ -238,6 +249,14 @@ function parseInternal(text: string, options: ParsePhoneMessagesOptions): { bloc
       // 私聊：不写发言人，默认对方发给我；整段都是正文。
       sender = context.conversationName;
       body = remainder;
+      // 兼容：私聊行里重复写了对方网名 + 语音/图片标记（`21:34 奈奈 [语音 8秒] 你好`）。
+      // 只有网名后面紧跟媒体标记时才去掉；普通纯文本开头的网名原样保留（旧行为）。
+      if (body.startsWith(context.conversationName)) {
+        const afterName = body.slice(context.conversationName.length);
+        if (/^\s*(?:[:：]\s*)?\[(?:语音|图片)/.test(afterName)) {
+          body = afterName.replace(/^\s*(?:[:：]\s*)?/, '').trim();
+        }
+      }
     }
 
     const rawMessage: RawPhoneMessage = {
@@ -293,7 +312,7 @@ function parseInternal(text: string, options: ParsePhoneMessagesOptions): { bloc
     // 1) 先找出所有 @18位编号（有效的进 quotedIds；无效的只报告、不当作网名）。
     const quotedIds: string[] = [];
     const seenQuoteIds = new Set<string>();
-    const masked = body.replace(QUOTE_TOKEN_RE, (whole: string, id: string): string => {
+    let masked = body.replace(QUOTE_TOKEN_RE, (whole: string, id: string): string => {
       if (decodeMessageId(id) === null) {
         report(line, 'invalid-quote', `@ 后的消息编号无效，已忽略该引用：${id}`, raw);
       } else if (!seenQuoteIds.has(id)) {
@@ -303,6 +322,19 @@ function parseInternal(text: string, options: ParsePhoneMessagesOptions): { bloc
       // 用等长空格遮住，避免它又被当成普通 @网名。
       return ' '.repeat(whole.length);
     });
+
+    // 1.5) 语音 / 图片标记里的 URL 可能带 `@`（例如 CDN 路径），先用等长空格遮住，
+    //      避免把 URL 里的 @ 片段误当成普通 @网名 提及。
+    const mediaInfo = parseMediaBody(body);
+    const mediaUrl =
+      mediaInfo.media === null
+        ? ''
+        : mediaInfo.media.type === 'voice'
+          ? mediaInfo.media.audioUrl ?? ''
+          : mediaInfo.media.url ?? '';
+    if (mediaUrl !== '' && masked.includes(mediaUrl)) {
+      masked = masked.replace(mediaUrl, ' '.repeat(mediaUrl.length));
+    }
 
     // 2) 普通 @网名（去重、按出现顺序）。
     const mentions: string[] = [];
@@ -350,6 +382,15 @@ function parseInternal(text: string, options: ParsePhoneMessagesOptions): { bloc
     };
     for (const rawMessage of rawBlock.messages) {
       const analysis = analyzeBody(rawMessage);
+      const mediaInfo = parseMediaBody(rawMessage.text);
+      if (mediaInfo.rejectedUrl !== undefined) {
+        report(
+          rawMessage.line,
+          'invalid-media-url',
+          `语音/图片链接不安全或无效，已丢弃该链接（不会加载）：${mediaInfo.rejectedUrl}`,
+          rawMessage.raw,
+        );
+      }
       block.messages.push({
         ...rawMessage.decoded,
         kind: rawMessage.kind,
@@ -361,6 +402,8 @@ function parseInternal(text: string, options: ParsePhoneMessagesOptions): { bloc
         quotedSender: analysis.quotedSender,
         mentions: analysis.mentions,
         mentionedNames: analysis.mentionedNames,
+        messageType: mediaInfo.messageType,
+        media: mediaInfo.media,
         line: rawMessage.line,
       });
     }

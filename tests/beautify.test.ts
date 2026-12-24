@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyLegacyBeautify,
   installLegacyBeautify,
+  LEGACY_CHAT_CSS_SCOPE,
   LEGACY_CHAT_CSS_STORAGE_KEY,
+  scopeLegacyChatCss,
   uninstallLegacyBeautify,
 } from '../src/app/beautify';
 import { phoneStore } from '../src/app/store';
@@ -64,5 +66,53 @@ describe('legacy beautification compatibility', () => {
     expect(document.getElementById('smallphone-legacy-font')).toBeNull();
     expect(document.getElementById('smallphone-legacy-chat-css')).toBeNull();
     expect(document.documentElement.style.getPropertyValue('--phone-user-font')).toBe('');
+  });
+});
+
+describe('legacy chat CSS safe scoping', () => {
+  it('scopes bare old selectors to the chat detail root', () => {
+    const css = '.message-content { background: rgb(1, 2, 3); }\n.message.sent .message-content { color: #fff; }';
+    const scoped = scopeLegacyChatCss(css);
+    expect(scoped).toContain(`${LEGACY_CHAT_CSS_SCOPE} .message-content { background: rgb(1, 2, 3); }`);
+    expect(scoped).toContain(`${LEGACY_CHAT_CSS_SCOPE} .message.sent .message-content { color: #fff; }`);
+  });
+
+  it('never double-scopes CSS that already has a phone/chat prefix', () => {
+    const prefixed = '.phone-wrapper .chat-detail .msg-bubble { background: rgb(255, 214, 0) !important; }';
+    const rootVar = '.chat-detail { --chat-sent-text-color: #f00; }';
+    const wholeWrapper = '.phone-wrapper .phone-container .chat-detail.chat-custom-css-enabled .message-content { color: red; }';
+    expect(scopeLegacyChatCss(prefixed)).toBe(prefixed);
+    expect(scopeLegacyChatCss(rootVar)).toBe(rootVar);
+    expect(scopeLegacyChatCss(wholeWrapper)).toBe(wholeWrapper);
+  });
+
+  it('recurses into media/supports but leaves keyframes and font-face untouched', () => {
+    const css = [
+      '@media (max-width: 380px) { .message-content, .bubble { font-size: 12px; } }',
+      '@keyframes pulse { from { opacity: 0; } to { opacity: 1; } }',
+      '@font-face { font-family: "X"; src: url(x.woff2); }',
+    ].join('\n');
+    const scoped = scopeLegacyChatCss(css);
+    expect(scoped).toContain(`@media (max-width: 380px) { ${LEGACY_CHAT_CSS_SCOPE} .message-content, ${LEGACY_CHAT_CSS_SCOPE} .bubble { font-size: 12px; } }`);
+    expect(scoped).toContain('@keyframes pulse { from { opacity: 0; } to { opacity: 1; } }');
+    expect(scoped).toContain('@font-face { font-family: "X"; src: url(x.woff2); }');
+  });
+
+  it('falls back to the original text when braces are unbalanced', () => {
+    const broken = '.message-content { color: red;';
+    expect(scopeLegacyChatCss(broken)).toBe(broken);
+    expect(scopeLegacyChatCss('')).toBe('');
+  });
+
+  it('injects scoped CSS for bare legacy rules and keeps prefixed CSS intact', () => {
+    localStorage.setItem(LEGACY_CHAT_CSS_STORAGE_KEY, JSON.stringify({ enabled: true, cssText: '.message-content { color: red; }' }));
+    applyLegacyBeautify();
+    const style = document.getElementById('smallphone-legacy-chat-css');
+    expect(style?.textContent).toBe(`${LEGACY_CHAT_CSS_SCOPE} .message-content { color: red; }`);
+
+    const prefixed = '.phone-wrapper .chat-detail .msg-bubble { background: gold; }';
+    localStorage.setItem(LEGACY_CHAT_CSS_STORAGE_KEY, JSON.stringify({ enabled: true, cssText: prefixed }));
+    applyLegacyBeautify();
+    expect(document.getElementById('smallphone-legacy-chat-css')?.textContent).toBe(prefixed);
   });
 });

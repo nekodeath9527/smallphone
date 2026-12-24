@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { goHome, phoneStore, scheduleSave } from '../../../app/store';
 import { PHONE_MODULE_META } from '../../../app/shell/module-meta';
 import type { ModuleId } from '../../../shared/types';
+import { resolvePhoneUserDisplayName } from '../../../shared/user-name';
 import { SMALLPHONE_VERSION } from '../version';
 import {
   buildContactRows,
@@ -22,9 +23,7 @@ const enabledCount = computed(
 const userLabel = computed(() => {
   const user = phoneStore.state?.profile.user;
   if (!user) return '未读取到用户数据';
-  const nick = typeof user.nickname === 'string' ? user.nickname.trim() : '';
-  const name = typeof user.name === 'string' ? user.name.trim() : '';
-  return `当前用户：${nick || name || '我'}${user.font ? ' · 字体 ' + user.font : ''}`;
+  return `当前用户：${resolvePhoneUserDisplayName(user)}${user.font ? ' · 字体 ' + user.font : ''}`;
 });
 
 const stats = computed(() => {

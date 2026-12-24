@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { phoneStore } from '../../../app/store';
 import {
+  composeImageMessage,
+  composeVoiceMessage,
+  isSafeImageUrl,
+  parseMediaBody,
+  type ImageMedia,
+  type PhoneMessageType,
+  type VoiceMedia,
+} from '../core';
+import {
+  editStoredMessage,
   getConversationRecords,
   getLocalOutgoingBubbles,
   getMessageRecords,
@@ -110,28 +120,326 @@ function dateLabelOfTimestamp(timestamp: number): string {
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
-type ChatItem =
-  | { type: 'record'; key: string; record: StoredMessage; dateLabel: string; showDate: boolean }
-  | { type: 'local'; key: string; bubble: LocalOutgoingBubble; dateLabel: string; showDate: boolean };
+function formatEditedAt(timestamp: number): string {
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return '';
+  return `${dateLabelOfTimestamp(timestamp)} ${formatTimeFromTimestamp(timestamp)}`;
+}
 
-/** 已入库消息 + 本地未保存气泡按时间顺序合并成一列，并计算日期分隔。 */
+interface ChatItemBase {
+  key: string;
+  dateLabel: string;
+  showDate: boolean;
+  /** 消息类型（text / voice / image）；本地气泡按正文标记解析。 */
+  messageType: PhoneMessageType;
+  /** 语音 / 图片在本会话里的序号（从 0 开始；纯文本为 -1），用于 data-sp-test="voice-bubble-N" 等。 */
+  mediaIndex: number;
+  /** 语音结构化信息；仅 voice 类型有值。 */
+  voice: VoiceMedia | null;
+  /** 图片结构化信息；仅 image 类型有值。 */
+  image: ImageMedia | null;
+  /** 去掉语音/图片标记后的内容（转写 / 描述）；纯文本不使用。 */
+  content: string;
+}
+
+type ChatItem =
+  | (ChatItemBase & { type: 'record'; record: StoredMessage })
+  | (ChatItemBase & { type: 'local'; bubble: LocalOutgoingBubble });
+
+/** 已入库消息 + 本地未保存气泡按时间顺序合并成一列，并计算日期分隔与媒体序号。 */
 const items = computed<ChatItem[]>(() => {
   const list: ChatItem[] = [];
   let lastDate = '';
+  let voiceSeq = 0;
+  let imageSeq = 0;
+
   for (const record of records.value) {
+    const parsed = parseMediaBody(record.text);
+    const messageType: PhoneMessageType = record.messageType;
+    let voice: VoiceMedia | null = null;
+    let image: ImageMedia | null = null;
+    let content = parsed.content;
+    if (messageType === 'voice') {
+      voice = record.media !== null && record.media.type === 'voice'
+        ? record.media
+        : parsed.media !== null && parsed.media.type === 'voice'
+          ? parsed.media
+          : { type: 'voice', durationSec: 0 };
+      content = parsed.messageType === 'voice' ? parsed.content : record.text;
+    } else if (messageType === 'image') {
+      image = record.media !== null && record.media.type === 'image'
+        ? record.media
+        : parsed.media !== null && parsed.media.type === 'image'
+          ? parsed.media
+          : { type: 'image' };
+      content = parsed.messageType === 'image' ? parsed.content : record.text;
+    }
+    const mediaIndex = messageType === 'voice' ? voiceSeq++ : messageType === 'image' ? imageSeq++ : -1;
     const dateLabel = dateLabelOfRecord(record);
     const showDate = dateLabel !== lastDate;
     if (dateLabel !== '') lastDate = dateLabel;
-    list.push({ type: 'record', key: 'r-' + record.id, record, dateLabel, showDate });
+    list.push({
+      type: 'record',
+      key: 'r-' + record.id,
+      record,
+      dateLabel,
+      showDate,
+      messageType,
+      mediaIndex,
+      voice,
+      image,
+      content,
+    });
   }
+
   for (const bubble of bubbles.value) {
+    const parsed = parseMediaBody(bubble.text);
+    const messageType: PhoneMessageType = parsed.messageType;
+    const voice = parsed.media !== null && parsed.media.type === 'voice' ? parsed.media : null;
+    const image = parsed.media !== null && parsed.media.type === 'image' ? parsed.media : null;
+    const mediaIndex = messageType === 'voice' ? voiceSeq++ : messageType === 'image' ? imageSeq++ : -1;
     const dateLabel = dateLabelOfTimestamp(bubble.createdAt);
     const showDate = dateLabel !== lastDate;
     if (dateLabel !== '') lastDate = dateLabel;
-    list.push({ type: 'local', key: 'l-' + bubble.id, bubble, dateLabel, showDate });
+    list.push({
+      type: 'local',
+      key: 'l-' + bubble.id,
+      bubble,
+      dateLabel,
+      showDate,
+      messageType,
+      mediaIndex,
+      voice,
+      image,
+      content: parsed.content,
+    });
   }
   return list;
 });
+
+// ---------------------------------------------------------------------------
+// 语音播放 / 图片失败兜底（只在本次页面内存里，不写状态）
+// ---------------------------------------------------------------------------
+
+/** 语音条波形柱高度（像素）。 */
+const VOICE_WAVE_BARS = [7, 12, 9, 16, 11, 20, 8, 14, 18, 10, 7, 13, 17, 9, 12, 6];
+/** 未知时长（`[语音]`）的模拟播放时长。 */
+const UNKNOWN_VOICE_SECONDS = 3;
+/** 面板录制的单条上限（秒）；手动填写发给 composeVoiceMessage 校验可到 3600。 */
+const VOICE_UI_MAX_SECONDS = 600;
+
+const playingVoiceKey = ref<string | null>(null);
+const playingVoiceElapsed = ref(0);
+/** 音频地址无法播放时回退显示原生 <audio controls> 的消息 key。 */
+const audioFallbackKey = ref<string | null>(null);
+/** 加载失败过的图片（key = 消息 key + url）；失败后显示蓝底占位卡，不裂图。 */
+const failedImageKeys = reactive(new Set<string>());
+
+let voiceAudioElement: HTMLAudioElement | null = null;
+let voicePlayTimer: number | null = null;
+
+function formatSecondsLabel(seconds: number): string {
+  const total = Math.max(0, Math.round(Number.isFinite(seconds) ? seconds : 0));
+  const minutes = Math.floor(total / 60);
+  return `${minutes}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function voiceDurationLabel(durationSec: number): string {
+  return durationSec > 0 ? `${durationSec}″` : '语音';
+}
+
+function voiceDurationOf(item: ChatItem): number {
+  return item.voice?.durationSec ?? 0;
+}
+
+function voiceAudioUrlOf(item: ChatItem): string {
+  return item.voice?.audioUrl ?? '';
+}
+
+function imageUrlOf(item: ChatItem): string {
+  return item.image?.url ?? '';
+}
+
+function isVoicePlaying(item: ChatItem): boolean {
+  return item.messageType === 'voice' && playingVoiceKey.value === item.key;
+}
+
+function voiceTimeLabel(item: ChatItem): string {
+  if (item.messageType !== 'voice' || item.voice === null) return '';
+  const duration = item.voice.durationSec;
+  if (!isVoicePlaying(item)) return voiceDurationLabel(duration);
+  const total = duration > 0 ? duration : UNKNOWN_VOICE_SECONDS;
+  const elapsed = Math.min(total, Math.max(0, Math.floor(playingVoiceElapsed.value)));
+  return `${formatSecondsLabel(elapsed)} / ${formatSecondsLabel(total)}`;
+}
+
+function voicePlayLabel(item: ChatItem): string {
+  if (isVoicePlaying(item)) return '暂停语音';
+  const url = voiceAudioUrlOf(item);
+  if (url !== '') return '播放语音';
+  return '播放语音（模拟播放条与提示音）';
+}
+
+function clearVoicePlayTimer(): void {
+  if (voicePlayTimer !== null) {
+    window.clearInterval(voicePlayTimer);
+    voicePlayTimer = null;
+  }
+}
+
+function stopVoicePlayback(): void {
+  clearVoicePlayTimer();
+  if (voiceAudioElement !== null) {
+    const audio = voiceAudioElement;
+    voiceAudioElement = null;
+    try {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+    } catch {
+      // 忽略：元素可能已被回收。
+    }
+  }
+  playingVoiceKey.value = null;
+  playingVoiceElapsed.value = 0;
+}
+
+/** 没有可用音频（或播放失败）时的“模拟播放”：按真实时长走计时条 + 一声轻提示音。 */
+function startSimulatedVoicePlayback(key: string, totalSeconds: number): void {
+  clearVoicePlayTimer();
+  const startedAt = Date.now();
+  playingVoiceElapsed.value = 0;
+  voicePlayTimer = window.setInterval(() => {
+    if (playingVoiceKey.value !== key) {
+      clearVoicePlayTimer();
+      return;
+    }
+    const elapsed = (Date.now() - startedAt) / 1000;
+    playingVoiceElapsed.value = Math.min(totalSeconds, elapsed);
+    if (elapsed >= totalSeconds) stopVoicePlayback();
+  }, 120);
+}
+
+/** WebAudio 生成很轻的一声提示音（没有 WebAudio / 被自动播放策略拦截都安全忽略）。 */
+function playVoiceBeep(): void {
+  try {
+    const maybeWindow = window as unknown as {
+      AudioContext?: typeof AudioContext;
+      webkitAudioContext?: typeof AudioContext;
+    };
+    const Ctor = maybeWindow.AudioContext ?? maybeWindow.webkitAudioContext;
+    if (Ctor === undefined) return;
+    const context = new Ctor();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.value = 660;
+    const now = context.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.05, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.3);
+    oscillator.onended = () => {
+      try {
+        void context.close().catch(() => {});
+      } catch {
+        // 忽略。
+      }
+    };
+  } catch {
+    // 提示音只是锦上添花。
+  }
+}
+
+/**
+ * 播放 / 暂停一条语音：
+ * - 有合法音频地址（AI 给的 http(s)/data:audio，或本机录音的 blob:）：用 Audio 播放；
+ * - 没有地址：模拟播放（波形计时 + 轻提示音），不影响 UI 的语音条展示；
+ * - 音频加载 / 播放失败：回退显示原生 `<audio controls>`（回退条）并继续模拟计时。
+ */
+function toggleVoicePlayback(key: string, durationSec: number, audioUrl?: string): void {
+  if (playingVoiceKey.value === key) {
+    stopVoicePlayback();
+    return;
+  }
+  stopVoicePlayback();
+  playingVoiceKey.value = key;
+  playingVoiceElapsed.value = 0;
+  audioFallbackKey.value = null;
+  const total = durationSec > 0 ? durationSec : UNKNOWN_VOICE_SECONDS;
+  const url = typeof audioUrl === 'string' ? audioUrl : '';
+
+  if (url !== '' && typeof Audio !== 'undefined') {
+    try {
+      const audio = new Audio(url);
+      voiceAudioElement = audio;
+      audio.onended = () => {
+        if (playingVoiceKey.value === key) stopVoicePlayback();
+      };
+      audio.onerror = () => {
+        if (playingVoiceKey.value !== key) return;
+        voiceAudioElement = null;
+        audioFallbackKey.value = key;
+        startSimulatedVoicePlayback(key, total);
+      };
+      const started = audio.play();
+      if (started !== undefined && typeof started.catch === 'function') {
+        started.catch(() => {
+          if (playingVoiceKey.value !== key) return;
+          voiceAudioElement = null;
+          audioFallbackKey.value = key;
+          startSimulatedVoicePlayback(key, total);
+        });
+      }
+      clearVoicePlayTimer();
+      voicePlayTimer = window.setInterval(() => {
+        if (playingVoiceKey.value !== key) {
+          clearVoicePlayTimer();
+          return;
+        }
+        const element = voiceAudioElement;
+        if (element === null) return; // 已回退到模拟计时，由模拟计时器接管。
+        const current = Number.isFinite(element.currentTime) ? element.currentTime : 0;
+        playingVoiceElapsed.value = Math.min(total, Math.max(current, playingVoiceElapsed.value));
+        if (element.ended) stopVoicePlayback();
+      }, 150);
+      return;
+    } catch {
+      voiceAudioElement = null;
+    }
+  }
+
+  startSimulatedVoicePlayback(key, total);
+  playVoiceBeep();
+}
+
+function playVoiceItem(item: ChatItem): void {
+  if (item.voice === null) return;
+  toggleVoicePlayback(item.key, item.voice.durationSec, item.voice.audioUrl);
+}
+
+function imageFailKeyOf(item: ChatItem): string {
+  return `${item.key}|${imageUrlOf(item)}`;
+}
+
+function isImageFailed(item: ChatItem): boolean {
+  return failedImageKeys.has(imageFailKeyOf(item));
+}
+
+function onImageError(item: ChatItem): void {
+  failedImageKeys.add(imageFailKeyOf(item));
+}
+
+function onImageLoaded(item: ChatItem): void {
+  failedImageKeys.delete(imageFailKeyOf(item));
+}
+
+// ---------------------------------------------------------------------------
+// 输入框 / 发送
+// ---------------------------------------------------------------------------
 
 const draft = ref('');
 const sendError = ref<string | null>(null);
@@ -142,24 +450,416 @@ const canSend = computed(() => draft.value.trim().length > 0);
 
 /** 旧版「更多功能」面板：表情包 / Emoji / 语音 / 图片。 */
 const toolsOpen = ref(false);
-const toolPanel = ref<'none' | 'stickers' | 'emoji'>('none');
+type ToolPanel = 'none' | 'stickers' | 'emoji' | 'voice' | 'image';
+const toolPanel = ref<ToolPanel>('none');
 const stickers = computed(() => phoneStore.state?.assets.stickers ?? []);
 const EMOJIS = ['😀', '😄', '😁', '😊', '🥰', '😍', '😘', '😳', '🥺', '😭', '😤', '😡', '😴', '🤔', '🙃', '😎', '🤗', '😋', '😜', '🤭', '😶', '😔', '🥳', '😇', '👍', '👏', '🙏', '❤️', '💔', '✨', '🌸', '🎉', '☕', '🌙', '⭐', '🍀'];
 
-function toggleTools(): void {
-  toolsOpen.value = !toolsOpen.value;
-  if (!toolsOpen.value) toolPanel.value = 'none';
+// ---- 语音面板：真实录音（MediaRecorder）优先，不可用 / 拒绝授权自动回退为计时模拟 ----
+
+type VoiceState = 'idle' | 'mic' | 'simulated' | 'done';
+
+const voiceState = ref<VoiceState>('idle');
+const voiceStarting = ref(false);
+const voiceElapsed = ref(0);
+/** 时长输入框：录音结束后自动填入秒数，也可手填（空字符串表示未填）。 */
+const voiceDuration = ref<number | string>(0);
+const voiceTranscript = ref('');
+const voiceNotice = ref<string | null>(null);
+const voiceError = ref<string | null>(null);
+const voiceRecording = computed(() => voiceState.value === 'mic' || voiceState.value === 'simulated');
+
+let mediaRecorder: MediaRecorder | null = null;
+let micStream: MediaStream | null = null;
+let voiceRecordTimer: number | null = null;
+let voiceRecordStartedAt = 0;
+let recordedChunks: Blob[] = [];
+let recordedAudioUrl = '';
+
+function clearVoiceRecordTimer(): void {
+  if (voiceRecordTimer !== null) {
+    window.clearInterval(voiceRecordTimer);
+    voiceRecordTimer = null;
+  }
 }
 
-function showTool(panel: 'stickers' | 'emoji'): void {
-  toolPanel.value = toolPanel.value === panel ? 'none' : panel;
+function releaseMicStream(): void {
+  if (micStream !== null) {
+    const stream = micStream;
+    micStream = null;
+    try {
+      stream.getTracks().forEach(track => track.stop());
+    } catch {
+      // 忽略。
+    }
+  }
+}
+
+function revokeRecordedAudio(): void {
+  if (recordedAudioUrl !== '') {
+    const url = recordedAudioUrl;
+    recordedAudioUrl = '';
+    try {
+      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+    } catch {
+      // 忽略。
+    }
+  }
+}
+
+/** 停止正在进行的 MediaRecorder（不触发 onstop 收尾），用于取消 / 关闭面板。 */
+function cancelVoiceCapture(): void {
+  if (mediaRecorder !== null) {
+    const recorder = mediaRecorder;
+    mediaRecorder = null;
+    try {
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      if (recorder.state !== 'inactive') recorder.stop();
+    } catch {
+      // 忽略。
+    }
+  }
+  releaseMicStream();
+  clearVoiceRecordTimer();
+  recordedChunks = [];
+  voiceStarting.value = false;
+  voiceState.value = 'idle';
+}
+
+/** 清空语音草稿（取消 / 关闭面板 / 切换功能时）：停录音、吊销临时音频、清空输入与提示。 */
+function resetVoiceDraft(): void {
+  cancelVoiceCapture();
+  revokeRecordedAudio();
+  clearVoiceRecordTimer();
+  releaseMicStream();
+  mediaRecorder = null;
+  recordedChunks = [];
+  voiceStarting.value = false;
+  voiceElapsed.value = 0;
+  voiceState.value = 'idle';
+  voiceDuration.value = 0;
+  voiceTranscript.value = '';
+  voiceNotice.value = null;
+  voiceError.value = null;
+}
+
+/** 发送成功后清空草稿，但不吊销已交给本地气泡的录音 blob 地址。 */
+function resetVoiceDraftAfterSend(): void {
+  cancelVoiceCapture();
+  recordedAudioUrl = '';
+  clearVoiceRecordTimer();
+  releaseMicStream();
+  mediaRecorder = null;
+  recordedChunks = [];
+  voiceStarting.value = false;
+  voiceElapsed.value = 0;
+  voiceState.value = 'idle';
+  voiceDuration.value = 0;
+  voiceTranscript.value = '';
+  voiceNotice.value = null;
+  voiceError.value = null;
+}
+
+function startVoiceElapsedTimer(): void {
+  clearVoiceRecordTimer();
+  const startedAt = voiceRecordStartedAt;
+  voiceRecordTimer = window.setInterval(() => {
+    if (!voiceRecording.value) {
+      clearVoiceRecordTimer();
+      return;
+    }
+    voiceElapsed.value = (Date.now() - startedAt) / 1000;
+    if (voiceElapsed.value >= VOICE_UI_MAX_SECONDS) stopVoiceRecording();
+  }, 200);
+}
+
+/** MediaRecorder 停止后的收尾：把录音片段合成 Blob 并生成仅本次页面有效的 blob: 地址。 */
+function finalizeRecordedAudio(): void {
+  releaseMicStream();
+  mediaRecorder = null;
+  try {
+    if (recordedChunks.length > 0) {
+      const first = recordedChunks[0];
+      const blob = new Blob(recordedChunks, { type: first && first.type ? first.type : 'audio/webm' });
+      recordedChunks = [];
+      if (blob.size > 0 && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        revokeRecordedAudio();
+        recordedAudioUrl = URL.createObjectURL(blob);
+      }
+    } else {
+      recordedChunks = [];
+    }
+  } catch {
+    recordedChunks = [];
+  }
+}
+
+async function startVoiceRecording(): Promise<void> {
+  if (voiceStarting.value || voiceRecording.value) return;
+  voiceError.value = null;
+  voiceNotice.value = null;
+  revokeRecordedAudio();
+  voiceDuration.value = 0;
+  voiceElapsed.value = 0;
+  voiceState.value = 'idle';
+  recordedChunks = [];
+  voiceStarting.value = true;
+  voiceRecordStartedAt = Date.now();
+
+  const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+  const maybeWindow = typeof window !== 'undefined'
+    ? (window as unknown as { MediaRecorder?: typeof MediaRecorder; webkitMediaRecorder?: typeof MediaRecorder })
+    : undefined;
+  const RecorderCtor = maybeWindow?.MediaRecorder ?? maybeWindow?.webkitMediaRecorder;
+
+  /** 进入计时模拟（不阻塞发送）。 */
+  const beginSimulated = (): void => {
+    if (!toolsOpen.value || toolPanel.value !== 'voice') {
+      voiceStarting.value = false;
+      return;
+    }
+    voiceStarting.value = false;
+    voiceState.value = 'simulated';
+    voiceRecordStartedAt = Date.now();
+    voiceElapsed.value = 0;
+    startVoiceElapsedTimer();
+  };
+
+  if (mediaDevices !== undefined && typeof mediaDevices.getUserMedia === 'function' && RecorderCtor !== undefined) {
+    let permissionTimer: number | null = null;
+    try {
+      const pending = mediaDevices.getUserMedia({ audio: true });
+      // 浏览器授权弹窗 / 自动化环境可能一直不点：最多等 2.5 秒，之后自动回退计时模拟，
+      // 不让面板卡在“准备中”。迟到的授权结果会被释放麦克风，不会偷偷占用。
+      const timeout = new Promise<null>(resolve => {
+        permissionTimer = window.setTimeout(() => resolve(null), 2500);
+      });
+      const stream = await Promise.race([pending, timeout]);
+      if (permissionTimer !== null) {
+        window.clearTimeout(permissionTimer);
+        permissionTimer = null;
+      }
+      if (stream === null) {
+        pending
+          .then(late => {
+            try {
+              late.getTracks().forEach(track => track.stop());
+            } catch {
+              // 忽略。
+            }
+          })
+          .catch(() => {});
+        if (voiceStarting.value) {
+          voiceNotice.value = '等待麦克风授权超时，已切换为计时模拟；仍可填写时长和转文字稿后发送。';
+          beginSimulated();
+        }
+        return;
+      }
+      // 等待授权期间用户可能已经关闭面板、取消或已经回退模拟：立即释放麦克风。
+      // （voiceState 在 await 期间可能被其它处理函数改写；用函数读取当前值，避免 TS 误收窄。）
+      if (!toolsOpen.value || toolPanel.value !== 'voice' || voiceFallbackActive()) {
+        try {
+          stream.getTracks().forEach(track => track.stop());
+        } catch {
+          // 忽略。
+        }
+        if (!voiceFallbackActive()) voiceStarting.value = false;
+        return;
+      }
+      micStream = stream;
+      try {
+        const recorder = new RecorderCtor(stream);
+        recorder.ondataavailable = (event: BlobEvent) => {
+          if (event.data && event.data.size > 0) recordedChunks.push(event.data);
+        };
+        recorder.onstop = () => finalizeRecordedAudio();
+        recorder.start();
+        mediaRecorder = recorder;
+        voiceStarting.value = false;
+        voiceState.value = 'mic';
+        voiceRecordStartedAt = Date.now();
+        startVoiceElapsedTimer();
+        return;
+      } catch {
+        releaseMicStream();
+      }
+    } catch {
+      if (permissionTimer !== null) window.clearTimeout(permissionTimer);
+      releaseMicStream();
+    }
+  }
+
+  if (!voiceStarting.value) return;
+  // 回退：浏览器不支持 MediaRecorder / 没有麦克风设备 / 用户拒绝授权 → 仅计时模拟，不阻塞发送。
+  voiceNotice.value = '没有可用的麦克风权限或当前环境不支持录音，已切换为计时模拟；仍可填写时长和转文字稿后发送。';
+  beginSimulated();
+}
+
+function stopVoiceRecording(): void {
+  if (!voiceRecording.value) return;
+  clearVoiceRecordTimer();
+  const seconds = Math.min(
+    VOICE_UI_MAX_SECONDS,
+    Math.max(1, Math.round((Date.now() - voiceRecordStartedAt) / 1000)),
+  );
+  voiceDuration.value = seconds;
+  voiceElapsed.value = seconds;
+  if (voiceState.value === 'mic' && mediaRecorder !== null) {
+    const recorder = mediaRecorder;
+    mediaRecorder = null;
+    voiceState.value = 'done';
+    try {
+      recorder.stop();
+    } catch {
+      finalizeRecordedAudio();
+    }
+    return;
+  }
+  voiceState.value = 'done';
+}
+
+function toggleVoiceRecording(): void {
+  if (voiceStarting.value) return;
+  if (voiceRecording.value) {
+    stopVoiceRecording();
+    return;
+  }
+  void startVoiceRecording();
+}
+
+/** 是否已经回退到计时模拟（独立函数读取，避免 async 流程里 TS 把 state 误收窄成 'idle'）。 */
+function voiceFallbackActive(): boolean {
+  return voiceState.value === 'simulated';
+}
+
+function handleSendVoice(): void {
+  voiceError.value = null;
+  if (voiceStarting.value) {
+    voiceError.value = '正在准备录音，请稍候再发送。';
+    return;
+  }
+  if (voiceRecording.value) {
+    voiceError.value = '请先点击“停止录音”结束录音，再发送语音。';
+    return;
+  }
+  const composed = composeVoiceMessage({ durationSec: voiceDuration.value, transcript: voiceTranscript.value });
+  if (!composed.ok || composed.text === undefined) {
+    voiceError.value = composed.error ?? '语音消息无效。';
+    return;
+  }
+  const sent = sendPhoneMessage(props.conversation.kind, props.conversation.name, composed.text, {
+    ...(recordedAudioUrl !== '' ? { audioUrl: recordedAudioUrl } : {}),
+  });
+  if (!sent.ok) {
+    voiceError.value = sent.error ?? '发送失败，请稍后重试。';
+    return;
+  }
+  resetVoiceDraftAfterSend();
+  toolsOpen.value = false;
+  toolPanel.value = 'none';
+  sendError.value = null;
+  void nextTick(() => {
+    scrollToBottom();
+  });
+}
+
+// ---- 图片面板：描述（必填）+ 可选 URL；无 URL / 加载失败显示蓝底占位卡 ----
+
+const imageDescription = ref('');
+const imageUrl = ref('');
+const imageError = ref<string | null>(null);
+const imagePreviewFailed = ref(false);
+const imagePreviewUrl = computed(() => (isSafeImageUrl(imageUrl.value) ? imageUrl.value.trim() : ''));
+
+watch(imagePreviewUrl, () => {
+  imagePreviewFailed.value = false;
+});
+
+function resetImageDraft(): void {
+  imageDescription.value = '';
+  imageUrl.value = '';
+  imageError.value = null;
+  imagePreviewFailed.value = false;
+}
+
+function markImagePreviewFailed(): void {
+  imagePreviewFailed.value = true;
+}
+
+function handleSendImage(): void {
+  imageError.value = null;
+  const composed = composeImageMessage({ description: imageDescription.value, url: imageUrl.value });
+  if (!composed.ok || composed.text === undefined) {
+    imageError.value = composed.error ?? '图片消息无效。';
+    return;
+  }
+  const sent = sendPhoneMessage(props.conversation.kind, props.conversation.name, composed.text);
+  if (!sent.ok) {
+    imageError.value = sent.error ?? '发送失败，请稍后重试。';
+    return;
+  }
+  resetImageDraft();
+  toolsOpen.value = false;
+  toolPanel.value = 'none';
+  sendError.value = null;
+  void nextTick(() => {
+    scrollToBottom();
+  });
+}
+
+// ---- 面板开关 ----
+
+function closeTools(): void {
+  resetVoiceDraft();
+  imageError.value = null;
+  toolPanel.value = 'none';
+  toolsOpen.value = false;
+}
+
+function toggleTools(): void {
+  if (toolsOpen.value) {
+    closeTools();
+    return;
+  }
+  toolsOpen.value = true;
+  toolPanel.value = 'none';
+}
+
+function resetOtherPanels(keep: ToolPanel): void {
+  if (keep !== 'voice' && (voiceRecording.value || voiceStarting.value || voiceState.value !== 'idle' || voiceNotice.value !== null || voiceTranscript.value !== '' || voiceDuration.value !== 0)) {
+    resetVoiceDraft();
+  }
+  if (keep !== 'image' && (imageError.value !== null || imagePreviewFailed.value)) {
+    imageError.value = null;
+    imagePreviewFailed.value = false;
+  }
+}
+
+function showTool(panel: 'stickers' | 'emoji' | 'voice' | 'image'): void {
+  if (toolPanel.value === panel) {
+    // 再点一次收起当前面板；语音面板收起时取消未发送的录音 / 计时。
+    if (panel === 'voice') resetVoiceDraft();
+    if (panel === 'image') imageError.value = null;
+    toolPanel.value = 'none';
+    return;
+  }
+  resetOtherPanels(panel);
+  toolPanel.value = panel;
+  if (panel === 'voice') {
+    // 每次打开语音面板都是一份干净草稿（上一个会话残留的提示 / 错误不带到这次）。
+    voiceError.value = null;
+    voiceNotice.value = null;
+  }
+  if (panel === 'image') {
+    if (imageDescription.value === '' && imageUrl.value === '') imageError.value = null;
+  }
 }
 
 function insertTextToken(token: string): void {
   if (sendError.value !== null) sendError.value = null;
   draft.value = draft.value + token;
-  toolsOpen.value = false;
-  toolPanel.value = 'none';
+  closeTools();
   void nextTick(() => {
     autoGrow();
     inputRef.value?.focus();
@@ -202,8 +902,7 @@ function handleSend(): void {
   }
   draft.value = '';
   sendError.value = null;
-  toolsOpen.value = false;
-  toolPanel.value = 'none';
+  closeTools();
   void nextTick(() => {
     autoGrow();
     scrollToBottom();
@@ -220,6 +919,39 @@ function handleRecall(id: string): void {
   sendError.value = null;
   void nextTick(() => {
     autoGrow();
+    scrollToBottom();
+  });
+}
+
+// ---- 已入库消息的本机编辑（不改酒馆正文，可持久化） ----
+
+const editingId = ref<string | null>(null);
+const editDraft = ref('');
+const editError = ref<string | null>(null);
+
+function startEditRecord(record: StoredMessage): void {
+  stopVoicePlayback();
+  if (toolsOpen.value) closeTools();
+  editingId.value = record.id;
+  editDraft.value = record.text;
+  editError.value = null;
+}
+
+function cancelEdit(): void {
+  editingId.value = null;
+  editDraft.value = '';
+  editError.value = null;
+}
+
+function saveEdit(recordId: string): void {
+  editError.value = null;
+  const result = editStoredMessage(recordId, editDraft.value);
+  if (!result.ok) {
+    editError.value = result.error ?? '保存失败，请稍后重试。';
+    return;
+  }
+  cancelEdit();
+  void nextTick(() => {
     scrollToBottom();
   });
 }
@@ -243,6 +975,8 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  stopVoicePlayback();
+  resetVoiceDraft();
   setActiveConversation(null);
 });
 </script>
@@ -257,7 +991,7 @@ onBeforeUnmount(() => {
     <header class="chat-header">
       <button
         type="button"
-        class="chat-back"
+        class="chat-back header-left"
         data-sp-test="chat-back"
         aria-label="返回聊天列表"
         title="返回聊天列表"
@@ -265,19 +999,19 @@ onBeforeUnmount(() => {
       >
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
       </button>
-      <div class="chat-identity">
-        <MessageAvatar :src="conversation.avatar" :name="conversation.title" size="md" />
-        <div class="chat-identity-text">
+      <div class="chat-identity header-info">
+        <MessageAvatar class="header-avatar" :src="conversation.avatar" :name="conversation.title" size="md" />
+        <div class="chat-identity-text header-text">
           <span class="chat-name" data-sp-test="chat-title">{{ conversation.title }}</span>
-          <span class="chat-online">
-            <span class="chat-online-dot" aria-hidden="true"></span>
+          <span class="chat-online header-status">
+            <span class="chat-online-dot status-dot" aria-hidden="true"></span>
             {{ isGroup ? '群聊' : '在线' }}
           </span>
         </div>
       </div>
-      <span class="chat-header-icons" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 2.6a2.2 2.2 0 0 1 2.6.8l1.6 2.8a2.1 2.1 0 0 1-.3 2.6l-1.3 1.2c.7 1.6 2.1 3.1 3.7 3.9l1.3-1.1a2.1 2.1 0 0 1 2.6-.2l2.7 1.7c1 .7 1.2 2.1.4 3.1l-1.2 1.4c-.8 1-2.2 1.5-3.5 1.2C9 18.6 5.4 15.1 3.4 9.5 3 8.3 3.4 7 4.4 6.1z"/></svg>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4.4 21c0-4.1 3.4-7.2 7.6-7.2s7.6 3.1 7.6 7.2z"/></svg>
+      <span class="chat-header-icons header-icons" aria-hidden="true">
+        <svg class="header-icon fa fa-phone-alt" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 2.6a2.2 2.2 0 0 1 2.6.8l1.6 2.8a2.1 2.1 0 0 1-.3 2.6l-1.3 1.2c.7 1.6 2.1 3.1 3.7 3.9l1.3-1.1a2.1 2.1 0 0 1 2.6-.2l2.7 1.7c1 .7 1.2 2.1.4 3.1l-1.2 1.4c-.8 1-2.2 1.5-3.5 1.2C9 18.6 5.4 15.1 3.4 9.5 3 8.3 3.4 7 4.4 6.1z"/></svg>
+        <svg class="header-icon fa fa-user" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4.4 21c0-4.1 3.4-7.2 7.6-7.2s7.6 3.1 7.6 7.2z"/></svg>
       </span>
     </header>
 
@@ -305,50 +1039,297 @@ onBeforeUnmount(() => {
         <!-- 收到的消息（AI 楼层入库） -->
         <div
           v-if="item.type === 'record'"
-          class="msg-row msg-row--in sp-msg sp-msg--in"
+          class="msg-row msg-row--in sp-msg sp-msg--in message received"
           data-sp-test="message"
           :data-message-id="item.record.id"
+          :data-message-type="item.messageType"
           :data-conversation-kind="item.record.kind"
           :data-sender="item.record.sender"
           :data-raw-text="item.record.text"
           :title="'消息编号：' + item.record.id"
         >
           <MessageAvatar :src="avatarForRecord(item.record)" :name="item.record.sender" size="md" />
-          <div class="msg-stack">
-            <span v-if="isGroup" class="msg-sender" data-sp-test="message-sender">{{ item.record.sender }}</span>
-            <div class="msg-bubble sp-msg-bubble">
+          <div class="msg-stack message-wrapper">
+            <span v-if="isGroup" class="msg-sender message-sender-name" data-sp-test="message-sender">{{ item.record.sender }}</span>
+            <div
+              class="msg-bubble sp-msg-bubble message-content"
+              :class="{
+                'msg-bubble--media': item.messageType !== 'text',
+                'msg-bubble--voice': item.messageType === 'voice',
+                'msg-bubble--image': item.messageType === 'image',
+              }"
+              :data-media-type="item.messageType"
+            >
               <div
                 v-if="item.record.quotedId"
-                class="msg-quote sp-quote"
+                class="msg-quote sp-quote quote-card"
                 data-sp-test="quote"
                 :data-quoted-id="item.record.quotedId"
                 :title="'引用编号：' + item.record.quotedId"
               >
-                <span class="msg-quote-text">{{ quoteText(item.record) }}</span>
+                <span class="msg-quote-text quote-body">{{ quoteText(item.record) }}</span>
               </div>
-              <div class="msg-text sp-msg-text" data-sp-test="message-text">
+
+              <!-- 语音消息 -->
+              <template v-if="item.messageType === 'voice' && item.voice">
+                <div
+                  class="media-voice"
+                  :data-sp-test="'voice-bubble-' + item.mediaIndex"
+                  :data-message-id="item.record.id"
+                  :data-duration="voiceDurationOf(item)"
+                  :data-playing="isVoicePlaying(item) ? 'true' : 'false'"
+                  :data-has-audio="voiceAudioUrlOf(item) !== '' ? 'true' : 'false'"
+                >
+                  <button
+                    type="button"
+                    class="voice-play"
+                    :data-sp-test="'voice-play-' + item.mediaIndex"
+                    :aria-label="voicePlayLabel(item)"
+                    :title="voicePlayLabel(item)"
+                    @click="playVoiceItem(item)"
+                  >
+                    <svg v-if="isVoicePlaying(item)" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.4"/><rect x="14" y="4" width="5" height="16" rx="1.4"/></svg>
+                    <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4c0 .8.9 1.3 1.6.9l11-7.2a1 1 0 0 0 0-1.7l-11-7.2A1 1 0 0 0 7 4.8z"/></svg>
+                  </button>
+                  <span class="voice-wave" :class="{ 'voice-wave--playing': isVoicePlaying(item) }" aria-hidden="true">
+                    <i v-for="(barHeight, barIndex) in VOICE_WAVE_BARS" :key="barIndex" :style="{ height: barHeight + 'px' }"></i>
+                  </span>
+                  <span class="voice-duration" :data-sp-test="'voice-duration-' + item.mediaIndex">{{ voiceTimeLabel(item) }}</span>
+                </div>
+                <div
+                  v-if="item.content.trim() !== ''"
+                  class="msg-text voice-transcript"
+                  :data-sp-test="'voice-text-' + item.mediaIndex"
+                >
+                  <template v-for="(segment, segIndex) in segmentsOf(item.content, true)" :key="segIndex">
+                    <img v-if="segment.kind === 'sticker'" class="msg-sticker" :src="segment.url" :alt="'[表情：' + segment.name + ']'" loading="lazy" />
+                    <template v-else>{{ segment.value }}</template>
+                  </template>
+                </div>
+                <div
+                  v-else
+                  class="voice-transcript voice-transcript--empty"
+                  :data-sp-test="'voice-text-' + item.mediaIndex"
+                >（无转文字稿）</div>
+                <audio
+                  v-if="voiceAudioUrlOf(item) !== '' && audioFallbackKey === item.key"
+                  class="voice-audio"
+                  :src="voiceAudioUrlOf(item)"
+                  controls
+                  preload="none"
+                  :data-sp-test="'voice-audio-' + item.mediaIndex"
+                >你的浏览器不支持音频播放。</audio>
+              </template>
+
+              <!-- 图片消息 -->
+              <template v-else-if="item.messageType === 'image' && item.image">
+                <div
+                  class="media-image"
+                  :data-sp-test="'image-bubble-' + item.mediaIndex"
+                  :data-message-id="item.record.id"
+                  :data-has-url="imageUrlOf(item) !== '' ? 'true' : 'false'"
+                >
+                  <img
+                    v-if="imageUrlOf(item) !== '' && !isImageFailed(item)"
+                    class="media-image-img"
+                    :src="imageUrlOf(item)"
+                    :alt="item.content.trim() !== '' ? item.content : '图片'"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    :data-sp-test="'image-img-' + item.mediaIndex"
+                    @error="onImageError(item)"
+                    @load="onImageLoaded(item)"
+                  />
+                  <div
+                    v-else
+                    class="media-image-placeholder"
+                    :data-sp-test="'image-placeholder-' + item.mediaIndex"
+                    role="img"
+                    :aria-label="'图片占位：' + (item.content.trim() !== '' ? item.content : '暂无图片描述')"
+                  >
+                    <span class="media-image-placeholder-icon" aria-hidden="true">🖼️</span>
+                    <span class="media-image-placeholder-label">{{ imageUrlOf(item) !== '' ? '图片加载失败' : '图片' }}</span>
+                  </div>
+                  <div
+                    v-if="item.content.trim() !== ''"
+                    class="msg-text media-image-desc"
+                    :data-sp-test="'image-desc-' + item.mediaIndex"
+                  >
+                    <template v-for="(segment, segIndex) in segmentsOf(item.content, true)" :key="segIndex">
+                      <img v-if="segment.kind === 'sticker'" class="msg-sticker" :src="segment.url" :alt="'[表情：' + segment.name + ']'" loading="lazy" />
+                      <template v-else>{{ segment.value }}</template>
+                    </template>
+                  </div>
+                </div>
+              </template>
+
+              <!-- 普通文本 -->
+              <div v-else class="msg-text sp-msg-text" data-sp-test="message-text">
                 <template v-for="(segment, segIndex) in segmentsOf(item.record.text, true)" :key="segIndex">
                   <img v-if="segment.kind === 'sticker'" class="msg-sticker" :src="segment.url" :alt="'[表情：' + segment.name + ']'" loading="lazy" />
                   <template v-else>{{ segment.value }}</template>
                 </template>
               </div>
             </div>
-            <time class="msg-time sp-msg-time" :datetime="item.record.dateTime">{{ item.record.time }}</time>
+
+            <div class="msg-meta-row">
+              <time class="msg-time sp-msg-time message-time" :datetime="item.record.dateTime">{{ item.record.time }}</time>
+              <span
+                v-if="item.record.editedAt"
+                class="msg-edited"
+                data-sp-test="message-edited"
+                :title="'本机编辑于 ' + formatEditedAt(item.record.editedAt)"
+              >已编辑</span>
+              <button
+                v-if="editingId !== item.record.id"
+                type="button"
+                class="msg-edit-btn"
+                data-sp-test="message-edit"
+                :data-message-id="item.record.id"
+                aria-label="编辑这条消息（只改本机手机总账，不改酒馆正文）"
+                title="本机编辑：只改手机总账里的正文，不改酒馆聊天正文"
+                @click="startEditRecord(item.record)"
+              >编辑</button>
+              <button
+                v-else
+                type="button"
+                class="msg-edit-btn msg-edit-btn--active"
+                data-sp-test="message-edit-close"
+                aria-label="收起编辑"
+                title="收起编辑"
+                @click="cancelEdit"
+              >收起</button>
+            </div>
+
+            <div v-if="editingId === item.record.id" class="msg-edit-box" data-sp-test="message-edit-box">
+              <textarea
+                v-model="editDraft"
+                class="msg-edit-input"
+                data-sp-test="message-edit-input"
+                rows="3"
+                aria-label="编辑消息正文"
+                placeholder="修改消息正文（语音 / 图片标记可保留或改写）"
+              ></textarea>
+              <p class="msg-edit-hint">只改本机手机总账，不改酒馆聊天正文。语音写「[语音 8秒] 转写」，图片写「[图片：描述](链接)」。</p>
+              <p v-if="editError" class="msg-edit-error" data-sp-test="message-edit-error" role="alert">⚠️ {{ editError }}</p>
+              <div class="msg-edit-actions">
+                <button type="button" class="msg-edit-cancel" data-sp-test="message-edit-cancel" @click="cancelEdit">取消</button>
+                <button type="button" class="msg-edit-save" data-sp-test="message-edit-save" @click="saveEdit(item.record.id)">保存</button>
+              </div>
+            </div>
           </div>
         </div>
 
         <!-- 我发出的（本地未保存气泡） -->
         <div
           v-else
-          class="msg-row msg-row--out sp-msg sp-msg--out"
+          class="msg-row msg-row--out sp-msg sp-msg--out message sent"
           data-sp-test="local-message"
           :data-message-id="item.bubble.id"
+          :data-message-type="item.messageType"
           :data-local-status="item.bubble.status"
           :title="'消息编号：' + item.bubble.id"
         >
-          <div class="msg-stack msg-stack--out">
-            <div class="msg-bubble msg-bubble--out sp-msg-bubble sp-msg-bubble--out">
-              <div class="msg-text sp-msg-text" data-sp-test="local-message-text">
+          <div class="msg-stack msg-stack--out message-wrapper">
+            <div
+              class="msg-bubble msg-bubble--out sp-msg-bubble sp-msg-bubble--out message-content"
+              :class="{
+                'msg-bubble--media': item.messageType !== 'text',
+                'msg-bubble--voice': item.messageType === 'voice',
+                'msg-bubble--image': item.messageType === 'image',
+              }"
+              :data-media-type="item.messageType"
+            >
+              <!-- 语音消息（我发出的） -->
+              <template v-if="item.messageType === 'voice' && item.voice">
+                <div
+                  class="media-voice"
+                  :data-sp-test="'voice-bubble-' + item.mediaIndex"
+                  :data-message-id="item.bubble.id"
+                  :data-duration="voiceDurationOf(item)"
+                  :data-playing="isVoicePlaying(item) ? 'true' : 'false'"
+                  :data-has-audio="voiceAudioUrlOf(item) !== '' || item.bubble.audioUrl !== undefined ? 'true' : 'false'"
+                >
+                  <button
+                    type="button"
+                    class="voice-play"
+                    :data-sp-test="'voice-play-' + item.mediaIndex"
+                    :aria-label="voicePlayLabel(item)"
+                    :title="voicePlayLabel(item)"
+                    @click="item.bubble.audioUrl ? toggleVoicePlayback(item.key, voiceDurationOf(item), item.bubble.audioUrl) : playVoiceItem(item)"
+                  >
+                    <svg v-if="isVoicePlaying(item)" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.4"/><rect x="14" y="4" width="5" height="16" rx="1.4"/></svg>
+                    <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4c0 .8.9 1.3 1.6.9l11-7.2a1 1 0 0 0 0-1.7l-11-7.2A1 1 0 0 0 7 4.8z"/></svg>
+                  </button>
+                  <span class="voice-wave" :class="{ 'voice-wave--playing': isVoicePlaying(item) }" aria-hidden="true">
+                    <i v-for="(barHeight, barIndex) in VOICE_WAVE_BARS" :key="barIndex" :style="{ height: barHeight + 'px' }"></i>
+                  </span>
+                  <span class="voice-duration" :data-sp-test="'voice-duration-' + item.mediaIndex">{{ voiceTimeLabel(item) }}</span>
+                </div>
+                <div
+                  v-if="item.content.trim() !== ''"
+                  class="msg-text voice-transcript"
+                  :data-sp-test="'voice-text-' + item.mediaIndex"
+                >
+                  <template v-for="(segment, segIndex) in segmentsOf(item.content, false)" :key="segIndex">
+                    <img v-if="segment.kind === 'sticker'" class="msg-sticker" :src="segment.url" :alt="'[表情：' + segment.name + ']'" loading="lazy" />
+                    <template v-else>{{ segment.value }}</template>
+                  </template>
+                </div>
+                <audio
+                  v-if="item.bubble.audioUrl && audioFallbackKey === item.key"
+                  class="voice-audio"
+                  :src="item.bubble.audioUrl"
+                  controls
+                  preload="none"
+                  :data-sp-test="'voice-audio-' + item.mediaIndex"
+                >你的浏览器不支持音频播放。</audio>
+              </template>
+
+              <!-- 图片消息（我发出的） -->
+              <template v-else-if="item.messageType === 'image' && item.image">
+                <div
+                  class="media-image"
+                  :data-sp-test="'image-bubble-' + item.mediaIndex"
+                  :data-message-id="item.bubble.id"
+                  :data-has-url="imageUrlOf(item) !== '' ? 'true' : 'false'"
+                >
+                  <img
+                    v-if="imageUrlOf(item) !== '' && !isImageFailed(item)"
+                    class="media-image-img"
+                    :src="imageUrlOf(item)"
+                    :alt="item.content.trim() !== '' ? item.content : '图片'"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    :data-sp-test="'image-img-' + item.mediaIndex"
+                    @error="onImageError(item)"
+                    @load="onImageLoaded(item)"
+                  />
+                  <div
+                    v-else
+                    class="media-image-placeholder"
+                    :data-sp-test="'image-placeholder-' + item.mediaIndex"
+                    role="img"
+                    :aria-label="'图片占位：' + (item.content.trim() !== '' ? item.content : '暂无图片描述')"
+                  >
+                    <span class="media-image-placeholder-icon" aria-hidden="true">🖼️</span>
+                    <span class="media-image-placeholder-label">{{ imageUrlOf(item) !== '' ? '图片加载失败' : '图片' }}</span>
+                  </div>
+                  <div
+                    v-if="item.content.trim() !== ''"
+                    class="msg-text media-image-desc"
+                    :data-sp-test="'image-desc-' + item.mediaIndex"
+                  >
+                    <template v-for="(segment, segIndex) in segmentsOf(item.content, false)" :key="segIndex">
+                      <img v-if="segment.kind === 'sticker'" class="msg-sticker" :src="segment.url" :alt="'[表情：' + segment.name + ']'" loading="lazy" />
+                      <template v-else>{{ segment.value }}</template>
+                    </template>
+                  </div>
+                </div>
+              </template>
+
+              <!-- 普通文本（我发出的） -->
+              <div v-else class="msg-text sp-msg-text" data-sp-test="local-message-text">
                 <template v-for="(segment, segIndex) in segmentsOf(item.bubble.text, false)" :key="segIndex">
                   <img v-if="segment.kind === 'sticker'" class="msg-sticker" :src="segment.url" :alt="'[表情：' + segment.name + ']'" loading="lazy" />
                   <template v-else>{{ segment.value }}</template>
@@ -356,7 +1337,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="msg-out-meta">
-              <time class="msg-time sp-msg-time">{{ formatTimeFromTimestamp(item.bubble.createdAt) }}</time>
+              <time class="msg-time sp-msg-time message-time">{{ formatTimeFromTimestamp(item.bubble.createdAt) }}</time>
               <span class="msg-status" :class="'msg-status--' + item.bubble.status" :title="'消息编号：' + item.bubble.id">{{ item.bubble.status === 'pending' ? '待发送' : item.bubble.status === 'sent' ? '已发送到酒馆' : '已展开到酒馆' }}</span>
               <button
                 v-if="item.bubble.status === 'pending'"
@@ -370,7 +1351,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="sp-local-note msg-local-note">本机气泡 · 不写入总账、不保存到角色卡</div>
           </div>
-          <MessageAvatar :src="userAvatar" name="我" size="md" />
+          <MessageAvatar class="user-avatar" :src="userAvatar" name="我" size="md" />
         </div>
       </template>
     </div>
@@ -379,22 +1360,38 @@ onBeforeUnmount(() => {
       <div v-if="sendError" class="sp-composer-error composer-error" role="alert" data-sp-test="send-error">⚠️ {{ sendError }}</div>
 
       <div v-if="toolsOpen" class="chat-tools" data-sp-test="chat-tools">
-        <div class="chat-tool-options" role="tablist" aria-label="更多功能">
-          <button type="button" class="chat-tool-btn" :class="{ 'chat-tool-btn--active': toolPanel === 'stickers' }" data-sp-test="tool-stickers" @click="showTool('stickers')">
+        <div class="chat-tool-options function-bar" role="tablist" aria-label="更多功能">
+          <button type="button" class="chat-tool-btn function-item" :class="{ 'chat-tool-btn--active': toolPanel === 'stickers' }" data-sp-test="tool-stickers" @click="showTool('stickers')">
             <span class="chat-tool-ico" aria-hidden="true">😀</span><span>表情包</span>
           </button>
-          <button type="button" class="chat-tool-btn" :class="{ 'chat-tool-btn--active': toolPanel === 'emoji' }" data-sp-test="tool-emoji" @click="showTool('emoji')">
+          <button type="button" class="chat-tool-btn function-item" :class="{ 'chat-tool-btn--active': toolPanel === 'emoji' }" data-sp-test="tool-emoji" @click="showTool('emoji')">
             <span class="chat-tool-ico" aria-hidden="true">🙂</span><span>Emoji</span>
           </button>
-          <button type="button" class="chat-tool-btn chat-tool-btn--disabled" disabled title="语音消息暂未接入（0.1.0）" aria-label="语音（暂未接入）">
+          <button
+            type="button"
+            class="chat-tool-btn function-item"
+            :class="{ 'chat-tool-btn--active': toolPanel === 'voice' }"
+            data-sp-test="chat-attach-voice"
+            aria-label="语音消息"
+            title="语音消息：真实录音，或计时模拟 + 转文字稿"
+            @click="showTool('voice')"
+          >
             <span class="chat-tool-ico" aria-hidden="true">🎤</span><span>语音</span>
           </button>
-          <button type="button" class="chat-tool-btn chat-tool-btn--disabled" disabled title="图片消息暂未接入（0.1.0）" aria-label="图片（暂未接入）">
+          <button
+            type="button"
+            class="chat-tool-btn function-item"
+            :class="{ 'chat-tool-btn--active': toolPanel === 'image' }"
+            data-sp-test="chat-attach-image"
+            aria-label="图片消息"
+            title="图片消息：填写描述与可选图片链接"
+            @click="showTool('image')"
+          >
             <span class="chat-tool-ico" aria-hidden="true">🖼️</span><span>图片</span>
           </button>
         </div>
 
-        <div v-if="toolPanel === 'stickers'" class="sticker-panel" data-sp-test="sticker-panel">
+        <div v-if="toolPanel === 'stickers'" class="sticker-panel sticker-picker" data-sp-test="sticker-panel">
           <p v-if="stickers.length === 0" class="sticker-empty">角色卡里还没有表情包。</p>
           <div v-else class="sticker-grid">
             <button
@@ -414,7 +1411,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div v-else-if="toolPanel === 'emoji'" class="emoji-panel" data-sp-test="emoji-panel">
+        <div v-else-if="toolPanel === 'emoji'" class="emoji-panel emoji-picker-container emoji-grid" data-sp-test="emoji-panel">
           <button
             v-for="emoji in EMOJIS"
             :key="emoji"
@@ -425,23 +1422,128 @@ onBeforeUnmount(() => {
             @click="insertEmoji(emoji)"
           >{{ emoji }}</button>
         </div>
+
+        <!-- 语音面板：录音 / 计时模拟 / 时长 / 转写 → 发送 [语音 N秒] 文字 -->
+        <div v-else-if="toolPanel === 'voice'" class="media-panel voice-panel" data-sp-test="voice-panel">
+          <div class="media-panel-head">
+            <span>语音消息</span>
+            <button type="button" class="media-panel-close" data-sp-test="voice-panel-close" aria-label="关闭语音面板" title="关闭" @click="showTool('voice')">×</button>
+          </div>
+          <div class="media-panel-row">
+            <button
+              type="button"
+              class="voice-record-btn"
+              :class="{ 'voice-record-btn--recording': voiceRecording, 'voice-record-btn--busy': voiceStarting }"
+              data-sp-test="voice-record-toggle"
+              :aria-pressed="voiceRecording"
+              :aria-label="voiceRecording ? '停止录音' : '开始录音'"
+              :title="voiceRecording ? '点击停止录音' : '点击开始录音；没有麦克风权限时自动切换为计时模拟'"
+              @click="toggleVoiceRecording"
+            >
+              <span class="voice-record-dot" aria-hidden="true"></span>
+              <span>{{ voiceStarting ? '准备中…' : voiceRecording ? '停止录音' : voiceState === 'done' ? '重新录音' : '开始录音' }}</span>
+            </button>
+            <span class="voice-timer" data-sp-test="voice-timer">{{ formatSecondsLabel(voiceElapsed) }}</span>
+            <span class="voice-hint">
+              {{ voiceState === 'simulated' ? '计时模拟中…' : voiceState === 'mic' ? '正在用麦克风录音…' : voiceState === 'done' ? '录音完成，可发送' : '真实录音不可用时会自动切换为计时模拟' }}
+            </span>
+          </div>
+          <p v-if="voiceNotice" class="media-panel-notice" data-sp-test="voice-notice" role="status">🎙️ {{ voiceNotice }}</p>
+          <div class="media-fields">
+            <label class="media-field media-field--duration">
+              <span>时长（秒）</span>
+              <input
+                v-model.number="voiceDuration"
+                class="media-input"
+                type="number"
+                min="1"
+                max="3600"
+                inputmode="numeric"
+                data-sp-test="voice-duration-input"
+                placeholder="录音后自动填入"
+                aria-label="语音时长（秒）"
+              />
+            </label>
+            <label class="media-field media-field--grow">
+              <span>转文字稿（可选）</span>
+              <textarea
+                v-model="voiceTranscript"
+                class="media-textarea"
+                rows="1"
+                maxlength="2000"
+                data-sp-test="voice-transcript-input"
+                placeholder="例如：怎么还不睡"
+                aria-label="语音转文字稿（可选）"
+              ></textarea>
+            </label>
+          </div>
+          <p v-if="voiceError" class="media-panel-error" data-sp-test="voice-error" role="alert">⚠️ {{ voiceError }}</p>
+          <div class="media-panel-actions">
+            <button type="button" class="media-cancel-btn" data-sp-test="voice-cancel" @click="showTool('voice')">取消</button>
+            <button type="button" class="media-send-btn" data-sp-test="voice-send" title="以语音条发送并写入预发送队列" @click="handleSendVoice">发送语音</button>
+          </div>
+        </div>
+
+        <!-- 图片面板：描述（必填）+ 可选 URL → 发送 [图片：描述](url) -->
+        <div v-else-if="toolPanel === 'image'" class="media-panel image-panel" data-sp-test="image-panel">
+          <div class="media-panel-head">
+            <span>图片消息</span>
+            <button type="button" class="media-panel-close" data-sp-test="image-panel-close" aria-label="关闭图片面板" title="关闭" @click="showTool('image')">×</button>
+          </div>
+          <div class="media-fields media-fields--image">
+            <label class="media-field">
+              <span>图片描述（必填）</span>
+              <input
+                v-model="imageDescription"
+                class="media-input"
+                type="text"
+                maxlength="300"
+                data-sp-test="image-desc-input"
+                placeholder="例如：海边的夕阳"
+                aria-label="图片描述（必填）"
+              />
+            </label>
+            <label class="media-field">
+              <span>图片链接（可选，http/https 或 data:image）</span>
+              <input
+                v-model="imageUrl"
+                class="media-input"
+                type="url"
+                data-sp-test="image-url-input"
+                placeholder="留空则显示蓝底图描述占位卡"
+                aria-label="图片链接（可选）"
+              />
+            </label>
+          </div>
+          <div v-if="imageUrl.trim() !== ''" class="media-panel-preview" data-sp-test="image-preview">
+            <img v-if="imagePreviewUrl !== '' && !imagePreviewFailed" :src="imagePreviewUrl" alt="图片预览" @error="markImagePreviewFailed" />
+            <div v-else class="media-panel-preview-empty">
+              {{ imagePreviewUrl !== '' ? '预览加载失败，发送后显示占位卡' : '链接无效：仅支持 http/https 或 data:image，发送会被拦截' }}
+            </div>
+          </div>
+          <p v-if="imageError" class="media-panel-error" data-sp-test="image-error" role="alert">⚠️ {{ imageError }}</p>
+          <div class="media-panel-actions">
+            <button type="button" class="media-cancel-btn" data-sp-test="image-cancel" @click="showTool('image')">取消</button>
+            <button type="button" class="media-send-btn" data-sp-test="image-send" title="发送图片消息并写入预发送队列" @click="handleSendImage">发送图片</button>
+          </div>
+        </div>
       </div>
 
       <div class="chat-input-row">
         <button
           type="button"
-          class="chat-plus"
+          class="chat-plus more-btn"
           :class="{ 'chat-plus--open': toolsOpen }"
           data-sp-test="chat-plus"
           aria-label="更多功能"
-          title="更多功能：表情包 / Emoji"
+          title="更多功能：表情包 / Emoji / 语音 / 图片"
           :aria-expanded="toolsOpen"
           @click="toggleTools"
         >＋</button>
         <textarea
           ref="inputRef"
           v-model="draft"
-          class="chat-input sp-composer-input"
+          class="chat-input sp-composer-input input-field"
           data-sp-test="message-input"
           rows="1"
           placeholder="发送消息..."
@@ -451,7 +1553,7 @@ onBeforeUnmount(() => {
         ></textarea>
         <button
           type="button"
-          class="chat-send sp-send"
+          class="chat-send sp-send send-btn"
           data-sp-test="message-send"
           aria-label="发送消息"
           title="发送到酒馆预发送队列"
@@ -464,3 +1566,589 @@ onBeforeUnmount(() => {
     </footer>
   </div>
 </template>
+
+<style scoped>
+/* 语音 / 图片消息与面板样式（组件内 scoped，不改共享 styles.css） */
+
+.msg-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.msg-edited {
+  margin-top: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgba(255, 244, 214, 0.92);
+  color: #8a6d3b;
+  font-size: 9.5px;
+  line-height: 1.65;
+  letter-spacing: 0.2px;
+}
+
+.msg-edit-btn {
+  margin-top: 4px;
+  padding: 0 7px;
+  border: 1px solid rgba(91, 124, 250, 0.34);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.82);
+  color: #4f6ef0;
+  font-family: inherit;
+  font-size: 9.5px;
+  line-height: 1.65;
+  cursor: pointer;
+}
+
+.msg-edit-btn:hover {
+  background: #eef3ff;
+}
+
+.msg-edit-btn--active {
+  background: #e3ecff;
+}
+
+.msg-edit-box {
+  align-self: stretch;
+  width: 100%;
+  min-width: 196px;
+  box-sizing: border-box;
+  margin-top: 6px;
+  padding: 7px;
+  border: 1px solid rgba(143, 184, 237, 0.45);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(30, 44, 70, 0.1);
+}
+
+.msg-edit-input {
+  display: block;
+  width: 100%;
+  min-height: 58px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #e3e8f2;
+  border-radius: 8px;
+  background: #f7f9fc;
+  color: #1f2937;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.msg-edit-input:focus {
+  border-color: #9bb5ff;
+  background: #fff;
+}
+
+.msg-edit-hint {
+  margin: 4px 0 0;
+  color: #7e90aa;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.msg-edit-error {
+  margin: 4px 0 0;
+  color: #b42318;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.msg-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.msg-edit-cancel,
+.msg-edit-save {
+  padding: 2px 10px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.msg-edit-cancel {
+  border: 1px solid #e3e8f2;
+  background: #f2f4f8;
+  color: #4b5563;
+}
+
+.msg-edit-save {
+  border: 1px solid transparent;
+  background: #5b7cfa;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ---- 语音条 ---- */
+
+.msg-bubble.msg-bubble--media {
+  padding: 8px 11px;
+}
+
+.msg-bubble.msg-bubble--voice {
+  min-width: 168px;
+}
+
+.media-voice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+}
+
+.voice-play {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #5b7cfa;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(78, 124, 240, 0.3);
+}
+
+.voice-play:active {
+  transform: scale(0.93);
+}
+
+.msg-bubble--out .voice-play {
+  background: rgba(255, 255, 255, 0.26);
+  box-shadow: none;
+}
+
+.voice-wave {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  min-width: 54px;
+}
+
+.voice-wave i {
+  display: block;
+  width: 2px;
+  border-radius: 2px;
+  background: #8fa9fb;
+  transform-origin: center;
+}
+
+.msg-bubble--out .voice-wave i {
+  background: rgba(255, 255, 255, 0.76);
+}
+
+.voice-wave--playing i {
+  animation: voiceWavePulse 0.8s ease-in-out infinite alternate;
+}
+
+.voice-wave--playing i:nth-child(3n) {
+  animation-delay: -0.22s;
+}
+
+.voice-wave--playing i:nth-child(3n + 1) {
+  animation-delay: -0.44s;
+}
+
+@keyframes voiceWavePulse {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0.65;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-wave--playing i {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+.voice-duration {
+  flex: none;
+  min-width: 36px;
+  text-align: right;
+  color: #5b6577;
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.msg-bubble--out .voice-duration {
+  color: #fff;
+}
+
+.msg-bubble .voice-transcript {
+  margin-top: 6px;
+  color: #1f2937;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.msg-bubble--out .voice-transcript {
+  color: #fff;
+}
+
+.msg-bubble .voice-transcript--empty {
+  color: #8b93a1;
+  font-size: 11.5px;
+}
+
+.msg-bubble--out .voice-transcript--empty {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.voice-audio {
+  display: block;
+  width: 100%;
+  max-width: 210px;
+  height: 32px;
+  margin-top: 6px;
+}
+
+/* ---- 图片卡 / 蓝底占位 ---- */
+
+.media-image {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 204px;
+  min-width: 126px;
+}
+
+.media-image-img {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #eef3fb;
+}
+
+.media-image-placeholder {
+  width: 174px;
+  height: 98px;
+  border-radius: 10px;
+  border: 1px solid rgba(143, 184, 237, 0.45);
+  background: linear-gradient(140deg, #e8f4fd 0%, #c4daf8 55%, #8fb0f0 100%);
+  color: #3f5f9e;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  user-select: none;
+}
+
+.media-image-placeholder-icon {
+  font-size: 26px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 2px rgba(63, 95, 158, 0.2));
+}
+
+.media-image-placeholder-label {
+  color: #3f5f9e;
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.5px;
+}
+
+.msg-bubble--out .media-image-placeholder {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.12) 100%);
+}
+
+.msg-bubble--out .media-image-placeholder-label {
+  color: #fff;
+}
+
+.msg-bubble .media-image-desc {
+  color: #1f2937;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.msg-bubble--out .media-image-desc {
+  color: #fff;
+}
+
+/* ---- 语音 / 图片面板 ---- */
+
+.media-panel {
+  margin-top: 6px;
+  padding: 8px 9px 7px;
+  border: 1px solid #e4ebf7;
+  border-radius: 12px;
+  background: #f7f9fd;
+  color: #3f5068;
+  font-size: 11.5px;
+  max-height: 214px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.media-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: #3f5068;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.media-panel-close {
+  padding: 0 3px;
+  border: none;
+  background: none;
+  color: #7e90aa;
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.media-panel-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.voice-record-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 16px;
+  background: #5b7cfa;
+  color: #fff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(78, 124, 240, 0.28);
+}
+
+.voice-record-btn:active {
+  transform: scale(0.96);
+}
+
+.voice-record-btn--recording {
+  background: #d45b5b;
+  animation: voiceRecordPulse 1.1s ease-in-out infinite;
+}
+
+.voice-record-btn--busy {
+  opacity: 0.72;
+  cursor: default;
+}
+
+@keyframes voiceRecordPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(212, 91, 91, 0.36);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(212, 91, 91, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-record-btn--recording {
+    animation: none;
+  }
+}
+
+.voice-record-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  flex: none;
+}
+
+.voice-timer {
+  min-width: 40px;
+  color: #3f5068;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-hint {
+  flex: 1;
+  min-width: 110px;
+  color: #7e90aa;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.media-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.media-fields--image {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.media-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: #7e90aa;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.media-field--duration {
+  flex: none;
+  width: 96px;
+}
+
+.media-field--grow {
+  flex: 1;
+}
+
+.media-input,
+.media-textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid #dbe5f4;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2937;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.media-input:focus,
+.media-textarea:focus {
+  border-color: #9bb5ff;
+}
+
+.media-textarea {
+  min-height: 32px;
+  resize: none;
+}
+
+.media-panel-notice {
+  margin: 5px 0 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #8a5a00;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.media-panel-error {
+  margin: 5px 0 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #b42318;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.media-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.media-cancel-btn {
+  padding: 5px 12px;
+  border: 1px solid #dbe5f4;
+  border-radius: 10px;
+  background: #fff;
+  color: #5b6577;
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.media-send-btn {
+  padding: 5px 14px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(140deg, #6b93f8 0%, #4e7cf0 100%);
+  color: #fff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(78, 124, 240, 0.28);
+}
+
+.media-send-btn:active {
+  transform: scale(0.96);
+}
+
+.media-panel-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 92px;
+  margin-top: 6px;
+  border-radius: 9px;
+  background: #eef3fb;
+  overflow: hidden;
+}
+
+.media-panel-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 92px;
+  object-fit: contain;
+}
+
+.media-panel-preview-empty {
+  padding: 10px 8px;
+  color: #7e90aa;
+  font-size: 10.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+</style>

@@ -1,5 +1,35 @@
 import type { Component } from 'vue';
 import type { ModuleId } from '../shared/types';
+import type { CardState } from '../core/card-state';
+
+/** 一条手机 App 内容块（AI 楼层中的 <phone_module> / <phone_app>）的上下文。 */
+export interface PhoneAppIngestContext {
+  /** 规范化后的块类型，例如 forum / forumPost / dynamic / live / calendar。 */
+  type: string;
+  /** 标签属性（character / timestamp 等），值均为字符串。 */
+  attrs: Record<string, string>;
+  /** 来源酒馆聊天的 chatId（没有时为空字符串）。 */
+  chatId: string;
+  /** 来源助手楼层（从 1 开始）；拿不到时为 null。 */
+  floor: number | null;
+  /** 该楼层的消息指纹；同一楼层重新生成后会变化。 */
+  messageHash: string;
+  /** 这一内容块的稳定指纹。 */
+  blockHash: string;
+  /** 酒馆传入的 timestamp 属性（毫秒）；没有则用应用时间。 */
+  timestamp: number;
+}
+
+/**
+ * 把一个解析成功的手机 App 内容块合并进模块持久状态。
+ * 返回 true 表示已消费；返回 false 让后续模块尝试其它类型。
+ * 实现必须幂等（同一楼层/同一块重复回扫不能重复追加）。
+ */
+export type PhoneAppIngest = (
+  state: CardState,
+  data: Record<string, unknown>,
+  context: PhoneAppIngestContext,
+) => boolean;
 
 /**
  * Every feature module exposes exactly one public entry from `src/modules/<id>/index.ts`.
@@ -17,4 +47,6 @@ export interface PhoneModule {
    * Omitted = the shell wraps it with the default old-style app header.
    */
   chrome?: 'default' | 'none';
+  /** 可选：消费 AI 回复里的手机 App 内容块（<phone_module type="...">）。 */
+  ingest?: PhoneAppIngest;
 }

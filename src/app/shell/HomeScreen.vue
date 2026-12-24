@@ -45,20 +45,20 @@ const homeStyle = computed(() =>
 
 <template>
   <div
-    class="home-screen sp-home"
+    class="home-screen app-home-screen sp-home"
     :class="{ 'home-screen--wallpaper': phoneBg !== '' }"
     data-sp-test="home"
     :style="homeStyle"
   >
     <div class="home-scroll">
-      <div class="home-widgets" data-sp-test="home-widgets">
-        <div class="home-widget home-widget--clock">
-          <div class="widget-clock-time">{{ clockText }}</div>
-          <div class="widget-clock-date">{{ dateText }}</div>
+      <div class="home-widgets widget-container" data-sp-test="home-widgets">
+        <div class="home-widget home-widget--clock widget widget-clock">
+          <div class="widget-clock-time time">{{ clockText }}</div>
+          <div class="widget-clock-date date">{{ dateText }}</div>
         </div>
-        <div class="home-widget home-widget--weather">
-          <div class="widget-weather-temp">20°C</div>
-          <div class="widget-weather-text">晴朗</div>
+        <div class="home-widget home-widget--weather widget widget-weather">
+          <div class="widget-weather-temp temp">20°C</div>
+          <div class="widget-weather-text condition">晴朗</div>
         </div>
       </div>
 
@@ -68,14 +68,14 @@ const homeStyle = computed(() =>
           :key="module.id"
           type="button"
           role="listitem"
-          class="app-item"
+          class="app-item app-block"
           :data-sp-test="'module-' + module.id"
           :data-module-id="module.id"
           :aria-label="'打开' + module.title"
           :title="'打开' + module.title"
           @click="openModule(module.id)"
         >
-          <span class="app-icon"><AppIcon :id="module.id" :size="27" /></span>
+          <span class="app-icon icon-container"><AppIcon :id="module.id" :size="24" /></span>
           <span
             v-if="module.id === 'messages' && totalUnread > 0"
             class="app-badge"
@@ -109,19 +109,19 @@ const homeStyle = computed(() =>
         aria-label="重新打开设置"
         @click="openModule('settings')"
       >⚙ 重新打开设置</button>
-      <nav v-if="dockApps.length > 0" class="home-dock" aria-label="常用应用" data-sp-test="home-dock">
+      <nav v-if="dockApps.length > 0" class="home-dock bottom-bar" aria-label="常用应用" data-sp-test="home-dock">
         <button
           v-for="module in dockApps"
           :key="module.id"
           type="button"
-          class="app-item dock-item"
+          class="app-item dock-item app"
           :data-sp-test="'module-' + module.id"
           :data-module-id="module.id"
           :aria-label="'打开' + module.title"
           :title="'打开' + module.title"
           @click="openModule(module.id)"
         >
-          <span class="app-icon"><AppIcon :id="module.id" :size="27" /></span>
+          <span class="app-icon icon-container"><AppIcon :id="module.id" :size="24" /></span>
           <span
             v-if="module.id === 'messages' && totalUnread > 0"
             class="app-badge"

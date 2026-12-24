@@ -37,6 +37,8 @@ import {
 } from './modules/messages/service';
 import { disposePhonePrompt, installPhonePrompt } from './modules/prompts';
 import { applyLegacyBeautify, installLegacyBeautify, uninstallLegacyBeautify } from './app/beautify';
+import { setupAppContentCapture, teardownAppContentCapture } from './app/app-content-capture';
+import { disposePhoneAppsPrompt, installPhoneAppsPrompt } from './app/app-prompt';
 
 const HOST_ID = 'smallphone-root';
 const WAIT_INTERVAL_MS = 100;
@@ -128,6 +130,7 @@ async function bootstrap(): Promise<void> {
 
   // ---- 消息事件接线（只由入口调用 capture；user 楼层不解析） ----
   let stopCapture: (() => void) | null = null;
+  let stopAppContent: (() => void) | null = null;
   let stopPreSend: (() => void) | null = null;
   let stopPrompt: (() => void) | null = null;
   let stopBeautifyWatch: WatchStopHandle | null = null;
@@ -170,11 +173,15 @@ async function bootstrap(): Promise<void> {
 
     rescanRecentAssistantMessages();
     stopCapture = setupMessageCapture();
+    // 手机 App 内容块（论坛/动态/日历/…）走独立捕获；与消息捕获互不影响。
+    stopAppContent = setupAppContentCapture();
 
     // 提示词注入：手机消息格式说明 + 可引用编号。不打开「提示词」页也生效；
     // 模块关闭时 install 内部会自动把注入清空。
     try {
       stopPrompt = installPhonePrompt();
+      // 第二个独立 key：论坛/动态/日历等应用的 AI 内容块写法；关闭提示词模块时自动清空。
+      installPhoneAppsPrompt();
     } catch (error) {
       console.warn('[小手机] 安装提示词注入失败：', error);
     }
@@ -208,12 +215,16 @@ async function bootstrap(): Promise<void> {
   teardown = () => {
     stopCapture?.();
     stopCapture = null;
+    stopAppContent?.();
+    stopAppContent = null;
+    teardownAppContentCapture();
     stopPreSend?.();
     stopPreSend = null;
     stopBeautifyWatch?.();
     stopBeautifyWatch = null;
     try {
       disposePhonePrompt();
+      disposePhoneAppsPrompt();
       stopPrompt = null;
     } catch (error) {
       console.warn('[小手机] 卸载提示词注入失败：', error);

@@ -8,7 +8,7 @@
  */
 import { h, type Component } from 'vue';
 import type { ModuleId } from '../shared/types';
-import type { PhoneModule } from './types';
+import type { PhoneAppIngest, PhoneModule } from './types';
 import { PHONE_MODULE_META } from '../app/shell/module-meta';
 import messages from './messages';
 import forum from './forum';
@@ -71,6 +71,7 @@ export const phoneModules: PhoneModule[] = PHONE_MODULE_META
     ...meta,
     component: resolveComponent(meta.id, MODULE_DEFAULTS[meta.id]),
     chrome: (MODULE_DEFAULTS[meta.id] as { chrome?: 'default' | 'none' } | null)?.chrome,
+    ingest: (MODULE_DEFAULTS[meta.id] as { ingest?: PhoneAppIngest } | null)?.ingest,
   }))
   .sort((left, right) => left.order - right.order);
 

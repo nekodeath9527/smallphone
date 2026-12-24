@@ -4,4 +4,4 @@ import packageJson from '../../../package.json';
 export const SMALLPHONE_VERSION: string =
   typeof packageJson.version === 'string' && packageJson.version !== ''
     ? packageJson.version
-    : '0.1.1';
+    : '0.2.0';

@@ -4,8 +4,24 @@
  * 数据来源：手机消息总账 `state.modules?.messages`（records 里的 dateTime / time / kind /
  * conversationName / sender / text）。0.1.1 先把旧版「日历」做成真实可用的
  * 「聊天日历」：月历 + 按天聚合的手机消息 + 私聊/群聊筛选。
- * AI 自己的日程 / 事件格式尚未定义，所以这里不显示日程，也不伪造。
+ * 0.1.x 起，AI 日程层与本地日程由 `event-model.ts` 管理；本文件在保持聊天日历全部既有
+ * 字段/顺序不变的前提下，额外输出日程相关字段（eventsByDate / selectedEvents / eventCount…）。
+ * 消息计数 `count / privateCount / groupCount / monthMessageCount` 始终只算手机消息。
  */
+
+import {
+  CALENDAR_EVENT_META,
+  CALENDAR_EVENT_TYPES,
+  compareEvents,
+  groupEventsByDate,
+  normalizeCalendarState,
+  toCalendarEventView,
+  type CalendarEventType,
+  type CalendarEventView,
+} from './event-model';
+
+// 供 View.vue 从 view-model 取类型（不改变运行时导出）。
+export type { CalendarEventType, CalendarEventView } from './event-model';
 
 export type CalendarKind = 'all' | 'private' | 'group';
 
@@ -30,6 +46,10 @@ export interface CalendarDayCell {
   count: number;
   privateCount: number;
   groupCount: number;
+  /** 这一天的日程类型（去重、按 世界/大型/个人/角色 顺序；只反映当前开启的事件类型筛选）。 */
+  eventTypes: CalendarEventType[];
+  /** 这一天的日程条数（与消息 count 独立，不受聊天类型筛选影响）。 */
+  eventCount: number;
 }
 
 export interface CalendarWeekRow {
@@ -71,6 +91,14 @@ export interface CalendarViewModel {
   /** 本月（按当前类型筛选）的手机消息总数 */
   monthMessageCount: number;
   kind: CalendarKind;
+  /** 当前事件类型筛选下、按日期分组的全部日程（键为 YYYY-MM-DD）。 */
+  eventsByDate: Record<string, CalendarEventView[]>;
+  /** 选中日期当天的日程（按 全天优先 → 时间 → 类型 → 标题 排序）。 */
+  selectedEvents: CalendarEventView[];
+  /** 当前显示月份（只算本月日期）的日程总数。 */
+  monthEventCount: number;
+  /** 生成 eventsByDate 时实际生效的事件类型。 */
+  eventTypes: CalendarEventType[];
 }
 
 export interface BuildCalendarOptions {
@@ -83,6 +111,18 @@ export interface BuildCalendarOptions {
   selectedDate?: string | null;
   kind?: CalendarKind;
   weekdayLabels?: readonly string[];
+  /** AI 日程层 state（`state.modules.calendar`，旧快照或新 events 数组均可）；缺省无日程。 */
+  calendarState?: unknown;
+  /** 事件类型筛选；缺省四类全开。与聊天 `kind` 筛选互不影响。 */
+  eventTypes?: readonly CalendarEventType[];
+}
+
+/** 给 UI 用的事件类型筛选项（世界/大型/个人/角色，沿用旧版四色）。 */
+export function calendarEventFilterOptions(): Array<{ value: CalendarEventType; label: string; color: string; soft: string; ink: string }> {
+  return CALENDAR_EVENT_TYPES.map(type => {
+    const meta = CALENDAR_EVENT_META[type];
+    return { value: type, label: meta.label, color: meta.color, soft: meta.soft, ink: meta.ink };
+  });
 }
 
 const DEFAULT_WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'] as const;
@@ -208,6 +248,20 @@ export function buildCalendarViewModel(
     return kind === 'private' ? 0 : (groupByDate.get(date) ?? 0);
   };
 
+  // ---- 日程层（与消息层独立；不传 calendarState 时全部为空，既有输出保持原样） ----
+  // 显式传空数组 = 四类全关；缺省（undefined）= 四类全开。
+  const activeEventTypes: CalendarEventType[] = Array.isArray(options.eventTypes)
+    ? CALENDAR_EVENT_TYPES.filter(type => options.eventTypes!.includes(type))
+    : [...CALENDAR_EVENT_TYPES];
+  const activeEventTypeSet = new Set<CalendarEventType>(activeEventTypes);
+  const calendarState = normalizeCalendarState(options.calendarState);
+  const filteredEvents: CalendarEventView[] = calendarState.events
+    .filter(event => activeEventTypeSet.has(event.type))
+    .slice()
+    .sort(compareEvents)
+    .map(toCalendarEventView);
+  const eventsByDate: Record<string, CalendarEventView[]> = groupEventsByDate(filteredEvents);
+
   // 选中日期：传入了合法日期就用；否则今天在显示月就选今天，不在就选 1 号。
   const parsedSelected = parseDateKey(options.selectedDate);
   const selectedDate = parsedSelected
@@ -247,6 +301,10 @@ export function buildCalendarViewModel(
       }
       const privateCount = inMonth ? countOn(cellDate, 'private') : 0;
       const groupCount = inMonth ? countOn(cellDate, 'group') : 0;
+      // 与消息数字一致：相邻月补位格只作导航，不在格子上显示日程点/条数。
+      // 选中该补位格时 View 会切到对应月份，`selectedEvents` 仍能按 eventsByDate 取到当天日程。
+      const dayEvents = inMonth ? (eventsByDate[cellDate] ?? []) : [];
+      const dayEventTypes = CALENDAR_EVENT_TYPES.filter(type => dayEvents.some(event => event.type === type));
       days.push({
         date: cellDate,
         day: dayNumber,
@@ -256,6 +314,8 @@ export function buildCalendarViewModel(
         count: privateCount + groupCount,
         privateCount,
         groupCount,
+        eventTypes: dayEventTypes,
+        eventCount: dayEvents.length,
       });
     }
     weeks.push({ key: `week-${row}`, days });
@@ -280,6 +340,7 @@ export function buildCalendarViewModel(
     }));
 
   const selectedTotal = selectedItems.length;
+  const selectedEvents = eventsByDate[selectedDate] ?? [];
   const selectedParsed = parseDateKey(selectedDate);
   const weekdayText = DEFAULT_WEEKDAYS[weekdayOf(selectedDate)] ?? '';
   const selectedTitle = selectedParsed
@@ -288,9 +349,11 @@ export function buildCalendarViewModel(
 
   // 本月筛选后的消息总数
   let monthMessageCount = 0;
+  let monthEventCount = 0;
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = `${year}-${pad2(month)}-${pad2(day)}`;
     monthMessageCount += countOn(date, 'private') + countOn(date, 'group');
+    monthEventCount += (eventsByDate[date] ?? []).length;
   }
 
   return {
@@ -305,6 +368,10 @@ export function buildCalendarViewModel(
     selectedTotal,
     monthMessageCount,
     kind,
+    eventsByDate,
+    selectedEvents,
+    monthEventCount,
+    eventTypes: activeEventTypes,
   };
 }
 

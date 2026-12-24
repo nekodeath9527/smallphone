@@ -182,7 +182,11 @@ export function deriveMessageIds(text: string, options: DeriveIdsOptions): Deriv
     usedIds.add(id);
     result.ids.push({ line: lineNumber, id, kind: block.kind, conversationName: block.conversationName, sender });
 
-    const timeText = `${pad2(hour)}:${pad2(minute)}`;
+    // 编号的秒数可能因为同分钟去重而顺延（00→01→…）：此时显示时间必须写成 HH:mm:ss，
+    // 否则解析器会按“显示时间与编号不一致”把这条消息丢掉（编号是时间的唯一权威）。
+    const timeText = second === 0
+      ? `${pad2(hour)}:${pad2(minute)}`
+      : `${pad2(hour)}:${pad2(minute)}:${pad2(second)}`;
     const bodyText = block.kind === 'private' ? body : `${sender} ${body}`;
     out.push(`${id} ${timeText} ${bodyText}`);
   }

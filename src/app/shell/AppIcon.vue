@@ -4,11 +4,36 @@ import { computed } from 'vue';
 const props = defineProps<{ id: string; size?: number }>();
 
 const sizePx = computed(() => props.size ?? 26);
+
+/**
+ * 旧 V6.19 首页用 Font Awesome 类名做图标；现在仍用无外部依赖的内联 SVG，
+ * 但把旧 `fa-*` 类名保留成样式钩子，旧美化/旧 CSS 若按图标名选色仍可命中。
+ */
+const ICON_FA_CLASS: Record<string, string> = {
+  messages: 'fa-comments',
+  forum: 'fa-users',
+  dynamic: 'fa-rss',
+  map: 'fa-map-marked-alt',
+  music: 'fa-music',
+  live: 'fa-video',
+  camera: 'fa-camera',
+  calendar: 'fa-calendar-alt',
+  diary: 'fa-book',
+  utility: 'fa-toolbox',
+  'message-manager': 'fa-box-archive',
+  prompts: 'fa-file-lines',
+  phone: 'fa-phone-alt',
+  email: 'fa-envelope',
+  browser: 'fa-compass',
+  settings: 'fa-cog',
+};
+const faClass = computed(() => ICON_FA_CLASS[props.id] ?? 'fa-circle');
 </script>
 
 <template>
   <svg
     class="sp-app-svg"
+    :class="['fa', 'fas', faClass]"
     :width="sizePx"
     :height="sizePx"
     viewBox="0 0 24 24"

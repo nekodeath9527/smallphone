@@ -46,3 +46,30 @@ export type { FormattablePhoneMessage } from './formatter';
 
 export { deriveMessageIds } from './derive-ids';
 export type { DeriveIdsOptions, DeriveIdsResult, DerivedMessageId } from './derive-ids';
+
+export {
+  MAX_MEDIA_URL_LENGTH,
+  MAX_VOICE_DURATION_SEC,
+  MAX_IMAGE_DESCRIPTION_CHARS,
+  MAX_VOICE_TRANSCRIPT_CHARS,
+  isSafeImageUrl,
+  isSafeAudioUrl,
+  isSafeMediaUrl,
+  normalizeVoiceDuration,
+  parseMediaBody,
+  mediaContentOf,
+  resolveMessageMeta,
+  composeVoiceMessage,
+  composeImageMessage,
+} from './media';
+export type {
+  PhoneMessageType,
+  VoiceMedia,
+  ImageMedia,
+  PhoneMedia,
+  ParsedMediaBody,
+  ComposeVoiceInput,
+  ComposeVoiceResult,
+  ComposeImageInput,
+  ComposeImageResult,
+} from './media';
