@@ -14,6 +14,8 @@ export interface StorageLike {
 }
 
 export const PHONE_POSITION_KEY = 'smallphone_phone_drag_position';
+/** 旧版 V6.19 存拖动位置用的 localStorage 键（同样是 {x,y} JSON）；0.2.2 起读取时做一次性迁移。 */
+export const LEGACY_PHONE_POSITION_KEY = 'phone_drag_position';
 const MAX_OFFSET = 2400;
 
 /** 把偏移限制在合理范围且取整；非数字回退 0。 */
@@ -48,18 +50,43 @@ export function clampOffsetToViewport(
   };
 }
 
-/** 读取保存的拖动位置；没有/损坏/权限异常都回退 (0, 0)。 */
+function parseStoredPosition(raw: unknown): PhonePosition | null {
+  if (typeof raw !== 'string' || raw.trim() === '') return null;
+  try {
+    const parsed = JSON.parse(raw) as { x?: unknown; y?: unknown } | null;
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    return normalizeOffset(parsed.x, parsed.y);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 读取保存的拖动位置；没有/损坏/权限异常都回退 (0, 0)。
+ * 0.2.2 起兼容旧版 `phone_drag_position`：新键没有/损坏时读旧键，并把读到的偏移写成新键（旧键原样保留）。
+ * 新键存在且有效时始终优先，不会用旧值覆盖新值。
+ */
 export function loadPhonePosition(storage: StorageLike | null | undefined): PhonePosition {
   if (!storage) return { x: 0, y: 0 };
+  let rawNew: string | null = null;
   try {
-    const raw = storage.getItem(PHONE_POSITION_KEY);
-    if (typeof raw !== 'string' || raw.trim() === '') return { x: 0, y: 0 };
-    const parsed = JSON.parse(raw) as { x?: unknown; y?: unknown } | null;
-    if (typeof parsed !== 'object' || parsed === null) return { x: 0, y: 0 };
-    return normalizeOffset(parsed.x, parsed.y);
+    rawNew = storage.getItem(PHONE_POSITION_KEY);
   } catch {
     return { x: 0, y: 0 };
   }
+  const fromNew = parseStoredPosition(rawNew);
+  if (fromNew !== null) return fromNew;
+  let rawLegacy: string | null = null;
+  try {
+    rawLegacy = storage.getItem(LEGACY_PHONE_POSITION_KEY);
+  } catch {
+    return { x: 0, y: 0 };
+  }
+  const fromLegacy = parseStoredPosition(rawLegacy);
+  if (fromLegacy === null) return { x: 0, y: 0 };
+  // 一次性把旧版位置迁到新键；保存失败（隐私模式/配额）不影响本次返回旧值。
+  savePhonePosition(storage, fromLegacy);
+  return fromLegacy;
 }
 
 /** 保存拖动位置；存储不可用时静默忽略（不影响当前拖动）。 */

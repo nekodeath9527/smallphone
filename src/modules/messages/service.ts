@@ -484,6 +484,80 @@ export function deleteStoredMessage(id: string): DeleteStoredMessageResult {
   return { ok: true, id };
 }
 
+export interface DeleteStoredMessagesResult {
+  ok: boolean;
+  error?: string;
+  /** 实际删除成功的编号（去重后的顺序）。 */
+  deleted: string[];
+  /** 非法编号 / 已不存在等未删除的编号与原因。 */
+  failed: Array<{ id: string; error: string }>;
+}
+
+/**
+ * 从手机消息总账里批量删除已入库消息（消息管理「批量删除」用）：
+ * - 只改手机总账，不动酒馆聊天正文；
+ * - 每条成功删除的编号都进 ignoredIds 墓碑（刷新/回扫/重新捕获不会复活）；
+ * - 重复编号自动去重；非法编号/已不存在的编号记入 failed，不影响其它编号删除；
+ * - 只有实际删除了至少一条才 scheduleSave 一次；部分失败时 ok 仍为 true，调用方可按 failed 提示。
+ */
+export function deleteStoredMessages(ids: unknown): DeleteStoredMessagesResult {
+  const result: DeleteStoredMessagesResult = { ok: false, deleted: [], failed: [] };
+  if (!Array.isArray(ids)) {
+    result.error = '没有选中要删除的消息。';
+    return result;
+  }
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of ids) {
+    if (typeof raw !== 'string' || raw.trim() === '') {
+      result.failed.push({ id: String(raw ?? ''), error: '消息编号无效。' });
+      continue;
+    }
+    const id = raw.trim();
+    if (!isValidMessageId(id)) {
+      result.failed.push({ id, error: '消息编号无效。' });
+      continue;
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    unique.push(id);
+  }
+  if (unique.length === 0) {
+    result.error = result.failed[0]?.error ?? '没有选中要删除的消息。';
+    return result;
+  }
+  const modules: unknown = phoneStore.state?.modules;
+  if (!isRecord(modules)) {
+    result.error = '当前没有可用的消息总账。';
+    return result;
+  }
+  const messages = modules.messages;
+  if (!isRecord(messages) || !Array.isArray(messages.records)) {
+    result.error = '当前没有可用的消息总账。';
+    return result;
+  }
+  const ignoredIds: unknown[] = Array.isArray(messages.ignoredIds) ? (messages.ignoredIds as unknown[]) : [];
+  let changed = false;
+  for (const id of unique) {
+    const index = messages.records.findIndex(record => isRecord(record) && record.id === id);
+    if (index < 0) {
+      result.failed.push({ id, error: '没有找到这条消息（可能已经删除）。' });
+      continue;
+    }
+    messages.records.splice(index, 1);
+    if (!ignoredIds.includes(id)) ignoredIds.push(id);
+    result.deleted.push(id);
+    changed = true;
+  }
+  if (changed) {
+    if (!Array.isArray(messages.ignoredIds)) messages.ignoredIds = ignoredIds;
+    scheduleSave();
+  }
+  result.ok = result.deleted.length > 0;
+  if (!result.ok) result.error = result.failed[0]?.error ?? '没有找到可删除的消息。';
+  return result;
+}
+
 export interface EditStoredMessageResult {
   ok: boolean;
   error?: string;

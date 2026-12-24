@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { openConversation, phoneStore } from '../../app/store';
-import { deleteStoredMessage } from '../messages';
+import { deleteStoredMessage, deleteStoredMessages } from '../messages';
 import { buildMessageManagerViewModel, type MessageManagerRow } from './view-model';
 
 const searchQuery = ref('');
 const kindFilter = ref<'all' | 'private' | 'group'>('all');
 const unreadOnly = ref(false);
+/** 当前最多显示多少条（初始 50；「加载更多」每次 +50）。 */
+const visibleLimit = ref(50);
+/** 勾选待批量删除的消息编号集合。 */
+const selectedIds = ref<Set<string>>(new Set());
+/** 批量删除两步确认：第一次点「批量删除」只进入待确认态。 */
+const pendingBatchDelete = ref(false);
+const batchNotice = ref<string | null>(null);
 
 const kindOptions: Array<{ value: 'all' | 'private' | 'group'; label: string }> = [
   { value: 'all', label: '全部' },
@@ -16,17 +23,67 @@ const kindOptions: Array<{ value: 'all' | 'private' | 'group'; label: string }> 
 
 // 读取 state.modules.messages.records；删除走 messages 模块公开的 deleteStoredMessage。
 const model = computed(() =>
-  buildMessageManagerViewModel(phoneStore.state?.modules?.messages, 50, {
+  buildMessageManagerViewModel(phoneStore.state?.modules?.messages, visibleLimit.value, {
     query: searchQuery.value,
     kind: kindFilter.value,
     unreadOnly: unreadOnly.value,
   }),
 );
 
+const selectableRows = computed(() => model.value.rows.filter(row => row.id !== ''));
+const selectedCount = computed(() => selectedIds.value.size);
+const allVisibleSelected = computed(
+  () => selectableRows.value.length > 0 && selectableRows.value.every(row => selectedIds.value.has(row.id)),
+);
+
+// 搜索/筛选/只看未读变化后，之前勾选但已不可见的记录不能继续被「批量删除」误删：直接清空选择。
+watch([searchQuery, kindFilter, unreadOnly], () => {
+  selectedIds.value = new Set();
+  pendingBatchDelete.value = false;
+  batchNotice.value = null;
+  visibleLimit.value = 50;
+});
+
 function resetFilters(): void {
   searchQuery.value = '';
   kindFilter.value = 'all';
   unreadOnly.value = false;
+  clearSelection();
+}
+
+function clearSelection(): void {
+  selectedIds.value = new Set();
+  pendingBatchDelete.value = false;
+  batchNotice.value = null;
+}
+
+function toggleSelect(id: string): void {
+  if (!id) return;
+  const next = new Set(selectedIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  selectedIds.value = next;
+  pendingBatchDelete.value = false;
+  batchNotice.value = null;
+}
+
+function toggleSelectAllVisible(): void {
+  const next = new Set(selectedIds.value);
+  if (allVisibleSelected.value) {
+    for (const row of selectableRows.value) next.delete(row.id);
+  } else {
+    for (const row of selectableRows.value) next.add(row.id);
+  }
+  selectedIds.value = next;
+  pendingBatchDelete.value = false;
+  batchNotice.value = null;
+}
+
+function loadMore(): void {
+  if (!model.value.hasMore) return;
+  visibleLimit.value += 50;
+  batchNotice.value = null;
+  pendingBatchDelete.value = false;
 }
 
 function chipStyle(active: boolean): Record<string, string> {
@@ -57,11 +114,49 @@ function askOrDelete(row: MessageManagerRow): void {
   }
   const result = deleteStoredMessage(row.id);
   pendingDeleteId.value = null;
-  if (!result.ok) deleteError.value = result.error ?? '删除失败，请稍后重试。';
+  if (!result.ok) {
+    deleteError.value = result.error ?? '删除失败，请稍后重试。';
+    return;
+  }
+  if (selectedIds.value.has(row.id)) {
+    const next = new Set(selectedIds.value);
+    next.delete(row.id);
+    selectedIds.value = next;
+  }
+  pendingBatchDelete.value = false;
+  batchNotice.value = null;
 }
 
 function cancelDelete(): void {
   pendingDeleteId.value = null;
+}
+
+/** 批量删除：第一次点击进入确认态（不删）；再点一次才真正删除已勾选记录。 */
+function askBatchDelete(): void {
+  if (selectedIds.value.size === 0) return;
+  batchNotice.value = null;
+  if (!pendingBatchDelete.value) {
+    pendingBatchDelete.value = true;
+    return;
+  }
+  const ids = [...selectedIds.value];
+  const result = deleteStoredMessages(ids);
+  pendingBatchDelete.value = false;
+  if (result.ok) {
+    const failedIds = new Set(result.failed.map(item => item.id));
+    selectedIds.value = new Set([...selectedIds.value].filter(id => failedIds.has(id)));
+    batchNotice.value = result.failed.length > 0
+      ? `已删除 ${result.deleted.length} 条；有 ${result.failed.length} 条未能删除（可能已不存在）。`
+      : null;
+    deleteError.value = null;
+    return;
+  }
+  batchNotice.value = result.error ?? '批量删除失败，请稍后重试。';
+}
+
+function cancelBatchDelete(): void {
+  pendingBatchDelete.value = false;
+  batchNotice.value = null;
 }
 
 /** 跳到对应聊天（由 messages 模块读取 store.activeConversation 后打开该会话）。 */
@@ -102,6 +197,52 @@ function deleteButtonStyle(row: MessageManagerRow): Record<string, string> {
     whiteSpace: 'nowrap',
   };
 }
+
+function batchDeleteButtonStyle(confirming: boolean): Record<string, string> {
+  return {
+    flex: '0 0 auto',
+    padding: '4px 12px',
+    borderRadius: '999px',
+    border: confirming ? '1px solid #ef4444' : '1px solid #6366f1',
+    background: confirming ? '#ef4444' : '#6366f1',
+    color: '#ffffff',
+    fontSize: '11px',
+    fontWeight: '700',
+    lineHeight: '1.6',
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    fontFamily: 'inherit',
+  };
+}
+
+const ghostButtonStyle: Record<string, string> = {
+  flex: '0 0 auto',
+  padding: '4px 10px',
+  borderRadius: '999px',
+  border: '1px solid #e2e8f0',
+  background: '#ffffff',
+  color: '#64748b',
+  fontSize: '11px',
+  fontWeight: '600',
+  lineHeight: '1.6',
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+  fontFamily: 'inherit',
+};
+
+const loadMoreStyle: Record<string, string> = {
+  alignSelf: 'center',
+  padding: '7px 18px',
+  borderRadius: '999px',
+  border: '1px solid #c7d2fe',
+  background: '#eef2ff',
+  color: '#4f46e5',
+  fontSize: '12px',
+  fontWeight: '700',
+  lineHeight: '1.6',
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+};
 
 const rangeLabel = computed(() => {
   const current = model.value;
@@ -182,6 +323,64 @@ function kindStyle(label: string): string {
           </div>
         </div>
 
+        <div
+          data-sp-test="mm-batch-bar"
+          style="display:flex;flex-direction:column;gap:6px;padding:9px 11px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"
+        >
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:1.6;color:#475569;cursor:pointer;">
+              <input
+                type="checkbox"
+                data-sp-test="mm-select-all"
+                :checked="allVisibleSelected"
+                :disabled="selectableRows.length === 0"
+                style="margin:0;accent-color:#6366f1;"
+                @change="toggleSelectAllVisible"
+              />
+              全选当前显示
+            </label>
+            <span data-sp-test="mm-selected-count" style="font-size:11px;font-weight:600;line-height:1.6;color:#475569;">已选 {{ selectedCount }} 条</span>
+            <button
+              v-if="selectedCount > 0"
+              type="button"
+              data-sp-test="mm-batch-delete"
+              :aria-label="pendingBatchDelete ? ('确认批量删除 ' + selectedCount + ' 条消息') : '批量删除已选消息'"
+              :title="pendingBatchDelete ? '再点一次确认删除（只删手机总账，不影响酒馆聊天）' : '批量删除已勾选的消息'"
+              :style="batchDeleteButtonStyle(pendingBatchDelete)"
+              @click="askBatchDelete"
+            >{{ pendingBatchDelete ? ('确认删除 ' + selectedCount + ' 条') : '批量删除' }}</button>
+            <button
+              v-if="pendingBatchDelete"
+              type="button"
+              data-sp-test="mm-batch-cancel"
+              :style="ghostButtonStyle"
+              @click="cancelBatchDelete"
+            >取消</button>
+            <button
+              v-if="selectedCount > 0"
+              type="button"
+              data-sp-test="mm-clear-selection"
+              :style="ghostButtonStyle"
+              @click="clearSelection"
+            >清空选择</button>
+          </div>
+          <div style="font-size:10.5px;line-height:1.55;color:#94a3b8;">
+            勾选当前显示的多条记录可一次删除；只删手机总账，酒馆聊天正文不动，刷新/重扫不会复活。
+          </div>
+          <div
+            v-if="pendingBatchDelete"
+            data-sp-test="mm-batch-hint"
+            role="status"
+            style="padding:4px 8px;border-radius:9px;background:#fff7ed;border:1px dashed #fdba74;font-size:10.5px;line-height:1.55;color:#b45309;"
+          >再点一次「确认删除 {{ selectedCount }} 条」才会生效；未勾选的消息不受影响。</div>
+          <div
+            v-if="batchNotice"
+            data-sp-test="mm-batch-notice"
+            role="alert"
+            style="padding:4px 8px;border-radius:9px;background:#fef2f2;border:1px solid #fecaca;font-size:10.5px;line-height:1.55;color:#b91c1c;"
+          >⚠️ {{ batchNotice }}</div>
+        </div>
+
         <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 2px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;color:#64748b;">
           <span>最近消息</span>
           <span data-sp-test="mm-count">{{ model.filtered ? ('匹配 ' + model.matched + ' · 显示 ' + model.rows.length + ' / 总账 ' + model.total) : ('显示 ' + model.rows.length + ' / ' + model.total) }} 条</span>
@@ -211,6 +410,17 @@ function kindStyle(label: string): string {
             style="display:flex;flex-direction:column;gap:6px;padding:11px 12px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"
           >
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <label v-if="row.id" style="flex:0 0 auto;display:inline-flex;align-items:center;cursor:pointer;">
+                <input
+                  type="checkbox"
+                  data-sp-test="mm-select"
+                  :data-message-id="row.id"
+                  :checked="selectedIds.has(row.id)"
+                  :aria-label="'选择消息 ' + row.id"
+                  style="margin:0;accent-color:#6366f1;"
+                  @change="toggleSelect(row.id)"
+                />
+              </label>
               <span
                 v-if="row.kindLabel"
                 style="flex:0 0 auto;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;line-height:1.5;white-space:nowrap;"
@@ -256,8 +466,16 @@ function kindStyle(label: string): string {
           </article>
         </div>
 
+        <button
+          v-if="model.hasMore"
+          type="button"
+          data-sp-test="mm-load-more"
+          :style="loadMoreStyle"
+          @click="loadMore"
+        >加载更多（再显示 50 条，当前已显示 {{ model.rows.length }} / 匹配 {{ model.matched }}）</button>
+
         <p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;">
-          显示已入库的消息；最新消息排在最上方，最多显示最近 50 条。删除只影响手机总账。
+          显示已入库的消息；最新消息排在最上方，当前显示 {{ model.rows.length }} / {{ model.total }} 条，更早的记录可用「加载更多」继续查看。删除只影响手机总账。
         </p>
       </template>
 

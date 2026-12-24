@@ -13,5 +13,5 @@ const messagesModule: PhoneModule = {
 export default messagesModule;
 
 /** 对其它模块公开的消息总账能力（消息管理用它删除记录）。 */
-export { deleteStoredMessage } from './service';
-export type { DeleteStoredMessageResult } from './service';
+export { deleteStoredMessage, deleteStoredMessages } from './service';
+export type { DeleteStoredMessageResult, DeleteStoredMessagesResult } from './service';

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 /**
  * ChatDetail 组件级冒烟测试（真实挂载 .vue）：
- * 入站语音 / 图片气泡渲染 → 加号面板 → 模拟录音 → 预发送展开 → 图片校验与占位 → 本机编辑。
+ * 入站语音 / 图片气泡渲染 → 加号面板 → 旧版同款纯计时模拟 → 预发送展开 → 图片校验与占位 → 本机编辑。
  * 用 happy-dom 的 DOM 点击 / input 事件驱动，不依赖真实浏览器或网络。
- * （没有麦克风 API 时，语音面板自动回退到计时模拟，正是真实 QA 的无权限路径。）
+ * （语音面板不请求麦克风权限、不创建 MediaRecorder、不生成 blob；即使浏览器提供这些 API 也一样。）
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
@@ -124,15 +124,21 @@ describe('ChatDetail UI smoke: voice/image', () => {
     await nextTick();
     expect(q(root, 'voice-panel')).toBeTruthy();
 
-    // 没有麦克风环境 → 点击录音自动回退为计时模拟；再点停止得到时长。
+    // 旧版同款纯计时模拟：点击开始立即进入计时（不请求麦克风），再点停止得到自动填入的时长。
     q(root, 'voice-record-toggle').click();
+    await nextTick();
+    expect(q(root, 'voice-hint').textContent).toContain('计时模拟中');
+    expect(q<HTMLButtonElement>(root, 'voice-record-toggle').textContent).toContain('停止录音');
+    expect(q<HTMLButtonElement>(root, 'voice-record-toggle').getAttribute('aria-label')).toBe('停止计时模拟');
+    expect(root.querySelector('[data-sp-test="voice-notice"]')).toBeFalsy();
     await wait(320);
     await nextTick();
-    expect(root.querySelector('[data-sp-test="voice-notice"]')).toBeTruthy();
     q(root, 'voice-record-toggle').click();
     await nextTick();
     const durationInput = q<HTMLInputElement>(root, 'voice-duration-input');
     expect(Number(durationInput.value)).toBeGreaterThanOrEqual(1);
+    expect(q(root, 'voice-hint').textContent).toContain('录音完成，可发送');
+    expect(q(root, 'voice-timer').textContent).not.toBe('0:00');
     setInput(q<HTMLTextAreaElement>(root, 'voice-transcript-input'), '刚录的语音');
     await nextTick();
     q(root, 'voice-send').click();
@@ -144,6 +150,8 @@ describe('ChatDetail UI smoke: voice/image', () => {
     const localVoice = root.querySelector('[data-sp-test="voice-bubble-1"]');
     expect(localVoice).toBeTruthy();
     expect(localVoice!.getAttribute('data-duration')).toBe(String(Number(durationInput.value)));
+    // 纯计时模拟发送：本地气泡不带 audioUrl / blob。
+    expect(localVoice!.getAttribute('data-has-audio')).toBe('false');
     expect(q(root, 'voice-text-1').textContent).toContain('刚录的语音');
     expect(root.querySelector('[data-sp-test="voice-panel"]')).toBeFalsy();
     // 展开到酒馆的文案与本地气泡同一格式。
@@ -200,52 +208,94 @@ describe('ChatDetail UI smoke: voice/image', () => {
     expect(edited.editedAt).toBeGreaterThan(0);
   });
 
-  it('麦克风授权一直不返回时自动超时回退为计时模拟，不卡在“准备中”', async () => {
+  it('即使浏览器提供 MediaRecorder/getUserMedia，也只做计时模拟，绝不请求麦克风权限或生成 blob', async () => {
     const originalMediaDevices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
     const originalRecorder = (window as unknown as { MediaRecorder?: unknown }).MediaRecorder;
-    // 模拟“浏览器有 MediaRecorder，但 getUserMedia 的授权弹窗一直没人点”的真实卡点。
+    const originalCreateObjectURL = (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
+    let getUserMediaCalls = 0;
+    let recorderConstructed = 0;
+    let createObjectURLCalls = 0;
+    // 模拟“浏览器确实有 MediaRecorder / getUserMedia”的完整能力环境：旧实现会立刻请求权限。
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
-      value: { getUserMedia: () => new Promise(() => {}) },
+      value: {
+        getUserMedia: () => {
+          getUserMediaCalls += 1;
+          return new Promise(() => {});
+        },
+      },
     });
-    (window as unknown as { MediaRecorder?: unknown }).MediaRecorder = class {};
+    (window as unknown as { MediaRecorder?: unknown }).MediaRecorder = class {
+      constructor() {
+        recorderConstructed += 1;
+      }
+      start(): void {}
+      stop(): void {}
+    };
+    (URL as unknown as { createObjectURL?: unknown }).createObjectURL = () => {
+      createObjectURLCalls += 1;
+      return 'blob:should-not-be-created';
+    };
     try {
       const root = await mountChat();
       q(root, 'chat-plus').click();
       await nextTick();
       q(root, 'chat-attach-voice').click();
       await nextTick();
-      q(root, 'voice-record-toggle').click();
-      await wait(300);
-      await nextTick();
-      // 还在等同授权：按钮显示“准备中…”，不会误让用户以为已经在录音。
       const recordButton = q<HTMLButtonElement>(root, 'voice-record-toggle');
-      expect(recordButton.textContent).toContain('准备中');
+      expect(recordButton.getAttribute('aria-label')).toBe('开始计时模拟');
+      expect(q(root, 'voice-hint').textContent).toContain('旧版同款计时模拟');
+      expect(q(root, 'voice-timer').textContent).toBe('0:00');
 
-      await wait(2400);
-      await nextTick();
-      expect(q(root, 'voice-notice').textContent).toContain('超时');
-      expect(recordButton.textContent).toContain('停止录音');
-      await wait(700);
-      await nextTick();
-      expect(root.querySelector('[data-sp-test="voice-timer"]')!.textContent).not.toBe('0:00');
-
-      // 回退后计时可用：停止即得到时长，可继续发送。
       recordButton.click();
       await nextTick();
+      // 点击开始立即进入计时模拟：不等待任何授权、不出现“准备中/回退提示”。
+      expect(getUserMediaCalls).toBe(0);
+      expect(recorderConstructed).toBe(0);
+      expect(recordButton.textContent).toContain('停止录音');
+      expect(recordButton.getAttribute('aria-label')).toBe('停止计时模拟');
+      expect(q(root, 'voice-hint').textContent).toContain('计时模拟中');
+      expect(root.querySelector('[data-sp-test="voice-notice"]')).toBeFalsy();
+
+      await wait(1200);
+      await nextTick();
+      expect(q(root, 'voice-timer').textContent).not.toBe('0:00');
+      expect(getUserMediaCalls).toBe(0);
+      expect(recorderConstructed).toBe(0);
+      expect(createObjectURLCalls).toBe(0);
+
+      // 停止即自动填入秒数，可手填转写并发送纯文字语音条。
+      recordButton.click();
+      await nextTick();
+      expect(recordButton.textContent).toContain('重新录音');
+      expect(q(root, 'voice-hint').textContent).toContain('录音完成，可发送');
       expect(Number(q<HTMLInputElement>(root, 'voice-duration-input').value)).toBeGreaterThanOrEqual(1);
-      setInput(q<HTMLTextAreaElement>(root, 'voice-transcript-input'), '超时也能发');
+      setInput(q<HTMLTextAreaElement>(root, 'voice-transcript-input'), '纯计时模拟也能发');
       await nextTick();
       q(root, 'voice-send').click();
       await nextTick();
       await nextTick();
-      expect(root.querySelector('[data-sp-test="voice-bubble-0"]')).toBeTruthy();
-      expect(q(root, 'voice-text-0').textContent).toContain('超时也能发');
+      expect(root.querySelector('[data-sp-test="voice-panel"]')).toBeFalsy();
+      const localVoice = q(root, 'voice-bubble-0');
+      expect(localVoice.getAttribute('data-has-audio')).toBe('false');
+      expect(q(root, 'voice-text-0').textContent).toContain('纯计时模拟也能发');
+      const textarea = document.querySelector<HTMLTextAreaElement>('#send_textarea')!;
+      expect(textarea.value).toMatch(/^\([0-9A-F]{18}\)$/);
+      expect(textarea.value).not.toContain('blob:');
+      // 整段流程下来：没有请求麦克风、没有 new MediaRecorder、没有创建 blob URL。
+      expect(getUserMediaCalls).toBe(0);
+      expect(recorderConstructed).toBe(0);
+      expect(createObjectURLCalls).toBe(0);
     } finally {
       if (originalRecorder === undefined) {
         delete (window as unknown as { MediaRecorder?: unknown }).MediaRecorder;
       } else {
         (window as unknown as { MediaRecorder?: unknown }).MediaRecorder = originalRecorder;
+      }
+      if (originalCreateObjectURL === undefined) {
+        delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
+      } else {
+        (URL as unknown as { createObjectURL?: unknown }).createObjectURL = originalCreateObjectURL;
       }
       if (originalMediaDevices) {
         Object.defineProperty(navigator, 'mediaDevices', originalMediaDevices);
@@ -253,5 +303,51 @@ describe('ChatDetail UI smoke: voice/image', () => {
         delete (navigator as unknown as { mediaDevices?: unknown }).mediaDevices;
       }
     }
+  });
+
+  it('取消或关闭语音面板会清掉计时 timer，并把状态和草稿归零', async () => {
+    const root = await mountChat();
+    const openVoice = async (): Promise<void> => {
+      if (!root.querySelector('[data-sp-test="chat-tools"]')) {
+        q(root, 'chat-plus').click();
+        await nextTick();
+      }
+      q(root, 'chat-attach-voice').click();
+      await nextTick();
+      expect(q(root, 'voice-panel')).toBeTruthy();
+    };
+
+    // 1) 取消按钮：计时停止、重新打开面板时状态归零。
+    await openVoice();
+    q(root, 'voice-record-toggle').click();
+    await nextTick();
+    expect(q(root, 'voice-hint').textContent).toContain('计时模拟中');
+    await wait(1200);
+    await nextTick();
+    expect(q(root, 'voice-timer').textContent).not.toBe('0:00');
+    q(root, 'voice-cancel').click();
+    await nextTick();
+    expect(root.querySelector('[data-sp-test="voice-panel"]')).toBeFalsy();
+    await wait(700);
+    await openVoice();
+    expect(q(root, 'voice-timer').textContent).toBe('0:00');
+    expect(q(root, 'voice-record-toggle').textContent).toContain('开始录音');
+    expect(q<HTMLButtonElement>(root, 'voice-record-toggle').getAttribute('aria-label')).toBe('开始计时模拟');
+    expect(q(root, 'voice-hint').textContent).toContain('旧版同款计时模拟');
+    expect(Number(q<HTMLInputElement>(root, 'voice-duration-input').value)).toBe(0);
+
+    // 2) 面板右上角 × 关闭：同样清掉 timer 并归零，不会带着上次计时继续走。
+    q(root, 'voice-record-toggle').click();
+    await wait(700);
+    await nextTick();
+    expect(q(root, 'voice-timer').textContent).not.toBe('0:00');
+    q(root, 'voice-panel-close').click();
+    await nextTick();
+    expect(root.querySelector('[data-sp-test="voice-panel"]')).toBeFalsy();
+    await wait(700);
+    await openVoice();
+    expect(q(root, 'voice-timer').textContent).toBe('0:00');
+    expect(q(root, 'voice-record-toggle').textContent).toContain('开始录音');
+    expect(q(root, 'voice-hint').textContent).toContain('旧版同款计时模拟');
   });
 });

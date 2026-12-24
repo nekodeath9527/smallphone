@@ -1,6 +1,6 @@
 {
   "name": "smallphone",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "description": "小手机 - 酒馆原生扩展",

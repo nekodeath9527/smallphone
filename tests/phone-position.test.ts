@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampOffsetToViewport,
+  LEGACY_PHONE_POSITION_KEY,
   loadPhonePosition,
   normalizeOffset,
   PHONE_POSITION_KEY,
@@ -55,6 +56,41 @@ describe('phone drag position persistence', () => {
     expect(() => loadPhonePosition(broken)).not.toThrow();
     expect(loadPhonePosition(broken)).toEqual({ x: 0, y: 0 });
     expect(() => savePhonePosition(broken, { x: 10, y: 10 })).not.toThrow();
+  });
+
+  it('migrates the old V6.19 phone_drag_position key when the new key is missing', () => {
+    const storage = memoryStorage({ [LEGACY_PHONE_POSITION_KEY]: '{"x":-96,"y":48}' });
+    expect(loadPhonePosition(storage)).toEqual({ x: -96, y: 48 });
+    // 读旧键后顺手写入新键（一次性迁移），旧键保留。
+    expect(JSON.parse(storage.data[PHONE_POSITION_KEY]!)).toEqual({ x: -96, y: 48 });
+    expect(storage.data[LEGACY_PHONE_POSITION_KEY]).toBe('{"x":-96,"y":48}');
+    expect(loadPhonePosition(storage)).toEqual({ x: -96, y: 48 });
+  });
+
+  it('prefers the new key over the old key and ignores a broken old value', () => {
+    const both = memoryStorage({
+      [PHONE_POSITION_KEY]: '{"x":10,"y":20}',
+      [LEGACY_PHONE_POSITION_KEY]: '{"x":-96,"y":48}',
+    });
+    expect(loadPhonePosition(both)).toEqual({ x: 10, y: 20 });
+    const brokenOld = memoryStorage({ [LEGACY_PHONE_POSITION_KEY]: 'not json' });
+    expect(loadPhonePosition(brokenOld)).toEqual({ x: 0, y: 0 });
+    // 新键损坏时回退到可读的旧键。
+    const brokenNew = memoryStorage({
+      [PHONE_POSITION_KEY]: 'broken',
+      [LEGACY_PHONE_POSITION_KEY]: '{"x":-12,"y":34}',
+    });
+    expect(loadPhonePosition(brokenNew)).toEqual({ x: -12, y: 34 });
+  });
+
+  it('returns the legacy offset even when writing the migrated new key fails', () => {
+    const storage: StorageLike = {
+      getItem: key => (key === LEGACY_PHONE_POSITION_KEY ? '{"x":-30,"y":14}' : null),
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    expect(loadPhonePosition(storage)).toEqual({ x: -30, y: 14 });
   });
 
   it('clamps the offset to the viewport so the phone cannot be dragged fully off-screen', () => {

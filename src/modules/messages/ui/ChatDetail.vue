@@ -356,7 +356,7 @@ function playVoiceBeep(): void {
 
 /**
  * 播放 / 暂停一条语音：
- * - 有合法音频地址（AI 给的 http(s)/data:audio，或本机录音的 blob:）：用 Audio 播放；
+ * - 有合法音频地址（AI 给的 http(s)/data:audio）：用 Audio 播放；
  * - 没有地址：模拟播放（波形计时 + 轻提示音），不影响 UI 的语音条展示；
  * - 音频加载 / 播放失败：回退显示原生 `<audio controls>`（回退条）并继续模拟计时。
  */
@@ -455,26 +455,20 @@ const toolPanel = ref<ToolPanel>('none');
 const stickers = computed(() => phoneStore.state?.assets.stickers ?? []);
 const EMOJIS = ['😀', '😄', '😁', '😊', '🥰', '😍', '😘', '😳', '🥺', '😭', '😤', '😡', '😴', '🤔', '🙃', '😎', '🤗', '😋', '😜', '🤭', '😶', '😔', '🥳', '😇', '👍', '👏', '🙏', '❤️', '💔', '✨', '🌸', '🎉', '☕', '🌙', '⭐', '🍀'];
 
-// ---- 语音面板：真实录音（MediaRecorder）优先，不可用 / 拒绝授权自动回退为计时模拟 ----
+// ---- 语音面板：旧版同款纯计时模拟（按用户澄清：不请求麦克风、不创建 MediaRecorder、不生成 blob） ----
 
-type VoiceState = 'idle' | 'mic' | 'simulated' | 'done';
+type VoiceState = 'idle' | 'simulated' | 'done';
 
 const voiceState = ref<VoiceState>('idle');
-const voiceStarting = ref(false);
 const voiceElapsed = ref(0);
-/** 时长输入框：录音结束后自动填入秒数，也可手填（空字符串表示未填）。 */
+/** 时长输入框：计时停止后自动填入秒数，也可手填（空字符串表示未填）。 */
 const voiceDuration = ref<number | string>(0);
 const voiceTranscript = ref('');
-const voiceNotice = ref<string | null>(null);
 const voiceError = ref<string | null>(null);
-const voiceRecording = computed(() => voiceState.value === 'mic' || voiceState.value === 'simulated');
+const voiceRecording = computed(() => voiceState.value === 'simulated');
 
-let mediaRecorder: MediaRecorder | null = null;
-let micStream: MediaStream | null = null;
 let voiceRecordTimer: number | null = null;
 let voiceRecordStartedAt = 0;
-let recordedChunks: Blob[] = [];
-let recordedAudioUrl = '';
 
 function clearVoiceRecordTimer(): void {
   if (voiceRecordTimer !== null) {
@@ -483,82 +477,19 @@ function clearVoiceRecordTimer(): void {
   }
 }
 
-function releaseMicStream(): void {
-  if (micStream !== null) {
-    const stream = micStream;
-    micStream = null;
-    try {
-      stream.getTracks().forEach(track => track.stop());
-    } catch {
-      // 忽略。
-    }
-  }
-}
-
-function revokeRecordedAudio(): void {
-  if (recordedAudioUrl !== '') {
-    const url = recordedAudioUrl;
-    recordedAudioUrl = '';
-    try {
-      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
-    } catch {
-      // 忽略。
-    }
-  }
-}
-
-/** 停止正在进行的 MediaRecorder（不触发 onstop 收尾），用于取消 / 关闭面板。 */
-function cancelVoiceCapture(): void {
-  if (mediaRecorder !== null) {
-    const recorder = mediaRecorder;
-    mediaRecorder = null;
-    try {
-      recorder.ondataavailable = null;
-      recorder.onstop = null;
-      if (recorder.state !== 'inactive') recorder.stop();
-    } catch {
-      // 忽略。
-    }
-  }
-  releaseMicStream();
-  clearVoiceRecordTimer();
-  recordedChunks = [];
-  voiceStarting.value = false;
-  voiceState.value = 'idle';
-}
-
-/** 清空语音草稿（取消 / 关闭面板 / 切换功能时）：停录音、吊销临时音频、清空输入与提示。 */
+/** 清空语音草稿（取消 / 关闭面板 / 切换功能时）：停计时、清空输入与提示。 */
 function resetVoiceDraft(): void {
-  cancelVoiceCapture();
-  revokeRecordedAudio();
   clearVoiceRecordTimer();
-  releaseMicStream();
-  mediaRecorder = null;
-  recordedChunks = [];
-  voiceStarting.value = false;
   voiceElapsed.value = 0;
   voiceState.value = 'idle';
   voiceDuration.value = 0;
   voiceTranscript.value = '';
-  voiceNotice.value = null;
   voiceError.value = null;
 }
 
-/** 发送成功后清空草稿，但不吊销已交给本地气泡的录音 blob 地址。 */
+/** 发送成功后清空草稿。 */
 function resetVoiceDraftAfterSend(): void {
-  cancelVoiceCapture();
-  recordedAudioUrl = '';
-  clearVoiceRecordTimer();
-  releaseMicStream();
-  mediaRecorder = null;
-  recordedChunks = [];
-  voiceStarting.value = false;
-  voiceElapsed.value = 0;
-  voiceState.value = 'idle';
-  voiceDuration.value = 0;
-  voiceTranscript.value = '';
-  voiceNotice.value = null;
-  voiceError.value = null;
+  resetVoiceDraft();
 }
 
 function startVoiceElapsedTimer(): void {
@@ -574,126 +505,15 @@ function startVoiceElapsedTimer(): void {
   }, 200);
 }
 
-/** MediaRecorder 停止后的收尾：把录音片段合成 Blob 并生成仅本次页面有效的 blob: 地址。 */
-function finalizeRecordedAudio(): void {
-  releaseMicStream();
-  mediaRecorder = null;
-  try {
-    if (recordedChunks.length > 0) {
-      const first = recordedChunks[0];
-      const blob = new Blob(recordedChunks, { type: first && first.type ? first.type : 'audio/webm' });
-      recordedChunks = [];
-      if (blob.size > 0 && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-        revokeRecordedAudio();
-        recordedAudioUrl = URL.createObjectURL(blob);
-      }
-    } else {
-      recordedChunks = [];
-    }
-  } catch {
-    recordedChunks = [];
-  }
-}
-
-async function startVoiceRecording(): Promise<void> {
-  if (voiceStarting.value || voiceRecording.value) return;
+/** 开始计时模拟：立即从 0:00 递增，不接触任何麦克风 API。 */
+function startVoiceRecording(): void {
+  if (voiceRecording.value) return;
   voiceError.value = null;
-  voiceNotice.value = null;
-  revokeRecordedAudio();
   voiceDuration.value = 0;
   voiceElapsed.value = 0;
-  voiceState.value = 'idle';
-  recordedChunks = [];
-  voiceStarting.value = true;
   voiceRecordStartedAt = Date.now();
-
-  const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
-  const maybeWindow = typeof window !== 'undefined'
-    ? (window as unknown as { MediaRecorder?: typeof MediaRecorder; webkitMediaRecorder?: typeof MediaRecorder })
-    : undefined;
-  const RecorderCtor = maybeWindow?.MediaRecorder ?? maybeWindow?.webkitMediaRecorder;
-
-  /** 进入计时模拟（不阻塞发送）。 */
-  const beginSimulated = (): void => {
-    if (!toolsOpen.value || toolPanel.value !== 'voice') {
-      voiceStarting.value = false;
-      return;
-    }
-    voiceStarting.value = false;
-    voiceState.value = 'simulated';
-    voiceRecordStartedAt = Date.now();
-    voiceElapsed.value = 0;
-    startVoiceElapsedTimer();
-  };
-
-  if (mediaDevices !== undefined && typeof mediaDevices.getUserMedia === 'function' && RecorderCtor !== undefined) {
-    let permissionTimer: number | null = null;
-    try {
-      const pending = mediaDevices.getUserMedia({ audio: true });
-      // 浏览器授权弹窗 / 自动化环境可能一直不点：最多等 2.5 秒，之后自动回退计时模拟，
-      // 不让面板卡在“准备中”。迟到的授权结果会被释放麦克风，不会偷偷占用。
-      const timeout = new Promise<null>(resolve => {
-        permissionTimer = window.setTimeout(() => resolve(null), 2500);
-      });
-      const stream = await Promise.race([pending, timeout]);
-      if (permissionTimer !== null) {
-        window.clearTimeout(permissionTimer);
-        permissionTimer = null;
-      }
-      if (stream === null) {
-        pending
-          .then(late => {
-            try {
-              late.getTracks().forEach(track => track.stop());
-            } catch {
-              // 忽略。
-            }
-          })
-          .catch(() => {});
-        if (voiceStarting.value) {
-          voiceNotice.value = '等待麦克风授权超时，已切换为计时模拟；仍可填写时长和转文字稿后发送。';
-          beginSimulated();
-        }
-        return;
-      }
-      // 等待授权期间用户可能已经关闭面板、取消或已经回退模拟：立即释放麦克风。
-      // （voiceState 在 await 期间可能被其它处理函数改写；用函数读取当前值，避免 TS 误收窄。）
-      if (!toolsOpen.value || toolPanel.value !== 'voice' || voiceFallbackActive()) {
-        try {
-          stream.getTracks().forEach(track => track.stop());
-        } catch {
-          // 忽略。
-        }
-        if (!voiceFallbackActive()) voiceStarting.value = false;
-        return;
-      }
-      micStream = stream;
-      try {
-        const recorder = new RecorderCtor(stream);
-        recorder.ondataavailable = (event: BlobEvent) => {
-          if (event.data && event.data.size > 0) recordedChunks.push(event.data);
-        };
-        recorder.onstop = () => finalizeRecordedAudio();
-        recorder.start();
-        mediaRecorder = recorder;
-        voiceStarting.value = false;
-        voiceState.value = 'mic';
-        voiceRecordStartedAt = Date.now();
-        startVoiceElapsedTimer();
-        return;
-      } catch {
-        releaseMicStream();
-      }
-    } catch {
-      if (permissionTimer !== null) window.clearTimeout(permissionTimer);
-      releaseMicStream();
-    }
-  }
-
-  if (!voiceStarting.value) return;
-  // 回退：浏览器不支持 MediaRecorder / 没有麦克风设备 / 用户拒绝授权 → 仅计时模拟，不阻塞发送。
-  voiceNotice.value = '没有可用的麦克风权限或当前环境不支持录音，已切换为计时模拟；仍可填写时长和转文字稿后发送。';
-  beginSimulated();
+  voiceState.value = 'simulated';
+  startVoiceElapsedTimer();
 }
 
 function stopVoiceRecording(): void {
@@ -705,42 +525,21 @@ function stopVoiceRecording(): void {
   );
   voiceDuration.value = seconds;
   voiceElapsed.value = seconds;
-  if (voiceState.value === 'mic' && mediaRecorder !== null) {
-    const recorder = mediaRecorder;
-    mediaRecorder = null;
-    voiceState.value = 'done';
-    try {
-      recorder.stop();
-    } catch {
-      finalizeRecordedAudio();
-    }
-    return;
-  }
   voiceState.value = 'done';
 }
 
 function toggleVoiceRecording(): void {
-  if (voiceStarting.value) return;
   if (voiceRecording.value) {
     stopVoiceRecording();
     return;
   }
-  void startVoiceRecording();
-}
-
-/** 是否已经回退到计时模拟（独立函数读取，避免 async 流程里 TS 把 state 误收窄成 'idle'）。 */
-function voiceFallbackActive(): boolean {
-  return voiceState.value === 'simulated';
+  startVoiceRecording();
 }
 
 function handleSendVoice(): void {
   voiceError.value = null;
-  if (voiceStarting.value) {
-    voiceError.value = '正在准备录音，请稍候再发送。';
-    return;
-  }
   if (voiceRecording.value) {
-    voiceError.value = '请先点击“停止录音”结束录音，再发送语音。';
+    voiceError.value = '请先点击“停止录音”结束计时模拟，再发送语音。';
     return;
   }
   const composed = composeVoiceMessage({ durationSec: voiceDuration.value, transcript: voiceTranscript.value });
@@ -748,9 +547,8 @@ function handleSendVoice(): void {
     voiceError.value = composed.error ?? '语音消息无效。';
     return;
   }
-  const sent = sendPhoneMessage(props.conversation.kind, props.conversation.name, composed.text, {
-    ...(recordedAudioUrl !== '' ? { audioUrl: recordedAudioUrl } : {}),
-  });
+  // 纯计时模拟：只发送 [语音 N秒] 文字，不带 audioUrl（不产生 blob）。
+  const sent = sendPhoneMessage(props.conversation.kind, props.conversation.name, composed.text);
   if (!sent.ok) {
     voiceError.value = sent.error ?? '发送失败，请稍后重试。';
     return;
@@ -827,7 +625,7 @@ function toggleTools(): void {
 }
 
 function resetOtherPanels(keep: ToolPanel): void {
-  if (keep !== 'voice' && (voiceRecording.value || voiceStarting.value || voiceState.value !== 'idle' || voiceNotice.value !== null || voiceTranscript.value !== '' || voiceDuration.value !== 0)) {
+  if (keep !== 'voice' && (voiceRecording.value || voiceState.value !== 'idle' || voiceTranscript.value !== '' || voiceDuration.value !== 0)) {
     resetVoiceDraft();
   }
   if (keep !== 'image' && (imageError.value !== null || imagePreviewFailed.value)) {
@@ -849,7 +647,6 @@ function showTool(panel: 'stickers' | 'emoji' | 'voice' | 'image'): void {
   if (panel === 'voice') {
     // 每次打开语音面板都是一份干净草稿（上一个会话残留的提示 / 错误不带到这次）。
     voiceError.value = null;
-    voiceNotice.value = null;
   }
   if (panel === 'image') {
     if (imageDescription.value === '' && imageUrl.value === '') imageError.value = null;
@@ -1373,7 +1170,7 @@ onBeforeUnmount(() => {
             :class="{ 'chat-tool-btn--active': toolPanel === 'voice' }"
             data-sp-test="chat-attach-voice"
             aria-label="语音消息"
-            title="语音消息：真实录音，或计时模拟 + 转文字稿"
+            title="语音消息：旧版同款计时模拟 + 转文字稿"
             @click="showTool('voice')"
           >
             <span class="chat-tool-ico" aria-hidden="true">🎤</span><span>语音</span>
@@ -1423,7 +1220,7 @@ onBeforeUnmount(() => {
           >{{ emoji }}</button>
         </div>
 
-        <!-- 语音面板：录音 / 计时模拟 / 时长 / 转写 → 发送 [语音 N秒] 文字 -->
+        <!-- 语音面板：旧版同款计时模拟 / 时长 / 转写 → 发送 [语音 N秒] 文字（不请求麦克风） -->
         <div v-else-if="toolPanel === 'voice'" class="media-panel voice-panel" data-sp-test="voice-panel">
           <div class="media-panel-head">
             <span>语音消息</span>
@@ -1433,22 +1230,21 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="voice-record-btn"
-              :class="{ 'voice-record-btn--recording': voiceRecording, 'voice-record-btn--busy': voiceStarting }"
+              :class="{ 'voice-record-btn--recording': voiceRecording }"
               data-sp-test="voice-record-toggle"
               :aria-pressed="voiceRecording"
-              :aria-label="voiceRecording ? '停止录音' : '开始录音'"
-              :title="voiceRecording ? '点击停止录音' : '点击开始录音；没有麦克风权限时自动切换为计时模拟'"
+              :aria-label="voiceRecording ? '停止计时模拟' : '开始计时模拟'"
+              :title="voiceRecording ? '点击停止计时模拟' : '点击开始计时模拟（旧版同款，不请求麦克风）'"
               @click="toggleVoiceRecording"
             >
               <span class="voice-record-dot" aria-hidden="true"></span>
-              <span>{{ voiceStarting ? '准备中…' : voiceRecording ? '停止录音' : voiceState === 'done' ? '重新录音' : '开始录音' }}</span>
+              <span>{{ voiceRecording ? '停止录音' : voiceState === 'done' ? '重新录音' : '开始录音' }}</span>
             </button>
             <span class="voice-timer" data-sp-test="voice-timer">{{ formatSecondsLabel(voiceElapsed) }}</span>
-            <span class="voice-hint">
-              {{ voiceState === 'simulated' ? '计时模拟中…' : voiceState === 'mic' ? '正在用麦克风录音…' : voiceState === 'done' ? '录音完成，可发送' : '真实录音不可用时会自动切换为计时模拟' }}
+            <span class="voice-hint" data-sp-test="voice-hint">
+              {{ voiceState === 'simulated' ? '计时模拟中…' : voiceState === 'done' ? '录音完成，可发送' : '旧版同款计时模拟：无需麦克风权限，按计时即可发送语音' }}
             </span>
           </div>
-          <p v-if="voiceNotice" class="media-panel-notice" data-sp-test="voice-notice" role="status">🎙️ {{ voiceNotice }}</p>
           <div class="media-fields">
             <label class="media-field media-field--duration">
               <span>时长（秒）</span>
@@ -1967,11 +1763,6 @@ onBeforeUnmount(() => {
   animation: voiceRecordPulse 1.1s ease-in-out infinite;
 }
 
-.voice-record-btn--busy {
-  opacity: 0.72;
-  cursor: default;
-}
-
 @keyframes voiceRecordPulse {
   0%,
   100% {
@@ -2067,16 +1858,6 @@ onBeforeUnmount(() => {
 .media-textarea {
   min-height: 32px;
   resize: none;
-}
-
-.media-panel-notice {
-  margin: 5px 0 0;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: #fff7e6;
-  color: #8a5a00;
-  font-size: 10.5px;
-  line-height: 1.55;
 }
 
 .media-panel-error {

@@ -1,18 +1,19 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`0.2.1`（同楼层重生成对账 + `onlineStyle` 线上聊天风格提示词；0.2.0 的旧应用完整迁移、语音/图片消息、日历 AI 日程与旧美化兼容全部保留）
+版本：`0.2.2`（消息管理批量清理/加载更多 + 语音面板按旧版纯计时模拟 + 旧版拖动位置自动迁移；0.2.1 的同楼层重生成对账、0.2.0 的旧应用完整迁移/语音图片/日历 AI 日程/旧美化兼容全部保留）
 
 > 0.1.1 基线的多聊预发送、未读红点、18 位编号、消息删除/搜索/去聊天、聊天日历、设置详情、重新生成清理、拖动记忆与 Esc 均保留；
 > 本版把论坛、动态、直播、相机、日记、辅助功能、邮箱、浏览器、地图、电话、音乐从占位/简化页升级为可实际使用的模块。
 > **0.2.1 重点**：AI 回复在同一楼层重新生成/编辑（包括改成纯文本、换块、删块）后，旧版本写入各 App 的帖子、评论、直播、照片、日程、日记、邮件、搜索结果、地图、通话、音乐、草稿会按来源对账清除，不再和新版本叠在一起；用户本地内容与本地互动（点赞/自己的评论/已读星标/收藏/mine 弹幕等）优先保留。旧卡联系人的 `onlineStyle` 重新进入提示词。
+> **0.2.2 重点**：消息管理支持「加载更多」查看超过 50 条的总账，并支持多选/全选当前显示后两步确认批量删除（仍写墓碑，不复活）；语音面板按用户澄清改成旧版同款纯计时模拟——不请求麦克风、不创建 MediaRecorder、不产生真实录音，填时长/转写即可发送；旧版 `phone_drag_position` 拖动位置键会自动迁移到新键。
 
 ## 开发
 
 ```bash
 npm install --registry=https://registry.npmmirror.com
 npm run typecheck
-npm test            # 40 files / 670 passed（0.2.1）
-npm run build       # dist/index.js ≈ 1.45 MB（gzip ≈ 367 kB）、dist/index.css ≈ 305 kB（gzip ≈ 49 kB）
+npm test            # 42 files / 683 passed（0.2.2）
+npm run build       # dist/index.js ≈ 1.45 MB（gzip ≈ 368 kB）、dist/index.css ≈ 304.65 kB（gzip ≈ 49.4 kB）
 ```
 
 构建产物在 `dist/index.js`、`dist/index.css`，由根目录的 `manifest.json` 加载。
@@ -56,7 +57,7 @@ npm run build       # dist/index.js ≈ 1.45 MB（gzip ≈ 367 kB）、dist/inde
   - 图片：`[图片：海边的夕阳]`、`[图片：描述](https://…/a.jpg)`、`[图片] 描述`、`[图片]`；
   - 服务记录保留整行原文并解析 `messageType/media`（`voice`/`image`/`text`）；纯文本行为完全不变。
   - URL 只允许 `http(s)`、`data:image/(png|jpeg|jpg|gif|webp|avif|bmp);base64`、`data:audio/...;base64`；拒绝 `javascript:`、SVG data、超长/带引号注入；坏 URL 入站丢弃并保留文字/图片描述占位，出站行内提示。
-- 加号面板「语音」「图片」可用：真实 MediaRecorder 优先，无权限/不支持/授权 2.5s 超时自动回退计时模拟；图片描述必填、URL 可选，空 URL 显示渐变占位、加载失败显示“图片加载失败”占位，不裂图；语音条可用 WebAudio 提示音+计时模拟或 audio URL，失败回退原生 `<audio>`；已入库消息可本机编辑（标记已编辑，不改酒馆正文）。
+- 加号面板「语音」「图片」可用：**0.2.2 起语音按旧版做纯计时模拟**——点击立即开始计时，不请求麦克风权限、不创建 MediaRecorder、不产生本地录音音频；停止后自动填秒数，可改时长/写转文字稿后发送 `[语音 N秒] 转写`。AI 若在入站语音里给了合法 `http(s)/data:audio` URL，仍会尝试真实回放，失败则模拟播放条兜底。图片描述必填、URL 可选，空 URL 显示渐变占位、加载失败显示“图片加载失败”占位，不裂图；已入库消息可本机编辑（标记已编辑，不改酒馆正文）。
 - 预发送：输入栏写 `(18位编号)`，多个为 `(编号1)(编号2)`，手打文字保留另起一行；酒馆发送/回车展开成多条 `【我发出的手机消息】`；待发送可撤回，队列写 sessionStorage，刷新可恢复；状态 pending → expanded → sent（收到 MESSAGE_SENT）。
 
 ## 应用内容块：让主 AI 写入各 App（0.2.0 新格式）
@@ -100,6 +101,13 @@ npm run build       # dist/index.js ≈ 1.45 MB（gzip ≈ 367 kB）、dist/inde
 - 旧卡 `profile.contacts[].onlineStyle`（如「常用表情包」「较文艺，高好感才逐渐开始使用表情包」）是旧版交给 AI 的网聊语气提示，不是 UI 样式。0.2.1 在 `smallphone` 提示词里加入「角色线上聊天风格」段：`- 网名：风格`，每条最多 80 字；与联系人/群列表的压缩同步（联系人列表被截断时风格只保留已展示联系人）。
 - 实机原卡注入值已验证：`extensionPrompts.smallphone.value` 中出现 5 位联系人的风格原文；`onlineStyle` 仍不映射到状态点或 CSS。
 
+## 0.2.2 更新：消息管理批量清理 / 语音模拟 / 拖动位置迁移
+
+- **消息管理加载更多**：`buildMessageManagerViewModel` 的 limit 由 UI 的 `visibleLimit` 控制（初始 50，「加载更多」每次 +50）；页脚与计数显示「当前显示 X / 总账 Y」，超过 50 条不再看不到更早记录。
+- **批量删除**：每条记录前有复选框；工具栏支持「全选当前显示 / 清空选择 / 批量删除」。批量删除是两步确认（第一次只进入确认态，第二次才删），可取消；筛选/搜索/只看未读变化会清空选择，避免误删已隐藏记录。批量删除走新公开 API `deleteStoredMessages(ids)`：去重、非法/不存在编号记入 failed、成功编号全部写 `ignoredIds` 墓碑（刷新/回扫/重捕获不复活），只有实际删除才 `scheduleSave` 一次。单条删除保留原有两步确认与行为。
+- **语音面板（用户澄清：麦克风不需要真实音频）**：移除 `getUserMedia`/`MediaRecorder`/授权等待/blob 录音链路；状态简化为 idle → 计时模拟 → done。录音按钮 aria/title/hint 改为旧版模拟语义；取消、关闭、切换面板都会清 timer 并把计时/时长/转写归零。真实音频回放只保留 AI 入站音频 URL 路径，用户发送的模拟语音不带 audioUrl。
+- **旧版拖动位置迁移**：`loadPhonePosition` 在新键 `smallphone_phone_drag_position` 缺失或损坏时读取旧版 `phone_drag_position`（同为 `{x,y}` JSON），读到旧值后一次性写入新键（旧键保留）。新键有效时始终优先，不会被旧值覆盖；存储异常仍安全回退 (0,0)。
+
 ## 0.1.1 基线能力（保留）
 
 - 未读角标（FAB/首页/会话/未读标签，打开清除、全部已读）；AI 重新生成/编辑清理旧消息（`sourceChatId+sourceFloor`）；消息管理两步删除+墓碑、搜索/筛选、去聊天；设置子项展开；日历聊天层；拖动位置记忆+Esc；提示词可预览/复制/关闭注入。
@@ -107,9 +115,10 @@ npm run build       # dist/index.js ≈ 1.45 MB（gzip ≈ 367 kB）、dist/inde
 ## 测试
 
 - `npm run typecheck`（vue-tsc）通过。
-- `npm test -- --run`：**40 files / 670 passed**（0.2.1 最终；0.2.0 的 35 文件 589 条全部继续通过，新增 `app-content-reconcile` 15 条、`regeneration-forum-dynamic` 19 条、`regeneration-live-camera-music` 7 条、`regeneration-email-browser-map` 16 条、`regeneration-phone-calendar-diary-utility` 11 条，以及 prompt onlineStyle 等回归）。
+- `npm test -- --run`：**42 files / 683 passed**（0.2.2 最终；0.2.1 的 40 文件 670 条全部继续通过，新增 `batch-delete` 5、`message-manager-ui` 4、`phone-position` +3、`message-media-ui` 语音模拟改+1，合计 +13 条）。
 - 0.2.0 真酒馆 QA（隔离 SillyTavern 18769 + 无头 Edge 19269 + 原卡 `1-20.png`）：首页/论坛/动态/直播/相机/日历/日记/辅助功能/消息语音图片/邮箱/浏览器/地图/电话/音乐/设置+旧自定义 CSS 实际点击与模拟 AI 内容块入库，截图在 `交付文件夹/V0.1-重构首版/测试截图_0.2.0/`，结果与限制见《验收记录.md》《模拟试玩与痛点记录.md》。
 - 0.2.1 真酒馆 QA（同隔离环境，0.2.1 成品装入 QA 扩展）：干净态 → 注入第一版 13 个 App 块回复 → 同楼层重新生成第二版（11 块，去掉 email/live 详情）→ 各 App 只剩第二版；再把同楼层改成纯文本 → 全部 AI 数据清空、`processed=0/floors=0`；本地保护场景（点赞 AI 帖 + 打开 AI 邮件）重生成后旧帖/已读邮件保留、旧 AI 评论被清、未互动的旧动态被替换。截图 21 张在 `测试截图_0.2.1/`（01–04 为 0.2.0 修复前复现，05–15 修复后，16–21 本地保护）。
+- 0.2.2 真酒馆 QA（同一隔离环境）：注入 60 条手机消息 → 消息管理默认显示最近 50 条并出现「加载更多」，点后显示 60/60；勾选 2 条第一次点只出现「确认删除 2 条」提示（未删），取消后仍 60；再点两次删除 2 条 → 58 条、墓碑 2；全选当前 58 条并两次确认 → 记录 0、墓碑 60、空态正常。语音面板：点开始立即计时、按钮变「停止录音」、`voice-hint=计时模拟中…`；真实 `getUserMedia`/`MediaRecorder`/`URL.createObjectURL` spy 调用均为 0；停止→时长 1 秒→填转写→发送后本地语音气泡 `data-has-audio=false`；关闭再开面板计时归零。旧键 `phone_drag_position` 设置 `{x:-60,y:40}` 后刷新，新键被写入同值且手机 transform 为 `translate(-60px,40px)`。截图 12 张在 `测试截图_0.2.2/`（01–03 分页/选择，04–07 批量删除与空态，08–11 语音模拟，12 拖动迁移）。
 - 无外部 API 的模拟 AI：按新格式自写助手楼层，经 `TavernHelper.createChatMessages` 走真实事件/捕获链路；一次回复含语音/图片+13 个应用内容块全部生效并落角色卡（状态与 UI 已核验）。
 
 ## 安装与发布
@@ -120,7 +129,7 @@ npm run build       # dist/index.js ≈ 1.45 MB（gzip ≈ 367 kB）、dist/inde
 https://github.com/nekodeath9527/smallphone
 ```
 
-- GitHub `main` = 可安装成品：`manifest.json`（`0.2.1`）、`README.md`、`dist/index.js`、`dist/index.css`。
+- GitHub `main` = 可安装成品：`manifest.json`（`0.2.2`）、`README.md`、`dist/index.js`、`dist/index.css`。
 - GitHub `source` = 完整源码（src/tests/tools/配置/package-lock/dist/manifest/README）；不包含令牌、`.smallphone-qa`、`node_modules`。
 - 本地发布流程：
 
@@ -132,7 +141,7 @@ node tools/build-delivery.mjs        # 更新交付插件目录、发布仓库�
 手动安装 zip 与交付文档在 `交付文件夹/V0.1-重构首版/`。发布仓库源 `发布仓库源` 的 origin 指向 GitHub；本机 `github.com` DNS 异常时，可用 Git 的 `-c http.curloptResolve=github.com:443:<可达IP>`（仅命令行，不改 hosts/配置）。
 本地只读仓库服务：`node tools/serve-plugin-repo.mjs --port 11551`（旧隧道非必需）。
 
-## 已知边界（0.2.1）
+## 已知边界（0.2.2）
 
 - 所有应用均本地离线；没有外部发帖/邮件/直播/地图/音乐/API 调用，演示数据与 AI 内容只在本机角色卡；不迁移旧消息/旧运行数据。
 - 相机是本地模拟拍照/视频（SVG 场景+元数据，无真实相机/视频文件）；电话是模拟通话；直播无真实音视频流/打赏扣款；音乐依赖卡内外链 URL，不可达时明确模拟播放；邮箱发送只写本机已发送；浏览器不联网；人物生成不调 AI、不写世界书；日历/日记的手动新建与 AI ingest 都保留，AI 不会自动刷新生成。
@@ -147,3 +156,6 @@ node tools/build-delivery.mjs        # 更新交付插件目录、发布仓库�
   - `floor` 未知（`null`）时不触发撤销，只做幂等合并；同一楼层改成纯文本时只清该层旧块；普通纯文本楼层不会触发任何模块清理。
   - browser 的本地搜索若与 AI 查询同词，既有 ingest 会覆盖该条搜索历史，撤销时只能删 AI 搜索、不能恢复被覆盖的本地历史；AI 结果被删时 bookmark 快照仍保留。map 为单一快照实体，跨层局部更新归属最新块。live 详情块被撤销时清空该房间 AI 内容字段、保留 mine 条目与列表元数据；若撤销后无任何房间，存储态为空，UI 既有 normalize 会回落 4 间演示房。camera 改配文 pin 后若同层再次用完全相同的原始内容重生成，可能并存一条新原始 AI 图；music 被收藏/正在播放的曲目 pin 后较新的同 key 内容不会覆盖它。
 - **onlineStyle**：仅在 `smallphone` 提示词里作为风格文字（每条 80 字上限），不会改变已有聊天记录，也不影响 UI；`smallphone` 仍受 1200 字预算限制，风格段会随联系人列表一起被压缩。
+- **消息管理**：0.2.2 只新增「批量删除 + 加载更多」，没有实现归档/回收站/撤销；删除仍不可恢复（墓碑只防复活），批量删除两步确认后立即生效；「全选当前显示」只选当前已加载的可见行（最多每次 +50），不会隐式全选尚未加载的历史记录；筛选/搜索变化会清空选择。
+- **语音**：按用户明确要求不做真实麦克风录音/本地音频；用户发送的语音只有时长+转写，旧版同款模拟。AI 入站语音若带合法音频 URL 仍会尝试播放（不是承诺项）；没有真实音频的语音条用计时/提示音模拟，不影响 UI。真实音频设备不再作为待办项。
+- **拖动位置**：旧键迁移只读 `{x,y}` JSON（旧版格式）；旧键值损坏或写入新键失败时保留旧读取值/安全回退，不会清掉旧键。
