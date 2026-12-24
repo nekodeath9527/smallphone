@@ -16,6 +16,7 @@ import { stableContentHash } from '../../core/app-content';
 import type { PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   CAMERA_CAPTION_MAX,
+  CAMERA_DRAFT_CHARACTER_LIMIT,
   CAMERA_INGEST_ITEM_LIMIT,
   cleanCameraText,
   cleanPromptText,
@@ -77,6 +78,30 @@ function pickLabel(source: UnknownRecord, key: string, maxLength: number): strin
   const raw = source[key];
   if (typeof raw !== 'string') return '';
   return cleanCameraText(raw, maxLength);
+}
+
+/**
+ * 从 AI 数据里取「画面人物」：兼容 characters / people / persons / 人物 数组或逗号分隔字符串。
+ * 只保留文本名，去空去重限量；坏值返回空数组。
+ */
+function pickCharacters(raw: UnknownRecord, top: UnknownRecord): string[] {
+  const candidates = [raw.characters, raw.people, raw.persons, raw['人物'], top.characters, top['人物']];
+  const out: string[] = [];
+  for (const candidate of candidates) {
+    const list = Array.isArray(candidate)
+      ? candidate
+      : typeof candidate === 'string'
+        ? candidate.split(/[，,、\s]+/)
+        : [];
+    for (const item of list) {
+      if (typeof item !== 'string') continue;
+      const name = cleanCameraText(item, 40);
+      if (!name || out.includes(name)) continue;
+      out.push(name);
+      if (out.length >= CAMERA_DRAFT_CHARACTER_LIMIT) return out;
+    }
+  }
+  return out;
 }
 
 function truthyFlag(value: unknown): boolean {
@@ -145,6 +170,7 @@ function buildAiMedia(
   const dateLabel = pickLabel(raw, 'date', 40);
   const timeLabel = pickLabel(raw, 'time', 20);
   const rawOn = truthyFlag(raw.raw ?? top.raw);
+  const characters = pickCharacters(raw, top);
 
   const base = {
     mode,
@@ -161,6 +187,7 @@ function buildAiMedia(
     sourceMeta: { ...meta.sourceMeta },
     ...(dateLabel ? { dateLabel } : {}),
     ...(timeLabel ? { timeLabel } : {}),
+    ...(characters.length > 0 ? { characters } : {}),
   };
 
   if (kind === 'video') {

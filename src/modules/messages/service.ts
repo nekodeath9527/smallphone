@@ -29,6 +29,13 @@ import {
   type PhoneMedia,
   type PhoneMessageType,
 } from './core';
+import {
+  findConflicts,
+  planConflictResolution,
+  summarizeConflicts,
+  type ConflictGroup,
+  type ConflictSummary,
+} from './core/conflicts';
 
 // ============================================================================
 // 持久数据 schema
@@ -429,6 +436,204 @@ export function resolveConversationByName(name: string | null | undefined): Conv
     lists.group.find(item => item.name === target || item.title === target) ??
     null
   );
+}
+
+// ============================================================================
+// 偷看（旧版 type="peek" 的 <chat_history>）
+// ============================================================================
+
+/**
+ * 「偷看」会话：旧版用 `<chat_history type="peek" target="A,B">` 表示「我看到了 A 和 B 之间的对话」。
+ *
+ * 新版消息是纯文本一行，因此约定用**会话标题**表达偷看：
+ *   `偷看：A,B`（A、B 为对话双方网名，逗号分隔；群聊写 `偷看：群名`）
+ * 下面这行消息会被解析成 `kind: 'private'`、`conversationName: 'A,B'`，
+ * 因此在偷看视图里按 name 里是否含 `,`（或 roleCode 标记）区分「外人对话」。
+ */
+export const PEEK_HEADER_PREFIX = '偷看：';
+
+/** 一个偷看会话（旧版「偷看」页签的列表项）。 */
+export interface PeekConversation {
+  /** 复合键。 */
+  key: string;
+  /** 会话名（私聊是 'A,B'，群聊是群名）。 */
+  name: string;
+  /** 展示标题：私聊 `A ⇄ B`，群聊 `群名`。 */
+  title: string;
+  kind: ConversationKind;
+  /** 最近一条消息。 */
+  latest: StoredMessage | null;
+  /** 未读条数。 */
+  unread: number;
+}
+
+/**
+ * 列出偷看会话：只看**消息总账里已经出现**、且会话名不是我的联系人的私聊，
+ * 或者被显式标成偷看的群聊。判定尽量保守，避免把普通会话误当成偷看：
+ * - 私聊会话名形如 `A,B`（含逗号且两侧非空）→ 偷看；
+ * - 群聊不判偷看（旧版也是 `type="peek"` 才进偷看视图），这里只保留私聊那一类。
+ *
+ * 数据来源是已入库消息，所以不需要再读酒馆楼层，也不会重复消费。
+ */
+export function listPeekConversations(): PeekConversation[] {
+  const records = getMessageRecords();
+  const byKey = new Map<string, PeekConversation>();
+  for (const record of records) {
+    if (record.kind !== 'private') continue;
+    const name = record.conversationName;
+    if (typeof name !== 'string') continue;
+    const parts = name.split(/[,，]/).map(part => part.trim()).filter(part => part !== '');
+    if (parts.length !== 2) continue;
+    const key = `peek:${name}`;
+    const existing = byKey.get(key);
+    if (existing === undefined) {
+      byKey.set(key, {
+        key,
+        name,
+        title: `${parts[0]} ⇄ ${parts[1]}`,
+        kind: 'private',
+        latest: record,
+        unread: record.unread === true ? 1 : 0,
+      });
+      continue;
+    }
+    existing.latest = record;
+    if (record.unread === true) existing.unread += 1;
+  }
+  return [...byKey.values()].sort((left, right) => {
+    if (left.unread !== right.unread) return right.unread - left.unread;
+    return (right.latest?.id ?? '').localeCompare(left.latest?.id ?? '');
+  });
+}
+
+/** 偷看会话未读总数（用于「偷看」入口上的角标）。 */
+export function getPeekUnreadCount(): number {
+  return listPeekConversations().reduce((sum, item) => sum + item.unread, 0);
+}
+
+// ============================================================================
+// 新朋友（旧版「新朋友」：有私聊记录但不在联系人里的角色 → 加好友）
+// ============================================================================
+
+/** 一个「新朋友」候选（有私聊消息、但角色卡联系人里没有）。 */
+export interface NewFriendCandidate {
+  /** 会话名（= 对方网名）。 */
+  name: string;
+  /** 最近一条消息。 */
+  latest: StoredMessage | null;
+  /** 未读条数。 */
+  unread: number;
+  /** 已经添加过（联系人里已有同名/同昵称）。 */
+  added: boolean;
+}
+
+/**
+ * 列出「新朋友」候选：私聊消息里出现过、但 profile.contacts 里没有登记的名字。
+ * 已经是联系人的不算；偷看会话（`A,B` 这种双人对话）也不算。
+ */
+export function listNewFriendCandidates(): NewFriendCandidate[] {
+  const contacts = phoneStore.state?.profile?.contacts ?? [];
+  const known = new Set<string>();
+  for (const contact of contacts) {
+    if (!contact || typeof contact !== 'object') continue;
+    if (typeof contact.name === 'string' && contact.name.trim() !== '') known.add(contact.name.trim());
+    if (typeof contact.nickname === 'string' && contact.nickname.trim() !== '') known.add(contact.nickname.trim());
+  }
+
+  const byName = new Map<string, NewFriendCandidate>();
+  for (const record of getMessageRecords()) {
+    if (record.kind !== 'private') continue;
+    const name = record.conversationName;
+    if (typeof name !== 'string' || name.trim() === '') continue;
+    if (name.split(/[,，]/).length === 2) continue; // 偷看会话不是「新朋友」
+    const existing = byName.get(name);
+    if (existing === undefined) {
+      byName.set(name, {
+        name,
+        latest: record,
+        unread: record.unread === true ? 1 : 0,
+        added: known.has(name),
+      });
+      continue;
+    }
+    existing.latest = record;
+    if (record.unread === true) existing.unread += 1;
+  }
+  return [...byName.values()]
+    .filter(item => !item.added)
+    .sort((left, right) => {
+      if (left.unread !== right.unread) return right.unread - left.unread;
+      return (right.latest?.id ?? '').localeCompare(left.latest?.id ?? '');
+    });
+}
+
+export interface AddNewFriendResult {
+  ok: boolean;
+  error?: string;
+  /** 添加后的联系人网名。 */
+  name?: string;
+}
+
+/** 角色码分配：从 01 开始找第一个没被占用的码（旧版「加好友」同规则）。 */
+function nextFreeRoleCode(): number {
+  const used = new Set<number>();
+  for (const contact of phoneStore.state?.profile?.contacts ?? []) {
+    const code = Number((contact as { roleCode?: unknown } | null)?.roleCode);
+    if (Number.isInteger(code) && code > 0) used.add(code);
+  }
+  for (let code = 1; code <= 0xff; code += 1) {
+    if (!used.has(code)) return code;
+  }
+  return 0xff;
+}
+
+/**
+ * 「加好友」：把一个新朋友写进角色卡联系人（旧版 `AddNewFriendModal` 的同款动作）。
+ * - 网名必填；姓名可空（空则用网名）；
+ * - 自动分配最小未用角色码 01–FF；
+ * - 重复添加（同名/同昵称已存在）直接失败，不产生重复联系人；
+ * - 头像可空（UI 用首字圆兜底）。
+ */
+export function addNewFriend(input: {
+  nickname: string;
+  name?: string;
+  avatar?: string;
+  onlineStyle?: string;
+}): AddNewFriendResult {
+  const state = phoneStore.state;
+  if (!state) return { ok: false, error: '还没有读取到角色卡状态，稍后再试。' };
+  const nickname = typeof input.nickname === 'string' ? input.nickname.trim() : '';
+  if (nickname === '') return { ok: false, error: '请填写网名。' };
+  if (/[\r\n]/.test(nickname)) return { ok: false, error: '网名不能包含换行。' };
+
+  if (!Array.isArray(state.profile.contacts)) state.profile.contacts = [];
+  for (const contact of state.profile.contacts) {
+    if (!contact || typeof contact !== 'object') continue;
+    const name = typeof contact.name === 'string' ? contact.name.trim() : '';
+    const nick = typeof contact.nickname === 'string' ? contact.nickname.trim() : '';
+    if (name === nickname || nick === nickname) {
+      return { ok: false, error: `「${nickname}」已经在联系人里了。` };
+    }
+  }
+  if (state.profile.contacts.length >= 0xff) {
+    return { ok: false, error: `联系人数量已达上限（${0xff} 个角色码）。` };
+  }
+
+  const name = typeof input.name === 'string' && input.name.trim() !== '' ? input.name.trim() : nickname;
+  const avatar = typeof input.avatar === 'string' ? input.avatar.trim() : '';
+  const onlineStyle = typeof input.onlineStyle === 'string' ? input.onlineStyle.trim() : '';
+  state.profile.contacts.push({
+    id: `contact-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    name,
+    nickname,
+    roleCode: nextFreeRoleCode(),
+    avatar,
+    ...(onlineStyle !== '' ? { onlineStyle } : {}),
+    chatBg: '',
+    dynamicBg: '',
+  } as (typeof state.profile.contacts)[number]);
+  scheduleSave();
+  return { ok: true, name: nickname };
 }
 
 // ============================================================================
@@ -1085,6 +1290,156 @@ export function rescanRecentAssistantMessages(maxMessages: number = RESCAN_LIMIT
   }
   return result;
 }
+
+/** 「统一旧消息」扫描的范围（对应旧版范围弹窗）。 */
+export const MIN_SCAN_FLOORS = 10;
+
+export interface UnifiedScanOptions {
+  /** 'recent' = 最近 N 层；'all' = 不限范围（从第 1 层开始）。 */
+  mode?: 'recent' | 'all';
+  /** 最近多少层（仅在 mode='recent' 时生效；最小 {@link MIN_SCAN_FLOORS} 层）。 */
+  count?: number;
+}
+
+export interface UnifiedScanResult extends RescanResult {
+  /** 实际扫描的楼层区间（1 开始，含两端）；没扫描时为 0 / -1。 */
+  start: number;
+  end: number;
+  /** 当前聊天总层数。 */
+  floorCount: number;
+  /** 是否不限范围。 */
+  unlimited: boolean;
+  /** 因为不是 assistant 楼层而跳过的层数（用户楼层不读取、不保存）。 */
+  skippedUser: number;
+  /** 空聊天（没层可扫）。 */
+  empty: boolean;
+}
+
+/**
+ * 「统一旧消息」：按范围重扫聊天里的手机消息。
+ *
+ * 与 {@link rescanRecentAssistantMessages} 的区别：
+ * - 支持「不限范围」（从第 1 层扫到最后一层），旧版范围弹窗的对应能力；
+ * - 返回实际扫描区间、总层数、跳过的用户楼层数，供 UI 说明；
+ * - 不会删除任何记录（新版的删除/撤销有独立入口，避免旧版 F1「排序后误删同层」问题）。
+ */
+export function scanAssistantMessagesForPhone(options: UnifiedScanOptions = {}): UnifiedScanResult {
+  const result: UnifiedScanResult = {
+    scanned: 0,
+    parsed: 0,
+    added: 0,
+    updated: 0,
+    start: 0,
+    end: -1,
+    floorCount: 0,
+    unlimited: false,
+    skippedUser: 0,
+    empty: true,
+  };
+  if (!phoneStore.state) return result;
+  const chat = readChat();
+  if (chat.length === 0) return result;
+
+  const mode = options.mode === 'all' ? 'all' : 'recent';
+  const requested = Number.isFinite(options.count) ? Math.max(MIN_SCAN_FLOORS, Math.floor(Number(options.count))) : 50;
+  result.floorCount = chat.length;
+  result.unlimited = mode === 'all';
+  result.start = mode === 'all' ? 1 : Math.max(1, chat.length - requested + 1);
+  result.end = chat.length;
+  result.empty = false;
+
+  for (let floor = result.start; floor <= result.end; floor += 1) {
+    const message = chat[floor - 1];
+    if (!isAssistantChatMessage(message)) {
+      // 不是 assistant 楼层（用户楼层 / 系统楼层）一律跳过：不读取、不入库。
+      result.skippedUser += 1;
+      continue;
+    }
+    result.scanned += 1;
+    const captured = captureAssistantMessageText(message.mes, {
+      floor,
+      date: chatMessageDate(message),
+    });
+    result.parsed += captured.parsed;
+    result.added += captured.added;
+    result.updated += captured.updated;
+  }
+  return result;
+}
+
+/** 总账里当前的冲突组（供消息管理顶部提示 / 冲突弹窗）。 */
+export function listMessageConflicts(): ConflictGroup[] {
+  const candidates = getMessageRecords().map((record, index) => ({
+    id: record.id,
+    conversationName: record.conversationName,
+    sender: record.sender,
+    kind: record.kind,
+    dateTime: record.dateTime,
+    order: index,
+  }));
+  return findConflicts(candidates);
+}
+
+export interface ResolveStoredConflictResult {
+  ok: boolean;
+  error?: string;
+  /** 实际改动的条数。 */
+  changed: number;
+}
+
+/**
+ * 按用户给定顺序解决一组冲突：第一条不动，其余顺延到不冲突的秒，并重算编号。
+ * - 编号是全插件唯一键（会话内容靠编号定位），所以同时更新 id 与 time/dateTime；
+ * - 其它会话、其它楼层的记录不受影响；
+ * - 只做本地总账调整，不改酒馆聊天正文（与删除策略一致）。
+ */
+export function resolveMessageConflict(groupKey: string, orderedIds: readonly string[]): ResolveStoredConflictResult {
+  const state = ensureMessagesState();
+  if (!state) return { ok: false, error: '还没有读取到角色卡状态，稍后再试。', changed: 0 };
+
+  const conflicts = listMessageConflicts();
+  const group = conflicts.find(item => item.key === groupKey);
+  if (!group) return { ok: false, error: '这组冲突已经不存在了（可能已被重新扫描或删除）。', changed: 0 };
+
+  const occupied = new Set<string>();
+  for (const record of getMessageRecords()) {
+    if (!group.ids.includes(record.id)) occupied.add(record.id);
+  }
+
+  const plan = planConflictResolution(group, orderedIds, occupied);
+  if (!plan.ok) return { ok: false, error: plan.error ?? '排序失败。', changed: 0 };
+  if (plan.changed.length === 0) return { ok: true, changed: 0 };
+
+  const byNewId = new Map(plan.changed.map(item => [item.id, item]));
+  const raw = readRawRecords();
+  let changed = 0;
+  for (const item of raw) {
+    const record = normalizeStoredMessage(item);
+    if (record === null) continue;
+    const patch = byNewId.get(record.id);
+    if (patch === undefined) continue;
+    const target = item as Record<string, unknown>;
+    target.id = patch.newId;
+    target.dateTime = patch.dateTime;
+    target.time = patch.time;
+    changed += 1;
+  }
+
+  if (changed > 0) {
+    // 新编号可能与已删除墓碑重复，这里同步清掉，避免刚排好的消息被当成已删除。
+    const state2 = ensureMessagesState();
+    if (state2) {
+      const ignored = readIgnoredIds();
+      for (const item of plan.changed) ignored.delete(item.newId);
+      const next = [...ignored];
+      if (next.length > 0) state2.ignoredIds = next;
+      else delete state2.ignoredIds;
+    }
+    scheduleSave();
+  }
+  return { ok: true, changed };
+}
+
 
 /**
  * 从酒馆事件参数里找 assistant 消息文本并捕获。

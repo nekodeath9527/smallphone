@@ -7,10 +7,15 @@
  *    AI 绝对不能自己写编号 / 算编号；
  * 2. 引用已有消息时写 `@<18位编号>`，且只能从本提示词给出的「可引用编号」里整段照抄；
  * 3. 只写新发生、还没出现过的手机消息，不复述旧消息；普通剧情正文照常写。
+ * 4. **必须复述规则（V6.19 核心）**：本轮用户消息里已经存在的手机聊天记录
+ *    （`<chat_history>` 块，或按本提示词格式写好的「时间 正文」行）必须在本次回复里
+ *    原样复述一遍，否则小手机收不到这些记录 —— 新版「用户楼层不入库」，
+ *    所以复述是这些记录进入手机的唯一途径。
  *
  * 输出必须精炼：默认硬上限 1200 字（含编号列表），超出时按
- * 「先丢最旧的可引用编号 → 再压缩联系人 / 群列表 → 最后硬截断」的顺序收敛，
- * 保证不会把上下文塞爆。
+ * 「先丢最旧的可引用编号 → 再压缩单条摘要 → 再压缩联系人 / 群列表 →
+ *  风格段先降到保底条数、最后才整段去掉 → 极端情况硬截断」的顺序收敛，
+ * 保证不会把上下文塞爆，同时不会因为固定说明变长就把「线上聊天风格」整段挤没。
  *
  * 数据来源（只读）：
  * - 联系人 / 群：`profile.contacts[].nickname|name`、`profile.groups[].name`
@@ -28,6 +33,14 @@ export const DEFAULT_REFERENCE_LIMIT = 20;
 export const DEFAULT_SUMMARY_CHARS = 40;
 /** 单个联系人的「线上聊天风格」最多写进提示词的字符数。 */
 export const MAX_ONLINE_STYLE_CHARS = 80;
+/**
+ * 压缩时「线上聊天风格」段的保底条数：
+ * 联系人/群列表可以先被压到 0，但风格段至少保留前面这么多个（只有实在放不下才继续砍）。
+ * 这段文字直接影响 AI 说话语气，比列表长度更值得占用 token。
+ */
+export const MIN_ONLINE_STYLE_ENTRIES = 1;
+/** 摘要长度压缩阶梯（只在提示词仍超限时才逐级降）。 */
+export const SUMMARY_SHRINK_STEPS = [32, 24, 16, 8] as const;
 
 /** 摘要截断后追加的省略号。 */
 export const SUMMARY_ELLIPSIS = '…';
@@ -205,6 +218,24 @@ export function readReferenceLimitFromState(
 }
 
 /**
+ * 读取自定义提示词正文（`state.modules.prompts.{mainText,noteText}`）。
+ * 只做容错读取，写回 / 恢复默认见 overrides.ts（那边负责持久化语义）。
+ * 这里放在 prompt-builder 是为了让 `getPromptSignature` 能感知变化（inject 的 watch 依赖它）。
+ */
+export function readPromptTextsFromState(
+  state: CardState | null | undefined,
+): { mainText: string; noteText: string } {
+  const modules: unknown = state?.modules;
+  if (!isRecord(modules)) return { mainText: '', noteText: '' };
+  const prompts = modules.prompts;
+  if (!isRecord(prompts)) return { mainText: '', noteText: '' };
+  return {
+    mainText: typeof prompts.mainText === 'string' ? prompts.mainText : '',
+    noteText: typeof prompts.noteText === 'string' ? prompts.noteText : '',
+  };
+}
+
+/**
  * 变化指纹：状态里任何会改变提示词内容的字段变了就变。
  * 供 inject.ts 用 `watch` 驱动刷新，避免深度 watch 整个状态树。
  */
@@ -221,11 +252,15 @@ export function getPromptSignature(state: CardState | null | undefined): string 
       break;
     }
   }
+  const texts = readPromptTextsFromState(state);
   return [
     enabled,
     records.length,
     lastId,
     String(readReferenceLimitFromState(state) ?? ''),
+    // 自定义提示词正文：编辑 / 恢复默认后必须立即重算注入内容（最长 1200+400 字，直接比对即可）。
+    texts.mainText,
+    texts.noteText,
     contactDisplayNames(state).join('|'),
     groupDisplayNames(state).join('|'),
     String(state.updatedAt ?? ''),
@@ -292,10 +327,12 @@ const FORMAT_GUIDE = [
   '1. 每条消息只写「HH:mm 正文」；群聊写「HH:mm 发言人网名 正文」。绝对不要写 18 位编号，编号由插件按楼层、时间、角色自动生成，你也不需要计算。',
   '2. 回复/引用某条已有消息时写 @18位编号，编号必须从下面「可引用编号」里整段照抄；不要自己编，也不要照抄上面示例里的编号。',
   '3. 普通 @网名 也可以写，用来在群里叫某人；被引用消息的主人会自动算作被 @，不用重复 @。',
-  '4. 只写这次新发生、还没出现过的手机消息；不要复述、重发旧消息，也不要重复旧编号。',
-  '5. 手机消息块可以和普通剧情正文混排，正文该写多少写多少。',
-  '6. 时间按剧情先后递增：同一天里后发消息的 HH:mm 不要早于前一条（不然新消息会排到旧消息前面）。',
-  '7. 语音写在正文最前：「[语音 8秒] 转文字稿」（可省时长或转写，如「[语音] 转文字稿」）；图片：「[图片：描述]」或「[图片：描述](图片链接)」，描述可省或后置（「[图片] 描述」）。没真实图片链接就只写「[图片：描述]」，别编造链接（仅支持 http(s) 或 data:image）。',
+  '4. 只写这次新发生、还没出现过的手机消息；不要复述、重发已入库的旧消息，也不要重复旧编号。',
+  '5. 【必须复述】本轮用户消息里已有的手机记录（<chat_history> 块或上面格式的行）必须这次回复里原样复述一次：用户楼层不入库，不复述手机里就看不到。',
+  '6. 手机消息块可以和普通剧情正文混排，正文该写多少写多少。',
+  '7. 时间按剧情先后递增：同一天里后发消息的 HH:mm 不要早于前一条（不然新消息会排到旧消息前面）。',
+  '8. 语音写在正文最前：「[语音 8秒] 转文字稿」（可省时长或转写，如「[语音] 转文字稿」）；图片：「[图片：描述]」或「[图片：描述](图片链接)」，描述可省或后置（「[图片] 描述」）。没真实图片链接就只写「[图片：描述]」，别编造链接（仅支持 http(s) 或 data:image）。',
+  '9. 其它消息体同样写在正文最前（只在剧情确实发生时用）：「[转账 12.34] 备注」「[已收款 12.34]」「[已退回 12.34]」「[文件 名 $ 大小] 说明」「[链接 标题](url) 摘要」「[新闻 标题 $ 来源] 摘要」「[位置 A $ B $ 距离]」「[通话 03:21] 备注」「[一起听 歌名]」「[接受一起听]」「[拒绝一起听]」「[切歌 歌名 $ 歌手]」「[撤回]」「[戳一戳]」「[表情：库内名称]」。',
 ].join('\n');
 
 function composePrompt(
@@ -303,6 +340,8 @@ function composePrompt(
   referenceLines: string[],
   shownContacts: number,
   shownGroups: number,
+  desiredStyles: number,
+  useStyles: boolean,
 ): string {
   const contacts = contactDisplayNames(state);
   const groups = groupDisplayNames(state);
@@ -310,7 +349,7 @@ function composePrompt(
   const parts: string[] = [FORMAT_GUIDE, ''];
   parts.push(renderNameList('可用私聊对象（网名）', contacts, shownContacts));
   parts.push(renderNameList('可用群聊', groups, shownGroups));
-  const styles = contactOnlineStyles(state, shownContacts);
+  const styles = useStyles ? contactOnlineStyles(state, desiredStyles) : [];
   if (styles.length > 0) {
     parts.push('');
     parts.push('角色线上聊天风格（写该角色发出的手机消息时参考，不要照抄原文）：');
@@ -349,28 +388,52 @@ export function buildPhonePrompt(
   const contacts = contactDisplayNames(state);
   const groups = groupDisplayNames(state);
   const allRefs = listReferencableMessages(state, referenceLimit);
-  const referenceLines = allRefs.map(message => renderReferenceLine(message, summaryChars));
+  // 风格段的总条数上限：默认与联系人个数一致；压缩时可以降，但先只降到保底条数。
+  const styleTotal = contactOnlineStyles(state, Number.POSITIVE_INFINITY).length;
 
   let shownContacts = contacts.length;
   let shownGroups = groups.length;
-  let lines = referenceLines.slice();
-  let text = composePrompt(state, lines, shownContacts, shownGroups);
+  let stylesShown = styleTotal;
+  let summary = summaryChars;
+  let lines = allRefs.map(message => renderReferenceLine(message, summary));
+  let text = composePrompt(state, lines, shownContacts, shownGroups, stylesShown, true);
+
+  // 收敛顺序（按「对本次回复的价值」从低到高砍）：可引用编号 → 摘要 → 列表 → 风格段。
 
   // 1) 先丢最旧的可引用编号（新消息对当下回复更有用）。
   while (text.length > maxChars && lines.length > 0) {
     lines = lines.slice(1);
-    text = composePrompt(state, lines, shownContacts, shownGroups);
+    text = composePrompt(state, lines, shownContacts, shownGroups, stylesShown, true);
   }
 
-  // 2) 再压缩联系人 / 群列表。
+  // 2) 编号丢光了还超，才压缩单条摘要长度（保留条数，信息密度更高）。
+  for (const step of SUMMARY_SHRINK_STEPS) {
+    if (text.length <= maxChars || step >= summary) break;
+    summary = step;
+    lines = allRefs.slice(Math.max(allRefs.length - lines.length, 0))
+      .map(message => renderReferenceLine(message, summary));
+    text = composePrompt(state, lines, shownContacts, shownGroups, stylesShown, true);
+  }
+
+  // 3) 再压缩联系人 / 群列表。
   for (const ratio of [0.5, 0.25, 0]) {
     if (text.length <= maxChars) break;
     shownContacts = Math.floor(contacts.length * ratio);
     shownGroups = Math.floor(groups.length * ratio);
-    text = composePrompt(state, lines, shownContacts, shownGroups);
+    text = composePrompt(state, lines, shownContacts, shownGroups, stylesShown, true);
   }
 
-  // 3) 极端情况（角色卡数据异常庞大）才硬截断，保证绝不超上限。
+  // 4) 最后才动风格段：先降到保底条数，实在放不下才整段去掉。
+  if (text.length > maxChars && stylesShown > MIN_ONLINE_STYLE_ENTRIES) {
+    stylesShown = Math.min(MIN_ONLINE_STYLE_ENTRIES, styleTotal);
+    text = composePrompt(state, lines, shownContacts, shownGroups, stylesShown, true);
+  }
+  if (text.length > maxChars && stylesShown > 0) {
+    stylesShown = 0;
+    text = composePrompt(state, lines, shownContacts, shownGroups, stylesShown, false);
+  }
+
+  // 5) 极端情况（角色卡数据异常庞大）才硬截断，保证绝不超上限。
   if (text.length > maxChars) text = text.slice(0, maxChars);
   return text;
 }

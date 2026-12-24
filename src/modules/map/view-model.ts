@@ -947,6 +947,19 @@ export function checkInMapPlace(state: MapState, key: string, now?: number): Map
   return { ...current, explored, myLocation: trimmed, updatedAt: stampOf(now, current.updatedAt) };
 }
 
+/**
+ * 「前往」：只把这里设为“我的位置”，不改已探索 / 收藏 / 笔记。
+ * 旧版 `前往` 只关闭弹窗（`[Map] 前往:` 仅 console.info），新版按调研 §3.3 落成本地持久化的 myLocation，
+ * 但**不伪造任何角色移动**（人物位置仍只由 AI 快照决定）。
+ */
+export function setMapMyLocation(state: MapState, key: string, now?: number): MapState {
+  const current = normalizeMapState(state);
+  const trimmed = key.trim();
+  if (!trimmed) return current;
+  if (current.myLocation === trimmed) return current;
+  return { ...current, myLocation: trimmed, updatedAt: stampOf(now, current.updatedAt) };
+}
+
 export function setMapNote(state: MapState, key: string, textValue: string, now?: number): MapState {
   const current = normalizeMapState(state);
   const trimmedKey = key.trim();
@@ -1037,6 +1050,112 @@ export function glyphForMapNode(node: Pick<MapPlaceNode, 'name' | 'icon'>): stri
   if (/办公|楼|大楼|公司/.test(name)) return '🏢';
   if (/湖|河|海|江|水/.test(name)) return '🌊';
   return '📍';
+}
+
+// ---------------------------------------------------------------------------
+// 人物头像（旧版 h(name)：user → 联系人 → randomAvatars 稳定 hash）
+// ---------------------------------------------------------------------------
+
+/** 稳定的字符串 hash（与旧版一致：(i<<5)-i+charCode，结果取绝对值），用于给同一角色固定随机头像。 */
+export function stableMapAvatarIndex(name: string, length: number): number {
+  if (!Number.isFinite(length) || length <= 0) return 0;
+  const value = String(name ?? '');
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    hash = (hash << 5) - hash + value.charCodeAt(i);
+    hash &= hash;
+  }
+  return Math.abs(hash) % length;
+}
+
+interface AvatarSources {
+  userName: string;
+  userAvatar: string;
+  contacts: Array<{ name: string; nickname: string; avatar: string }>;
+  randomAvatars: string[];
+}
+
+function readAvatarSources(cardState: unknown): AvatarSources {
+  const empty: AvatarSources = { userName: '', userAvatar: '', contacts: [], randomAvatars: [] };
+  if (!isRecord(cardState)) return empty;
+  const profile = isRecord(cardState.profile) ? cardState.profile : {};
+  const assets = isRecord(cardState.assets) ? cardState.assets : {};
+  const user = isRecord(profile.user) ? profile.user : {};
+  const contacts: AvatarSources['contacts'] = [];
+  if (Array.isArray(profile.contacts)) {
+    for (const item of profile.contacts) {
+      if (!isRecord(item)) continue;
+      contacts.push({
+        name: text(item.name),
+        nickname: text(item.nickname),
+        avatar: text(item.avatar),
+      });
+    }
+  }
+  const randomAvatars = Array.isArray(assets.randomAvatars)
+    ? assets.randomAvatars.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    : [];
+  return {
+    userName: text(user.name),
+    userAvatar: text(user.avatar),
+    contacts,
+    randomAvatars,
+  };
+}
+
+/**
+ * 角色头像回退顺序（与旧版地图一致）：
+ * 1) `name` 是「我」或与 `profile.user` 同名 → 用户头像；
+ * 2) `profile.contacts` 里 name / nickname 命中 → 联系人头像；
+ * 3) `assets.randomAvatars` 按稳定 hash 取一张（同一角色永远同一张）；
+ * 4) 都没有 → `''`（View 显示姓名首字）。
+ * 显式传入的 `avatar`（AI 数据自带）优先于以上全部。
+ */
+export function resolveMapCharacterAvatar(
+  cardState: unknown,
+  name: string,
+  explicitAvatar = '',
+): string {
+  const trimmed = text(explicitAvatar);
+  if (trimmed) return trimmed;
+  const target = text(name);
+  if (!target) return '';
+  const sources = readAvatarSources(cardState);
+  if (sources.userName && (target === '我' || target === sources.userName)) {
+    return sources.userAvatar;
+  }
+  const contact = sources.contacts.find(item => item.name === target || item.nickname === target);
+  if (contact?.avatar) return contact.avatar;
+  if (sources.randomAvatars.length > 0) {
+    return sources.randomAvatars[stableMapAvatarIndex(target, sources.randomAvatars.length)]!;
+  }
+  return '';
+}
+
+/** 姓名首字（头像兜底）。 */
+export function mapCharacterInitial(name: string): string {
+  const first = Array.from(text(name))[0];
+  return first ? first.toUpperCase() : '?';
+}
+
+/**
+ * 「发消息」目标：在 `profile.contacts` 里按 name / nickname 找到同名私聊对象（旧版按 `chatList` 的 single 记录匹配）。
+ * 返回用于 `openConversation(name)` 的会话名（昵称优先，与消息模块 `listConversations` 一致）；找不到返回 `''`。
+ */
+export function resolveMapChatTarget(cardState: unknown, characterName: string): string {
+  const target = text(characterName);
+  if (!target) return '';
+  if (!isRecord(cardState)) return '';
+  const profile = isRecord(cardState.profile) ? cardState.profile : {};
+  if (!Array.isArray(profile.contacts)) return '';
+  for (const item of profile.contacts) {
+    if (!isRecord(item)) continue;
+    const name = text(item.name);
+    const nickname = text(item.nickname);
+    if (name !== target && nickname !== target) continue;
+    return nickname || name;
+  }
+  return '';
 }
 
 export type { MapPlaceNode as MapPlace };

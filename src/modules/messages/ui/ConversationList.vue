@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { goHome, phoneStore } from '../../../app/store';
+import { goHome, openModule, phoneStore } from '../../../app/store';
 import {
+  addNewFriend,
   conversationKey,
   getMessageRecords,
+  getPeekUnreadCount,
   getTotalUnreadCount,
   listConversations,
+  listNewFriendCandidates,
+  listPeekConversations,
   markAllConversationsRead,
   type ConversationSummary,
 } from '../service';
 import { conversationPreview } from './helpers';
+import AddFriendDialog from './AddFriendDialog.vue';
 import MessageAvatar from './MessageAvatar.vue';
 
 const emit = defineEmits<{
@@ -42,13 +47,69 @@ const allConversations = computed<ConversationSummary[]>(() => {
   });
 });
 
-const activeTab = ref<'messages' | 'friends'>('messages');
+/** 三个页签，与旧版一致：消息 / 新朋友（偷看从右上角入口进）。 */
+const activeTab = ref<'messages' | 'friends' | 'peek'>('messages');
 
 /** 所有聊天的未读总数；>0 时列表右上角显示「全部已读」按钮。 */
 const totalUnread = computed<number>(() => getTotalUnreadCount());
 
+/** 偷看会话（旧版 type="peek"）+ 未读总数。 */
+const peekConversations = computed(() => listPeekConversations());
+const peekUnread = computed(() => getPeekUnreadCount());
+
+/** 新朋友候选（有私聊记录但不在联系人里）。 */
+const newFriends = computed(() => listNewFriendCandidates());
+const friendNames = computed(() => (phoneStore.state?.profile.contacts ?? []).flatMap(contact => [
+  ...(typeof contact.name === 'string' ? [contact.name] : []),
+  ...(typeof contact.nickname === 'string' ? [contact.nickname] : []),
+]));
+
 function markAllRead(): void {
   markAllConversationsRead();
+}
+
+/** 打开偷看会话：偷看会话名是 `A,B`，直接当作私聊会话查看。 */
+function openPeek(name: string): void {
+  emit('select', {
+    key: conversationKey('private', name),
+    kind: 'private',
+    name,
+    title: name,
+    avatar: '',
+    latest: null,
+    messageCount: 0,
+  });
+}
+
+// ---- 加好友弹窗 ----
+const friendDialogName = ref<string | null>(null);
+const friendNotice = ref<string | null>(null);
+const friendError = ref<string | null>(null);
+
+function openAddFriend(name: string): void {
+  friendDialogName.value = name;
+  friendNotice.value = null;
+  friendError.value = null;
+}
+
+function closeAddFriend(): void {
+  friendDialogName.value = null;
+}
+
+function onFriendAdded(payload: { nickname: string; name?: string; avatar?: string; onlineStyle?: string }): void {
+  const result = addNewFriend(payload);
+  if (!result.ok) {
+    friendError.value = result.error ?? '添加失败。';
+    return;
+  }
+  friendDialogName.value = null;
+  friendError.value = null;
+  friendNotice.value = `已把「${result.name}」加进联系人，下次它写私聊就会出现在消息列表里。`;
+}
+
+/** 旧版右上角「角色数据」入口。 */
+function openSettings(): void {
+  openModule('settings');
 }
 
 const listBgStyle = computed(() => {
@@ -56,6 +117,12 @@ const listBgStyle = computed(() => {
   return bg ? { backgroundImage: `url("${bg.replace(/"/g, '%22')}")` } : {};
 });
 const hasListBg = computed(() => (phoneStore.state?.profile.user?.chatListBg ?? '') !== '');
+
+const tabTitle = computed(() => {
+  if (activeTab.value === 'friends') return '新朋友';
+  if (activeTab.value === 'peek') return '偷看';
+  return '消息';
+});
 </script>
 
 <template>
@@ -71,7 +138,7 @@ const hasListBg = computed(() => (phoneStore.state?.profile.user?.chatListBg ?? 
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
       </button>
-      <h1 class="header-title nav-title">{{ activeTab === 'messages' ? '消息' : '新朋友' }}</h1>
+      <h1 class="header-title nav-title">{{ tabTitle }}</h1>
       <button
         v-if="totalUnread > 0"
         type="button"
@@ -84,11 +151,21 @@ const hasListBg = computed(() => (phoneStore.state?.profile.user?.chatListBg ?? 
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="m7.6 12.4 2.9 2.9 5.6-6"/></svg>
       </button>
       <span v-else class="header-right header-right--icons nav-actions nav-btn" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="7" width="13" height="10" rx="2.6"/><path d="M15.5 10.5 21.5 7.5v9l-6-3"/></svg>
+        <button
+          type="button"
+          class="header-mark-all"
+          data-sp-test="open-settings-from-messages"
+          aria-label="角色数据（打开设置）"
+          title="角色数据：打开设置的「角色数据」"
+          @click="openSettings"
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M4.6 19.6c0-3.4 3.3-6 7.4-6s7.4 2.6 7.4 6"/></svg>
+        </button>
       </span>
     </header>
 
     <div class="conversation-area chat-list-view" :class="{ 'conversation-area--wallpaper': hasListBg }" :style="listBgStyle">
+      <!-- 消息 -->
       <div v-if="activeTab === 'messages'" class="conversation-scroll chat-list">
         <p v-if="allConversations.length === 0" class="sp-section-empty old-empty">还没有联系人或群聊。角色卡里内置的角色会显示在这里。</p>
         <button
@@ -126,31 +203,73 @@ const hasListBg = computed(() => (phoneStore.state?.profile.user?.chatListBg ?? 
         <p v-if="sections.group.length === 0" class="sp-section-empty old-empty" data-sp-test="no-groups">还没有群聊。</p>
       </div>
 
-      <div v-else class="conversation-scroll friends-scroll chat-list">
-        <p v-if="sections.private.length === 0" class="sp-section-empty old-empty">还没有联系人。</p>
-        <button
-          v-for="friendship in sections.private"
-          :key="friendship.key"
-          type="button"
-          class="conversation-card friend-card chat-list-item"
-          data-sp-test="friend"
-          :data-conversation-kind="friendship.kind"
-          :data-conversation-name="friendship.name"
-          @click="emit('select', friendship)"
+      <!-- 新朋友（旧版：有私聊记录但未加好友的角色 → 加好友） -->
+      <div v-else-if="activeTab === 'friends'" class="conversation-scroll friends-scroll chat-list">
+        <div v-if="friendNotice" class="friend-notice" data-sp-test="friend-notice" role="status">✅ {{ friendNotice }}</div>
+        <div v-if="friendError" class="friend-notice friend-notice--error" data-sp-test="friend-error" role="alert">⚠️ {{ friendError }}</div>
+
+        <p v-if="newFriends.length === 0" class="sp-section-empty old-empty" data-sp-test="no-new-friends">
+          暂无新朋友。有私聊记录但还没加为好友的角色会出现在这里。
+        </p>
+
+        <div
+          v-for="friend in newFriends"
+          :key="'nf-' + friend.name"
+          class="conversation-card friend-card friend-card--candidate chat-list-item"
+          data-sp-test="new-friend"
+          :data-friend-name="friend.name"
         >
-          <MessageAvatar class="chat-avatar" :src="friendship.avatar" :name="friendship.title" size="lg" />
+          <MessageAvatar class="chat-avatar" :src="''" :name="friend.name" size="lg" />
           <span class="conversation-main chat-info">
             <span class="conversation-top">
-              <span class="conversation-name">{{ friendship.title }}</span>
-              <span
-                v-if="friendship.unregistered"
-                class="conv-unregistered"
-                title="角色卡的联系人列表里没有它，但手机消息里出现过。"
-              >未登记</span>
+              <span class="conversation-name">{{ friend.name }}</span>
+              <span v-if="friend.unread > 0" class="conv-unread-badge unread-badge">{{ friend.unread }}</span>
             </span>
-            <span class="conversation-preview">{{ friendship.latest ? conversationPreview(friendship.latest) : '点这里开始私聊' }}</span>
+            <span class="conversation-preview">{{ friend.latest ? conversationPreview(friend.latest) : '还没有消息' }}</span>
           </span>
-          <span class="friend-online-dot" aria-hidden="true"></span>
+          <button
+            type="button"
+            class="add-friend-btn"
+            data-sp-test="add-friend"
+            :data-friend-name="friend.name"
+            :aria-label="'把' + friend.name + '加为好友'"
+            :title="'加好友：写进角色卡联系人'"
+            @click="openAddFriend(friend.name)"
+          >加好友</button>
+        </div>
+
+        <p class="sp-section-empty old-empty friends-tip">
+          已有联系人：{{ sections.private.length }} 位。加好友后会写进当前角色卡的联系人列表。
+        </p>
+      </div>
+
+      <!-- 偷看（旧版 type="peek"：别人之间的对话） -->
+      <div v-else class="conversation-scroll peek-scroll chat-list">
+        <p v-if="peekConversations.length === 0" class="sp-section-empty old-empty" data-sp-test="no-peek">
+          暂无偷看记录。AI 写「偷看：A,B」这种两人之间的对话时会出现在这里。
+        </p>
+        <button
+          v-for="peek in peekConversations"
+          :key="peek.key"
+          type="button"
+          class="conversation-card peek-card chat-list-item"
+          data-sp-test="peek"
+          :data-peek-name="peek.name"
+          :aria-label="'查看' + peek.title + '的对话'"
+          @click="openPeek(peek.name)"
+        >
+          <span class="peek-avatar-stack" aria-hidden="true">
+            <MessageAvatar class="chat-avatar peek-avatar-back" :src="''" :name="peek.name.split(/[,，]/)[0] || peek.name" size="md" />
+            <MessageAvatar class="chat-avatar peek-avatar-front" :src="''" :name="peek.name.split(/[,，]/)[1] || peek.name" size="md" />
+          </span>
+          <span class="conversation-main chat-info">
+            <span class="conversation-top">
+              <span class="conversation-name">{{ peek.title }}</span>
+              <time v-if="peek.latest" class="conversation-time">{{ peek.latest.time }}</time>
+            </span>
+            <span class="conversation-preview">{{ peek.latest ? conversationPreview(peek.latest) : '还没有消息' }}</span>
+          </span>
+          <span v-if="peek.unread > 0" class="conv-unread-badge unread-badge" data-sp-test="peek-unread">{{ peek.unread }}</span>
         </button>
       </div>
     </div>
@@ -179,7 +298,95 @@ const hasListBg = computed(() => (phoneStore.state?.profile.user?.chatListBg ?? 
       >
         <svg class="bottom-tab-icon fa fa-user-plus" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.6 19.2c0-3.2 2.8-5.6 6.4-5.6s6.4 2.4 6.4 5.6v.9H2.6z"/><path d="M18.2 9.3h1.9v2h2v1.9h-2v2h-1.9v-2h-2v-1.9h2z"/></svg>
         <span class="bottom-tab-label">新朋友</span>
+        <span v-if="newFriends.length > 0" class="bottom-tab-badge" data-sp-test="friends-badge">{{ newFriends.length }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-item bottom-tab"
+        :class="{ 'tab-item--active': activeTab === 'peek', 'bottom-tab--active': activeTab === 'peek', active: activeTab === 'peek' }"
+        :aria-selected="activeTab === 'peek'"
+        data-sp-test="tab-peek"
+        title="偷看：别人之间的对话"
+        @click="activeTab = 'peek'"
+      >
+        <svg class="bottom-tab-icon fa fa-eye" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 5.2c4.9 0 8.9 3.3 10.4 6.3a1.4 1.4 0 0 1 0 1.2C20.9 15.7 16.9 19 12 19S3.1 15.7 1.6 12.7a1.4 1.4 0 0 1 0-1.2C3.1 8.5 7.1 5.2 12 5.2zm0 2.1a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6zm0 2.1a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z"/></svg>
+        <span class="bottom-tab-label">偷看</span>
+        <span v-if="peekUnread > 0" class="bottom-tab-badge" data-sp-test="peek-badge">{{ peekUnread }}</span>
       </button>
     </nav>
+
+    <AddFriendDialog
+      v-if="friendDialogName !== null"
+      :nickname="friendDialogName"
+      :existing-names="friendNames"
+      @close="closeAddFriend"
+      @added="onFriendAdded"
+    />
   </div>
 </template>
+
+<style scoped>
+.friend-notice {
+  margin: 0 0 6px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #047857;
+}
+.friend-notice--error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+.friend-card--candidate { cursor: default; }
+.add-friend-btn {
+  flex: 0 0 auto;
+  margin-left: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid #6366f1;
+  background: #6366f1;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.6;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.friends-tip { margin-top: 8px; }
+.peek-card { cursor: pointer; }
+.peek-avatar-stack { position: relative; flex: 0 0 auto; width: 52px; height: 44px; }
+.peek-avatar-back { position: absolute; left: 0; top: 0; opacity: 0.9; }
+.peek-avatar-front { position: absolute; left: 18px; top: 0; }
+.bottom-tab-badge {
+  position: absolute;
+  top: 3px;
+  right: 50%;
+  transform: translateX(18px);
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #f43f5e;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+.header-mark-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+</style>

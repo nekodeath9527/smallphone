@@ -135,6 +135,15 @@ interface MessageBodyAnalysis {
 const HEADER_RE = /^(私聊|群聊)\s*[:：]\s*(.*)$/;
 
 /**
+ * 「偷看」标题：旧版用 `<chat_history type="peek" target="A,B">` 表示「我看到了 A 和 B 之间的对话」。
+ * 新版消息是纯文本一行，因此用标题 `偷看：A,B` 表达同一件事：
+ * - 会话名保存为 `A,B`（原样保留，逗号分隔），kind 记为 `private`；
+ * - `listPeekConversations()` 据此把这些会话列进「偷看」页签。
+ * 只接受恰好两方（`A,B`），因为「偷看」的语义就是旁观两个人聊天。
+ */
+const PEEK_HEADER_RE = /^偷看\s*[:：]\s*(.*)$/;
+
+/**
  * 消息行：`<18位编号> <HH:mm[:ss]> <剩余内容>`。
  * 编号先宽松捕获为 18 位字母数字（后续 decode 严格校验），
  * 这样小写/非法字符的编号也能报告成 invalid-id 而不是被当成普通正文。
@@ -167,7 +176,7 @@ function parseInternal(text: string, options: ParsePhoneMessagesOptions): { bloc
 
   const lines = text.split(/\r\n|\r|\n/);
   const rawBlocks: RawPhoneBlock[] = [];
-  let context: { kind: ConversationKind; conversationName: string; startLine: number } | null = null;
+  let context: { kind: ConversationKind; conversationName: string; startLine: number; peek?: boolean } | null = null;
   let currentBlock: RawPhoneBlock | null = null;
 
   for (let index = 0; index < lines.length; index += 1) {
@@ -191,6 +200,26 @@ function parseInternal(text: string, options: ParsePhoneMessagesOptions): { bloc
         kind: header[1] === '私聊' ? 'private' : 'group',
         conversationName,
         startLine: line,
+      };
+      continue;
+    }
+
+    // 「偷看：A,B」：旁观两人对话，会话名保留 `A,B`（偷看页签据此识别）。
+    const peekHeader = PEEK_HEADER_RE.exec(trimmed);
+    if (peekHeader !== null) {
+      const raw = peekHeader[1]!.trim();
+      const parts = raw.split(/[,，]/).map(part => part.trim()).filter(part => part !== '');
+      currentBlock = null;
+      if (parts.length !== 2) {
+        context = null;
+        report(line, 'invalid-header', '「偷看」标题要写恰好两个人，例如“偷看：老猫,遇露”', raw);
+        continue;
+      }
+      context = {
+        kind: 'private',
+        conversationName: parts.join(','),
+        startLine: line,
+        peek: true,
       };
       continue;
     }
@@ -243,6 +272,16 @@ function parseInternal(text: string, options: ParsePhoneMessagesOptions): { bloc
         report(line, 'invalid-speaker', '群聊消息缺少发言人：应为“编号 时间 发言人网名 正文”', raw);
         continue;
       }
+      sender = speakerMatch[1]!;
+      body = speakerMatch[2]!.trim();
+    } else if (context.peek === true) {
+      // 偷看：两人对话，每行要写发言人（与群聊同样的前缀写法，但不要求是群成员）。
+      const speakerMatch = /^(\S+)\s+(\S.*)$/.exec(remainder);
+      if (speakerMatch === null || speakerMatch[1]!.startsWith('@')) {
+        report(line, 'invalid-speaker', '偷看消息缺少发言人：应为“编号 时间 发言人 正文”', raw);
+        continue;
+      }
+      // 说话人写在正文前缀里（`22:14 老猫 正文`）；名字原样保留，不要求只能是两方之一。
       sender = speakerMatch[1]!;
       body = speakerMatch[2]!.trim();
     } else {

@@ -16,6 +16,8 @@ export type CameraLens = 'rear' | 'front';
 export type CameraFlash = 'auto' | 'on' | 'off';
 export type CameraSceneId = 'campus-dusk' | 'classroom' | 'playground' | 'library' | 'rooftop';
 export type CameraAlbumView = 'grid' | 'list';
+/** 连拍张数档位：按一次快门连拍的张数。 */
+export type CameraBurstCount = 1 | 3 | 5 | 10;
 export type CameraMediaKind = 'photo' | 'video';
 export type CameraSource = 'shutter' | 'ai';
 
@@ -67,6 +69,8 @@ interface CameraMediaBase {
   timeLabel?: string;
   /** 来自 AI 块时的来源元数据（用于同楼层去重） */
   sourceMeta?: CameraSourceMeta;
+  /** 拍摄时选中的画面人物（来自拍摄描述面板）；本地快门下没有则为空。 */
+  characters?: string[];
 }
 
 export interface CameraPhoto extends CameraMediaBase {
@@ -83,6 +87,16 @@ export type CameraMedia = CameraPhoto | CameraVideo;
 export interface CameraRecording {
   /** 开始录制的时间戳（毫秒）；停止时用 now - startedAt 计算时长 */
   startedAt: number;
+}
+
+/**
+ * 拍摄描述草稿（旧 V6.19 相机「拍摄描述」输入面板的本地等价物）。
+ * 不改真实摄像头、不调绘图 API：描述会作为下一次按下快门生成的配文与场景推断依据，
+ * 选中的人物会记录到成片上，方便回看「这张是谁的镜头」。
+ */
+export interface CameraDraft {
+  description: string;
+  characters: string[];
 }
 
 export interface CameraSettings {
@@ -103,6 +117,10 @@ export interface CameraState {
   photos: CameraPhoto[];
   videos: CameraVideo[];
   settings: CameraSettings;
+  /** 连拍张数：按一次快门连拍的张数（1 = 单张）。 */
+  burstCount: CameraBurstCount;
+  /** 拍摄描述草稿（描述 + 选中的人物）；快门下快门时套用到成片。 */
+  draft: CameraDraft;
   albumOpen: boolean;
   /** 相册详情当前查看（同时可编辑配文 / 删除）的媒体 id */
   editingId: string | null;
@@ -128,6 +146,11 @@ export const CAMERA_MODES: ReadonlyArray<CameraOption<CameraMode>> = [
 ];
 
 export const CAMERA_ZOOMS: readonly CameraZoom[] = [0.5, 1, 2, 5];
+
+export const CAMERA_BURST_COUNTS: readonly CameraBurstCount[] = [1, 3, 5, 10];
+
+export const CAMERA_DESCRIPTION_MAX = 120;
+export const CAMERA_DRAFT_CHARACTER_LIMIT = 8;
 
 export const CAMERA_FILTERS: ReadonlyArray<CameraOption<CameraFilter> & { swatch: string }> = [
   { id: 'original', label: '原图', swatch: 'linear-gradient(135deg,#93b8d4,#f3c89f)' },
@@ -235,6 +258,60 @@ export function isCameraFlash(value: unknown): value is CameraFlash {
 
 export function isCameraSceneId(value: unknown): value is CameraSceneId {
   return typeof value === 'string' && CAMERA_SCENES.some(scene => scene.id === value);
+}
+
+export function isCameraBurstCount(value: unknown): value is CameraBurstCount {
+  return value === 1 || value === 3 || value === 5 || value === 10;
+}
+
+/** 连拍张数归一化：非法 / 缺失回 1（单张）。 */
+export function coerceCameraBurstCount(value: unknown, fallback: CameraBurstCount = 1): CameraBurstCount {
+  if (isCameraBurstCount(value)) return value;
+  if (typeof value === 'number' && Number.isFinite(value) && isCameraBurstCount(Math.round(value))) {
+    return Math.round(value) as CameraBurstCount;
+  }
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
+    const numeric = Number(value.trim());
+    if (isCameraBurstCount(numeric)) return numeric;
+  }
+  return fallback;
+}
+
+/** 连拍档位文案：「单张」「3 连拍」。 */
+export function burstLabel(count: unknown): string {
+  const value = coerceCameraBurstCount(count, 1);
+  return value === 1 ? '单张' : `${value} 连拍`;
+}
+
+/** 归一化拍摄描述草稿：描述截断到上限，人物去空、去重、限量。 */
+export function normalizeCameraDraft(raw: unknown): CameraDraft {
+  if (!isRecord(raw)) return { description: '', characters: [] };
+  const description = cleanCameraText(raw.description, CAMERA_DESCRIPTION_MAX);
+  const characters: string[] = [];
+  if (Array.isArray(raw.characters)) {
+    for (const item of raw.characters) {
+      if (typeof item !== 'string') continue;
+      const name = cleanCameraText(item, 40);
+      if (!name || characters.includes(name)) continue;
+      characters.push(name);
+      if (characters.length >= CAMERA_DRAFT_CHARACTER_LIMIT) break;
+    }
+  }
+  return { description, characters };
+}
+
+/** 草稿是否为空（没有描述也没有人物）。 */
+export function isCameraDraftEmpty(draft: CameraDraft | null | undefined): boolean {
+  return !draft || (draft.description === '' && draft.characters.length === 0);
+}
+
+/** 草稿的展示文案：人物 + 描述；空草稿返回空串。 */
+export function cameraDraftLabel(draft: CameraDraft | null | undefined): string {
+  if (!draft) return '';
+  const parts: string[] = [];
+  if (draft.characters.length > 0) parts.push(draft.characters.join('、'));
+  if (draft.description) parts.push(draft.description);
+  return parts.join(' · ');
 }
 
 /** 把旧字段 / 中文标签 / 大小写混用的模式值转成合法模式；失败回 fallback。 */
@@ -606,6 +683,15 @@ function normalizeMedia(raw: unknown, kind: CameraMediaKind, now: number, seen: 
 
   const dateLabel = cleanCameraText(raw.dateLabel, 40);
   const timeLabel = cleanCameraText(raw.timeLabel, 20);
+  const characters: string[] = [];
+  const rawCharacters = Array.isArray(raw.characters) ? raw.characters : [];
+  for (const item of rawCharacters) {
+    if (typeof item !== 'string') continue;
+    const name = cleanCameraText(item, 40);
+    if (!name || characters.includes(name)) continue;
+    characters.push(name);
+    if (characters.length >= CAMERA_DRAFT_CHARACTER_LIMIT) break;
+  }
 
   const base: CameraMediaBase = {
     id,
@@ -623,6 +709,7 @@ function normalizeMedia(raw: unknown, kind: CameraMediaKind, now: number, seen: 
     ...(dateLabel ? { dateLabel } : {}),
     ...(timeLabel ? { timeLabel } : {}),
     ...(sourceMeta ? { sourceMeta } : {}),
+    ...(characters.length > 0 ? { characters } : {}),
   };
 
   if (kind === 'video') {
@@ -655,6 +742,8 @@ export function createInitialCameraState(now = Date.now()): CameraState {
     photos: [],
     videos: [],
     settings: createDefaultSettings(),
+    burstCount: 1,
+    draft: { description: '', characters: [] },
     albumOpen: false,
     editingId: null,
     albumView: 'grid',
@@ -712,6 +801,8 @@ export function normalizeCameraState(raw: unknown, now = Date.now()): CameraStat
     photos,
     videos,
     settings: { mode, zoom, filter, lens, flash, raw: rawOn, scene, recording },
+    burstCount: coerceCameraBurstCount(raw.burstCount, 1),
+    draft: normalizeCameraDraft(raw.draft),
     albumOpen,
     editingId,
     albumView,
@@ -855,11 +946,18 @@ export function cycleCameraScene(moduleState: unknown, now = Date.now()): Camera
 
 // ---------- 快门 / 录制 ----------
 
-/** 直接拍一张照片（不检查模式；UI 通常走 pressCameraShutter）。 */
+/** 当前设置 + 草稿下拍一张照片；草稿有描述时用它当配文，并按描述推断场景。 */
 export function takePhoto(moduleState: unknown, now = Date.now()): CameraState {
   const base = normalizeCameraState(moduleState, now);
   const settings = base.settings;
-  const sceneMeta = getSceneMeta(settings.scene);
+  const draft = base.draft;
+  const hasDraft = draft.description !== '';
+  // 有拍摄描述时按描述推断场景（旧版 image 描述驱动画面）；否则用当前选中场景。
+  const scene = hasDraft ? inferSceneFromText(draft.description) : settings.scene;
+  const sceneMeta = getSceneMeta(scene);
+  const caption = hasDraft
+    ? cleanCameraText(draft.description, CAMERA_CAPTION_MAX)
+    : defaultPhotoCaption(sceneMeta, settings.zoom, settings.filter, now);
   const photo: CameraPhoto = {
     id: createCameraId('photo', now),
     kind: 'photo',
@@ -867,15 +965,104 @@ export function takePhoto(moduleState: unknown, now = Date.now()): CameraState {
     zoom: settings.zoom,
     filter: settings.filter,
     lens: settings.lens,
-    caption: defaultPhotoCaption(sceneMeta, settings.zoom, settings.filter, now),
+    caption,
     createdAt: now,
     scene: sceneMeta.id,
     sceneName: sceneMeta.name,
     palette: { ...sceneMeta.palette },
     raw: settings.raw,
     source: 'shutter',
+    ...(draft.characters.length > 0 ? { characters: [...draft.characters] } : {}),
   };
   return withUpdate(base, now, { photos: [photo, ...base.photos] });
+}
+
+/** 连拍一次：按当前 burstCount 连续拍 N 张（保持连拍档位；单张时等价 takePhoto）。 */
+export function takeBurstPhotos(moduleState: unknown, now = Date.now()): CameraState {
+  const base = normalizeCameraState(moduleState, now);
+  const total = coerceCameraBurstCount(base.burstCount, 1);
+  if (total <= 1) return takePhoto(base, now);
+  const settings = base.settings;
+  const draft = base.draft;
+  const hasDraft = draft.description !== '';
+  const scene = hasDraft ? inferSceneFromText(draft.description) : settings.scene;
+  const sceneMeta = getSceneMeta(scene);
+  const baseCaption = hasDraft
+    ? cleanCameraText(draft.description, CAMERA_CAPTION_MAX)
+    : defaultPhotoCaption(sceneMeta, settings.zoom, settings.filter, now);
+  const created: CameraPhoto[] = [];
+  for (let index = 0; index < total; index += 1) {
+    // 同一毫秒也要有唯一 id 与可辨识的先后顺序。
+    const at = now + index;
+    created.push({
+      id: createCameraId('photo', at),
+      kind: 'photo',
+      mode: settings.mode,
+      zoom: settings.zoom,
+      filter: settings.filter,
+      lens: settings.lens,
+      caption: `${baseCaption} · 连拍 ${index + 1}/${total}`,
+      createdAt: at,
+      scene: sceneMeta.id,
+      sceneName: sceneMeta.name,
+      palette: { ...sceneMeta.palette },
+      raw: settings.raw,
+      source: 'shutter',
+      ...(draft.characters.length > 0 ? { characters: [...draft.characters] } : {}),
+    });
+  }
+  // created 是 1..N，倒序后最新（第 N 张）在最前，与相册倒序一致。
+  return withUpdate(base, now, { photos: [...created.reverse(), ...base.photos] });
+}
+
+/** 设置连拍档位（1 / 3 / 5 / 10）。 */
+export function setCameraBurstCount(moduleState: unknown, count: CameraBurstCount, now = Date.now()): CameraState {
+  const base = normalizeCameraState(moduleState, now);
+  if (!isCameraBurstCount(count) || base.burstCount === count) return base;
+  return withUpdate(base, now, { burstCount: count });
+}
+
+/** 在 1 → 3 → 5 → 10 → 1 之间循环切换连拍档位。 */
+export function cycleCameraBurstCount(moduleState: unknown, now = Date.now()): CameraState {
+  const base = normalizeCameraState(moduleState, now);
+  const index = CAMERA_BURST_COUNTS.indexOf(base.burstCount);
+  const next = CAMERA_BURST_COUNTS[(index + 1) % CAMERA_BURST_COUNTS.length]!;
+  return withUpdate(base, now, { burstCount: next });
+}
+
+// ---------- 拍摄描述草稿 ----------
+
+/** 更新拍摄描述（截断到上限；空串即清空）。 */
+export function setCameraDraftDescription(moduleState: unknown, description: unknown, now = Date.now()): CameraState {
+  const base = normalizeCameraState(moduleState, now);
+  const text = cleanCameraText(description, CAMERA_DESCRIPTION_MAX);
+  if (base.draft.description === text) return base;
+  return withUpdate(base, now, { draft: { ...base.draft, description: text } });
+}
+
+/** 切换一个人物的选中状态（不存在则加入，存在则移除）。 */
+export function toggleCameraDraftCharacter(moduleState: unknown, name: unknown, now = Date.now()): CameraState {
+  const base = normalizeCameraState(moduleState, now);
+  const target = cleanCameraText(name, 40);
+  if (!target) return base;
+  const characters = base.draft.characters.includes(target)
+    ? base.draft.characters.filter(item => item !== target)
+    : [...base.draft.characters, target].slice(0, CAMERA_DRAFT_CHARACTER_LIMIT);
+  return withUpdate(base, now, { draft: { ...base.draft, characters } });
+}
+
+/** 清空已选人物（保留描述）。 */
+export function clearCameraDraftCharacters(moduleState: unknown, now = Date.now()): CameraState {
+  const base = normalizeCameraState(moduleState, now);
+  if (base.draft.characters.length === 0) return base;
+  return withUpdate(base, now, { draft: { ...base.draft, characters: [] } });
+}
+
+/** 重置整个拍摄描述草稿。 */
+export function resetCameraDraft(moduleState: unknown, now = Date.now()): CameraState {
+  const base = normalizeCameraState(moduleState, now);
+  if (isCameraDraftEmpty(base.draft)) return base;
+  return withUpdate(base, now, { draft: { description: '', characters: [] } });
 }
 
 export function startRecording(moduleState: unknown, now = Date.now()): CameraState {
@@ -918,22 +1105,26 @@ export function stopRecording(moduleState: unknown, now = Date.now()): CameraSta
 export interface CameraShutterResult {
   state: CameraState;
   action: 'photo' | 'video-start' | 'video-stop' | 'none';
+  /** 本次动作产生的首条媒体 id（连拍时是最新那张，即相册第一条）。 */
   mediaId: string | null;
+  /** 本次拍照产生的张数（视频动作 / 失败为 0）。 */
+  captured: number;
 }
 
-/** 快门统一入口：非视频模式拍照；视频模式第一次开始计时、第二次停止并保存。 */
+/** 快门统一入口：非视频模式拍照（按连拍档位连拍 N 张）；视频模式第一次开始计时、第二次停止并保存。 */
 export function pressCameraShutter(moduleState: unknown, now = Date.now()): CameraShutterResult {
   const base = normalizeCameraState(moduleState, now);
   if (base.settings.mode !== 'video') {
-    const next = takePhoto(base, now);
-    return { state: next, action: 'photo', mediaId: next.photos[0]?.id ?? null };
+    const next = takeBurstPhotos(base, now);
+    const captured = Math.max(0, next.photos.length - base.photos.length);
+    return { state: next, action: 'photo', mediaId: next.photos[0]?.id ?? null, captured };
   }
   if (base.settings.recording) {
     const next = finalizeRecording(base, now);
-    return { state: next, action: 'video-stop', mediaId: next.videos[0]?.id ?? null };
+    return { state: next, action: 'video-stop', mediaId: next.videos[0]?.id ?? null, captured: 0 };
   }
   const next = startRecording(base, now);
-  return { state: next, action: 'video-start', mediaId: null };
+  return { state: next, action: 'video-start', mediaId: null, captured: 0 };
 }
 
 // ---------- 相册动作 ----------

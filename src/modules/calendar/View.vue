@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
 import {
+  buildCalendarListViewModel,
   buildCalendarViewModel,
   calendarEventFilterOptions,
   monthOfDate,
@@ -32,6 +33,8 @@ const selectedDate = ref(toDateKey(now));
 const kindFilter = ref<CalendarKind>('all');
 const eventTypeFilter = ref<CalendarEventType[]>([...CALENDAR_EVENT_TYPES]);
 const eventFilters = calendarEventFilterOptions();
+/** 旧版右上「列表/月历」切换：默认月历视图。 */
+const viewMode = ref<'calendar' | 'list'>('calendar');
 
 const kindChips: Array<{ value: CalendarKind; label: string; dot: string }> = [
   { value: 'all', label: '全部', dot: '#5b7cfa' },
@@ -53,6 +56,11 @@ const model = computed(() =>
 );
 
 const allEventCounts = computed(() => countCalendarEventsByType(listCalendarEvents(calendarState.value)));
+
+const listModel = computed(() => buildCalendarListViewModel(calendarState.value, {
+  today: new Date(),
+  eventTypes: eventTypeFilter.value,
+}));
 
 const weekdayLabels = ['日', '一', '二', '三', '四', '五', '六'];
 const selectedScheduleTitle = computed(() => {
@@ -125,7 +133,33 @@ function eventChipStyle(type: CalendarEventType): Record<string, string> {
 }
 
 function cellClass(cell: CalendarDayCell): string[] {
-  return ['calv-cell', cell.isSelected ? 'is-selected' : '', cell.isToday ? 'is-today' : '', cell.inMonth ? '' : 'is-out'];
+  return [
+    'calv-cell',
+    cell.isSelected ? 'is-selected' : '',
+    cell.isToday ? 'is-today' : '',
+    cell.inMonth ? '' : 'is-out',
+    cell.hasEvent ? 'has-event' : '',
+  ];
+}
+
+/** 旧版右上按钮：月历视图显示「列表」图标，列表视图显示「月历」图标。 */
+function toggleViewMode(): void {
+  viewMode.value = viewMode.value === 'calendar' ? 'list' : 'calendar';
+}
+
+/**
+ * 旧版「创建时不管选什么类型都填 start/end」：切到非世界类型时，空的开始/结束时间补默认值；
+ * 切到世界类型清空时间（world 落库时丢弃时间）。已填的时间不覆盖。
+ */
+function selectFormType(type: CalendarEventType): void {
+  eventForm.type = type;
+  if (type === 'world') {
+    eventForm.startTime = '';
+    eventForm.endTime = '';
+    return;
+  }
+  if (!eventForm.startTime) eventForm.startTime = DEFAULT_START_TIME;
+  if (!eventForm.endTime) eventForm.endTime = DEFAULT_END_TIME;
 }
 
 // ---------------------------------------------------------------------------
@@ -149,11 +183,31 @@ interface EventFormState {
   notes: string;
 }
 
+/**
+ * 旧版新建表单默认 `09:00 / 10:00`（`A={type:'user',...,startTime:'09:00',endTime:'10:00'}`）。
+ * 世界事件按「全天」展示、不填时间；角色事件旧版也允许只填 time，因此默认同样给区间。
+ * 编辑时由 `openEditEvent` 覆盖成事件真实时间。
+ */
+const DEFAULT_START_TIME = '09:00';
+const DEFAULT_END_TIME = '10:00';
+
 function blankForm(type: CalendarEventType, date: string): EventFormState {
+  const withTime = type !== 'world';
   return {
-    type, date, title: '', startTime: '', endTime: '', time: '',
-    location: '', participants: '', character: '', description: '',
-    thought: '', state: '', emotion: '', notes: '',
+    type,
+    date,
+    title: '',
+    startTime: withTime ? DEFAULT_START_TIME : '',
+    endTime: withTime ? DEFAULT_END_TIME : '',
+    time: '',
+    location: '',
+    participants: '',
+    character: '',
+    description: '',
+    thought: '',
+    state: '',
+    emotion: '',
+    notes: '',
   };
 }
 
@@ -327,8 +381,70 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
+      <!-- 月历 / 列表 切换（旧版顶栏右侧按钮） -->
+      <div class="calv-view-toggle-row">
+        <button
+          type="button"
+          class="calv-view-toggle"
+          data-sp-test="cal-view-toggle"
+          :aria-pressed="viewMode === 'list'"
+          :title="viewMode === 'calendar' ? '切换到所有日程列表' : '切换回月历'"
+          @click="toggleViewMode"
+        >{{ viewMode === 'calendar' ? '☰ 所有日程' : '📅 月历' }}</button>
+      </div>
+
+      <!-- 所有日程列表（旧版「所有日程」页） -->
+      <section v-if="viewMode === 'list'" class="calv-card calv-list-card" data-sp-test="cal-list">
+        <div class="calv-card-head">
+          <h3 data-sp-test="cal-list-title">📋 {{ listModel.title }}</h3>
+          <span class="calv-count-pill" data-sp-test="cal-list-count">{{ listModel.countLabel }}</span>
+        </div>
+        <div v-if="listModel.items.length === 0" class="calv-empty" data-sp-test="cal-list-empty">
+          <span class="calv-empty-icon" aria-hidden="true">🗓️</span>
+          <span>暂无日程安排</span>
+          <span v-if="eventTypeFilter.length < CALENDAR_EVENT_TYPES.length" class="calv-empty-hint">已隐藏部分日程类型</span>
+        </div>
+        <div v-else class="calv-event-list">
+          <article
+            v-for="item in listModel.items"
+            :key="item.id"
+            class="calv-event-item"
+            :data-sp-test="'cal-list-item-' + item.id"
+            :data-event-type="item.type"
+            :style="{ borderLeftColor: item.color }"
+          >
+            <div class="calv-list-item-top">
+              <span class="calv-day-badge" data-sp-test="cal-list-day">{{ item.dayBadge }}</span>
+              <span class="calv-type-badge" :style="{ background: item.soft, color: item.ink }">{{ item.fullTypeLabel }}</span>
+              <span class="calv-event-time" data-sp-test="cal-list-time">🕐 {{ item.timeLabel }}</span>
+            </div>
+            <h4 class="calv-event-title" data-sp-test="cal-list-event-title">
+              <span v-if="item.iconGlyph" class="calv-event-icon" aria-hidden="true">{{ item.iconGlyph }}</span>{{ item.title }}
+            </h4>
+            <p v-if="item.description" class="calv-event-desc">{{ item.description }}</p>
+            <dl v-if="item.meta.length > 0" class="calv-meta">
+              <div v-for="row in item.meta" :key="row.key" class="calv-meta-row">
+                <dt>{{ row.label }}</dt>
+                <dd>{{ row.value }}</dd>
+              </div>
+            </dl>
+            <div class="calv-event-actions">
+              <template v-if="deletingId === item.id">
+                <span class="calv-confirm-text">删除这项日程？</span>
+                <button type="button" class="calv-text-btn" data-sp-test="cal-list-delete-cancel" @click="cancelDeleteEvent">取消</button>
+                <button type="button" class="calv-text-btn calv-danger" data-sp-test="cal-list-delete-confirm" @click="confirmDeleteEvent(item)">确认删除</button>
+              </template>
+              <template v-else>
+                <button type="button" class="calv-text-btn" data-sp-test="cal-list-edit" @click="openEditEvent(item)">编辑</button>
+                <button type="button" class="calv-text-btn calv-danger" data-sp-test="cal-list-delete" @click="requestDeleteEvent(item)">删除</button>
+              </template>
+            </div>
+          </article>
+        </div>
+      </section>
+
       <!-- 月历 -->
-      <section class="calv-card calv-month-card">
+      <section v-else class="calv-card calv-month-card">
         <div class="calv-month-nav">
           <button type="button" class="calv-nav-btn" data-sp-test="cal-prev" aria-label="上个月" title="上个月" @click="shiftMonth(-1)">‹</button>
           <div class="calv-month-title">
@@ -384,7 +500,7 @@ onBeforeUnmount(() => {
       </section>
 
       <!-- 选中日日程（AI 导入 + 本地新建） -->
-      <section class="calv-card" data-sp-test="cal-schedule">
+      <section v-if="viewMode === 'calendar'" class="calv-card" data-sp-test="cal-schedule">
         <div class="calv-card-head">
           <h3 data-sp-test="cal-schedule-title">📅 {{ selectedScheduleTitle }}</h3>
           <button type="button" class="calv-add-btn" data-sp-test="cal-add-event" aria-label="新建日程" title="新建日程" @click="openCreateEvent">＋</button>
@@ -408,7 +524,9 @@ onBeforeUnmount(() => {
               <span class="calv-type-badge" :style="{ background: event.soft, color: event.ink }">{{ event.fullTypeLabel }}</span>
               <span class="calv-event-time" data-sp-test="cal-event-time">🕐 {{ event.timeLabel }}</span>
             </div>
-            <h4 class="calv-event-title" data-sp-test="cal-event-title">{{ event.title }}</h4>
+            <h4 class="calv-event-title" data-sp-test="cal-event-title">
+              <span v-if="event.iconGlyph" class="calv-event-icon" aria-hidden="true">{{ event.iconGlyph }}</span>{{ event.title }}
+            </h4>
             <p v-if="event.description" class="calv-event-desc" data-sp-test="cal-event-desc">{{ event.description }}</p>
             <dl v-if="event.meta.length > 0" class="calv-meta">
               <div v-for="row in event.meta" :key="row.key" class="calv-meta-row">
@@ -433,7 +551,7 @@ onBeforeUnmount(() => {
       </section>
 
       <!-- 选中日聊天记录：保留 0.1.1 全部行为与 test id -->
-      <section class="calv-card" data-sp-test="cal-chat-section">
+      <section v-if="viewMode === 'calendar'" class="calv-card" data-sp-test="cal-chat-section">
         <div class="calv-card-head">
           <h3 data-sp-test="cal-day-title">{{ model.selectedTitle }}</h3>
           <span class="calv-count-pill" data-sp-test="cal-day-count">{{ model.selectedTotal }} 条</span>
@@ -493,7 +611,7 @@ onBeforeUnmount(() => {
                 :style="eventForm.type === type
                   ? { background: CALENDAR_EVENT_META[type].soft, borderColor: CALENDAR_EVENT_META[type].color, color: CALENDAR_EVENT_META[type].ink }
                   : {}"
-                @click="eventForm.type = type"
+                @click="selectFormType(type)"
               >
                 <span class="calv-chip-dot" :style="{ background: CALENDAR_EVENT_META[type].color }"></span>
                 {{ CALENDAR_EVENT_META[type].label }}
@@ -612,6 +730,13 @@ onBeforeUnmount(() => {
 .calv-chip-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 .calv-chip-count { font-size: 10px; opacity: 0.72; }
 .calv-event-chip { padding: 3px 9px; font-size: 11px; }
+.calv-view-toggle-row { display: flex; justify-content: flex-end; margin-top: -4px; }
+.calv-view-toggle {
+  border: 1px solid #dbe6fb; background: #f3f7ff; color: #4f6ef0;
+  font-size: 11px; font-weight: 600; padding: 3px 11px; border-radius: 999px;
+  cursor: pointer; font-family: inherit;
+}
+.calv-view-toggle[aria-pressed='true'] { background: #e7efff; border-color: #a9c2f7; }
 .calv-card {
   border-radius: 18px; background: #ffffff;
   box-shadow: 0 2px 12px rgba(70, 100, 160, 0.08);
@@ -667,6 +792,12 @@ onBeforeUnmount(() => {
 .calv-empty-hint { font-size: 10.5px; color: #b0bccf; }
 .calv-event-list { display: flex; flex-direction: column; gap: 8px; }
 .calv-event-item { border-radius: 12px; background: #f8fafc; border: 1px solid #eef1f6; border-left: 4px solid #8fb8ed; padding: 8px 10px 7px; }
+.calv-list-item-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+.calv-day-badge {
+  flex: none; padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.65;
+  background: #eaf1ff; color: #4f6ef0; white-space: nowrap;
+}
+.calv-event-icon { margin-right: 3px; }
 .calv-event-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
 .calv-type-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.65; white-space: nowrap; }
 .calv-event-time { font-size: 10.5px; color: #6b7b93; white-space: nowrap; }

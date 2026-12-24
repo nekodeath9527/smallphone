@@ -15,6 +15,8 @@ import {
   playModeLabel,
   prevTrackId,
   progressPercent,
+  removeMusicTrack,
+  restoreMusicTrack,
   searchMusicTracks,
   setMusicCurrentTrack,
   setMusicPlayMode,
@@ -22,13 +24,14 @@ import {
   setMusicVolume,
   startListenTogether,
   toggleMusicFavorite,
+  toggleMusicMute,
   type MusicInviteCandidate,
   type MusicState,
   type MusicTrack,
 } from './view-model';
 
 type Panel = 'none' | 'queue' | 'search' | 'invite';
-type QueueTab = 'all' | 'favorites';
+type QueueTab = 'all' | 'favorites' | 'removed';
 type AudioStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
 
 const vm = computed(() => buildMusicViewModel(phoneStore.state));
@@ -69,6 +72,7 @@ const displayProgress = computed(() => Math.min(Math.max(progress.value, 0), eff
 const progressPct = computed(() => progressPercent(displayProgress.value, effectiveDuration.value));
 const progressStyle = computed<Record<string, string>>(() => ({ '--pct': `${progressPct.value}%` }));
 const volume = computed(() => vm.value.volume);
+const muted = computed(() => vm.value.muted || volume.value <= 0);
 const volumeIcon = computed(() => (volume.value <= 0 ? '🔇' : volume.value < 0.5 ? '🔈' : '🔊'));
 const modeIcon = computed(() => (vm.value.playMode === 'single' ? '🔂' : vm.value.playMode === 'shuffle' ? '🔀' : '🔁'));
 const vinylGlyph = computed(() => {
@@ -85,7 +89,12 @@ const statusText = computed(() => {
   if (progress.value > 1) return '已暂停';
   return '';
 });
-const queueTracks = computed<MusicTrack[]>(() => (queueTab.value === 'favorites' ? vm.value.favoriteTracks : vm.value.tracks));
+const queueTracks = computed<MusicTrack[]>(() => {
+  if (queueTab.value === 'favorites') return vm.value.favoriteTracks;
+  // 「已移除」清空后自动回到「全部」，避免停在一个没有页签的空列表上。
+  if (queueTab.value === 'removed') return vm.value.removedTracks.length > 0 ? vm.value.removedTracks : vm.value.tracks;
+  return vm.value.tracks;
+});
 const searchResults = computed<MusicTrack[]>(() => searchMusicTracks(vm.value.tracks, searchQuery.value));
 
 function showToast(message: string): void {
@@ -489,6 +498,42 @@ function onVolumeInput(event: Event): void {
   }
 }
 
+/** 一键静音 / 恢复（旧版音乐页音量键的真行为）。 */
+function toggleMute(): void {
+  const wasMuted = muted.value;
+  commit(state => toggleMusicMute(state, Date.now()));
+  const nextVolume = vm.value.volume;
+  if (audio) {
+    try {
+      audio.volume = nextVolume;
+    } catch {
+      // ignore
+    }
+  }
+  showToast(wasMuted ? `已恢复音量 ${Math.round(nextVolume * 100)}%` : '已静音');
+}
+
+/** 从歌单移除当前 / 指定曲目；移除当前曲目后自动选下一首（不自动播放）。 */
+function removeTrack(track: MusicTrack): void {
+  const wasCurrent = currentTrack.value?.id === track.id;
+  commit(state => removeMusicTrack(state, track.id, Date.now()));
+  if (wasCurrent) {
+    hardStop();
+    progress.value = 0;
+    const next = vm.value.tracks[0] ?? null;
+    if (next) commit(state => setMusicCurrentTrack(state, next.id, 0, Date.now()));
+  }
+  showToast(`已从歌单移除「${track.title}」，可在「已移除」里恢复`);
+}
+
+/** 把移除过的曲子放回歌单。 */
+function restoreTrack(track: MusicTrack): void {
+  commit(state => restoreMusicTrack(state, track.id, Date.now()));
+  // 已移除列表被清空 → 页签会消失，主动回到「全部」，避免停在无页签的空视图。
+  if (queueTab.value === 'removed' && vm.value.removedTracks.length === 0) queueTab.value = 'all';
+  showToast(`已恢复「${track.title}」`);
+}
+
 function cycleMode(): void {
   const next = cyclePlayMode(vm.value.playMode);
   commit(state => setMusicPlayMode(state, next, Date.now()));
@@ -715,7 +760,7 @@ onBeforeUnmount(() => {
         <div class="controls" role="group" aria-label="播放控制">
           <button
             type="button"
-            class="ctl"
+            class="ctl ctl-volume"
             :class="{ on: showVolume }"
             data-sp-test="music-volume-toggle"
             :aria-label="showVolume ? '收起音量' : '音量'"
@@ -723,6 +768,16 @@ onBeforeUnmount(() => {
             title="音量"
             @click="showVolume = !showVolume"
           >{{ volumeIcon }}</button>
+          <button
+            type="button"
+            class="ctl ctl-mute"
+            :class="{ on: muted }"
+            data-sp-test="music-mute"
+            :aria-label="muted ? '取消静音' : '静音'"
+            :aria-pressed="muted"
+            :title="muted ? '取消静音' : '静音'"
+            @click="toggleMute"
+          >{{ muted ? '🔇' : '🔉' }}</button>
           <button type="button" class="ctl" data-sp-test="music-prev" aria-label="上一首" title="上一首" @click="onPrev">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.2v14H6zM19.5 5.6v12.8L9.2 12z" /></svg>
           </button>
@@ -823,13 +878,23 @@ onBeforeUnmount(() => {
             data-sp-test="music-queue-tab-favorites"
             @click="queueTab = 'favorites'"
           >喜欢 <span>{{ vm.favoriteTracks.length }}</span></button>
+          <button
+            v-if="vm.removedTracks.length > 0"
+            type="button"
+            role="tab"
+            class="queue-tab"
+            :class="{ active: queueTab === 'removed' }"
+            :aria-selected="queueTab === 'removed'"
+            data-sp-test="music-queue-tab-removed"
+            @click="queueTab = 'removed'"
+          >已移除 <span>{{ vm.removedTracks.length }}</span></button>
           <button type="button" class="queue-tab queue-tab--search" data-sp-test="music-queue-search" @click="openSearch">🔍 搜索</button>
         </div>
         <div class="sheet-body">
           <div v-if="queueTracks.length === 0" class="sheet-empty" data-sp-test="music-queue-empty">
-            <span aria-hidden="true">{{ queueTab === 'favorites' ? '♡' : '🎵' }}</span>
-            <div>{{ queueTab === 'favorites' ? '还没有喜欢的歌' : '歌单还是空的' }}</div>
-            <small>{{ queueTab === 'favorites' ? '在播放器点 ♡，或在队列里点星标，喜欢过的歌会出现在这里。' : '等待 AI 写入音乐内容块，或稍后重新打开角色卡。' }}</small>
+            <span aria-hidden="true">{{ queueTab === 'favorites' ? '♡' : queueTab === 'removed' ? '↩' : '🎵' }}</span>
+            <div>{{ queueTab === 'favorites' ? '还没有喜欢的歌' : queueTab === 'removed' ? '没有被移除的歌曲' : '歌单还是空的' }}</div>
+            <small>{{ queueTab === 'favorites' ? '在播放器点 ♡，或在队列里点星标，喜欢过的歌会出现在这里。' : queueTab === 'removed' ? '在歌单里点一首歌右边的 ✕ 会把它从歌单移除，之后可以在这里恢复。' : '等待 AI 写入音乐内容块，或稍后重新打开角色卡。' }}</small>
           </div>
           <div v-else class="queue-list" data-sp-test="music-queue-list">
             <div
@@ -842,9 +907,9 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 class="queue-main"
-                :data-sp-test="`music-queue-item-${index}`"
+                :data-sp-test="queueTab === 'removed' ? `music-queue-removed-${index}` : `music-queue-item-${index}`"
                 :aria-label="`${currentTrack?.id === track.id ? (playing ? '暂停' : '播放') : '播放'} ${track.title} - ${track.artist}`"
-                @click="selectTrack(track)"
+                @click="queueTab === 'removed' ? restoreTrack(track) : selectTrack(track)"
               >
                 <span class="queue-index" aria-hidden="true"><template v-if="currentTrack?.id === track.id">{{ playing ? '▮▮' : '▶' }}</template><template v-else>{{ (index + 1).toString().padStart(2, '0') }}</template></span>
                 <span class="queue-info">
@@ -854,6 +919,25 @@ onBeforeUnmount(() => {
                 <span class="queue-dur">{{ trackDurationLabel(track) }}</span>
               </button>
               <button
+                v-if="queueTab === 'removed'"
+                type="button"
+                class="queue-fav queue-restore"
+                :data-sp-test="`music-queue-restore-${index}`"
+                :aria-label="`恢复 ${track.title}`"
+                title="恢复到歌单"
+                @click="restoreTrack(track)"
+              >↩</button>
+              <button
+                v-else
+                type="button"
+                class="queue-fav queue-remove"
+                :data-sp-test="`music-queue-remove-${index}`"
+                :aria-label="`从歌单移除 ${track.title}`"
+                title="从歌单移除"
+                @click="removeTrack(track)"
+              >✕</button>
+              <button
+                v-if="queueTab !== 'removed'"
                 type="button"
                 class="queue-fav"
                 :class="{ on: favorites.includes(track.id) }"
@@ -1257,7 +1341,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 12px;
   margin-top: 7px;
   width: 100%;
 }
@@ -1551,6 +1635,10 @@ onBeforeUnmount(() => {
 }
 .queue-fav.on { color: #ff8a9b; }
 .queue-fav:active { background: rgba(255, 255, 255, 0.08); }
+.queue-remove { font-size: 12px; color: #78808d; }
+.queue-remove:hover { color: #ff8a8a; background: rgba(255, 122, 122, 0.12); }
+.queue-restore { font-size: 14px; color: #9fd0b8; }
+.queue-restore:hover { background: rgba(120, 220, 170, 0.12); }
 
 /* 搜索 */
 .search-field {

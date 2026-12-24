@@ -12,17 +12,33 @@ const messagesModule: PhoneModule = {
 
 export default messagesModule;
 
-/** 对其它模块公开的消息总账能力（消息管理用它删除记录 / 撤销删除）。 */
+/** 对其它模块公开的消息总账能力（消息管理用它删除记录 / 撤销删除 / 扫描 / 冲突排序）。 */
 export {
   MAX_UNDO_RECORDS,
   UNDO_WINDOW_MS,
+  MIN_SCAN_FLOORS,
+  PEEK_HEADER_PREFIX,
+  addNewFriend,
   deleteStoredMessage,
   deleteStoredMessages,
+  getPeekUnreadCount,
   getPendingUndo,
+  listMessageConflicts,
+  listNewFriendCandidates,
+  listPeekConversations,
+  resolveMessageConflict,
+  scanAssistantMessagesForPhone,
   undoLastDeletedMessages,
 } from './service';
 export type {
+  AddNewFriendResult,
   DeleteStoredMessageResult,
   DeleteStoredMessagesResult,
+  NewFriendCandidate,
+  PeekConversation,
   UndoDeleteResult,
+  UnifiedScanOptions,
+  UnifiedScanResult,
+  ResolveStoredConflictResult,
 } from './service';
+export type { ConflictGroup, ConflictSummary } from './core/conflicts';

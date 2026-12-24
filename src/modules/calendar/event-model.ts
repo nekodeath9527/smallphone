@@ -81,6 +81,8 @@ export interface CalendarEventView extends CalendarEvent {
   ink: string;
   /** 旧版展示口径：world 恒为「全天」，其余按 startTime/endTime 或旧 time。 */
   timeLabel: string;
+  /** 旧版可选 `icon` 转成的可展示字形（FontAwesome 类名 → emoji）；无则空串。 */
+  iconGlyph: string;
   /** 参与人/地点等供 UI 直接显示的元信息行。 */
   meta: Array<{ key: string; label: string; value: string }>;
 }
@@ -531,6 +533,72 @@ export function calendarEventTimeLabel(event: Pick<CalendarEvent, 'type' | 'star
   return event.time || '全天';
 }
 
+/**
+ * 旧版事件可选 `icon` 是 FontAwesome 类名（`fas fa-star` 之类），旧 UI 直接 `<i class="fas {icon}">`。
+ * 新工程不带 FontAwesome，直接照搬只会空白；这里把常见类名映射成等效 emoji，
+ * 其余「短文本/emoji」原样展示，无法展示的返回 ''（不注入 HTML，纯文本）。
+ */
+const CALENDAR_ICON_GLYPHS: Record<string, string> = {
+  'fa-star': '⭐',
+  'fa-heart': '❤️',
+  'fa-birthday-cake': '🎂',
+  'fa-gift': '🎁',
+  'fa-calendar': '📅',
+  'fa-calendar-check': '🗓️',
+  'fa-calendar-day': '📆',
+  'fa-clock': '🕐',
+  'fa-book': '📖',
+  'fa-book-open': '📖',
+  'fa-music': '🎵',
+  'fa-mug-hot': '☕',
+  'fa-coffee': '☕',
+  'fa-utensils': '🍽️',
+  'fa-cake-candles': '🎂',
+  'fa-tree': '🎄',
+  'fa-snowflake': '❄️',
+  'fa-fire': '🔥',
+  'fa-sun': '☀️',
+  'fa-moon': '🌙',
+  'fa-cloud': '☁️',
+  'fa-umbrella': '☔',
+  'fa-graduation-cap': '🎓',
+  'fa-trophy': '🏆',
+  'fa-running': '🏃',
+  'fa-basketball': '🏀',
+  'fa-palette': '🎨',
+  'fa-camera': '📷',
+  'fa-plane': '✈️',
+  'fa-home': '🏠',
+  'fa-school': '🏫',
+  'fa-hospital': '🏥',
+  'fa-map-marker-alt': '📍',
+  'fa-exclamation': '❗',
+  'fa-bell': '🔔',
+  'fa-flag': '🚩',
+  'fa-users': '👥',
+  'fa-user': '👤',
+  'fa-comments': '💬',
+  'fa-envelope': '✉️',
+  'fa-mobile-alt': '📱',
+};
+
+/** 旧 `icon` 字段 → 可展示的单字符/emoji；无法展示（纯 FA 类名且未收录）返回 ''。 */
+export function calendarEventIconGlyph(icon: string): string {
+  const raw = typeof icon === 'string' ? icon.trim() : '';
+  if (!raw) return '';
+  const tokens = raw.split(/\s+/).filter(Boolean);
+  for (const token of tokens) {
+    const key = token.toLowerCase();
+    if (key === 'fa' || key === 'fas' || key === 'far' || key === 'fab' || key === 'fa-solid' || key === 'fa-regular' || key === 'fa-brands') continue;
+    if (CALENDAR_ICON_GLYPHS[key]) return CALENDAR_ICON_GLYPHS[key]!;
+  }
+  // 不是 FontAwesome 类名（emoji / 短文本）→ 原样展示；过长或含标记字符则丢弃。
+  if (tokens.some(token => /^fa[-:]/.test(token.toLowerCase()))) return '';
+  const chars = Array.from(raw);
+  if (chars.length > 4) return '';
+  return /[<>&"'`\\]/.test(raw) ? '' : raw;
+}
+
 export function toCalendarEventView(event: CalendarEvent): CalendarEventView {
   const meta = CALENDAR_EVENT_META[event.type];
   const lines: Array<{ key: string; label: string; value: string }> = [];
@@ -549,6 +617,7 @@ export function toCalendarEventView(event: CalendarEvent): CalendarEventView {
     soft: meta.soft,
     ink: meta.ink,
     timeLabel: calendarEventTimeLabel(event),
+    iconGlyph: calendarEventIconGlyph(event.icon),
     meta: lines,
   };
 }

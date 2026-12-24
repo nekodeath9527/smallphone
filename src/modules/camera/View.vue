@@ -6,18 +6,25 @@
  * 取景 / 成片都由 SceneArt 本地场景 + 滤镜 + 变焦 + 镜头镜像绘制；
  * 拍照 / 录像 / 相册 / 配文 / 删除 / 清空全部写入 state.modules.camera 并持久化。
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { goHome, phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
+import { resolvePhoneUserDisplayName } from '../../shared/user-name';
 import SceneArt from './SceneArt.vue';
 import {
   CAMERA_MODES,
   CAMERA_ZOOMS,
+  CAMERA_BURST_COUNTS,
   CAMERA_CAPTION_MAX,
+  CAMERA_DESCRIPTION_MAX,
+  burstLabel,
+  cameraDraftLabel,
   cleanCameraText,
   clearAlbum,
+  clearCameraDraftCharacters,
   closeAlbum,
   closeAlbumDetail,
+  cycleCameraBurstCount,
   cycleCameraFilter,
   cycleCameraFlash,
   cycleCameraScene,
@@ -29,6 +36,7 @@ import {
   formatMediaShortTime,
   formatMediaTime,
   getSceneMeta,
+  isCameraDraftEmpty,
   isVideoMode,
   lensLabel,
   modeLabel,
@@ -37,16 +45,21 @@ import {
   openAlbumItem,
   pressCameraShutter,
   recordingElapsedLabel,
+  resetCameraDraft,
   selectAdjacentMedia,
   setCameraAlbumView,
+  setCameraBurstCount,
+  setCameraDraftDescription,
   setCameraMode,
   setCameraZoom,
   setMediaCaption,
   stopRecording,
   toggleCameraLens,
   toggleCameraRaw,
+  toggleCameraDraftCharacter,
   zoomLabel,
   type CameraAlbumView,
+  type CameraBurstCount,
   type CameraMedia,
   type CameraMode,
   type CameraState,
@@ -247,6 +260,84 @@ function onZoom(value: CameraZoom): void {
   apply(setCameraZoom(state.value, value, Date.now()));
 }
 
+const burstCount = computed<CameraBurstCount>(() => state.value.burstCount ?? 1);
+const burstOptions = CAMERA_BURST_COUNTS;
+const burstText = computed(() => burstLabel(burstCount.value));
+
+function onBurst(value: CameraBurstCount): void {
+  apply(setCameraBurstCount(state.value, value, Date.now()));
+  showNotice(`连拍：${burstLabel(value)}`);
+}
+
+function onCycleBurst(): void {
+  const next = cycleCameraBurstCount(state.value, Date.now());
+  apply(next);
+  showNotice(`连拍：${burstLabel(next.burstCount)}`);
+}
+
+// ---------- 拍摄描述面板（旧版「拍摄描述」的本地等价物） ----------
+const draftOpen = ref(false);
+const draftDescription = ref('');
+const draftTextarea = ref<HTMLTextAreaElement | null>(null);
+
+const draft = computed(() => state.value.draft);
+const draftText = computed(() => cameraDraftLabel(draft.value));
+const draftEmpty = computed(() => isCameraDraftEmpty(draft.value));
+
+/** 可选的「画面人物」：当前用户 + 角色卡联系人（旧版 chips 等价物）。 */
+const draftPeople = computed<Array<{ name: string; label: string; isUser: boolean }>>(() => {
+  const out: Array<{ name: string; label: string; isUser: boolean }> = [];
+  const user = phoneStore.state?.profile?.user;
+  const userName = resolvePhoneUserDisplayName(user);
+  out.push({ name: userName, label: userName, isUser: true });
+  const contacts = phoneStore.state?.profile?.contacts;
+  if (Array.isArray(contacts)) {
+    for (const contact of contacts) {
+      const name = typeof contact?.name === 'string' ? contact.name.trim() : '';
+      if (!name || name === userName) continue;
+      if (out.some(item => item.name === name)) continue;
+      const nickname = typeof contact?.nickname === 'string' ? contact.nickname.trim() : '';
+      out.push({ name, label: nickname || name, isUser: false });
+    }
+  }
+  return out.slice(0, 20);
+});
+
+function openDraft(): void {
+  draftDescription.value = draft.value.description;
+  draftOpen.value = true;
+  nextTick(() => {
+    draftTextarea.value?.focus();
+  });
+}
+
+function closeDraft(save = true): void {
+  if (save) apply(setCameraDraftDescription(state.value, draftDescription.value, Date.now()));
+  else draftDescription.value = draft.value.description;
+  draftOpen.value = false;
+}
+
+function applyDraft(): void {
+  apply(setCameraDraftDescription(state.value, draftDescription.value, Date.now()));
+  draftOpen.value = false;
+  showNotice(draft.value.description ? '拍摄描述已保存 · 下次按快门生效' : '拍摄描述已清空');
+}
+
+function onTogglePerson(name: string): void {
+  apply(toggleCameraDraftCharacter(state.value, name, Date.now()));
+}
+
+function onClearPeople(): void {
+  apply(clearCameraDraftCharacters(state.value, Date.now()));
+}
+
+function onResetDraft(): void {
+  draftDescription.value = '';
+  apply(resetCameraDraft(state.value, Date.now()));
+  draftOpen.value = false;
+  showNotice('已清空拍摄描述与画面人物');
+}
+
 function onSelectMode(next: CameraMode): void {
   if (next === mode.value) return;
   const wasRecording = isRec.value;
@@ -306,7 +397,12 @@ function onShutter(): void {
   if (result.action === 'photo') {
     pulseShutterFlash();
     triggerFocus();
-    showNotice(`已保存到相册 · 照片 +1（共 ${result.state.photos.length + result.state.videos.length} 项）`);
+    const total = result.state.photos.length + result.state.videos.length;
+    if (result.captured > 1) {
+      showNotice(`已连拍 ${result.captured} 张保存到相册（共 ${total} 项）`);
+    } else {
+      showNotice(`已保存到相册 · 照片 +1（共 ${total} 项）`);
+    }
   } else if (result.action === 'video-start') {
     triggerFocus();
     showNotice('开始录制 · 再按一次停止并保存');
@@ -324,7 +420,8 @@ const filterButtonLabel = computed(() => `滤镜：${filterCurrent.value.label}�
 const albumButtonLabel = computed(() => `打开相册，共${counts.value.total}项`);
 const shutterAria = computed(() => {
   if (isRec.value) return '停止录制视频';
-  return isVideo.value ? '开始录制视频' : '拍照';
+  if (isVideo.value) return '开始录制视频';
+  return burstCount.value > 1 ? `连拍 ${burstCount.value} 张` : '拍照';
 });
 
 // ---------- 相册 ----------
@@ -565,9 +662,38 @@ function videoDuration(item: CameraMedia | null): number {
             @click.stop="onZoom(z.value)"
           >{{ z.label }}</button>
         </div>
+
+        <!-- 连拍档位：仅拍照类模式显示（视频模式下快门是录制） -->
+        <div v-if="!isVideo && !isRec" class="cam-burst-row" role="group" aria-label="连拍张数">
+          <button
+            v-for="count in burstOptions"
+            :key="count"
+            type="button"
+            class="cam-burst-btn"
+            :class="{ 'is-active': burstCount === count }"
+            :data-sp-test="`camera-burst-${count}`"
+            :data-burst="count"
+            :aria-label="`连拍：${burstLabel(count)}`"
+            :title="count === 1 ? '单张拍摄' : `按一次快门连拍 ${count} 张`"
+            :aria-pressed="burstCount === count"
+            @click.stop="onBurst(count)"
+          >{{ burstLabel(count) }}</button>
+        </div>
+        <!-- 拍摄描述入口 / 已设置的描述 -->
+        <button
+          type="button"
+          class="cam-draft-btn"
+          :class="{ 'has-draft': !draftEmpty }"
+          data-sp-test="camera-draft-open"
+          :aria-label="draftEmpty ? '添加拍摄描述与画面人物' : `拍摄描述：${draftText}`"
+          :title="draftEmpty ? '拍摄描述（可选）' : draftText"
+          @click.stop="openDraft"
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h13" /></svg>
+          <span class="cam-draft-btn-text" data-sp-test="camera-draft-label">{{ draftEmpty ? '拍摄描述' : draftText }}</span>
+        </button>
       </div>
 
-      <!-- 模式 tabs -->
       <div class="cam-modes" role="tablist" aria-label="拍摄模式">
         <button
           v-for="m in CAMERA_MODES"
@@ -820,6 +946,10 @@ function videoDuration(item: CameraMedia | null): number {
               <dt>时长</dt>
               <dd data-sp-test="camera-detail-duration">{{ formatDuration(videoDuration(detail)) }}</dd>
             </div>
+            <div v-if="detail.characters && detail.characters.length > 0" class="cam-detail-row">
+              <dt>画面人物</dt>
+              <dd data-sp-test="camera-detail-characters">{{ detail.characters.join('、') }}</dd>
+            </div>
             <div class="cam-detail-row">
               <dt>来源</dt>
               <dd>{{ detail.source === 'ai' ? 'AI 相机 · 本地场景还原' : '本地模拟拍摄' }}</dd>
@@ -868,6 +998,74 @@ function videoDuration(item: CameraMedia | null): number {
 
     <!-- 提示 -->
     <div v-if="notice" class="cam-toast" :class="{ 'cam-toast--album': albumOpen }" role="status" aria-live="polite" data-sp-test="camera-notice">{{ notice }}</div>
+
+    <!-- 拍摄描述面板（旧版「拍摄描述」等价物） -->
+    <div v-if="draftOpen" class="cam-overlay cam-overlay--sheet" data-sp-test="camera-draft-overlay" @click.self="closeDraft(false)">
+      <div class="cam-draft-sheet" role="dialog" aria-modal="true" aria-labelledby="cam-draft-title" data-sp-test="camera-draft-panel">
+        <header class="cam-draft-head">
+          <button type="button" class="cam-draft-head-btn" data-sp-test="camera-draft-cancel" @click="closeDraft(false)">取消</button>
+          <b id="cam-draft-title">拍摄描述</b>
+          <button type="button" class="cam-draft-head-btn is-primary" data-sp-test="camera-draft-save" @click="applyDraft">保存</button>
+        </header>
+
+        <div class="cam-draft-body">
+          <div class="cam-draft-people">
+            <div class="cam-draft-people-head">
+              <span class="cam-draft-section-title">画面人物（可选）</span>
+              <button
+                type="button"
+                class="cam-draft-clear"
+                data-sp-test="camera-draft-people-clear"
+                :disabled="draft.characters.length === 0"
+                @click="onClearPeople"
+              >清空</button>
+            </div>
+            <div v-if="draftPeople.length === 0" class="cam-draft-people-empty" data-sp-test="camera-draft-people-empty">未读取到人物列表</div>
+            <div v-else class="cam-draft-chips" role="list">
+              <button
+                v-for="person in draftPeople"
+                :key="person.name"
+                type="button"
+                role="listitem"
+                class="cam-draft-chip"
+                :class="{ 'is-selected': draft.characters.includes(person.name), 'is-user': person.isUser }"
+                :data-sp-test="`camera-draft-person-${person.name}`"
+                :aria-pressed="draft.characters.includes(person.name)"
+                @click="onTogglePerson(person.name)"
+              >
+                <span class="cam-draft-chip-name">{{ person.label }}</span>
+                <span v-if="draft.characters.includes(person.name)" class="cam-draft-chip-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
+          </div>
+
+          <label class="cam-draft-desc">
+            <span class="cam-draft-section-title">描述（可选）</span>
+            <textarea
+              ref="draftTextarea"
+              v-model="draftDescription"
+              class="cam-draft-textarea"
+              data-sp-test="camera-draft-textarea"
+              rows="4"
+              :maxlength="CAMERA_DESCRIPTION_MAX"
+              placeholder="描述你想拍摄的画面…"
+              aria-label="拍摄描述"
+            ></textarea>
+            <span class="cam-draft-count">{{ draftDescription.length }}/{{ CAMERA_DESCRIPTION_MAX }}</span>
+          </label>
+
+          <p class="cam-draft-hint">描述会作为下一次快门的配文，并按描述自动匹配本地场景；不会调用摄像头或绘图 API。</p>
+
+          <button
+            v-if="!draftEmpty"
+            type="button"
+            class="cam-draft-reset"
+            data-sp-test="camera-draft-reset"
+            @click="onResetDraft"
+          >清空拍摄描述与画面人物</button>
+        </div>
+      </div>
+    </div>
 
     <!-- 删除 / 清空 确认 -->
     <div v-if="confirmState" class="cam-overlay" data-sp-test="camera-confirm-overlay" @click.self="cancelConfirm">
@@ -1339,6 +1537,48 @@ function videoDuration(item: CameraMedia | null): number {
   border-color: #ff9f0a;
   color: #17110a;
   box-shadow: 0 4px 14px rgba(255, 159, 10, 0.38);
+}
+
+/* ---------- 连拍档位 ---------- */
+.cam-burst-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 52px;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  pointer-events: none;
+}
+.cam-burst-btn {
+  pointer-events: auto;
+  height: 26px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(8, 8, 14, 0.46);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.78);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+}
+.cam-burst-btn:hover { background: rgba(8, 8, 14, 0.68); color: #fff; }
+.cam-burst-btn:active { transform: scale(0.92); }
+.cam-burst-btn.is-active {
+  background: rgba(255, 214, 10, 0.92);
+  border-color: rgba(255, 214, 10, 0.92);
+  color: #1a1500;
+  box-shadow: 0 3px 12px rgba(255, 214, 10, 0.3);
 }
 
 /* ---------- 模式 tabs ---------- */
@@ -2314,6 +2554,219 @@ function videoDuration(item: CameraMedia | null): number {
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
   animation: cam-fade-in 0.16s ease-out both;
+}
+.cam-overlay--sheet {
+  align-items: flex-end;
+  padding: 12px;
+}
+
+/* ---------- 拍摄描述 ---------- */
+.cam-draft-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 90px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 40px);
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(8, 8, 14, 0.46);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.76);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.cam-draft-btn:hover { background: rgba(8, 8, 14, 0.68); color: #fff; }
+.cam-draft-btn.has-draft {
+  border-color: rgba(255, 214, 10, 0.5);
+  color: #ffd60a;
+}
+.cam-draft-btn-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-draft-sheet {
+  width: 100%;
+  max-height: 92%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, #22222b 0%, #17171d 100%);
+  color: #fff;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.62);
+  animation: cam-dialog-in 0.2s ease-out both;
+}
+.cam-draft-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.cam-draft-head b {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+.cam-draft-head-btn {
+  flex: none;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cam-draft-head-btn.is-primary {
+  border-color: transparent;
+  background: #ffd60a;
+  color: #1a1500;
+}
+.cam-draft-head-btn:disabled { opacity: 0.45; cursor: default; }
+.cam-draft-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cam-draft-section-title {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  color: rgba(255, 255, 255, 0.62);
+}
+.cam-draft-people-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cam-draft-people-head .cam-draft-section-title { margin-bottom: 0; }
+.cam-draft-clear {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.7);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cam-draft-people-empty {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+  text-align: center;
+}
+.cam-draft-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  max-height: 118px;
+  overflow-y: auto;
+}
+.cam-draft-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.86);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cam-draft-chip.is-user { border-color: rgba(106, 156, 186, 0.4); }
+.cam-draft-chip.is-selected {
+  background: rgba(255, 214, 10, 0.9);
+  border-color: rgba(255, 214, 10, 0.9);
+  color: #1a1500;
+}
+.cam-draft-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cam-draft-chip-check { font-size: 10px; font-weight: 900; }
+.cam-draft-desc { display: block; position: relative; }
+.cam-draft-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 10px 20px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.55;
+  resize: none;
+  outline: none;
+}
+.cam-draft-textarea::placeholder { color: rgba(255, 255, 255, 0.32); }
+.cam-draft-textarea:focus { border-color: rgba(255, 214, 10, 0.55); }
+.cam-draft-count {
+  position: absolute;
+  right: 9px;
+  bottom: 7px;
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+}
+.cam-draft-hint {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.42);
+}
+.cam-draft-reset {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 99, 99, 0.34);
+  background: rgba(255, 89, 89, 0.12);
+  color: #ff9d9d;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
 }
 .cam-dialog {
   width: 100%;

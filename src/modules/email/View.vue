@@ -6,7 +6,9 @@ import {
   EMAIL_DEMO_DATE,
   EMAIL_FILTERS,
   EMAIL_PAGE_SIZES,
+  EMAIL_ATTACHMENT_NOTICE,
   buildReplyDraft,
+  buildEmailAiRequest,
   createEmailUiState,
   createInitialEmailState,
   deleteEmail,
@@ -14,12 +16,14 @@ import {
   emailTabTitle,
   emailTone,
   extractEmailAccount,
+  findEmailContactAvatar,
   formatEmailRecipient,
   getEmailAddressLine,
   getEmailAvatarName,
   getEmailById,
   getEmailSenderLine,
   isValidEmailState,
+  markAllEmailsRead,
   normalizeEmailState,
   openEmailRecord,
   selectArchiveEmails,
@@ -66,18 +70,22 @@ let toastTimer: ReturnType<typeof setTimeout> | null = null;
 const listPage = computed(() =>
   selectInboxEmails(state.value, { query: ui.query, filter: ui.filter, page: ui.page }),
 );
-const archiveList = computed(() => selectArchiveEmails(state.value));
+// 归档页签复用同一个搜索框（旧版搜索只作用于收件箱；新版归档也有独立搜索，互不影响）。
+const archiveList = computed(() => selectArchiveEmails(state.value, ui.archiveQuery));
 const detail = computed<EmailRecord | null>(() => (ui.detailId ? getEmailById(state.value, ui.detailId) : null));
 const contact = computed<EmailContactRow | null>(() => contacts.value.find(item => item.key === ui.contactKey) ?? null);
 const contactThread = computed<EmailRecord[]>(() => (contact.value ? selectContactThread(state.value, contact.value) : []));
 const emailToDelete = computed<EmailRecord | null>(() => (ui.confirmDeleteId ? getEmailById(state.value, ui.confirmDeleteId) : null));
 const composerContacts = computed(() => contacts.value.filter(item => item.email || item.emails.length > 0).slice(0, 8));
+const detailAvatar = computed(() => (detail.value ? findEmailContactAvatar(contacts.value, detail.value) : ''));
 const headerTitle = computed(() => {
   if (ui.detailId) return '邮件详情';
   if (ui.tab === 'contacts' && contact.value) return contact.value.name;
   return emailTabTitle(ui.tab);
 });
 const composerSignature = computed(() => state.value.settings.signature.trim());
+/** 旧版详情里的「下载附件」是假 toast；新版用固定如实文案，并允许复制附件信息。 */
+const attachmentNotice = EMAIL_ATTACHMENT_NOTICE;
 
 function notify(message: string): void {
   toast.value = message;
@@ -86,6 +94,66 @@ function notify(message: string): void {
     toast.value = '';
     toastTimer = null;
   }, 2200);
+}
+
+/** 复制到剪贴板（与日记 / 浏览器同一套 fallback：不支持的宿主降级为页面内提示）。 */
+async function copyText(value: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = value;
+    area.setAttribute('readonly', 'readonly');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 「请主 AI 生成新邮件」：新版不调用任何外部 API，也不直接改聊天记录；
+ * 只把请求文案复制出来，由用户发给酒馆主 AI，AI 回复里的 <phone_module type="email"> 会被自动 ingest。
+ */
+async function copyAiRequest(kind: 'refresh' | 'compose'): Promise<void> {
+  const draft = composer.value;
+  const text = kind === 'compose' && draft
+    ? buildEmailAiRequest('compose', {
+      user: account.value.name,
+      to: draft.to,
+      subject: draft.subject,
+      body: draft.body,
+      replyTo: draft.inReplyTo ? getEmailById(state.value, draft.inReplyTo)?.subject ?? '' : '',
+      signature: composerSignature.value,
+    })
+    : buildEmailAiRequest('refresh', { user: account.value.name });
+  const ok = await copyText(text);
+  notify(ok ? '已复制给主 AI 的请求，发给酒馆主 AI 即可写入新邮件' : '复制失败：可手动选择文本复制');
+}
+
+/** 附件只展示信息：复制的是文件名/大小/说明文本，不是文件本身。 */
+async function copyAttachmentInfo(email: EmailRecord): Promise<void> {
+  const file = email.attachment;
+  if (!file) return;
+  const lines = [
+    `附件：${file.name || '未命名附件'}`,
+    file.size ? `大小：${file.size}` : '',
+    file.desc ? `说明：${file.desc}` : '',
+    EMAIL_ATTACHMENT_NOTICE,
+  ].filter(Boolean);
+  const ok = await copyText(lines.join('\n'));
+  notify(ok ? '已复制附件信息（不下载真实文件）' : '复制失败：可手动选择文本复制');
 }
 
 function persist(next: EmailState): void {
@@ -132,9 +200,17 @@ function onSearchInput(event: Event): void {
   ui.page = 1;
 }
 
+function onArchiveSearchInput(event: Event): void {
+  ui.archiveQuery = (event.target as HTMLInputElement).value;
+}
+
 function clearSearch(): void {
   ui.query = '';
   ui.page = 1;
+}
+
+function clearArchiveSearch(): void {
+  ui.archiveQuery = '';
 }
 
 function setFilter(filter: EmailFilter): void {
@@ -168,6 +244,17 @@ function toggleRead(email: EmailRecord): void {
 function toggleStar(id: string): void {
   const next = toggleEmailStar(state.value, id);
   if (next !== state.value) persist(next);
+}
+
+/** 收件箱「全部标为已读」：旧版没有这个按钮，但它是筛选/未读徽标的自然补全。 */
+function markAllRead(): void {
+  const result = markAllEmailsRead(state.value);
+  if (result.changed > 0) {
+    persist(result.state);
+    notify(`已把 ${result.changed} 封未读邮件标为已读`);
+  } else {
+    notify('收件箱里没有未读邮件');
+  }
 }
 
 function toggleArchive(email: EmailRecord): void {
@@ -392,7 +479,11 @@ onBeforeUnmount(() => {
 
           <article class="em-card em-detail-head">
             <div class="em-detail-sender-row">
-              <span class="em-avatar em-avatar--lg" :style="{ background: emailTone(getEmailAvatarName(detail)) }" aria-hidden="true">{{ emailInitial(getEmailAvatarName(detail)) }}</span>
+              <span
+                class="em-avatar em-avatar--lg"
+                :style="detailAvatar ? undefined : { background: emailTone(getEmailAvatarName(detail)) }"
+                aria-hidden="true"
+              ><img v-if="detailAvatar" :src="detailAvatar" alt="" loading="lazy" draggable="false" /><template v-else>{{ emailInitial(getEmailAvatarName(detail)) }}</template></span>
               <div class="em-detail-sender-main">
                 <div class="em-detail-sender-name">{{ getEmailSenderLine(detail) }}</div>
                 <div class="em-detail-sender-mail">{{ getEmailAddressLine(detail) }}</div>
@@ -433,9 +524,16 @@ onBeforeUnmount(() => {
               <div class="em-attachment-name">{{ detail.attachment.name }}</div>
               <div class="em-attachment-size">{{ detail.attachment.size || '大小未知' }}<template v-if="detail.attachment.desc"> · {{ detail.attachment.desc }}</template></div>
             </div>
-            <span class="em-attachment-note" title="当前版本不下载真实文件">仅展示附件信息</span>
+            <button
+              type="button"
+              class="em-attachment-note"
+              data-sp-test="email-attachment-copy"
+              title="复制附件信息（不下载真实文件）"
+              @click="copyAttachmentInfo(detail)"
+            >复制附件信息</button>
           </article>
           <p v-else class="em-hint em-hint--center">这封邮件没有附件。</p>
+          <p v-if="detail.attachment" class="em-hint em-hint--center" data-sp-test="email-attachment-notice">{{ attachmentNotice }}</p>
 
           <div class="em-action-row">
             <button type="button" class="em-action" data-sp-test="email-read-toggle" @click="toggleRead(detail)">
@@ -497,6 +595,22 @@ onBeforeUnmount(() => {
           <div class="em-summary-row">
             <span>共 {{ listPage.total }} 封</span>
             <span v-if="listPage.total > 0">第 {{ listPage.page }} / {{ listPage.totalPages }} 页 · 每页 {{ listPage.pageSize }} 封</span>
+          </div>
+          <div class="em-toolbar-actions">
+            <button
+              type="button"
+              class="em-mini-btn"
+              data-sp-test="email-mark-all-read"
+              :disabled="stats.unread === 0"
+              @click="markAllRead"
+            >全部标为已读{{ stats.unread > 0 ? `（${stats.unread}）` : '' }}</button>
+            <button
+              type="button"
+              class="em-mini-btn"
+              data-sp-test="email-ai-refresh"
+              title="复制一段请求，发给酒馆主 AI 让它写入新邮件"
+              @click="copyAiRequest('refresh')"
+            >向主 AI 请求新邮件</button>
           </div>
         </div>
 
@@ -667,6 +781,21 @@ onBeforeUnmount(() => {
           <span>已归档 {{ archiveList.length }} 封</span>
           <span>取消归档后会回到收件箱</span>
         </div>
+        <div class="em-search-wrap">
+          <span class="em-search-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          </span>
+          <input
+            :value="ui.archiveQuery"
+            type="text"
+            class="em-search-input"
+            data-sp-test="email-archive-search"
+            aria-label="搜索已归档邮件（主题、发件人或正文）"
+            placeholder="搜索已归档邮件..."
+            @input="onArchiveSearchInput"
+          />
+          <button v-if="ui.archiveQuery" type="button" class="em-clear-btn" data-sp-test="email-archive-search-clear" aria-label="清空归档搜索" @click="clearArchiveSearch">×</button>
+        </div>
         <div v-if="archiveList.length > 0" class="em-mail-list">
           <div
             v-for="(email, index) in archiveList"
@@ -711,9 +840,12 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div v-else class="em-empty" data-sp-test="email-archive-empty">
-          <div class="em-empty-icon" aria-hidden="true">🗂️</div>
-          <div class="em-empty-title">归档是空的</div>
-          <div class="em-empty-desc">在邮件详情里点「归档」，邮件会收进这里；随时可以取消归档或删除。</div>
+          <div class="em-empty-icon" aria-hidden="true">{{ ui.archiveQuery ? '🔍' : '🗂️' }}</div>
+          <div class="em-empty-title">{{ ui.archiveQuery ? '没有匹配的归档邮件' : '归档是空的' }}</div>
+          <div class="em-empty-desc">
+            {{ ui.archiveQuery ? '换个关键词，或清空搜索看看全部归档。' : '在邮件详情里点「归档」，邮件会收进这里；随时可以取消归档或删除。' }}
+          </div>
+          <button v-if="ui.archiveQuery" type="button" class="em-action" @click="clearArchiveSearch">清空搜索</button>
         </div>
       </section>
 
@@ -937,6 +1069,13 @@ onBeforeUnmount(() => {
           </div>
           <div v-if="composer.error" class="em-form-error" data-sp-test="email-composer-error" role="alert">{{ composer.error }}</div>
           <div class="em-sheet-foot">
+            <button
+              type="button"
+              class="em-action em-action--sm"
+              data-sp-test="email-composer-ai"
+              title="复制一段请求，发给酒馆主 AI 让它写回信"
+              @click="copyAiRequest('compose')"
+            >复制主 AI 请求</button>
             <button type="button" class="em-action" data-sp-test="email-composer-cancel" @click="closeComposer">取消</button>
             <button type="button" class="em-action em-action--primary em-action--send" data-sp-test="email-composer-send" @click="submitComposer">发送</button>
           </div>
@@ -1210,6 +1349,18 @@ onBeforeUnmount(() => {
 .em-avatar--lg { flex-basis: 46px; width: 46px; height: 46px; font-size: 18px; }
 .em-avatar--sm { flex-basis: 28px; width: 28px; height: 28px; font-size: 12px; }
 .em-avatar--xs { flex-basis: 18px; width: 18px; height: 18px; font-size: 10px; box-shadow: none; }
+.em-avatar > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+.em-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .em-mail-sender-block {
   flex: 1 1 auto;
   min-width: 0;
@@ -1466,6 +1617,8 @@ onBeforeUnmount(() => {
 .em-attachment-size { font-size: 10.5px; color: #a98b93; margin-top: 1px; overflow-wrap: anywhere; }
 .em-attachment-note {
   flex: none;
+  border: 1px solid transparent;
+  font-family: inherit;
   padding: 3px 8px;
   border-radius: 999px;
   background: #f1f4fb;
@@ -1473,7 +1626,11 @@ onBeforeUnmount(() => {
   font-size: 9.5px;
   font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
 }
+.em-attachment-note:hover { background: #e6ecf9; color: #5c7299; }
+.em-attachment-note:active { transform: scale(0.96); }
 .em-action-row {
   display: flex;
   align-items: center;
@@ -1517,6 +1674,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .em-mini-btn--danger { border-color: #f3c4c4; color: #d45b5b; }
+.em-mini-btn:disabled { opacity: 0.45; cursor: default; }
 .em-archive-actions {
   display: flex;
   gap: 6px;

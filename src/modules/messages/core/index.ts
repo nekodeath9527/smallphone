@@ -73,3 +73,29 @@ export type {
   ComposeImageInput,
   ComposeImageResult,
 } from './media';
+
+export {
+  MESSAGE_KIND_LABELS,
+  MAX_TRANSFER_AMOUNT,
+  MAX_KIND_FIELD_CHARS,
+  MAX_CALL_SECONDS,
+  formatAmount,
+  formatDuration,
+  parseMessageKind,
+  isCenteredKind,
+  messageKindLabel,
+  composeTransferMessage,
+  composeFileMessage,
+  composeLocationMessage,
+  composeLinkMessage,
+} from './message-kinds';
+export type {
+  PhoneMessageKind,
+  ParsedMessageKind,
+  ComposeTransferInput,
+  ComposeTransferResult,
+  ComposeFileInput,
+  ComposeLocationInput,
+  ComposeLinkInput,
+  ComposableKind,
+} from './message-kinds';

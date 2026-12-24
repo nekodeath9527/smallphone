@@ -42,6 +42,38 @@ export interface MessageManagerViewModel {
   filtered: boolean;
 }
 
+/**
+ * 「正文卡片」数据源：从当前聊天最近的 assistant 楼层里抽出手机内容块。
+ *
+ * 旧版是直接改写酒馆正文 HTML 注入 `<details>` 折叠卡；新版不改正文，改为在手机里
+ * 单独看这些块（见 `card-view.ts`）。这里只负责从聊天楼层取值，不解析内容。
+ */
+export interface AppBlockSource {
+  /** 楼层（1 开始）。 */
+  floor: number;
+  /** 该楼层的原始正文。 */
+  text: string;
+}
+
+/**
+ * 从聊天记录里取最近 `limit` 层的 assistant 正文（跳过用户/系统楼层）。
+ * `chat` 是酒馆 `getContext().chat` 的形状（`{ mes, is_user }`）。
+ */
+export function collectRecentAssistantTexts(chat: unknown, limit = 30): AppBlockSource[] {
+  if (!Array.isArray(chat) || chat.length === 0) return [];
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 30;
+  const out: AppBlockSource[] = [];
+  for (let index = chat.length - 1; index >= 0 && out.length < safeLimit; index -= 1) {
+    const item: unknown = chat[index];
+    if (typeof item !== 'object' || item === null) continue;
+    const record = item as { mes?: unknown; is_user?: unknown; is_system?: unknown };
+    if (record.is_user === true || record.is_system === true) continue;
+    if (typeof record.mes !== 'string' || record.mes.trim() === '') continue;
+    out.push({ floor: index + 1, text: record.mes });
+  }
+  return out.reverse();
+}
+
 type UnknownRecord = Record<string, unknown>;
 
 const SUMMARY_LIMIT = 72;

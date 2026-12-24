@@ -15,6 +15,8 @@ export const UTILITY_DRAFTS_LIMIT = 50;
 export const UTILITY_APPLIED_HASH_LIMIT = 300;
 export const MAX_UTILITY_FIELD = 500;
 export const MAX_UTILITY_TEXT = 2000;
+/** 旧版「一键填待定」写入的占位文本。 */
+export const PENDING_FILL = '待定';
 
 export type UtilityOrigin = 'local' | 'ai';
 
@@ -85,6 +87,32 @@ export function emptyCharacterForm(): CharacterForm {
     relType: '', relStatus: '', relNotes: '', otherRelations: '',
     email: '', onlineStyle: '', traitsTags: '', traitsNatural: '',
   };
+}
+
+/**
+ * 「一键填『待定』」的字段集合（旧版 CharacterGenerator 的 `p()` 就是遍历整个 reactive 表单，
+ * 把每个空字符串字段填成 `待定`）。这里按顺序列出 24 个可填字段：
+ * 姓名 / 网名 / 邮箱 / 绘图 tags / 绘图自然语言描述 这 5 项旧版也会填，
+ * 但姓名与网名填成「待定」会让草稿占位名变成「待定」、且生成的提示词里带上占位姓名，
+ * 因此新版把「姓名 / 网名」排除在占位之外（留空即由本地草稿用「未命名角色」占位）。
+ * 「邮箱」旧版填「待定」会写出一个无效邮箱，新版同样排除。
+ */
+export const PENDING_FILL_KEYS: ReadonlyArray<keyof CharacterForm> = [
+  'identity', 'impression', 'hairColor', 'hairStyle', 'bangs', 'eyeColor', 'skinTone', 'height', 'build', 'traits',
+  'mbti', 'keywords', 'flaw', 'contradiction', 'experience', 'relType', 'relStatus', 'relNotes', 'otherRelations',
+  'onlineStyle', 'traitsTags', 'traitsNatural',
+];
+
+/** 纯函数：把空字段填成「待定」，只填空、不覆盖已填内容；返回新表单与本次填了哪些字段。 */
+export function fillUnknownAsPending(formInput: unknown): { form: CharacterForm; filled: Array<keyof CharacterForm> } {
+  const form = normalizeCharacterForm(formInput);
+  const filled: Array<keyof CharacterForm> = [];
+  for (const key of PENDING_FILL_KEYS) {
+    if (form[key].trim()) continue;
+    form[key] = PENDING_FILL;
+    filled.push(key);
+  }
+  return { form, filled };
 }
 
 export interface CharacterDraftAppearance {
@@ -167,6 +195,8 @@ export interface AppendContactResult {
   error: string | null;
   /** 已有同名/同网名联系人，未重复添加。 */
   already: boolean;
+  /** 已有联系人被补上了哪些缺失字段（旧版「只补空字段」语义）；没有改动为空数组。 */
+  filled: string[];
 }
 
 export interface AddDraftToPhoneResult {
@@ -176,6 +206,8 @@ export interface AddDraftToPhoneResult {
   error: string | null;
   added: boolean;
   already: boolean;
+  /** 已有联系人被补上的缺失字段（旧版只补空字段，不覆盖已有值）。 */
+  filled: string[];
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -683,6 +715,35 @@ export function draftDisplayName(draft: Pick<CharacterDraft, 'name' | 'nickname'
   return draft.name.trim() || draft.nickname.trim() || '未命名角色';
 }
 
+/**
+ * 旧版人物生成的硬性要求自检（`formatGuide.plotCharacters`）：
+ * experience ≥ 3 条、relationships ≥ 3 条、且必须包含一条 `with: "{{user}}"`。
+ * 旧版只在提示词里要求、不做本地校验；新版在预览里如实标出还缺什么，
+ * **不阻止**保存草稿或加入通讯录（本地整理不该假装「不合格就不能用」）。
+ */
+export interface DraftCompletenessIssue {
+  key: 'experience' | 'relationships' | 'user-relation';
+  label: string;
+}
+
+export function checkDraftCompleteness(draft: Pick<CharacterDraft, 'experience' | 'relationships'> | null | undefined): DraftCompletenessIssue[] {
+  if (!draft) return [];
+  const issues: DraftCompletenessIssue[] = [];
+  if (draft.experience.filter(item => item.trim() !== '').length < 3) {
+    issues.push({ key: 'experience', label: '关键经历还不足 3 条' });
+  }
+  // 只算「写明了对方是谁」的关系（旧版每项都要求 with）；没有 with 的自由文本行不算一条关系。
+  const relationships = draft.relationships.filter(item => item.with.trim() !== '');
+  if (relationships.length < 3) {
+    issues.push({ key: 'relationships', label: '关系还不足 3 条' });
+  }
+  const hasUser = relationships.some(item => /^\{\{\s*user\s*\}\}$/i.test(item.with.trim()) || item.with.trim().toLowerCase() === 'user');
+  if (!hasUser) {
+    issues.push({ key: 'user-relation', label: '缺少一条与 {{user}} 的关系' });
+  }
+  return issues;
+}
+
 // ---------------------------------------------------------------------------
 // 通讯录
 // ---------------------------------------------------------------------------
@@ -745,16 +806,65 @@ function uniqueContactId(existing: readonly UnknownRecord[]): string {
 }
 
 /**
+ * 旧版「同名/同网名角色已存在时只补缺失字段」的合并语义：
+ * 只补**空**的 email / onlineStyle（不覆盖已有值，不动 avatar / roleCode / 顺序）。
+ * 旧版还会逐键合并 `imageGen`；这里默认不动 imageGen（保持「既有联系人对象不被改写」的既有约定），
+ * 需要时由调用方显式传 `fillImageGen: true` 打开。
+ * 返回补了哪些字段（供 UI 如实提示）；无需补时返回 null（调用方保持原对象引用）。
+ */
+function fillExistingContact(
+  existing: UnknownRecord,
+  draft: CharacterDraft,
+  options: { fillImageGen?: boolean } = {},
+): { contact: UnknownRecord; filled: string[] } | null {
+  const filled: string[] = [];
+  const next: UnknownRecord = { ...existing };
+  const email = draft.email.trim();
+  if (email && !textOf(next.email)) {
+    next.email = email;
+    filled.push('邮箱');
+  }
+  const onlineStyle = draft.onlineStyle.trim();
+  if (onlineStyle && !textOf(next.onlineStyle)) {
+    next.onlineStyle = onlineStyle;
+    filled.push('网络聊天风格');
+  }
+  if (options.fillImageGen === true) {
+    const traitsTags = draft.imageGen.traitsTags.trim();
+    const traitsNatural = draft.imageGen.traitsNatural.trim();
+    if (traitsTags || traitsNatural) {
+      const current = isRecord(next.imageGen) ? next.imageGen : {};
+      const merged: UnknownRecord = { ...current };
+      let touched = false;
+      if (traitsTags && !textOf(current.traitsTags)) {
+        merged.traitsTags = traitsTags;
+        touched = true;
+      }
+      if (traitsNatural && !textOf(current.traitsNatural)) {
+        merged.traitsNatural = traitsNatural;
+        touched = true;
+      }
+      if (touched) {
+        next.imageGen = merged;
+        filled.push('绘图描述');
+      }
+    }
+  }
+  return filled.length > 0 ? { contact: next, filled } : null;
+}
+
+/**
  * 纯函数：把草稿追加进联系人数组。
- * - 不改已有联系人（顺序、roleCode、字段原样）；新联系人只 append 到末尾；
- * - 同名/同网名已存在 → `already: true`，不重复添加；
+ * - 已有联系人保持顺序、id、roleCode、avatar；新联系人只 append 到末尾；
+ * - 同名/同网名已存在 → `already: true`，不重复添加；仅按旧版语义补**空**的
+ *   email / onlineStyle（已有值一律不覆盖，无可补时返回同一对象引用）；
  * - roleCode 分配 01–FF 中最小未用值，满 255 个返回错误且不修改；
  * - 新 id 唯一；avatar 留空（UI 首字兜底）；email/onlineStyle 可选写入。
  */
 export function appendDraftContact(
   contactsInput: unknown,
   draft: CharacterDraft,
-  options: { backgrounds?: unknown; now?: number } = {},
+  options: { backgrounds?: unknown; now?: number; fillImageGen?: boolean } = {},
 ): AppendContactResult {
   // 保留数组里无法识别的旧项（不静默丢弃用户数据），只对合法对象做查重/分配。
   const rawList: unknown[] = Array.isArray(contactsInput) ? contactsInput : [];
@@ -762,13 +872,30 @@ export function appendDraftContact(
   const existing = existingRaw.map(normalizedContactRecord);
   const name = draft.name.trim() || draft.nickname.trim() || '未命名角色';
   const nickname = draft.nickname.trim() || name;
-  const matched = existing.find(contact => {
+  // 用下标而不是对象引用定位：normalizedContactRecord 是副本，引用比较永远不相等。
+  const matchedIndex = existing.findIndex(contact => {
     const n = contact.name.trim();
     const nick = contact.nickname.trim();
     return (n && (n === name || n === nickname)) || (nick && (nick === name || nick === nickname));
   });
-  if (matched) {
-    return { contacts: [...rawList], contact: matched, error: null, already: true };
+  if (matchedIndex >= 0) {
+    const matched = existing[matchedIndex]!;
+    const raw = existingRaw[matchedIndex];
+    const patched = raw ? fillExistingContact(raw, draft, { fillImageGen: options.fillImageGen }) : null;
+    if (!patched || !raw) {
+      // 无可补字段：原引用、原顺序返回，界面据此提示「没有重复添加」。
+      return { contacts: [...rawList], contact: matched, error: null, already: true, filled: [] };
+    }
+    const contacts = rawList.slice();
+    const rawIndex = rawList.indexOf(raw);
+    if (rawIndex >= 0) contacts[rawIndex] = patched.contact;
+    return {
+      contacts,
+      contact: normalizedContactRecord(patched.contact),
+      error: null,
+      already: true,
+      filled: patched.filled,
+    };
   }
   const roleCode = findNextRoleCode(existingRaw);
   if (roleCode === null) {
@@ -777,6 +904,7 @@ export function appendDraftContact(
       contact: null,
       error: '手机通讯录角色码已用尽（01–FF 共 255 个联系人；00 预留给「我」），无法再加入新联系人。',
       already: false,
+      filled: [],
     };
   }
   const id = uniqueContactId(existingRaw);
@@ -793,7 +921,7 @@ export function appendDraftContact(
   const dynamicBg = deterministicBackground(options.backgrounds, name, 1);
   if (chatBg) contact.chatBg = chatBg;
   if (dynamicBg) contact.dynamicBg = dynamicBg;
-  return { contacts: [...rawList, contact], contact, error: null, already: false };
+  return { contacts: [...rawList, contact], contact, error: null, already: false, filled: [] };
 }
 
 /**
@@ -805,7 +933,7 @@ export function addDraftToPhoneState(state: CardState, draftId: string, now: num
   const utility = normalizeUtilityState(getModuleState<unknown>(state, 'utility', undefined), now);
   const index = utility.drafts.findIndex(draft => draft.id === draftId);
   if (index < 0) {
-    return { state, draft: null, contact: null, error: '草稿不存在或已被删除', added: false, already: false };
+    return { state, draft: null, contact: null, error: '草稿不存在或已被删除', added: false, already: false, filled: [] };
   }
   const draft = utility.drafts[index]!;
   const contactsRaw = Array.isArray(state.profile?.contacts) ? state.profile.contacts : [];
@@ -814,10 +942,14 @@ export function addDraftToPhoneState(state: CardState, draftId: string, now: num
   utility.selectedDraftId = draftId;
 
   if (appended.error) {
-    return { state, draft: cloneDraft(draft), contact: null, error: appended.error, added: false, already: false };
+    return { state, draft: cloneDraft(draft), contact: null, error: appended.error, added: false, already: false, filled: [] };
   }
   if (appended.already) {
     const alreadyContact = appended.contact;
+    // 旧版「只补缺失字段」：有补到东西才把补丁写回联系人数组（无补时保持原对象引用）。
+    if (appended.filled.length > 0) {
+      (state.profile as { contacts: unknown[] }).contacts = appended.contacts;
+    }
     if (alreadyContact && alreadyContact.id && !draft.addedContactId) {
       draft.addedContactId = alreadyContact.id;
       draft.addedAt = now;
@@ -833,6 +965,7 @@ export function addDraftToPhoneState(state: CardState, draftId: string, now: num
       error: null,
       added: false,
       already: true,
+      filled: appended.filled,
     };
   }
 
@@ -853,6 +986,7 @@ export function addDraftToPhoneState(state: CardState, draftId: string, now: num
     error: null,
     added: true,
     already: false,
+    filled: [],
   };
 }
 

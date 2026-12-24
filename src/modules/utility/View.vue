@@ -15,9 +15,11 @@ import {
   ROLE_CODE_MAX,
   addDraftToPhoneState,
   buildCharacterGenerationPrompt,
+  checkDraftCompleteness,
   deleteCharacterDraft,
   draftDisplayName,
   emptyCharacterForm,
+  fillUnknownAsPending,
   findNextRoleCode,
   formatRoleCode,
   formFromDraft,
@@ -170,22 +172,19 @@ const sections: FormSection[] = [
   },
 ];
 
-const PENDING_KEYS: Array<keyof CharacterForm> = [
-  'identity', 'impression', 'hairColor', 'hairStyle', 'bangs', 'eyeColor', 'skinTone', 'height', 'build', 'traits',
-  'mbti', 'keywords', 'flaw', 'contradiction', 'experience', 'relType', 'relStatus', 'relNotes', 'otherRelations',
-  'onlineStyle', 'traitsTags', 'traitsNatural',
-];
-
 function fillPending(): void {
   if (!phoneStore.state) {
     formError.value = '角色卡尚未就绪，请稍后再试';
     return;
   }
-  for (const key of PENDING_KEYS) {
-    if (!form[key].trim()) form[key] = '待定';
-  }
+  const result = fillUnknownAsPending(form);
+  Object.assign(form, result.form);
   formError.value = '';
-  flash('空字段已填为「待定」，仍可继续修改');
+  flash(
+    result.filled.length > 0
+      ? `已把 ${result.filled.length} 个空字段填为「待定」，仍可继续修改（姓名/网名/邮箱保持留空）`
+      : '没有空字段需要填写',
+  );
 }
 
 function resetForm(): void {
@@ -329,6 +328,9 @@ function findContactForDraft(draft: CharacterDraft | null): UnknownRecord | null
 
 const activeContact = computed<UnknownRecord | null>(() => findContactForDraft(activeDraft.value));
 
+/** 旧版硬性要求自检（experience≥3 / relationships≥3 / 含 {{user}}）；只提示，不阻止保存。 */
+const completenessIssues = computed(() => checkDraftCompleteness(activeDraft.value));
+
 function isInContacts(draft: CharacterDraft): boolean {
   return Boolean(findContactForDraft(draft));
 }
@@ -367,7 +369,8 @@ function saveContact(): void {
     flash(`已加入手机通讯录：${result.contact.name} · 角色码 ${formatRoleCode(result.contact.roleCode)}`);
   } else if (result.already) {
     const code = contactRoleCode(result.contact as unknown as UnknownRecord | null);
-    flash(`该角色已在通讯录中${code === null ? '' : `（角色码 ${formatRoleCode(code)}）`}，没有重复添加`);
+    const filledNote = result.filled.length > 0 ? `；仅补空了 ${result.filled.join('、')}` : '';
+    flash(`该角色已在通讯录中${code === null ? '' : `（角色码 ${formatRoleCode(code)}）`}，没有重复添加${filledNote}`);
   } else {
     flash('已在通讯录中');
   }
@@ -648,6 +651,13 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <p v-else class="util-preview-empty">这张草稿还没有更多设定，点下方「编辑草稿」补充。</p>
+
+          <div v-if="completenessIssues.length > 0" class="util-completeness" data-sp-test="utility-completeness">
+            <div class="util-completeness-title">还没达到旧版推荐规格（只提示，不阻止保存）</div>
+            <ul class="util-completeness-list">
+              <li v-for="issue in completenessIssues" :key="issue.key" :data-sp-test="`utility-completeness-${issue.key}`">{{ issue.label }}</li>
+            </ul>
+          </div>
 
           <div class="util-preview-status" data-sp-test="utility-contact-status">
             <template v-if="activeContact">已在手机通讯录中：{{ contactName(activeContact) }} · 角色码 {{ activeRoleCodeText }}。重复点击「加入手机通讯录」不会重复添加。</template>
@@ -934,6 +944,13 @@ onBeforeUnmount(() => {
   background: #f2f7ff; border: 1px solid #e1ecfb;
   font-size: 10.5px; line-height: 1.65; color: #5a6f92; overflow-wrap: anywhere;
 }
+.util-completeness {
+  margin-top: 9px; padding: 8px 10px; border-radius: 12px;
+  background: #fffaf0; border: 1px solid #f6e6c4;
+}
+.util-completeness-title { font-size: 10.5px; font-weight: 800; color: #a06f22; line-height: 1.55; }
+.util-completeness-list { margin: 3px 0 0; padding-left: 16px; }
+.util-completeness-list li { font-size: 10.5px; line-height: 1.65; color: #906e3b; }
 .util-preview-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 9px; }
 .util-delete-note { margin: 7px 2px 0; font-size: 10.5px; color: #b05656; line-height: 1.55; }
 .util-empty-draft {

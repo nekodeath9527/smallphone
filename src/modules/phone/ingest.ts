@@ -356,6 +356,21 @@ function appendHash(hashes: string[], hash: string): string[] {
   return next.slice(-HASH_LIMIT);
 }
 
+/**
+ * 本次 ingest 的对白里是否有属于「正在通话的那位联系人」的一条。
+ * 有 → 说明 AI 回应回来了，通话界面的「对方正在思考…」可以撤掉。
+ */
+function wasActiveCallAnswered(name: string, number: string, dialogues: CallDialogue[]): boolean {
+  const target = name.trim().toLowerCase();
+  const phone = number.trim();
+  if (!target && !phone) return false;
+  return dialogues.some(dialogue => {
+    const dialogueName = dialogue.name.trim().toLowerCase();
+    if (!dialogueName) return false;
+    return (target !== '' && dialogueName === target) || (phone !== '' && dialogueName === phone.toLowerCase());
+  });
+}
+
 function cardContactSets(cardState: unknown): { ids: Set<string>; names: Set<string>; phones: Set<string> } {
   const ids = new Set<string>();
   const names = new Set<string>();
@@ -485,11 +500,21 @@ export function ingestPhoneCall(
       // 记录：按开始时间倒序、上限 200；联系人保留；对白按时间倒序、上限 60。
       records.sort((a, b) => b.startedAt - a.startedAt || b.endedAt - a.endedAt);
       dialogues.sort((a, b) => b.timestamp - a.timestamp);
+      // 有对白进来且当前正在与同一位联系人通话、我方刚说完在等回复 → 清掉等待态
+      //（旧版「对方正在思考...」在拿到新 content 时消失）。不改动 activeCall 其它字段。
+      const active = current.activeCall;
+      const activeCall = active
+        && active.waitingReply === true
+        && active.phase === 'connected'
+        && wasActiveCallAnswered(active.contactName, active.number, dialogues)
+        ? { ...active, waitingReply: false }
+        : active;
       next = {
         ...current,
         contacts: extras.slice(-80),
         history: records.slice(0, 200),
         dialogues: dialogues.slice(0, 60),
+        activeCall: activeCall ?? null,
         updatedAt: Math.max(current.updatedAt, now),
       };
     }

@@ -2,6 +2,11 @@
 /**
  * 论坛（旧 V6.19 浅色主题）：附近 / 发现 / 热搜 + 置顶、搜索、发帖、帖子详情、
  * 点赞、楼中楼评论回复、删除自己的帖子/评论。数据在本模块 `state.modules.forum`。
+ *
+ * 与旧版逐项对齐的补充（0.2.4）：
+ * - 顶部右侧「刷新」（旧版 navbar 的 refresh-btn）：旧版重新请求 AI，新版无外部 API，
+ *   改为「重新载入本机 state + 清空搜索 + 回顶」，语义是让 AI ingest 的新内容立刻可见；
+ * - 发帖成功后立即打开该帖详情（旧版发布成功即进入帖子详情）。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { goHome, phoneStore, scheduleSave } from '../../app/store';
@@ -89,17 +94,35 @@ const commentInputRef = ref<HTMLTextAreaElement | null>(null);
 const publishTitleRef = ref<HTMLInputElement | null>(null);
 let listScrollTop = 0;
 
+/**
+ * 根楼 id → 该楼的跟评是否被收起。
+ * 旧版根楼只显示「N 条跟评 ›」，点开才看跟评；新版默认全部展开（不藏用户内容），
+ * 但保留同样的收起/展开入口。
+ */
+const collapsedThreads = ref<Record<string, boolean>>({});
+
 const commentRows = computed<Array<{ node: ForumCommentNode; index: number; key: string; depth: number; root: boolean }>>(() => {
   const rows: Array<{ node: ForumCommentNode; index: number; key: string; depth: number; root: boolean }> = [];
-  const walk = (nodes: ForumCommentNode[]): void => {
+  const walk = (nodes: ForumCommentNode[], rootKey: string | null): void => {
     for (const node of nodes) {
-      rows.push({ node, index: rows.length, key: node.comment.id, depth: node.depth, root: node.floor !== null });
-      if (node.children.length > 0) walk(node.children);
+      const root = node.floor !== null;
+      const key = root ? node.comment.id : rootKey;
+      if (!root && key && collapsedThreads.value[key]) continue;
+      rows.push({ node, index: rows.length, key: node.comment.id, depth: node.depth, root });
+      if (node.children.length > 0) walk(node.children, key);
     }
   };
-  if (detail.value) walk(detail.value.comments);
+  if (detail.value) walk(detail.value.comments, null);
   return rows;
 });
+
+function countFollowers(node: ForumCommentNode): number {
+  return node.children.reduce((sum, child) => sum + 1 + countFollowers(child), 0);
+}
+
+function toggleThread(commentId: string): void {
+  collapsedThreads.value = { ...collapsedThreads.value, [commentId]: !collapsedThreads.value[commentId] };
+}
 
 function selectTab(tab: ForumUserBoard): void {
   activeTab.value = tab;
@@ -148,6 +171,14 @@ function onBack(): void {
   else goHome();
 }
 
+/** 顶部刷新：重新载入本机已持久化的论坛状态（旧版为重新请求 AI）。 */
+function refresh(): void {
+  commit(normalizeForumState(phoneStore.state?.modules?.forum, { now: Date.now() }));
+  searchQuery.value = '';
+  if (listScrollRef.value) listScrollRef.value.scrollTop = 0;
+  showToast('已刷新');
+}
+
 // ---- 发布新帖 ----
 const draft = reactive({
   title: '',
@@ -194,6 +225,9 @@ function onDraftInput(field: 'title' | 'content' | 'category' | 'board'): void {
   if (formField.value === field) { formField.value = ''; formError.value = ''; }
 }
 
+/** 旧版发布按钮在标题/正文齐备前是 disabled 的；分类在新版为可选（旧版必填，这里放宽）。 */
+const publishReady = computed(() => draft.title.trim() !== '' && draft.content.trim() !== '');
+
 function submitPublish(): void {
   const result = publishForumPost(forumState.value, { ...draft, author: userName.value }, Date.now());
   if (!result.ok) {
@@ -206,11 +240,19 @@ function submitPublish(): void {
   commit(result.state);
   activeTab.value = board;
   searchQuery.value = '';
-  selectedPostId.value = null;
   publishOpen.value = false;
   resetDraft();
   showToast('发布成功');
-  nextTick(() => listScrollRef.value?.scrollTo({ top: 0 }));
+  // 旧版发帖成功后立刻进入该帖详情页。
+  if (result.post) {
+    selectedPostId.value = result.post.id;
+    replyTarget.value = null;
+    commentDraft.value = '';
+    nextTick(() => detailScrollRef.value?.scrollTo({ top: 0 }));
+  } else {
+    selectedPostId.value = null;
+    nextTick(() => listScrollRef.value?.scrollTo({ top: 0 }));
+  }
 }
 
 // ---- 详情：点赞 / 删除 ----
@@ -338,7 +380,18 @@ onMounted(() => {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
       </button>
       <h1 class="spf-header-title">{{ isDetail ? '帖子详情' : '论坛' }}</h1>
-      <span class="spf-header-side" aria-hidden="true"></span>
+      <button
+        v-if="!isDetail"
+        type="button"
+        class="spf-refresh"
+        data-sp-test="forum-refresh"
+        aria-label="刷新论坛"
+        title="刷新论坛"
+        @click="refresh"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+      </button>
+      <span v-else class="spf-header-side" aria-hidden="true"></span>
     </header>
 
     <!-- ============ 列表 ============ -->
@@ -587,6 +640,17 @@ onMounted(() => {
                     @click.stop="startReply(row.node.comment)"
                   >回复</button>
                   <button
+                    v-if="row.root && row.node.children.length > 0"
+                    type="button"
+                    class="spf-thread-toggle"
+                    :data-sp-test="'forum-thread-toggle-' + row.index"
+                    :aria-expanded="!collapsedThreads[row.node.comment.id]"
+                    @click.stop="toggleThread(row.node.comment.id)"
+                  >
+                    {{ collapsedThreads[row.node.comment.id] ? '展开' : '收起' }} {{ countFollowers(row.node) }} 条跟评
+                    {{ collapsedThreads[row.node.comment.id] ? '›' : '⌃' }}
+                  </button>
+                  <button
                     v-if="row.node.comment.isOwn"
                     type="button"
                     class="spf-reply-btn spf-reply-btn-danger"
@@ -619,7 +683,7 @@ onMounted(() => {
             data-sp-test="forum-comment-input"
             rows="1"
             maxlength="600"
-            placeholder="写下你的评论…"
+            placeholder="发表你的看法…"
             aria-label="评论内容"
             @input="commentError = ''; commentErrorField = ''"
             @keydown.ctrl.enter.prevent="submitComment"
@@ -703,7 +767,14 @@ onMounted(() => {
         </div>
         <div class="spf-sheet-foot">
           <button type="button" class="spf-cancel-btn" data-sp-test="forum-publish-cancel" @click="closePublish">取消</button>
-          <button type="button" class="spf-primary-btn" data-sp-test="forum-submit" @click="submitPublish">发布</button>
+          <button
+            type="button"
+            class="spf-primary-btn"
+            data-sp-test="forum-submit"
+            :disabled="!publishReady"
+            :aria-disabled="!publishReady"
+            @click="submitPublish"
+          >发布</button>
         </div>
       </div>
     </div>
@@ -783,6 +854,22 @@ onMounted(() => {
   text-overflow: ellipsis;
 }
 .spf-header-side { width: 34px; justify-self: end; }
+.spf-refresh {
+  width: 34px;
+  height: 34px;
+  justify-self: end;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.86);
+  color: #5b7cfa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(70, 100, 180, 0.12);
+  transition: transform 0.15s ease;
+}
+.spf-refresh:active { transform: scale(0.93) rotate(45deg); }
 
 /* tabs */
 .spf-tabbar {
@@ -1204,6 +1291,17 @@ onMounted(() => {
 }
 .spf-reply-btn:hover { background: #f0f4fb; color: #4f6ef0; }
 .spf-reply-btn-danger:hover { background: #fff1f0; color: #d45b5b; }
+.spf-thread-toggle {
+  border: none;
+  background: transparent;
+  color: #3f6bd8;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.spf-thread-toggle:hover { background: #eef4ff; }
 .spf-detail-bottom-space { height: 4px; }
 
 /* 底部固定评论输入 */
@@ -1413,6 +1511,7 @@ onMounted(() => {
   box-shadow: 0 3px 10px rgba(74, 111, 191, 0.3);
 }
 .spf-primary-btn:active { transform: scale(0.98); }
+.spf-primary-btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 .spf-danger-btn {
   flex: 1.5;
   height: 37px;

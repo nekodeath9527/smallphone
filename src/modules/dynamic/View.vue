@@ -6,12 +6,13 @@
  * 数据在 state.modules.dynamic；所有交互本地持久化，不调外部 API。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
-import { goHome, phoneStore, scheduleSave } from '../../app/store';
+import { goHome, openConversation, phoneStore, scheduleSave } from '../../app/store';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import { resolvePhoneUserDisplayName } from '../../shared/user-name';
 import {
   DYNAMIC_DEFAULT_SIGNATURE,
   DYNAMIC_DISCOVER_FILTERS,
+  DYNAMIC_PROFILE_TABS,
   addDynamicComment,
   buildDynamicDiscoverViewModel,
   buildDynamicFeedViewModel,
@@ -22,20 +23,25 @@ import {
   deleteDynamicComment,
   deleteDynamicPost,
   formatDynamicClock,
+  formatDynamicCount,
   initialOf,
   isFollowingDynamicProfile,
   markAllDynamicNotificationsRead,
   markDynamicNotificationRead,
+  normalizeProfileTab,
   normalizeDynamicState,
   publishDynamicPost,
   toggleDynamicFollow,
   toggleDynamicLike,
+  toggleDynamicShare,
+  toggleDynamicBookmark,
   updateDynamicProfile,
   type DynamicActionResult,
   type DynamicComment,
   type DynamicDiscoverFilter,
   type DynamicMainView,
   type DynamicNotificationView,
+  type DynamicProfileTab,
   type DynamicState,
   type DynamicViewName,
 } from './view-model';
@@ -80,6 +86,7 @@ const detailPostId = ref<string | null>(null);
 const detailFrom = ref<DynamicMainView>('home');
 const discoverQuery = ref('');
 const discoverFilter = ref<DynamicDiscoverFilter>('all');
+const profileTab = ref<DynamicProfileTab>('posts');
 const nowTick = ref(Date.now());
 const bodyScrollRef = ref<HTMLElement | null>(null);
 const commentInputRef = ref<HTMLTextAreaElement | null>(null);
@@ -139,6 +146,17 @@ const profileView = computed(() => (view.value === 'profile' && profileName.valu
   : null));
 const unreadCount = computed(() => notificationsModel.value.unread);
 const showBottomNav = computed(() => view.value !== 'detail');
+/** 个人主页当前页签要显示的动态列表（动态 / 相册 / 喜欢，对齐旧版 tabs-container）。 */
+const profileTabPosts = computed(() => {
+  const model = profileView.value;
+  if (!model) return [];
+  return profileTab.value === 'photos' ? model.photos : profileTab.value === 'likes' ? model.liked : model.posts;
+});
+const profileTabCounts = computed<Record<DynamicProfileTab, number>>(() => ({
+  posts: profileView.value?.postCount ?? 0,
+  photos: profileView.value?.photoCount ?? 0,
+  likes: profileView.value?.likedCount ?? 0,
+}));
 const headerTitle = computed(() => {
   switch (view.value) {
     case 'discover': return '发现';
@@ -154,6 +172,7 @@ function navTo(target: DynamicMainView): void {
   if (target === 'profile') {
     profileName.value = userName.value;
     profileFrom.value = 'home';
+    profileTab.value = 'posts';
   }
   view.value = target;
   resetScroll();
@@ -167,7 +186,13 @@ function openProfile(rawName: string, from?: DynamicMainView): void {
   touchNow();
   profileName.value = name;
   profileFrom.value = origin === 'profile' ? 'home' : origin;
+  profileTab.value = 'posts';
   view.value = 'profile';
+  resetScroll();
+}
+
+function selectProfileTab(tab: DynamicProfileTab): void {
+  profileTab.value = normalizeProfileTab(tab);
   resetScroll();
 }
 
@@ -224,6 +249,40 @@ function toggleLike(postId: string): void {
   if (next !== dynamicState.value) commit(next);
 }
 
+/**
+ * 顶部刷新（旧版 nav-refresh）：旧版清空本地 likes 映射后强制重新请求 AI；
+ * 新版没有外部 API，改为「重新读取本机已持久化的 state + 重算相对时间 + 回顶」，
+ * 让刚由 ingest 写入的 AI 内容立刻可见。
+ */
+function refresh(): void {
+  commit(normalizeDynamicState(phoneStore.state?.modules?.dynamic, { userName: userName.value, now: Date.now() }));
+  touchNow();
+  resetScroll();
+  showToast('刷新成功');
+}
+
+/** 转发（旧版 ↻）：旧版只切换内存 Map、刷新即丢；新版持久化進 sharedPostIds。 */
+function toggleShare(postId: string): void {
+  const wasShared = (dynamicState.value.sharedPostIds ?? []).includes(postId);
+  const next = toggleDynamicShare(dynamicState.value, postId);
+  if (next !== dynamicState.value) {
+    commit(next);
+    touchNow();
+    showToast(wasShared ? '已取消转发' : '已转发');
+  }
+}
+
+/** 收藏（旧版 🔖 只弹「已收藏」toast、什么都不存）；新版持久化并可在发现页「收藏」筛选。 */
+function toggleBookmark(postId: string): void {
+  const wasBookmarked = (dynamicState.value.bookmarkedPostIds ?? []).includes(postId);
+  const next = toggleDynamicBookmark(dynamicState.value, postId);
+  if (next !== dynamicState.value) {
+    commit(next);
+    touchNow();
+    showToast(wasBookmarked ? '已取消收藏' : '已收藏');
+  }
+}
+
 function toggleFollow(name: string): void {
   const wasFollowing = isFollowingDynamicProfile(dynamicState.value, name);
   const next = toggleDynamicFollow(dynamicState.value, name);
@@ -232,6 +291,34 @@ function toggleFollow(name: string): void {
     touchNow();
     showToast(wasFollowing ? '已取消关注' : '已关注');
   }
+}
+
+/**
+ * 私信（旧版右上「私信」按钮只弹 toast「与X开始私聊」）：
+ * 新版直接跳到消息模块的对应私聊会话；对方不在联系人里则置灰提示。
+ */
+function openMessage(name: string): void {
+  const target = String(name || '').trim();
+  if (!target) return;
+  openConversation(target, 'messages');
+}
+
+/** 分享个人主页（旧版只弹 toast）：新版复制一段可读的主页摘到剪贴板，失败则 toast 文案兜底。 */
+function shareProfile(name: string): void {
+  const target = String(name || '').trim();
+  if (!target) return;
+  const model = profileView.value;
+  const signature = model?.signature && model.signature !== DYNAMIC_DEFAULT_SIGNATURE ? ` · ${model.signature}` : '';
+  const payload = `${target} 的个人主页${signature}`;
+  const clipboard = (globalThis as { navigator?: { clipboard?: { writeText?: (text: string) => Promise<void> } } }).navigator?.clipboard;
+  if (clipboard && typeof clipboard.writeText === 'function') {
+    void clipboard.writeText(payload).then(
+      () => showToast('主页信息已复制'),
+      () => showToast('分享个人主页'),
+    );
+    return;
+  }
+  showToast('主页信息已复制');
 }
 
 // ---- 发布动态 ----
@@ -483,7 +570,16 @@ onMounted(() => {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
       </button>
       <h1 class="dyn-header-title">{{ headerTitle }}</h1>
-      <span class="dyn-header-side" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="dyn-refresh"
+        data-sp-test="dynamic-refresh"
+        aria-label="刷新动态"
+        title="刷新动态"
+        @click="refresh"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+      </button>
     </header>
 
     <!-- 滚动内容区 -->
@@ -556,6 +652,24 @@ onMounted(() => {
                 :aria-label="item.liked ? '取消赞' : '点赞'"
                 @click.stop="toggleLike(item.post.id)"
               >{{ item.liked ? '❤️' : '🤍' }} {{ item.likeCount }}</button>
+              <button
+                type="button"
+                class="dyn-action dyn-share"
+                :class="{ active: item.shared }"
+                :data-sp-test="'dynamic-share-' + i"
+                :aria-pressed="item.shared"
+                :aria-label="item.shared ? '取消转发' : '转发'"
+                @click.stop="toggleShare(item.post.id)"
+              >{{ item.shared ? '↻ 已转发' : '↻' }} {{ item.shareCount }}</button>
+              <button
+                type="button"
+                class="dyn-action dyn-bookmark"
+                :class="{ active: item.bookmarked }"
+                :data-sp-test="'dynamic-bookmark-' + i"
+                :aria-pressed="item.bookmarked"
+                :aria-label="item.bookmarked ? '取消收藏' : '收藏'"
+                @click.stop="toggleBookmark(item.post.id)"
+              >{{ item.bookmarked ? '🔖' : '📑' }}</button>
               <button type="button" class="dyn-action" :data-sp-test="'dynamic-comment-' + i" @click.stop="openDetail(item.post.id, { focus: true })">💬 {{ item.commentCount }}</button>
               <button type="button" class="dyn-action dyn-open" :data-sp-test="'dynamic-open-' + i" @click.stop="openDetail(item.post.id)">查看详情 ›</button>
             </div>
@@ -610,6 +724,10 @@ onMounted(() => {
           <template v-if="discoverFilter === 'following' && dynamicState.followedNames.length === 0">
             <p>还没有关注任何人</p>
             <p class="dyn-empty-sub">去首页点开喜欢的作者主页，点“+ 关注”就会出现在这里。</p>
+          </template>
+          <template v-else-if="discoverFilter === 'bookmarked' && (dynamicState.bookmarkedPostIds ?? []).length === 0">
+            <p>还没有收藏任何动态</p>
+            <p class="dyn-empty-sub">在动态卡片或详情页点 🔖 收藏，之后就能在这里找到。</p>
           </template>
           <template v-else-if="discoverQuery">
             <p>没有找到与“{{ discoverModel.query }}”相关的动态</p>
@@ -716,6 +834,16 @@ onMounted(() => {
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
               </button>
               <span class="dyn-hero-hint">{{ profileView.isSelf ? '我的主页' : '个人主页' }}</span>
+              <button
+                type="button"
+                class="dyn-hero-refresh"
+                data-sp-test="dynamic-profile-refresh"
+                aria-label="刷新主页"
+                title="刷新主页"
+                @click="refresh"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+              </button>
             </div>
 
             <div class="dyn-profile-card">
@@ -751,30 +879,58 @@ onMounted(() => {
                     :aria-pressed="profileView.isFollowing"
                     @click="toggleFollow(profileView.name)"
                   >{{ profileView.isFollowing ? '已关注' : '+ 关注' }}</button>
+                  <button
+                    type="button"
+                    class="dyn-btn dyn-btn-ghost"
+                    data-sp-test="dynamic-profile-message"
+                    :disabled="!profileView.isContact"
+                    :title="profileView.isContact ? '与 ' + profileView.name + ' 开始私聊' : 'TA 还不在你的联系人里'"
+                    @click="openMessage(profileView.name)"
+                  >私信</button>
+                  <button
+                    type="button"
+                    class="dyn-btn dyn-btn-icon"
+                    data-sp-test="dynamic-profile-share"
+                    aria-label="分享个人主页"
+                    title="分享个人主页"
+                    @click="shareProfile(profileView.name)"
+                  >↗</button>
                 </template>
               </div>
 
               <div class="dyn-stats" aria-label="个人数据">
-                <div class="dyn-stat"><b data-sp-test="dynamic-profile-following">{{ profileView.following }}</b><span>关注</span></div>
+                <div class="dyn-stat"><b data-sp-test="dynamic-profile-following" :title="String(profileView.following)">{{ formatDynamicCount(profileView.following) }}</b><span>关注</span></div>
                 <div class="dyn-divider" aria-hidden="true"></div>
-                <div class="dyn-stat"><b data-sp-test="dynamic-profile-followers">{{ profileView.followers }}</b><span>粉丝</span></div>
+                <div class="dyn-stat"><b data-sp-test="dynamic-profile-followers" :title="String(profileView.followers)">{{ formatDynamicCount(profileView.followers) }}</b><span>粉丝</span></div>
                 <div class="dyn-divider" aria-hidden="true"></div>
-                <div class="dyn-stat"><b data-sp-test="dynamic-profile-likes">{{ profileView.likes }}</b><span>获赞</span></div>
+                <div class="dyn-stat"><b data-sp-test="dynamic-profile-likes" :title="String(profileView.likes)">{{ formatDynamicCount(profileView.likes) }}</b><span>获赞</span></div>
               </div>
             </div>
 
-            <div class="dyn-profile-tabs">
-              <span class="dyn-profile-tab active">动态 <i>{{ profileView.postCount }}</i></span>
+            <div class="dyn-profile-tabs" role="tablist" aria-label="主页分区">
+              <button
+                v-for="tab in DYNAMIC_PROFILE_TABS"
+                :key="tab.id"
+                type="button"
+                role="tab"
+                class="dyn-profile-tab"
+                :class="{ active: profileTab === tab.id }"
+                :aria-selected="profileTab === tab.id"
+                :data-sp-test="'dynamic-profile-tab-' + tab.id"
+                @click="selectProfileTab(tab.id)"
+              >{{ tab.label }} <i>{{ profileTabCounts[tab.id] }}</i></button>
             </div>
 
-            <div v-if="profileView.posts.length === 0" class="dyn-empty dyn-empty--inprofile" data-sp-test="dynamic-profile-empty">
-              <div class="dyn-empty-icon" aria-hidden="true">🌱</div>
-              <p>{{ profileView.isSelf ? '你还没有发布过动态' : 'TA 还没有发布过动态' }}</p>
-              <button v-if="profileView.isSelf" type="button" class="dyn-outline-btn" data-sp-test="dynamic-profile-empty-publish" @click="openPublish">发布第一条动态</button>
+            <div v-if="profileTabPosts.length === 0" class="dyn-empty dyn-empty--inprofile" data-sp-test="dynamic-profile-empty">
+              <div class="dyn-empty-icon" aria-hidden="true">{{ profileTab === 'photos' ? '🖼️' : profileTab === 'likes' ? '❤️' : '🌱' }}</div>
+              <p v-if="profileTab === 'photos'">{{ profileView.isSelf ? '你的动态里还没有配图' : 'TA 的动态里还没有配图' }}</p>
+              <p v-else-if="profileTab === 'likes'">还没有点赞过任何动态</p>
+              <p v-else>{{ profileView.isSelf ? '你还没有发布过动态' : 'TA 还没有发布过动态' }}</p>
+              <button v-if="profileView.isSelf && profileTab !== 'likes'" type="button" class="dyn-outline-btn" data-sp-test="dynamic-profile-empty-publish" @click="openPublish">发布第一条动态</button>
             </div>
             <div v-else class="dyn-profile-posts" data-sp-test="dynamic-profile-posts">
               <article
-                v-for="(item, i) in profileView.posts"
+                v-for="(item, i) in profileTabPosts"
                 :key="item.post.id"
                 class="dyn-pcard"
                 :data-sp-test="'dynamic-profile-post-' + i"
@@ -804,6 +960,15 @@ onMounted(() => {
                     :aria-label="item.liked ? '取消赞' : '点赞'"
                     @click.stop="toggleLike(item.post.id)"
                   >{{ item.liked ? '❤️' : '🤍' }} {{ item.likeCount }}</button>
+                  <button
+                    type="button"
+                    class="dyn-action dyn-share"
+                    :class="{ active: item.shared }"
+                    :data-sp-test="'dynamic-profile-share-' + i"
+                    :aria-pressed="item.shared"
+                    :aria-label="item.shared ? '取消转发' : '转发'"
+                    @click.stop="toggleShare(item.post.id)"
+                  >↻ {{ item.shareCount }}</button>
                   <span class="dyn-pcard-count">💬 {{ item.commentCount }}</span>
                   <span class="dyn-pcard-go">查看详情 ›</span>
                 </div>
@@ -861,6 +1026,24 @@ onMounted(() => {
                 :aria-pressed="detailModel.post.liked"
                 @click="toggleLike(detailModel.post.post.id)"
               >{{ detailModel.post.liked ? '❤️' : '🤍' }} {{ detailModel.post.likeCount }}</button>
+              <button
+                type="button"
+                class="dyn-action dyn-share"
+                :class="{ active: detailModel.post.shared }"
+                data-sp-test="dynamic-detail-share"
+                :aria-pressed="detailModel.post.shared"
+                :aria-label="detailModel.post.shared ? '取消转发' : '转发'"
+                @click="toggleShare(detailModel.post.post.id)"
+              >{{ detailModel.post.shared ? '↻ 已转发' : '↻' }} {{ detailModel.post.shareCount }}</button>
+              <button
+                type="button"
+                class="dyn-action dyn-bookmark"
+                :class="{ active: detailModel.post.bookmarked }"
+                data-sp-test="dynamic-detail-bookmark"
+                :aria-pressed="detailModel.post.bookmarked"
+                :aria-label="detailModel.post.bookmarked ? '取消收藏' : '收藏'"
+                @click="toggleBookmark(detailModel.post.post.id)"
+              >{{ detailModel.post.bookmarked ? '🔖 已收藏' : '📑 收藏' }}</button>
               <span class="dyn-action dyn-action-static">💬 {{ detailModel.commentCount }}</span>
               <button
                 v-if="detailModel.isOwn"
@@ -871,6 +1054,7 @@ onMounted(() => {
               >🗑️ 删除动态</button>
             </div>
             <div v-if="detailModel.isOwn" class="dyn-own-note">这是你发布的动态 · 仅你可见删除入口</div>
+            <div v-if="detailModel.readOnly" class="dyn-own-note" data-sp-test="dynamic-detail-readonly">历史动态暂不支持回复</div>
           </article>
 
           <section class="dyn-comments" aria-label="评论区">
@@ -900,7 +1084,7 @@ onMounted(() => {
                 </div>
                 <p class="dyn-comment-text"><span v-if="row.node.replyToName" class="dyn-reply-at">回复 @{{ row.node.replyToName }}：</span>{{ row.node.comment.c }}</p>
                 <div class="dyn-comment-actions">
-                  <button type="button" class="dyn-reply-btn" :data-sp-test="'dynamic-reply-btn-' + row.index" @click.stop="startReply(row.node.comment)">回复</button>
+                  <button v-if="!detailModel.readOnly" type="button" class="dyn-reply-btn" :data-sp-test="'dynamic-reply-btn-' + row.index" @click.stop="startReply(row.node.comment)">回复</button>
                   <button
                     v-if="row.node.comment.isOwn"
                     type="button"
@@ -923,7 +1107,7 @@ onMounted(() => {
     </div>
 
     <!-- 详情页底部评论输入（和旧版一样，展开评论时底栏让位） -->
-    <div v-if="view === 'detail' && detailModel" class="dyn-composer" data-sp-test="dynamic-composer">
+    <div v-if="view === 'detail' && detailModel && !detailModel.readOnly" class="dyn-composer" data-sp-test="dynamic-composer">
       <div v-if="replyTarget" class="dyn-reply-tip" data-sp-test="dynamic-reply-tip">
         <span>回复 <b>@{{ replyTarget.name }}</b><template v-if="replyTarget.time"> · {{ replyTarget.time }}</template></span>
         <button type="button" data-sp-test="dynamic-reply-cancel" aria-label="取消回复" @click="cancelReply">取消</button>
@@ -1213,6 +1397,22 @@ onMounted(() => {
   text-overflow: ellipsis;
 }
 .dyn-header-side { width: 34px; justify-self: end; }
+.dyn-refresh {
+  width: 34px;
+  height: 34px;
+  justify-self: end;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.86);
+  color: #5b7cfa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(70, 100, 180, 0.12);
+  transition: transform 0.15s ease;
+}
+.dyn-refresh:active { transform: scale(0.93) rotate(90deg); }
 
 .dyn-body {
   flex: 1 1 auto;
@@ -1420,6 +1620,8 @@ onMounted(() => {
 }
 .dyn-action:hover { background: rgba(236, 241, 250, 0.9); color: #4f6ef0; }
 .dyn-like.active { color: #e0527c; font-weight: 700; background: rgba(255, 232, 241, 0.8); }
+.dyn-share.active { color: #3f8f6a; font-weight: 700; background: rgba(226, 247, 236, 0.85); }
+.dyn-bookmark.active { color: #b8860b; font-weight: 700; background: rgba(255, 246, 214, 0.9); }
 .dyn-like:focus-visible, .dyn-action:focus-visible { outline: 2px solid #6b8fe0; outline-offset: 1px; }
 .dyn-open { margin-left: auto; color: #6b7fa3; font-weight: 600; }
 .dyn-action-static { cursor: default; }
@@ -1642,7 +1844,7 @@ onMounted(() => {
 .dyn-hero-hint {
   position: absolute;
   top: 49px;
-  right: 16px;
+  right: 58px;
   z-index: 2;
   font-size: 10px;
   font-weight: 600;
@@ -1652,6 +1854,25 @@ onMounted(() => {
   border-radius: 999px;
   padding: 2px 9px;
 }
+.dyn-hero-refresh {
+  position: absolute;
+  top: 42px;
+  right: 14px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.86);
+  color: #5b7cfa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(70, 100, 180, 0.14);
+  transition: transform 0.15s ease;
+}
+.dyn-hero-refresh:active { transform: scale(0.93) rotate(90deg); }
 .dyn-profile-card {
   position: relative;
   z-index: 2;
@@ -1697,11 +1918,11 @@ onMounted(() => {
 .dyn-verified { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #5c8dff; color: #fff; font-size: 10px; font-weight: 800; margin-top: 4px; }
 .dyn-profile-handle { margin-top: 2px; font-size: 11px; color: #97a4b8; overflow-wrap: anywhere; }
 .dyn-profile-signature { margin: 8px 6px 0; font-size: 12px; line-height: 1.65; color: #5b6c85; overflow-wrap: anywhere; }
-.dyn-profile-actions { display: flex; justify-content: center; gap: 8px; margin-top: 11px; }
+.dyn-profile-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
 .dyn-btn {
-  min-width: 104px;
+  min-width: 0;
   height: 34px;
-  padding: 0 18px;
+  padding: 0 16px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
@@ -1711,15 +1932,19 @@ onMounted(() => {
 .dyn-btn:active { transform: scale(0.97); }
 .dyn-btn-primary { border: none; background: linear-gradient(135deg, #6c8cd5, #4a6fbf); color: #fff; box-shadow: 0 4px 12px rgba(74, 111, 191, 0.32); }
 .dyn-btn-ghost { border: 1px solid #c9d7fb; background: #f5f8ff; color: #4f6ef0; }
+.dyn-btn-ghost:disabled { opacity: 0.46; cursor: not-allowed; }
+.dyn-btn-icon { border: 1px solid #c9d7fb; background: #f5f8ff; color: #4f6ef0; width: 34px; padding: 0; font-size: 15px; }
 .dyn-stats { display: flex; align-items: center; justify-content: space-around; margin-top: 12px; padding-top: 10px; border-top: 1px solid #f1f3f8; }
 .dyn-stat { display: flex; flex-direction: column; align-items: center; gap: 1px; flex: 1; }
 .dyn-stat b { font-size: 16px; font-weight: 800; color: #263550; line-height: 1.35; }
 .dyn-stat span { font-size: 10px; color: #96a3b7; }
 .dyn-divider { width: 1px; height: 22px; background: #eef1f6; }
-.dyn-profile-tabs { display: flex; justify-content: center; margin: 12px 14px 8px; }
-.dyn-profile-tab { position: relative; padding: 5px 14px; font-size: 12px; font-weight: 700; color: #4f6ef0; }
+.dyn-profile-tabs { display: flex; justify-content: center; gap: 4px; margin: 12px 14px 8px; background: rgba(255, 255, 255, 0.6); border-radius: 14px; padding: 4px; box-shadow: 0 3px 12px rgba(143, 184, 237, 0.12); }
+.dyn-profile-tab { position: relative; flex: 1 1 0; min-height: 32px; border: none; background: transparent; border-radius: 11px; padding: 5px 8px; font-size: 12px; font-weight: 700; color: #7a8aa3; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.dyn-profile-tab.active { color: #fff; background: linear-gradient(135deg, #6c8cd5, #4a6fbf); box-shadow: 0 3px 9px rgba(74, 111, 191, 0.28); }
+.dyn-profile-tab.active i { color: #4a6fbf; background: rgba(255, 255, 255, 0.92); }
+.dyn-profile-tab:focus-visible { outline: 2px solid #6b8fe0; outline-offset: 1px; }
 .dyn-profile-tab i { font-style: normal; font-size: 10px; font-weight: 700; color: #7e93c9; background: #eef3ff; border-radius: 999px; padding: 1px 6px; margin-left: 3px; }
-.dyn-profile-tab.active::after { content: ''; position: absolute; left: 50%; bottom: -3px; width: 22px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #6c8cd5, #7d7fe0); transform: translateX(-50%); }
 .dyn-profile-posts { display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 0; }
 .dyn-pcard {
   background: rgba(255, 255, 255, 0.82);

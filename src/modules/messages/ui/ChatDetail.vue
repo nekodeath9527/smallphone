@@ -2,11 +2,20 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { phoneStore } from '../../../app/store';
 import {
+  composeFileMessage,
   composeImageMessage,
+  composeLinkMessage,
+  composeLocationMessage,
+  composeTransferMessage,
   composeVoiceMessage,
+  formatAmount,
+  formatDuration,
+  isCenteredKind,
   isSafeImageUrl,
   parseMediaBody,
+  parseMessageKind,
   type ImageMedia,
+  type ParsedMessageKind,
   type PhoneMessageType,
   type VoiceMedia,
 } from '../core';
@@ -24,7 +33,14 @@ import {
   type StoredMessage,
 } from '../service';
 import { displayMessageText, formatTimeFromTimestamp, quoteLabel } from './helpers';
+import {
+  buildGroupSpeakingState,
+  layoutGroupMessages,
+  toggleGroupMember,
+  type GroupSpeakingState,
+} from './group-view';
 import MessageAvatar from './MessageAvatar.vue';
+import MessageKindCard from './MessageKindCard.vue';
 
 const props = defineProps<{ conversation: ConversationSummary }>();
 
@@ -34,6 +50,12 @@ const emit = defineEmits<{
 
 const isGroup = computed(() => props.conversation.kind === 'group');
 
+/**
+ * 「偷看」会话：私聊但会话名是 `A,B` 这种两人对话（旧版 `type="peek"` 的新版写法）。
+ * 偷看页签列出的就是这类会话；查看时按群聊那样显示发言人名字。
+ */
+const isPeek = computed(() => !isGroup.value && /[,，]/.test(props.conversation.name));
+
 /** 当前会话的已入库消息（records 顺序）；local 气泡是内存里的未保存发送。 */
 const records = computed(() => getConversationRecords(props.conversation.kind, props.conversation.name));
 const bubbles = computed(() => getLocalOutgoingBubbles(props.conversation.kind, props.conversation.name));
@@ -41,6 +63,34 @@ const bubbles = computed(() => getLocalOutgoingBubbles(props.conversation.kind, 
 const contacts = computed(() => phoneStore.state?.profile.contacts ?? []);
 const groups = computed(() => phoneStore.state?.profile.groups ?? []);
 const userAvatar = computed(() => phoneStore.state?.profile.user.avatar ?? '');
+
+/** 群配置（重要成员 / 其他成员 / 背景）。未登记群返回 null。 */
+const groupProfile = computed(() => {
+  if (!isGroup.value) return null;
+  return groups.value.find(item => item.name === props.conversation.name) ?? null;
+});
+
+/**
+ * 群聊可发言状态（旧版：不在 `mainMembers` 里只能看不能发）。
+ * 未登记群 / 没填重要成员的群按可发言处理，见 `group-view.ts` 的说明。
+ */
+const groupState = computed<GroupSpeakingState>(() =>
+  buildGroupSpeakingState({
+    registered: groupProfile.value !== null,
+    mainMembers: groupProfile.value?.mainMembers,
+    otherMembers: groupProfile.value?.otherMembers,
+    user: {
+      name: phoneStore.state?.profile.user.name,
+      nickname: phoneStore.state?.profile.user.nickname,
+      tavernName: (globalThis as { SillyTavern?: { name1?: string } }).SillyTavern?.name1,
+    },
+  }),
+);
+const groupStatusLabel = computed(() => groupState.value.statusLabel);
+const canSpeak = computed(() => !isGroup.value || groupState.value.canSpeak);
+const composerPlaceholder = computed(() =>
+  isGroup.value ? groupState.value.inputPlaceholder : '发送消息…',
+);
 
 /** 所有已入库消息的编号索引，用于引用条。 */
 const quoteTargets = computed(() => {
@@ -140,6 +190,8 @@ interface ChatItemBase {
   image: ImageMedia | null;
   /** 去掉语音/图片标记后的内容（转写 / 描述）；纯文本不使用。 */
   content: string;
+  /** 扩展消息体（转账 / 撤回 / 文件 / 链接 / 位置 / 通话 / 一起听…）；普通文本 kind='text'。 */
+  extra: ParsedMessageKind;
 }
 
 type ChatItem =
@@ -189,6 +241,7 @@ const items = computed<ChatItem[]>(() => {
       voice,
       image,
       content,
+      extra: parseMessageKind(record.text),
     });
   }
 
@@ -212,6 +265,7 @@ const items = computed<ChatItem[]>(() => {
       voice,
       image,
       content: parsed.content,
+      extra: parseMessageKind(bubble.text),
     });
   }
   return list;
@@ -446,12 +500,37 @@ const sendError = ref<string | null>(null);
 const inputRef = ref<HTMLTextAreaElement | null>(null);
 const scrollerRef = ref<HTMLElement | null>(null);
 
-const canSend = computed(() => draft.value.trim().length > 0);
+const canSend = computed(() => draft.value.trim().length > 0 && canSpeak.value);
 
-/** 旧版「更多功能」面板：表情包 / Emoji / 语音 / 图片。 */
+/** 旧版「更多功能」面板：表情包 / Emoji / 语音 / 图片 / 图库 / 转账 / 文件 / 位置 / 链接 / 一起听。 */
 const toolsOpen = ref(false);
-type ToolPanel = 'none' | 'stickers' | 'emoji' | 'voice' | 'image';
+type ToolPanel =
+  | 'none'
+  | 'stickers'
+  | 'emoji'
+  | 'voice'
+  | 'image'
+  | 'gallery'
+  | 'transfer'
+  | 'file'
+  | 'location'
+  | 'link'
+  | 'listen';
 const toolPanel = ref<ToolPanel>('none');
+
+/**
+ * 「图库」来源：旧版从聊天变量 `phone_camera_gallery` 里选图发送。
+ * 新版不跨模块读相机状态（模块边界约定），改用角色卡内置图片素材
+ * （`assets.backgrounds`，旧卡里的背景/图片库）——同样是「从现有图片里挑一张发出去」，
+ * 且不引入任何新的存储结构。
+ */
+const galleryImages = computed(() => {
+  const assets = phoneStore.state?.assets;
+  const list = Array.isArray(assets?.backgrounds) ? assets.backgrounds : [];
+  return list
+    .filter((url): url is string => typeof url === 'string' && url.trim() !== '')
+    .map((url, index) => ({ url, label: `图库图片 ${index + 1}` }));
+});
 const stickers = computed(() => phoneStore.state?.assets.stickers ?? []);
 const EMOJIS = ['😀', '😄', '😁', '😊', '🥰', '😍', '😘', '😳', '🥺', '😭', '😤', '😡', '😴', '🤔', '🙃', '😎', '🤗', '😋', '😜', '🤭', '😶', '😔', '🥳', '😇', '👍', '👏', '🙏', '❤️', '💔', '✨', '🌸', '🎉', '☕', '🌙', '⭐', '🍀'];
 
@@ -606,11 +685,147 @@ function handleSendImage(): void {
   });
 }
 
+// ---- 转账 / 文件 / 位置 / 链接面板（旧版「更多功能」里的其余发送项） ----
+
+const transferAmount = ref<string>('');
+const transferNote = ref('');
+const transferError = ref<string | null>(null);
+
+const filePanelName = ref('');
+const filePanelSize = ref('');
+const filePanelDesc = ref('');
+const filePanelError = ref<string | null>(null);
+
+const locationMine = ref('');
+const locationPartner = ref('');
+const locationDistance = ref('');
+const locationError = ref<string | null>(null);
+
+const linkPanelTitle = ref('');
+const linkPanelUrl = ref('');
+const linkPanelSummary = ref('');
+const linkPanelError = ref<string | null>(null);
+
+function resetKindDrafts(): void {
+  transferAmount.value = '';
+  transferNote.value = '';
+  transferError.value = null;
+  filePanelName.value = '';
+  filePanelSize.value = '';
+  filePanelDesc.value = '';
+  filePanelError.value = null;
+  locationMine.value = '';
+  locationPartner.value = '';
+  locationDistance.value = '';
+  locationError.value = null;
+  linkPanelTitle.value = '';
+  linkPanelUrl.value = '';
+  linkPanelSummary.value = '';
+  linkPanelError.value = null;
+}
+
+/** 统一发送一版扩展消息：成功后关面板、清草稿、滚到底。 */
+function sendComposed(
+  text: string | undefined,
+  error: string | undefined,
+  setError: (value: string | null) => void,
+  resetDraft: () => void,
+): void {
+  if (text === undefined) {
+    setError(error ?? '消息无效。');
+    return;
+  }
+  const sent = sendPhoneMessage(props.conversation.kind, props.conversation.name, text);
+  if (!sent.ok) {
+    setError(sent.error ?? '发送失败，请稍后重试。');
+    return;
+  }
+  resetDraft();
+  toolsOpen.value = false;
+  toolPanel.value = 'none';
+  sendError.value = null;
+  void nextTick(() => {
+    scrollToBottom();
+  });
+}
+
+function handleSendTransfer(): void {
+  transferError.value = null;
+  const composed = composeTransferMessage({ amount: transferAmount.value, note: transferNote.value });
+  sendComposed(
+    composed.ok ? composed.text : undefined,
+    composed.error,
+    value => {
+      transferError.value = value;
+    },
+    () => {
+      transferAmount.value = '';
+      transferNote.value = '';
+    },
+  );
+}
+
+function handleSendFile(): void {
+  filePanelError.value = null;
+  const composed = composeFileMessage({ name: filePanelName.value, size: filePanelSize.value, description: filePanelDesc.value });
+  sendComposed(
+    composed.ok ? composed.text : undefined,
+    composed.error,
+    value => {
+      filePanelError.value = value;
+    },
+    () => {
+      filePanelName.value = '';
+      filePanelSize.value = '';
+      filePanelDesc.value = '';
+    },
+  );
+}
+
+function handleSendLocation(): void {
+  locationError.value = null;
+  const composed = composeLocationMessage({
+    myLocation: locationMine.value,
+    partnerLocation: locationPartner.value,
+    distance: locationDistance.value,
+  });
+  sendComposed(
+    composed.ok ? composed.text : undefined,
+    composed.error,
+    value => {
+      locationError.value = value;
+    },
+    () => {
+      locationMine.value = '';
+      locationPartner.value = '';
+      locationDistance.value = '';
+    },
+  );
+}
+
+function handleSendLink(): void {
+  linkPanelError.value = null;
+  const composed = composeLinkMessage({ title: linkPanelTitle.value, url: linkPanelUrl.value, summary: linkPanelSummary.value });
+  sendComposed(
+    composed.ok ? composed.text : undefined,
+    composed.error,
+    value => {
+      linkPanelError.value = value;
+    },
+    () => {
+      linkPanelTitle.value = '';
+      linkPanelUrl.value = '';
+      linkPanelSummary.value = '';
+    },
+  );
+}
+
 // ---- 面板开关 ----
 
 function closeTools(): void {
   resetVoiceDraft();
   imageError.value = null;
+  resetKindDrafts();
   toolPanel.value = 'none';
   toolsOpen.value = false;
 }
@@ -632,13 +847,22 @@ function resetOtherPanels(keep: ToolPanel): void {
     imageError.value = null;
     imagePreviewFailed.value = false;
   }
+  // 其余面板的错误提示不要跨面板残留（草稿本身保留，方便来回切）。
+  if (keep !== 'transfer') transferError.value = null;
+  if (keep !== 'file') filePanelError.value = null;
+  if (keep !== 'location') locationError.value = null;
+  if (keep !== 'link') linkPanelError.value = null;
 }
 
-function showTool(panel: 'stickers' | 'emoji' | 'voice' | 'image'): void {
+function showTool(panel: 'stickers' | 'emoji' | 'voice' | 'image' | 'gallery' | 'transfer' | 'file' | 'location' | 'link'): void {
   if (toolPanel.value === panel) {
     // 再点一次收起当前面板；语音面板收起时取消未发送的录音 / 计时。
     if (panel === 'voice') resetVoiceDraft();
     if (panel === 'image') imageError.value = null;
+    if (panel === 'transfer') transferError.value = null;
+    if (panel === 'file') filePanelError.value = null;
+    if (panel === 'location') locationError.value = null;
+    if (panel === 'link') linkPanelError.value = null;
     toolPanel.value = 'none';
     return;
   }
@@ -668,6 +892,44 @@ function insertSticker(name: string): void {
   insertTextToken(`[表情：${name}]`);
 }
 
+/** 从图库选一张图：发送 `[图片：描述](url)`，描述用图库里的标签。 */
+function sendGalleryImage(item: { url: string; label: string }): void {
+  const composed = composeImageMessage({ description: item.label, url: item.url });
+  if (!composed.ok || composed.text === undefined) {
+    imageError.value = composed.error ?? '图片消息无效。';
+    return;
+  }
+  sendComposed(
+    composed.text,
+    undefined,
+    value => {
+      imageError.value = value;
+    },
+    () => {},
+  );
+}
+
+/** 「一起听」邀请：发送 `[一起听 歌名]`，歌名取音乐模块当前在播曲目（读不到就只发邀请）。 */
+function sendListenTogetherInvite(): void {
+  const music = phoneStore.state?.modules?.music as { currentTrackId?: unknown; tracks?: unknown } | undefined;
+  const tracks = Array.isArray(music?.tracks) ? music.tracks : [];
+  let song = '';
+  if (typeof music?.currentTrackId === 'string') {
+    for (const track of tracks) {
+      if (!track || typeof track !== 'object') continue;
+      const record = track as { id?: unknown; title?: unknown };
+      if (record.id === music.currentTrackId && typeof record.title === 'string') {
+        song = record.title.trim();
+        break;
+      }
+    }
+  }
+  const text = song === '' ? '[一起听]' : `[一起听 ${song}]`;
+  sendComposed(text, undefined, value => {
+    sendError.value = value;
+  }, () => {});
+}
+
 function insertEmoji(emoji: string): void {
   insertTextToken(emoji);
 }
@@ -691,6 +953,11 @@ function onInput(): void {
 }
 
 function handleSend(): void {
+  // 群聊里不在重要成员名单中：只能看不能发（旧版同款限制，明确提示而不是静默失败）。
+  if (!canSpeak.value) {
+    sendError.value = groupState.value.blockedHint;
+    return;
+  }
   if (!canSend.value) return;
   const result = sendPhoneMessage(props.conversation.kind, props.conversation.name, draft.value);
   if (!result.ok) {
@@ -802,7 +1069,7 @@ onBeforeUnmount(() => {
           <span class="chat-name" data-sp-test="chat-title">{{ conversation.title }}</span>
           <span class="chat-online header-status">
             <span class="chat-online-dot status-dot" aria-hidden="true"></span>
-            {{ isGroup ? '群聊' : '在线' }}<span
+            {{ isPeek ? '偷看' : isGroup ? groupStatusLabel : '在线' }}<span
               v-if="conversation.unregistered"
               data-sp-test="chat-unregistered"
               title="角色卡的联系人/群列表里没有这个会话；AI 写了它的消息就会出现在这里，可以正常查看和清未读。"
@@ -851,8 +1118,16 @@ onBeforeUnmount(() => {
         >
           <MessageAvatar :src="avatarForRecord(item.record)" :name="item.record.sender" size="md" />
           <div class="msg-stack message-wrapper">
-            <span v-if="isGroup" class="msg-sender message-sender-name" data-sp-test="message-sender">{{ item.record.sender }}</span>
+            <span v-if="isGroup || isPeek" class="msg-sender message-sender-name" data-sp-test="message-sender">{{ item.record.sender }}</span>
             <div
+              v-if="isCenteredKind(item.extra.kind)"
+              class="msg-center"
+              :data-sp-test="'message-center-' + item.extra.kind"
+            >
+              <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="false" />
+            </div>
+            <div
+              v-else
               class="msg-bubble sp-msg-bubble message-content"
               :class="{
                 'msg-bubble--media': item.messageType !== 'text',
@@ -965,6 +1240,10 @@ onBeforeUnmount(() => {
               </template>
 
               <!-- 普通文本 -->
+              <template v-else-if="item.extra.kind !== 'text'">
+                <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="false" />
+              </template>
+
               <div v-else class="msg-text sp-msg-text" data-sp-test="message-text">
                 <template v-for="(segment, segIndex) in segmentsOf(item.record.text, true)" :key="segIndex">
                   <img v-if="segment.kind === 'sticker'" class="msg-sticker" :src="segment.url" :alt="'[表情：' + segment.name + ']'" loading="lazy" />
@@ -1033,6 +1312,14 @@ onBeforeUnmount(() => {
         >
           <div class="msg-stack msg-stack--out message-wrapper">
             <div
+              v-if="isCenteredKind(item.extra.kind)"
+              class="msg-center"
+              :data-sp-test="'local-message-center-' + item.extra.kind"
+            >
+              <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="true" />
+            </div>
+            <div
+              v-else
               class="msg-bubble msg-bubble--out sp-msg-bubble sp-msg-bubble--out message-content"
               :class="{
                 'msg-bubble--media': item.messageType !== 'text',
@@ -1130,6 +1417,10 @@ onBeforeUnmount(() => {
               </template>
 
               <!-- 普通文本（我发出的） -->
+              <template v-else-if="item.extra.kind !== 'text'">
+                <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="true" />
+              </template>
+
               <div v-else class="msg-text sp-msg-text" data-sp-test="local-message-text">
                 <template v-for="(segment, segIndex) in segmentsOf(item.bubble.text, false)" :key="segIndex">
                   <img v-if="segment.kind === 'sticker'" class="msg-sticker" :src="segment.url" :alt="'[表情：' + segment.name + ']'" loading="lazy" />
@@ -1189,6 +1480,71 @@ onBeforeUnmount(() => {
             @click="showTool('image')"
           >
             <span class="chat-tool-ico" aria-hidden="true">🖼️</span><span>图片</span>
+          </button>
+          <button
+            type="button"
+            class="chat-tool-btn function-item"
+            :class="{ 'chat-tool-btn--active': toolPanel === 'gallery' }"
+            data-sp-test="chat-attach-gallery"
+            aria-label="图库"
+            title="图库：从角色卡内置图片里挑一张发送"
+            @click="showTool('gallery')"
+          >
+            <span class="chat-tool-ico" aria-hidden="true">🏞️</span><span>图库</span>
+          </button>
+          <button
+            type="button"
+            class="chat-tool-btn function-item"
+            :class="{ 'chat-tool-btn--active': toolPanel === 'transfer' }"
+            data-sp-test="chat-attach-transfer"
+            aria-label="转账"
+            title="转账：金额 + 备注（旧版橙红转账卡片）"
+            @click="showTool('transfer')"
+          >
+            <span class="chat-tool-ico" aria-hidden="true">💰</span><span>转账</span>
+          </button>
+          <button
+            type="button"
+            class="chat-tool-btn function-item"
+            :class="{ 'chat-tool-btn--active': toolPanel === 'file' }"
+            data-sp-test="chat-attach-file"
+            aria-label="文件"
+            title="文件：名称 + 大小 + 说明"
+            @click="showTool('file')"
+          >
+            <span class="chat-tool-ico" aria-hidden="true">📄</span><span>文件</span>
+          </button>
+          <button
+            type="button"
+            class="chat-tool-btn function-item"
+            :class="{ 'chat-tool-btn--active': toolPanel === 'location' }"
+            data-sp-test="chat-attach-location"
+            aria-label="位置"
+            title="位置：我的位置 / 对方位置 / 距离"
+            @click="showTool('location')"
+          >
+            <span class="chat-tool-ico" aria-hidden="true">📍</span><span>位置</span>
+          </button>
+          <button
+            type="button"
+            class="chat-tool-btn function-item"
+            :class="{ 'chat-tool-btn--active': toolPanel === 'link' }"
+            data-sp-test="chat-attach-link"
+            aria-label="链接"
+            title="链接：标题 + 可选地址 + 摘要"
+            @click="showTool('link')"
+          >
+            <span class="chat-tool-ico" aria-hidden="true">🔗</span><span>链接</span>
+          </button>
+          <button
+            type="button"
+            class="chat-tool-btn function-item"
+            data-sp-test="chat-attach-listen"
+            aria-label="一起听"
+            title="一起听：邀请对方一起听当前歌单"
+            @click="sendListenTogetherInvite"
+          >
+            <span class="chat-tool-ico" aria-hidden="true">🎧</span><span>一起听</span>
           </button>
         </div>
 
@@ -1327,16 +1683,238 @@ onBeforeUnmount(() => {
             <button type="button" class="media-send-btn" data-sp-test="image-send" title="发送图片消息并写入预发送队列" @click="handleSendImage">发送图片</button>
           </div>
         </div>
+
+        <!-- 图库面板：从角色卡内置图片里挑一张 → 发送 [图片：描述](url) -->
+        <div v-else-if="toolPanel === 'gallery'" class="media-panel kind-panel" data-sp-test="gallery-panel">
+          <div class="media-panel-head">
+            <span>图库</span>
+            <button type="button" class="media-panel-close" data-sp-test="gallery-panel-close" aria-label="关闭图库面板" title="关闭" @click="showTool('gallery')">×</button>
+          </div>
+          <p v-if="galleryImages.length === 0" class="media-panel-error" data-sp-test="gallery-empty">
+            暂无图片。角色卡里没有内置图片素材时，可以用「图片」面板填写描述（可选图片链接）发送。
+          </p>
+          <div v-else class="gallery-grid" data-sp-test="gallery-grid">
+            <button
+              v-for="(item, index) in galleryImages"
+              :key="item.url + index"
+              type="button"
+              class="gallery-item"
+              data-sp-test="gallery-item"
+              :data-gallery-index="index"
+              :title="item.label"
+              :aria-label="'发送图库图片：' + item.label"
+              @click="sendGalleryImage(item)"
+            >
+              <img :src="item.url" :alt="item.label" loading="lazy" draggable="false" />
+            </button>
+          </div>
+        </div>
+
+        <!-- 转账面板：金额（必填）+ 备注 → 发送 [转账 12.34] 备注 -->
+        <div v-else-if="toolPanel === 'transfer'" class="media-panel kind-panel" data-sp-test="transfer-panel">
+          <div class="media-panel-head">
+            <span>转账</span>
+            <button type="button" class="media-panel-close" data-sp-test="transfer-panel-close" aria-label="关闭转账面板" title="关闭" @click="showTool('transfer')">×</button>
+          </div>
+          <div class="media-fields">
+            <label class="media-field media-field--duration">
+              <span>金额（元，必填）</span>
+              <input
+                v-model="transferAmount"
+                class="media-input"
+                type="text"
+                inputmode="decimal"
+                data-sp-test="transfer-amount-input"
+                placeholder="例如：12.34"
+                aria-label="转账金额（元，必填）"
+              />
+            </label>
+            <label class="media-field media-field--grow">
+              <span>备注（可选）</span>
+              <input
+                v-model="transferNote"
+                class="media-input"
+                type="text"
+                maxlength="200"
+                data-sp-test="transfer-note-input"
+                placeholder="例如：奶茶钱"
+                aria-label="转账备注（可选）"
+              />
+            </label>
+          </div>
+          <p v-if="transferError" class="media-panel-error" data-sp-test="transfer-error" role="alert">⚠️ {{ transferError }}</p>
+          <div class="media-panel-actions">
+            <button type="button" class="media-cancel-btn" data-sp-test="transfer-cancel" @click="showTool('transfer')">取消</button>
+            <button type="button" class="media-send-btn" data-sp-test="transfer-send" title="发送转账卡片并写入预发送队列" @click="handleSendTransfer">发送转账</button>
+          </div>
+        </div>
+
+        <!-- 文件面板：名称（必填）+ 大小 + 说明 → 发送 [文件 名 $ 大小] 说明 -->
+        <div v-else-if="toolPanel === 'file'" class="media-panel kind-panel" data-sp-test="file-panel">
+          <div class="media-panel-head">
+            <span>文件</span>
+            <button type="button" class="media-panel-close" data-sp-test="file-panel-close" aria-label="关闭文件面板" title="关闭" @click="showTool('file')">×</button>
+          </div>
+          <div class="media-fields">
+            <label class="media-field">
+              <span>文件名（必填）</span>
+              <input
+                v-model="filePanelName"
+                class="media-input"
+                type="text"
+                maxlength="200"
+                data-sp-test="file-name-input"
+                placeholder="例如：书单.txt"
+                aria-label="文件名（必填）"
+              />
+            </label>
+            <label class="media-field media-field--duration">
+              <span>大小（可选）</span>
+              <input
+                v-model="filePanelSize"
+                class="media-input"
+                type="text"
+                maxlength="40"
+                data-sp-test="file-size-input"
+                placeholder="例如：2 KB"
+                aria-label="文件大小（可选）"
+              />
+            </label>
+            <label class="media-field media-field--grow">
+              <span>说明（可选）</span>
+              <input
+                v-model="filePanelDesc"
+                class="media-input"
+                type="text"
+                maxlength="200"
+                data-sp-test="file-desc-input"
+                placeholder="例如：想买的书"
+                aria-label="文件说明（可选）"
+              />
+            </label>
+          </div>
+          <p v-if="filePanelError" class="media-panel-error" data-sp-test="file-error" role="alert">⚠️ {{ filePanelError }}</p>
+          <div class="media-panel-actions">
+            <button type="button" class="media-cancel-btn" data-sp-test="file-cancel" @click="showTool('file')">取消</button>
+            <button type="button" class="media-send-btn" data-sp-test="file-send" title="发送文件消息并写入预发送队列" @click="handleSendFile">发送文件</button>
+          </div>
+        </div>
+
+        <!-- 位置面板：我的位置 / 对方位置 / 距离 → 发送 [位置 A $ B $ C] -->
+        <div v-else-if="toolPanel === 'location'" class="media-panel kind-panel" data-sp-test="location-panel">
+          <div class="media-panel-head">
+            <span>位置</span>
+            <button type="button" class="media-panel-close" data-sp-test="location-panel-close" aria-label="关闭位置面板" title="关闭" @click="showTool('location')">×</button>
+          </div>
+          <div class="media-fields">
+            <label class="media-field">
+              <span>我的位置</span>
+              <input
+                v-model="locationMine"
+                class="media-input"
+                type="text"
+                maxlength="200"
+                data-sp-test="location-mine-input"
+                placeholder="例如：海临二中"
+                aria-label="我的位置"
+              />
+            </label>
+            <label class="media-field">
+              <span>对方位置（可选）</span>
+              <input
+                v-model="locationPartner"
+                class="media-input"
+                type="text"
+                maxlength="200"
+                data-sp-test="location-partner-input"
+                placeholder="例如：三花猫咖"
+                aria-label="对方位置（可选）"
+              />
+            </label>
+            <label class="media-field media-field--duration">
+              <span>距离（可选）</span>
+              <input
+                v-model="locationDistance"
+                class="media-input"
+                type="text"
+                maxlength="40"
+                data-sp-test="location-distance-input"
+                placeholder="例如：1.2km"
+                aria-label="距离（可选）"
+              />
+            </label>
+          </div>
+          <p v-if="locationError" class="media-panel-error" data-sp-test="location-error" role="alert">⚠️ {{ locationError }}</p>
+          <div class="media-panel-actions">
+            <button type="button" class="media-cancel-btn" data-sp-test="location-cancel" @click="showTool('location')">取消</button>
+            <button type="button" class="media-send-btn" data-sp-test="location-send" title="发送位置消息并写入预发送队列" @click="handleSendLocation">发送位置</button>
+          </div>
+        </div>
+
+        <!-- 链接面板：标题（必填）+ 可选地址 + 摘要 → 发送 [链接 标题](url) 摘要 -->
+        <div v-else-if="toolPanel === 'link'" class="media-panel kind-panel" data-sp-test="link-panel">
+          <div class="media-panel-head">
+            <span>链接</span>
+            <button type="button" class="media-panel-close" data-sp-test="link-panel-close" aria-label="关闭链接面板" title="关闭" @click="showTool('link')">×</button>
+          </div>
+          <div class="media-fields">
+            <label class="media-field">
+              <span>标题（必填）</span>
+              <input
+                v-model="linkPanelTitle"
+                class="media-input"
+                type="text"
+                maxlength="200"
+                data-sp-test="link-title-input"
+                placeholder="例如：海临二中官网"
+                aria-label="链接标题（必填）"
+              />
+            </label>
+            <label class="media-field">
+              <span>地址（可选，仅 http/https）</span>
+              <input
+                v-model="linkPanelUrl"
+                class="media-input"
+                type="url"
+                data-sp-test="link-url-input"
+                placeholder="https://example.com/a"
+                aria-label="链接地址（可选，仅 http/https）"
+              />
+            </label>
+            <label class="media-field media-field--grow">
+              <span>摘要（可选）</span>
+              <input
+                v-model="linkPanelSummary"
+                class="media-input"
+                type="text"
+                maxlength="200"
+                data-sp-test="link-summary-input"
+                placeholder="例如：校园新闻"
+                aria-label="链接摘要（可选）"
+              />
+            </label>
+          </div>
+          <p v-if="linkPanelError" class="media-panel-error" data-sp-test="link-error" role="alert">⚠️ {{ linkPanelError }}</p>
+          <div class="media-panel-actions">
+            <button type="button" class="media-cancel-btn" data-sp-test="link-cancel" @click="showTool('link')">取消</button>
+            <button type="button" class="media-send-btn" data-sp-test="link-send" title="发送链接卡片并写入预发送队列" @click="handleSendLink">发送链接</button>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="isGroup && !canSpeak" class="composer-blocked" data-sp-test="composer-blocked" role="status">
+        {{ groupState.blockedHint }}（你在「{{ conversation.title }}」的重要成员里没有登记；可以查看记录）
       </div>
 
       <div class="chat-input-row">
         <button
+          v-if="canSpeak"
           type="button"
           class="chat-plus more-btn"
           :class="{ 'chat-plus--open': toolsOpen }"
           data-sp-test="chat-plus"
           aria-label="更多功能"
-          title="更多功能：表情包 / Emoji / 语音 / 图片"
+          title="更多功能：表情包 / Emoji / 语音 / 图片 / 转账 / 文件 / 位置 / 链接"
           :aria-expanded="toolsOpen"
           @click="toggleTools"
         >＋</button>
@@ -1346,12 +1924,14 @@ onBeforeUnmount(() => {
           class="chat-input sp-composer-input input-field"
           data-sp-test="message-input"
           rows="1"
-          placeholder="发送消息..."
-          aria-label="输入消息"
-          title="Enter 换行；点右侧纸飞机把消息放进预发送队列"
+          :placeholder="composerPlaceholder"
+          :disabled="!canSpeak"
+          :aria-label="canSpeak ? '输入消息' : groupState.blockedHint"
+          :title="canSpeak ? 'Enter 换行；点右侧纸飞机把消息放进预发送队列' : groupState.blockedHint"
           @input="onInput"
         ></textarea>
         <button
+          v-if="canSpeak"
           type="button"
           class="chat-send sp-send send-btn"
           data-sp-test="message-send"
@@ -1369,6 +1949,42 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 语音 / 图片消息与面板样式（组件内 scoped，不改共享 styles.css） */
+
+/* 群聊不能发言时的说明条（旧版只有 toast，这里常驻显示，避免用户以为按钮坏了） */
+.composer-blocked {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #b45309;
+}
+
+/* 图库网格：三列小图，点击即发送 */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+.gallery-item {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+  cursor: pointer;
+  aspect-ratio: 1 / 1;
+}
+.gallery-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 
 .msg-meta-row {
   display: flex;

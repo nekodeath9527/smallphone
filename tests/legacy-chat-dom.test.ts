@@ -216,7 +216,12 @@ describe('ChatDetail legacy DOM aliases', () => {
     q<HTMLButtonElement>(root, 'chat-plus').click();
     await nextTick();
     expect(q(root, 'chat-tools').querySelector('.chat-tool-options')?.classList.contains('function-bar')).toBe(true);
-    expect(root.querySelectorAll('.chat-tools .function-item')).toHaveLength(4);
+    // 旧版「更多功能」的发送项：表情包 / Emoji / 语音 / 图片 / 图库 / 文件 / 转账 / 链接（+ 位置 / 一起听）。
+    const toolButtons = root.querySelectorAll('.chat-tools .function-item');
+    expect(toolButtons).toHaveLength(10);
+    for (const hook of ['tool-stickers', 'tool-emoji', 'chat-attach-voice', 'chat-attach-image', 'chat-attach-gallery', 'chat-attach-transfer', 'chat-attach-file', 'chat-attach-location', 'chat-attach-link', 'chat-attach-listen']) {
+      expect(root.querySelector(`[data-sp-test="${hook}"]`)).not.toBeNull();
+    }
     q<HTMLButtonElement>(root, 'tool-stickers').click();
     await nextTick();
     expect(q(root, 'sticker-panel').classList.contains('sticker-picker')).toBe(true);
@@ -326,11 +331,13 @@ describe('ConversationList legacy DOM aliases', () => {
 
     // 底部旧 tab 类：当前激活项同时有 .tab-item--active、.bottom-tab--active 与旧 .active；
     // styles.css 用更高优先级 guard 压住原卡 00 的 `.tab-item.active` 全局规则。
+    // 旧版有「消息 / 新朋友」两个 tab + 右上角独立的「偷看」入口；新版把偷看也做成页签，
+    // 所以这里是 3 个（旧类名全部保留）。
     const tabs = root.querySelectorAll<HTMLElement>('.bottom-tab');
-    expect(tabs).toHaveLength(2);
+    expect(tabs).toHaveLength(3);
     expect(root.querySelector('.bottom-tabbar')?.classList.contains('bottom-tabs')).toBe(true);
-    expect(root.querySelectorAll('.bottom-tab-icon')).toHaveLength(2);
-    expect(root.querySelectorAll('.bottom-tab-label')).toHaveLength(2);
+    expect(root.querySelectorAll('.bottom-tab-icon')).toHaveLength(3);
+    expect(root.querySelectorAll('.bottom-tab-label')).toHaveLength(3);
     expect(root.querySelectorAll('.bottom-tab--active')).toHaveLength(1);
     const activeTab = q<HTMLElement>(root, 'tab-messages');
     expect(activeTab.classList.contains('tab-item')).toBe(true);
@@ -351,15 +358,22 @@ describe('ConversationList legacy DOM aliases', () => {
     expect(root.querySelectorAll('.conversation-tag.chat-right')).toHaveLength(1);
     expect(root.querySelectorAll('.nav-actions.nav-btn')).toHaveLength(1);
 
-    // 切到「新朋友」页签：原逻辑不断，旧类别名跟着保留。
+    // 切到「新朋友」页签：旧类名（.friend-card/.chat-list-item/.chat-avatar/.chat-info）跟着保留。
+    // 语义对齐旧版：这个页签只列「有私聊记录但还没加好友」的角色；本用例里奈奈已经是联系人，
+    // 所以是空态（旧版同样只在 candidates 非空时出卡片）。
     q<HTMLButtonElement>(root, 'tab-friends').click();
     await nextTick();
-    expect(root.querySelectorAll('.friend-card.chat-list-item')).toHaveLength(2);
-    expect(root.querySelectorAll('.friend-card .chat-avatar')).toHaveLength(2);
-    expect(root.querySelectorAll('.friend-card .chat-info')).toHaveLength(2);
+    expect(root.querySelectorAll('.friend-card.chat-list-item')).toHaveLength(0);
+    expect(q(root, 'no-new-friends')).not.toBeNull();
     expect(root.querySelectorAll('.bottom-tab--active')).toHaveLength(1);
     expect(q(root, 'tab-friends').classList.contains('bottom-tab--active')).toBe(true);
     expect(q(root, 'tab-friends').classList.contains('active')).toBe(true);
     expect(q(root, 'tab-messages').classList.contains('active')).toBe(false);
+
+    // 有一个「没加过」的私聊对象时，新朋友页签出现卡片 + 「加好友」按钮。
+    captureAssistantMessageText('私聊：转校生·阿澈\n22:20 你好', { floor: 4, date: '2025-09-05' });
+    await nextTick();
+    expect(root.querySelectorAll('.friend-card.chat-list-item')).toHaveLength(1);
+    expect(q(root, 'add-friend')).not.toBeNull();
   });
 });

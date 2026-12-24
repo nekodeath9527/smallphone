@@ -161,6 +161,8 @@ export function ingestMusic(
   };
 
   let extras: MusicTrack[] = current.tracks.map(track => ({ ...track }));
+  // 用户从歌单移除过的曲目：同一首再被 AI 写回来时不再添加（用户意图优先）。
+  const removed = new Set(current.removed ?? []);
 
   try {
     const payload = extractMusicPayload(data);
@@ -238,6 +240,7 @@ export function ingestMusic(
         if (extras.length >= TRACK_LIMIT) continue;
         const used = new Set<string>([...cardTracks.map(track => track.id), ...extras.map(track => track.id)]);
         const id = uniqueTrackId(candidate.id, used);
+        if (removed.has(id)) continue;
         extras.push({ ...candidate, id, sourceRef });
       }
     }

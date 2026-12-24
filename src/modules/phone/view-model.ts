@@ -68,6 +68,13 @@ export interface ActiveCall {
   speakerOn: boolean;
   note: string;
   emotion: string;
+  /**
+   * 0.2.4：通话中我方「请讲话」说过的句子（只存本地，不发网络请求）。
+   * 旧版 V6.19 的麦克风弹窗语义：说完后等待对方下一段对白。
+   */
+  saidLines?: string[];
+  /** 我方刚说完、正在等 AI 的下一段 call 对白（旧版「对方正在思考...」）。 */
+  waitingReply?: boolean;
 }
 
 export interface PhoneState {
@@ -142,6 +149,8 @@ export interface PhoneViewModel {
   totalContacts: number;
   totalHistory: number;
   hasData: boolean;
+  /** 0.2.4：通话记录详情里按联系人名索引的 AI 对白（旧版对白回放）。 */
+  dialoguesByName: Record<string, CallDialogue[]>;
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -153,6 +162,14 @@ const DIALOGUE_LIMIT = 60;
 const EXTRA_CONTACT_LIMIT = 80;
 /** 模拟拨号后多久“接通”（毫秒）。 */
 export const PHONE_DIALING_MS = 2000;
+/** 旧版通话对白：接通后第一行的出现延迟（毫秒）。 */
+export const CALL_LINE_INITIAL_DELAY_MS = 500;
+/** 旧版通话对白：相邻两行的最小间隔（毫秒，旧版 1.5–2.5s 随机）。 */
+export const CALL_LINE_MIN_INTERVAL_MS = 1500;
+/** 旧版通话对白：相邻两行的最大间隔（毫秒）。 */
+export const CALL_LINE_MAX_INTERVAL_MS = 2500;
+/** 通话中我方发言最多保留的句子数。 */
+export const CALL_SAID_LINE_LIMIT = 40;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -353,7 +370,21 @@ function normalizeActiveCall(raw: unknown): ActiveCall | null {
     speakerOn: raw.speakerOn === true,
     note: text(raw.note).slice(0, 200),
     emotion: text(raw.emotion).slice(0, 40),
+    saidLines: normalizeSaidLines(raw.saidLines),
+    waitingReply: raw.waitingReply === true,
   };
+}
+
+/** 通话中我方发言：只接受字符串，去空、截断、限量；坏数据返回 []。 */
+function normalizeSaidLines(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const item of raw) {
+    const line = text(item).slice(0, 200);
+    if (line) out.push(line);
+    if (out.length >= CALL_SAID_LINE_LIMIT) break;
+  }
+  return out;
 }
 
 function normalizeHistory(raw: unknown): CallRecord[] {
@@ -540,7 +571,52 @@ export function buildPhoneViewModel(cardState: unknown, moduleRaw?: unknown): Ph
     totalContacts: rows.length,
     totalHistory: state.history.length,
     hasData: cardState !== null && cardState !== undefined,
+    dialoguesByName: groupDialoguesByName(state.dialogues),
   };
+}
+
+/** 按联系人姓名把 AI 通话对白分组（同名多条按时间倒序），用于通话记录详情回放。 */
+export function groupDialoguesByName(dialogues: CallDialogue[]): Record<string, CallDialogue[]> {
+  const map: Record<string, CallDialogue[]> = {};
+  if (!Array.isArray(dialogues)) return map;
+  for (const dialogue of dialogues) {
+    const name = dialogue.name.trim();
+    if (!name) continue;
+    const list = map[name] ?? [];
+    list.push(dialogue);
+    map[name] = list;
+  }
+  for (const key of Object.keys(map)) {
+    map[key]!.sort((a, b) => b.timestamp - a.timestamp);
+  }
+  return map;
+}
+
+/**
+ * 找到与某位联系人 / 号码 / 通话记录匹配的最近一条 AI 对白。
+ * 旧版 V6.19 挂断后只留系统消息；新版按姓名（含昵称）匹配回放。
+ */
+export function findDialogueFor(
+  model: Pick<PhoneViewModel, 'dialogues' | 'contacts'>,
+  name: string,
+  number = '',
+): CallDialogue | null {
+  const target = name.trim();
+  const phone = number.trim();
+  if (!target && !phone) return null;
+  const names = new Set<string>();
+  if (target) names.add(target);
+  if (phone) names.add(phone);
+  for (const row of model.contacts) {
+    if (!target) break;
+    if (row.name === target || row.displayName === target || (row.nickname && row.nickname === target)) {
+      if (row.name) names.add(row.name);
+      if (row.nickname) names.add(row.nickname);
+      if (row.phone) names.add(row.phone);
+    }
+  }
+  const hit = model.dialogues.find(dialogue => names.has(dialogue.name));
+  return hit ?? null;
 }
 
 export function searchPhoneContacts(contacts: PhoneContactRow[], query: string): PhoneContactRow[] {
@@ -715,6 +791,118 @@ export function setCallEmotion(state: PhoneState, emotion: string, now?: number)
   };
 }
 
+// ---------------------------------------------------------------------------
+// 通话对白：逐行播放时间线 + 我方发言（旧版 VoiceCall 语义，纯函数）
+// ---------------------------------------------------------------------------
+
+export interface CallLineTimelineItem {
+  /** 行序号（从 0 开始，空行不计入）。 */
+  index: number;
+  /** 该行文本（已 trim）。 */
+  text: string;
+  /** 相对「对白开始播放」的毫秒偏移。 */
+  at: number;
+}
+
+export interface CallLineTimelineOptions {
+  initialDelayMs?: number;
+  minIntervalMs?: number;
+  maxIntervalMs?: number;
+  /** 可注入的随机源（0..1），默认 Math.random；用于测试确定性。 */
+  random?: () => number;
+}
+
+/**
+ * 把一段通话对白正文按行切成「逐行出现」的时间线。
+ *
+ * 对齐旧版 V6.19：`content.split('\n')` 去空行，第一行 0.5s 后出现，
+ * 之后每行间隔 1.5–2.5s 随机（这里用可注入 rng，测试可固定）。
+ */
+export function buildCallLineTimeline(content: string, options: CallLineTimelineOptions = {}): CallLineTimelineItem[] {
+  const lines = String(content ?? '')
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line !== '');
+  if (lines.length === 0) return [];
+  const initialDelay = clampInterval(options.initialDelayMs, 0, 60_000, CALL_LINE_INITIAL_DELAY_MS);
+  const minInterval = clampInterval(options.minIntervalMs, 0, 60_000, CALL_LINE_MIN_INTERVAL_MS);
+  const maxInterval = Math.max(minInterval, clampInterval(options.maxIntervalMs, 0, 60_000, CALL_LINE_MAX_INTERVAL_MS));
+  const rng = typeof options.random === 'function' ? options.random : Math.random;
+  const timeline: CallLineTimelineItem[] = [];
+  let cursor = initialDelay;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (index > 0) {
+      let raw = Number(rng());
+      if (!Number.isFinite(raw)) raw = 0;
+      const span = maxInterval - minInterval;
+      cursor += minInterval + Math.round(Math.abs(raw) * span);
+    }
+    timeline.push({ index, text: lines[index]!, at: cursor });
+  }
+  return timeline;
+}
+
+function clampInterval(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/** 已经过去 `elapsedMs` 时，时间线上应该显示到第几行（返回可见行数，0 表示还没开始）。 */
+export function revealedCallLineCount(timeline: CallLineTimelineItem[], elapsedMs: number): number {
+  if (!Array.isArray(timeline) || timeline.length === 0) return 0;
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return 0;
+  let count = 0;
+  for (const item of timeline) {
+    if (elapsedMs + 0.5 >= item.at) count += 1;
+    else break;
+  }
+  return count;
+}
+
+/** 取时间线里已出现的行（保持原顺序）。 */
+export function visibleCallLines(timeline: CallLineTimelineItem[], elapsedMs: number): string[] {
+  const count = revealedCallLineCount(timeline, elapsedMs);
+  return timeline.slice(0, count).map(item => item.text);
+}
+
+/** 最后一行出现还需等待多久（毫秒）；已经出现完返回 0。 */
+export function callLineRemainingMs(timeline: CallLineTimelineItem[], elapsedMs: number): number {
+  if (!Array.isArray(timeline) || timeline.length === 0) return 0;
+  const last = timeline[timeline.length - 1]!;
+  const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  return Math.max(0, Math.round(last.at - elapsed));
+}
+
+/**
+ * 通话中我方「请讲话」：记一句我说的话，并把状态标成「等待对方回复」。
+ * 旧版说完后用新对白块替换 content；这里只落本地状态，等 AI 的 call 对白块回来。
+ */
+export function sayInCall(state: PhoneState, line: string, now?: number): PhoneState {
+  const current = normalizePhoneState(state);
+  const active = current.activeCall;
+  if (!active) return current;
+  const value = String(line ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!value) return current;
+  const said = [...(active.saidLines ?? []), value].slice(-CALL_SAID_LINE_LIMIT);
+  return {
+    ...current,
+    activeCall: { ...active, saidLines: said, waitingReply: true, muted: active.muted },
+    updatedAt: stampOf(now, current.updatedAt),
+  };
+}
+
+/** 收到 AI 的下一段对白（或手动结束等待）：清掉「等待对方思考」。 */
+export function clearCallWaitingReply(state: PhoneState, now?: number): PhoneState {
+  const current = normalizePhoneState(state);
+  const active = current.activeCall;
+  if (!active || active.waitingReply !== true) return current;
+  return {
+    ...current,
+    activeCall: { ...active, waitingReply: false },
+    updatedAt: stampOf(now, current.updatedAt),
+  };
+}
+
 export interface EndCallOptions {
   reason?: 'hangup' | 'cancel' | 'decline';
 }
@@ -738,13 +926,25 @@ export function endPhoneCall(state: PhoneState, now?: number, options: EndCallOp
     startedAt: active.startedAt,
     endedAt: stamp,
     duration,
-    note: active.note.trim().slice(0, 200),
+    note: endCallNote(active),
     emotion: active.emotion.trim().slice(0, 40),
     source: 'local',
     createdAt: stamp,
   };
   const history = [...current.history, record].sort((a, b) => b.startedAt - a.startedAt).slice(0, HISTORY_LIMIT);
   return { ...current, history, activeCall: null, updatedAt: stamp };
+}
+
+/**
+ * 挂断时写进记录的备注：优先通话里手写的备注；没写但有我方发言时，
+ * 自动汇总成「我说：…」一句，避免「请讲话」说过的话白白丢掉。
+ */
+function endCallNote(active: ActiveCall): string {
+  const manual = active.note.trim().slice(0, 200);
+  if (manual) return manual;
+  const said = (active.saidLines ?? []).map(line => line.trim()).filter(Boolean);
+  if (said.length === 0) return '';
+  return `我说：${said.join(' / ')}`.slice(0, 200);
 }
 
 export function callElapsedSeconds(call: ActiveCall | null | undefined, now: number): number {
@@ -923,4 +1123,37 @@ export function callDirectionGlyph(direction: CallDirection): string {
     default:
       return '•';
   }
+}
+
+// ---------------------------------------------------------------------------
+// 给酒馆主 AI 的通话提示词（旧版用独立 API 自动生成；新版只复制提示词让用户自己发）
+// ---------------------------------------------------------------------------
+
+const CALL_FORMAT_HINT = [
+  '我需要你按「小手机 App 内容块」的通话对白格式继续这段通话：',
+  '<phone_module type="call" character="角色名">',
+  '{"name":"角色名","thought":"（对方此刻的内心想法）","content":"第一行\\n第二行"}',
+  '</phone_module>',
+  '要求：content 只写对方说的话，一行一句，不要写我的台词；thought 用括号式内心独白。',
+].join('\n');
+
+/** 拨号时复制给主 AI 的提示词（旧版「发起通话」的语义，但由用户自己发出）。 */
+export function buildDialPrompt(name: string, userName = '我'): string {
+  const target = String(name ?? '').trim() || '对方';
+  const me = String(userName ?? '').trim() || '我';
+  return [
+    `（${me}用小手机拨通了「${target}」的电话。）`,
+    `请写出「${target}」接起电话后的反应与通话内容。${CALL_FORMAT_HINT}`,
+  ].join('\n');
+}
+
+/** 通话中「请讲话」之后复制给主 AI 的提示词（旧版 reply 语义）。 */
+export function buildCallReplyPrompt(name: string, line: string, userName = '我'): string {
+  const target = String(name ?? '').trim() || '对方';
+  const me = String(userName ?? '').trim() || '我';
+  const said = String(line ?? '').trim();
+  return [
+    `（通话中，${me}对「${target}」说：${said}）`,
+    `请按下面格式写出「${target}」在电话里的下一段回应。${CALL_FORMAT_HINT}`,
+  ].join('\n');
 }

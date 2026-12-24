@@ -12,6 +12,7 @@ import {
   nextLiveContent,
   normalizeLiveState,
   sendLiveBarrage,
+  sendLiveGift,
   sendLiveSuperchat,
   toggleLiveFollow,
   toggleLiveLike,
@@ -121,15 +122,29 @@ function onSendBarrage(text: string): void {
   if (next !== liveState.value) commit(next);
 }
 
-function onSendSuperchat(payload: { amount: number; text: string }): void {
+function onSendSuperchat(payload: { amount: number; text: string; anonymous: boolean }): void {
   const roomId = selectedRoomId();
   if (!roomId) return;
   const next = sendLiveSuperchat(liveState.value, roomId, {
     amount: payload.amount,
     text: payload.text,
     name: myName.value,
+    anonymous: payload.anonymous,
   });
   if (next !== liveState.value) commit(next);
+}
+
+function onSendGift(payload: { gift: string; icon: string; price: number; anonymous: boolean }): void {
+  const roomId = selectedRoomId();
+  if (!roomId) return;
+  const result = sendLiveGift(liveState.value, roomId, {
+    gift: payload.gift,
+    icon: payload.icon,
+    price: payload.price,
+    name: myName.value,
+    anonymous: payload.anonymous,
+  });
+  if (result.gift) commit(result.state);
 }
 </script>
 
@@ -152,6 +167,7 @@ function onSendSuperchat(payload: { amount: number; text: string }): void {
       @next-content="onNextContent"
       @send-barrage="onSendBarrage"
       @send-superchat="onSendSuperchat"
+      @send-gift="onSendGift"
     />
   </div>
 </template>

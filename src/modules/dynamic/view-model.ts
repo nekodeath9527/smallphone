@@ -10,7 +10,9 @@ import type { AiContentSource, PhoneAppSourceScope } from '../types';
 
 export type DynamicViewName = 'home' | 'discover' | 'notifications' | 'profile' | 'detail';
 export type DynamicMainView = 'home' | 'discover' | 'notifications' | 'profile';
-export type DynamicDiscoverFilter = 'all' | 'hot' | 'following';
+export type DynamicDiscoverFilter = 'all' | 'hot' | 'following' | 'bookmarked';
+/** 个人主页的页签（旧版 tabs-container：动态 / 相册 / 喜欢）。 */
+export type DynamicProfileTab = 'posts' | 'photos' | 'likes';
 
 export const DYNAMIC_SCHEMA_VERSION = 1;
 export const DYNAMIC_HASH_LIMIT = 300;
@@ -39,6 +41,13 @@ export const DYNAMIC_DISCOVER_FILTERS: ReadonlyArray<{ id: DynamicDiscoverFilter
   { id: 'all', label: '全部', hint: '按时间线展示' },
   { id: 'hot', label: '热门', hint: '按点赞与讨论热度排序' },
   { id: 'following', label: '关注的人', hint: '只看你关注的发布者' },
+  { id: 'bookmarked', label: '收藏', hint: '只看我收藏的动态' },
+];
+
+export const DYNAMIC_PROFILE_TABS: ReadonlyArray<{ id: DynamicProfileTab; label: string; icon: string }> = [
+  { id: 'posts', label: '动态', icon: '▦' },
+  { id: 'photos', label: '相册', icon: '🖼️' },
+  { id: 'likes', label: '喜欢', icon: '❤️' },
 ];
 
 export interface DynamicReplyRef {
@@ -116,6 +125,10 @@ export interface DynamicState {
   posts: Record<string, DynamicPost>;
   profiles: Record<string, DynamicProfile>;
   likedPostIds: string[];
+  /** 我转发过的动态 id（旧版 ↻ 只在内存 Map 里切换，新版持久化）。 */
+  sharedPostIds?: string[];
+  /** 我收藏的动态 id（旧版 🔖 只弹「已收藏」toast，不落盘）。 */
+  bookmarkedPostIds?: string[];
   followedNames: string[];
   notifications: DynamicNotification[];
   appliedHashes: string[];
@@ -143,7 +156,10 @@ export interface DynamicPostPreviewComment {
 export interface DynamicPostView {
   post: DynamicPost;
   liked: boolean;
+  shared: boolean;
+  bookmarked: boolean;
   likeCount: number;
+  shareCount: number;
   commentCount: number;
   timeLabel: string;
   authorInitial: string;
@@ -167,6 +183,8 @@ export interface DynamicDetailView {
   comments: DynamicCommentRow[];
   commentCount: number;
   isOwn: boolean;
+  /** 历史动态（旧版 isHistory）：只读，评论入口要禁用并提示。 */
+  readOnly: boolean;
 }
 
 export interface DynamicFeedViewModel {
@@ -200,6 +218,8 @@ export interface DynamicProfileView {
   isSelf: boolean;
   isFollowing: boolean;
   canFollow: boolean;
+  /** 该网名是否在角色卡联系人里（旧版「私信」只弹 toast；新版能真的跳会话）。 */
+  isContact: boolean;
   signature: string;
   email: string;
   avatarUrl: string;
@@ -210,7 +230,13 @@ export interface DynamicProfileView {
   followers: number;
   likes: number;
   posts: DynamicPostView[];
+  /** 相册页签：动态里所有带配图的帖（真实图片优先，其次配图描述占位）。 */
+  photos: DynamicPostView[];
+  /** 喜欢页签：我点赞过的动态。 */
+  liked: DynamicPostView[];
   postCount: number;
+  photoCount: number;
+  likedCount: number;
 }
 
 export type DynamicActionResult =
@@ -222,6 +248,14 @@ export interface DynamicPublishInput {
   imageUrl?: unknown;
   imageDesc?: unknown;
   mood?: unknown;
+}
+
+/**
+ * 兼容旧版动作名：`toggleDynamicShare` / `DynamicShareInput`。
+ * 旧版 🔖 收藏只是 toast，不落盘；新版收藏并入「喜欢」页签（like），不再单列字段。
+ */
+export interface DynamicShareInput {
+  postId?: unknown;
 }
 
 export interface DynamicCommentInput {
@@ -348,6 +382,24 @@ export function createDynamicId(prefix = 'dyn'): string {
 
 export function initialOf(name: string): string {
   return Array.from(String(name || '').trim())[0] || '匿';
+}
+
+/**
+ * 旧版统计数字格式化（`E` 函数）：≥10000 → `1.2w`，≥1000 → `1.2k`，其余原样。
+ * 论坛/直播也在用同一套；这里只服务动态主页的 关注/粉丝/获赞。
+ */
+export function formatDynamicCount(value: unknown): string {
+  const n = typeof value === 'number' ? value : Number(String(value ?? '').trim());
+  const safe = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  if (safe >= 10000) return `${(safe / 10000).toFixed(1)}w`;
+  if (safe >= 1000) return `${(safe / 1000).toFixed(1)}k`;
+  return String(safe);
+}
+
+export function normalizeProfileTab(value: unknown): DynamicProfileTab {
+  const raw = text(value).toLowerCase();
+  if (raw === 'photos' || raw === 'likes') return raw;
+  return 'posts';
 }
 
 function gradientIndex(seed: string, length: number): number {
@@ -669,6 +721,8 @@ export function createDynamicStateEmpty(now: number = Date.now()): DynamicState 
     posts: {},
     profiles: {},
     likedPostIds: [],
+    sharedPostIds: [],
+    bookmarkedPostIds: [],
     followedNames: [],
     notifications: [],
     appliedHashes: [],
@@ -743,6 +797,8 @@ export function resetDynamicSourceState(
     profiles[key] = postIds.length !== profile.postIds.length ? { ...profile, postIds } : profile;
   }
   const likedPostIds = state.likedPostIds.filter(id => !removed.has(id));
+  const sharedPostIds = (state.sharedPostIds ?? []).filter(id => !removed.has(id));
+  const bookmarkedPostIds = (state.bookmarkedPostIds ?? []).filter(id => !removed.has(id));
   const notifications = state.notifications.filter(item =>
     !isDynamicSourceInScope(item.source, scope)
     && !(item.postId !== undefined && removed.has(item.postId)),
@@ -754,6 +810,8 @@ export function resetDynamicSourceState(
       posts,
       profiles,
       likedPostIds,
+      sharedPostIds,
+      bookmarkedPostIds,
       notifications,
       updatedAt: now,
     },
@@ -1061,6 +1119,14 @@ export function normalizeDynamicState(raw: unknown, options: NormalizeDynamicSta
   state.likedPostIds = Array.isArray(raw.likedPostIds)
     ? raw.likedPostIds.filter((item): item is string => typeof item === 'string' && Boolean(state.posts[item])).slice(0, 500)
     : [];
+  // sharedPostIds 是 0.2.4 追加的可选字段：旧数据没有，静默当空。
+  state.sharedPostIds = Array.isArray(raw.sharedPostIds)
+    ? raw.sharedPostIds.filter((item): item is string => typeof item === 'string' && Boolean(state.posts[item])).slice(0, 500)
+    : [];
+  // bookmarkedPostIds 与 sharedPostIds 同样语义：追加的可选字段，旧数据当空。
+  state.bookmarkedPostIds = Array.isArray(raw.bookmarkedPostIds)
+    ? raw.bookmarkedPostIds.filter((item): item is string => typeof item === 'string' && Boolean(state.posts[item])).slice(0, 500)
+    : [];
   if (Array.isArray(raw.followedNames)) {
     const seen = new Set<string>();
     for (const rawName of raw.followedNames) {
@@ -1198,6 +1264,8 @@ export function deleteDynamicPost(state: DynamicState, postId: string, now: numb
       posts,
       profiles,
       likedPostIds: state.likedPostIds.filter(id => id !== postId),
+      sharedPostIds: (state.sharedPostIds ?? []).filter(id => id !== postId),
+      bookmarkedPostIds: (state.bookmarkedPostIds ?? []).filter(id => id !== postId),
       notifications: state.notifications.filter(item => item.postId !== postId),
       updatedAt: now,
     },
@@ -1212,6 +1280,38 @@ export function toggleDynamicLike(state: DynamicState, postId: string, now: numb
     likedPostIds: liked ? state.likedPostIds.filter(id => id !== postId) : [...state.likedPostIds, postId],
     updatedAt: now,
   };
+}
+
+/**
+ * 转发/取消转发（旧版 ↻，只切本地 Map 计数 ±1、刷新即丢）。
+ * 新版把「我转发过哪些」持久化进 `state.modules.dynamic.sharedPostIds`，
+ * 展示计数 = post.shares + (我转过 ? 1 : 0)，与点赞同一套语义。
+ */
+export function toggleDynamicShare(state: DynamicState, postId: string, now: number = Date.now()): DynamicState {
+  if (!state.posts[postId]) return state;
+  const shared = (state.sharedPostIds ?? []).includes(postId);
+  const sharedPostIds = shared
+    ? (state.sharedPostIds ?? []).filter(id => id !== postId)
+    : [...(state.sharedPostIds ?? []), postId];
+  return { ...state, sharedPostIds, updatedAt: now };
+}
+
+export function isDynamicPostShared(state: DynamicState, postId: string): boolean {
+  return (state.sharedPostIds ?? []).includes(postId);
+}
+
+/** 收藏/取消收藏（旧版 🔖 只弹 toast，不存任何状态）。 */
+export function toggleDynamicBookmark(state: DynamicState, postId: string, now: number = Date.now()): DynamicState {
+  if (!state.posts[postId]) return state;
+  const bookmarked = (state.bookmarkedPostIds ?? []).includes(postId);
+  const bookmarkedPostIds = bookmarked
+    ? (state.bookmarkedPostIds ?? []).filter(id => id !== postId)
+    : [...(state.bookmarkedPostIds ?? []), postId];
+  return { ...state, bookmarkedPostIds, updatedAt: now };
+}
+
+export function isDynamicPostBookmarked(state: DynamicState, postId: string): boolean {
+  return (state.bookmarkedPostIds ?? []).includes(postId);
 }
 
 export function toggleDynamicFollow(state: DynamicState, rawName: string, now: number = Date.now()): DynamicState {
@@ -1281,6 +1381,8 @@ export function addDynamicComment(
   const now = options.now ?? Date.now();
   const post = state.posts[postId];
   if (!post) return { ok: false, error: '动态不存在或已被删除' };
+  // 旧版语义：历史动态（isHistory）只读，评论入口提示“历史动态暂不支持回复”。
+  if (post.isHistory === true) return { ok: false, error: '历史动态暂不支持评论', field: 'content' };
   const content = text(input.content);
   if (!content) return { ok: false, error: '评论内容不能为空', field: 'content' };
   if (Array.from(content).length > DYNAMIC_COMMENT_MAX) {
@@ -1462,6 +1564,8 @@ export function flattenDynamicCommentTree(nodes: DynamicCommentNode[]): DynamicC
 
 function toPostView(state: DynamicState, post: DynamicPost, now: number): DynamicPostView {
   const liked = state.likedPostIds.includes(post.id);
+  const shared = isDynamicPostShared(state, post.id);
+  const bookmarked = isDynamicPostBookmarked(state, post.id);
   const profile = findProfileRaw(state, post.name);
   const signature = profile?.signature || '';
   const tree = buildDynamicCommentTree(post.comments);
@@ -1477,7 +1581,10 @@ function toPostView(state: DynamicState, post: DynamicPost, now: number): Dynami
   return {
     post,
     liked,
+    shared,
+    bookmarked,
     likeCount: post.likes + (liked ? 1 : 0),
+    shareCount: post.shares + (shared ? 1 : 0),
     commentCount: Math.max(post.commentCount, post.comments.length),
     timeLabel: post.time || formatDynamicRelative(post.createdAt, now),
     authorInitial: initialOf(post.name),
@@ -1516,7 +1623,7 @@ export function buildDynamicFeedViewModel(state: DynamicState, options: { now?: 
 
 export function normalizeDiscoverFilter(value: unknown): DynamicDiscoverFilter {
   const raw = text(value).toLowerCase();
-  if (raw === 'hot' || raw === 'following') return raw;
+  if (raw === 'hot' || raw === 'following' || raw === 'bookmarked') return raw;
   return 'all';
 }
 
@@ -1529,6 +1636,7 @@ export function buildDynamicDiscoverViewModel(
   const query = text(options.query);
   let list = listAllDynamicPosts(state);
   if (filter === 'following') list = list.filter(post => isFollowingDynamicProfile(state, post.name));
+  if (filter === 'bookmarked') list = list.filter(post => isDynamicPostBookmarked(state, post.id));
   if (query) {
     const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
     list = list.filter(post => {
@@ -1560,6 +1668,7 @@ export function buildDynamicPostDetailViewModel(
     comments: flattenDynamicCommentTree(buildDynamicCommentTree(post.comments)),
     commentCount: Math.max(post.commentCount, post.comments.length),
     isOwn: post.isOwn === true,
+    readOnly: post.isHistory === true,
   };
 }
 
@@ -1614,6 +1723,7 @@ export function buildDynamicProfileViewModel(
   const contact = contacts.find(item => nameKey(item.name) === nameKey(target) || nameKey(item.nickname) === nameKey(target));
   const profile = findProfileRaw(state, target);
   const isFollowing = isFollowingDynamicProfile(state, target);
+  const isContact = contacts.some(item => nameKey(item.name) === nameKey(target) || nameKey(item.nickname) === nameKey(target));
 
   const signatureRaw = profile?.signature || text(contact?.bio) || (isSelf ? text(user.bio) : '') || '';
   const signature = signatureRaw || DYNAMIC_DEFAULT_SIGNATURE;
@@ -1639,11 +1749,19 @@ export function buildDynamicProfileViewModel(
   for (const post of Object.values(state.posts)) pushPost(post.id);
 
   const posts = ordered.map(post => toPostView(state, post, now));
+  // 相册：该作者所有带配图（真实图片 / 配图描述 / 绘图提示词）的动态。
+  const photos = posts.filter(item => item.post.imageUrl || item.post.imageDesc || item.post.imagePrompt);
+  // 喜欢：我点赞过的动态（不限于当前主页作者，旧版「喜欢」页签语义即「我赞过的」）。
+  const liked = state.likedPostIds
+    .map(id => state.posts[id])
+    .filter((post): post is DynamicPost => Boolean(post))
+    .map(post => toPostView(state, post, now));
   return {
     name: profile?.name || target,
     isSelf,
     isFollowing,
     canFollow: !isSelf,
+    isContact,
     signature,
     email: profile?.email || text(contact?.email) || (isSelf ? text(user.email) : '') || '',
     avatarUrl,
@@ -1653,7 +1771,11 @@ export function buildDynamicProfileViewModel(
     followers,
     likes: rawLikes,
     posts,
+    photos,
+    liked,
     postCount: posts.length,
+    photoCount: photos.length,
+    likedCount: liked.length,
   };
 }
 

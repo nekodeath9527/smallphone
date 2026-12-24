@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { goHome, phoneStore, scheduleSave } from '../../app/store';
+import { goHome, openConversation, phoneStore, scheduleSave } from '../../app/store';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import {
   ancestorsOfPlace,
@@ -15,8 +15,12 @@ import {
   findMapPlace,
   flattenMapPlaces,
   glyphForMapNode,
+  mapCharacterInitial,
   normalizeMapState,
+  resolveMapCharacterAvatar,
+  resolveMapChatTarget,
   searchMapPlaces,
+  setMapMyLocation,
   setMapNote,
   toggleMapExplored,
   toggleMapFavorite,
@@ -40,6 +44,8 @@ const toast = ref('');
 const broken = ref<Record<string, boolean>>({});
 const refreshing = ref(false);
 const searchInput = ref<HTMLInputElement | null>(null);
+/** 正在查看的人物详情（旧版人物弹层：头像 / 姓名 / 位置 / 状态 / 发消息）。 */
+const selectedCharacter = ref<MapCharacter | null>(null);
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -88,10 +94,18 @@ const selectedExplored = computed(() => Boolean(selectedNode.value && model.valu
 const selectedIsMyLocation = computed(() => Boolean(selectedNode.value && model.value.myLocation === selectedNode.value.key));
 const savedNote = computed(() => (selectedNode.value ? model.value.notes[selectedNode.value.key]?.text ?? '' : ''));
 const searchResults = computed<MapSearchResult[]>(() => searchMapPlaces(model.value, query.value));
+/** 人物详情里「发消息」是否可用（有同名私聊联系人才可用，否则提示——不留死按钮）。 */
+const characterChatTarget = computed(() =>
+  selectedCharacter.value ? resolveMapChatTarget(phoneStore.state, selectedCharacter.value.name) : '',
+);
+const characterAvatar = computed(() =>
+  selectedCharacter.value
+    ? resolveMapCharacterAvatar(phoneStore.state, selectedCharacter.value.name, selectedCharacter.value.avatar)
+    : '',
+);
 
 function initialOf(name: string): string {
-  const first = Array.from(name.trim())[0];
-  return first ? first.toUpperCase() : '?';
+  return mapCharacterInitial(name);
 }
 
 function markBroken(key: string): void {
@@ -103,10 +117,16 @@ function charAvatarKey(char: MapCharacter): string {
   return `char:${char.name}`;
 }
 
+/** 人物头像：AI 自带 → 用户头像 → 联系人头像 → randomAvatars 稳定 hash（与旧版一致）。 */
+function avatarOf(char: MapCharacter): string {
+  return resolveMapCharacterAvatar(phoneStore.state, char.name, char.avatar);
+}
+
 function openDetail(key: string, ancestors?: string[]): void {
   const node = findMapPlace(model.value, key);
   if (!node) return;
   if (ancestors) stack.value = [...ancestors];
+  selectedCharacter.value = null;
   selectedKey.value = key;
   noteDraft.value = model.value.notes[key]?.text ?? '';
 }
@@ -114,6 +134,28 @@ function openDetail(key: string, ancestors?: string[]): void {
 function closeDetail(): void {
   selectedKey.value = null;
   noteDraft.value = '';
+}
+
+/** 打开人物详情弹层（旧版 M(name, {location, status})）。 */
+function openCharacter(char: MapCharacter): void {
+  selectedCharacter.value = { ...char };
+}
+
+function closeCharacter(): void {
+  selectedCharacter.value = null;
+}
+
+/** 人物弹层「发消息」：有同名私聊就跳过去，没有就明确提示，不留死入口。 */
+function messageCharacter(): void {
+  const char = selectedCharacter.value;
+  if (!char) return;
+  const target = characterChatTarget.value;
+  if (!target) {
+    showToast(`「${char.name}」还没有私聊记录`);
+    return;
+  }
+  closeCharacter();
+  openConversation(target);
 }
 
 function openNode(node: MapPlaceNode): void {
@@ -127,6 +169,10 @@ function openNode(node: MapPlaceNode): void {
 }
 
 function onBack(): void {
+  if (selectedCharacter.value) {
+    closeCharacter();
+    return;
+  }
   if (panel.value !== 'map') {
     panel.value = 'map';
     return;
@@ -161,12 +207,24 @@ function openSearchResult(result: MapSearchResult): void {
   openDetail(result.key, result.ancestors);
 }
 
+/**
+ * 点人物（格子上的头像 marker / 人物列表 / 地点详情里的人物）→ 打开人物详情弹层。
+ * 旧版就是人物弹层（头像 / 姓名 / 位置 / 状态 / 发消息），不是跳到地点详情。
+ */
 function goToCharacter(char: MapCharacter): void {
+  openCharacter(char);
+}
+
+/** 人物弹层的「去看看这里」：定位到该人物所在地点的详情（保留原始人物弹层体验，另给一条定位路径）。 */
+function locateCharacterPlace(): void {
+  const char = selectedCharacter.value;
+  if (!char) return;
   const key = characterLocationKey(model.value, char);
   if (!key) {
     showToast('这位人物当前还没有标注位置');
     return;
   }
+  closeCharacter();
   panel.value = 'map';
   openDetail(key, ancestorsOfPlace(model.value, key));
 }
@@ -194,6 +252,15 @@ function checkIn(): void {
   showToast(`已在「${node.name}」签到`);
 }
 
+/** 「前往」（旧版只有按钮 + console.info）：新版把这里设为“我的位置”，不伪造角色移动。 */
+function travelTo(): void {
+  const node = selectedNode.value;
+  if (!node) return;
+  const already = model.value.myLocation === node.key;
+  commit(state => setMapMyLocation(state, node.key));
+  showToast(already ? `已经在「${node.name}」了` : `已前往「${node.name}」，设为我的位置`);
+}
+
 function saveNote(): void {
   const node = selectedNode.value;
   if (!node) return;
@@ -214,6 +281,7 @@ function clearNote(): void {
 function resetToCard(): void {
   commit(state => clearMapSnapshot(state));
   closeDetail();
+  closeCharacter();
   stack.value = [];
   panel.value = 'map';
   showToast('已切回角色卡内置地图，收藏与笔记仍保留');
@@ -226,6 +294,9 @@ function onRefresh(): void {
   // 清理失效的下钻 / 详情选择，确保重新读取后的界面状态一致。
   stack.value = stack.value.filter(key => findMapPlace(model.value, key) !== null);
   if (selectedKey.value && !findMapPlace(model.value, selectedKey.value)) closeDetail();
+  if (selectedCharacter.value && !model.value.characters.some(char => char.name === selectedCharacter.value?.name)) {
+    closeCharacter();
+  }
   if (refreshTimer) clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
     refreshing.value = false;
@@ -245,11 +316,28 @@ function placeCharacterNames(node: MapPlaceNode): string {
     .join('、');
 }
 
+/** 格子上的头像 marker 位置（沿用旧版 E(index,total) 的百分比布局）。 */
+function markerStyle(index: number, total: number): Record<string, string> {
+  if (total <= 1) return { left: '50%', top: '15%' };
+  if (total === 2) return index === 0 ? { left: '30%', top: '15%' } : { left: '70%', top: '15%' };
+  const spots = [
+    { left: '50%', top: '8%' },
+    { left: '25%', top: '25%' },
+    { left: '75%', top: '25%' },
+    { left: '35%', top: '40%' },
+    { left: '65%', top: '40%' },
+  ];
+  return spots[index % spots.length]!;
+}
+
 watch(
   model,
   next => {
     if (selectedKey.value && !findMapPlace(next, selectedKey.value)) {
       closeDetail();
+    }
+    if (selectedCharacter.value && !next.characters.some(char => char.name === selectedCharacter.value?.name)) {
+      closeCharacter();
     }
     if (stack.value.some(key => !findMapPlace(next, key))) {
       stack.value = [];
@@ -265,6 +353,7 @@ watch(
   () => {
     stack.value = [];
     selectedKey.value = null;
+    selectedCharacter.value = null;
     panel.value = 'map';
     query.value = '';
     noteDraft.value = '';
@@ -410,8 +499,8 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
         >
           <span class="char-avatar">
             <img
-              v-if="char.avatar && !broken[charAvatarKey(char)]"
-              :src="char.avatar"
+              v-if="avatarOf(char) && !broken[charAvatarKey(char)]"
+              :src="avatarOf(char)"
               alt=""
               loading="lazy"
               decoding="async"
@@ -488,6 +577,38 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
                 <span v-if="cell.node.children.length > 0" class="cell-sub">子地点 {{ cell.node.children.length }} · 进入 ›</span>
                 <span v-else-if="model.notes[cell.node.key]" class="cell-note" aria-hidden="true">📝</span>
               </button>
+              <!-- 人物 marker：叠在格子上（旧版 character-marker + fa-map-marker pin），点开人物详情 -->
+              <div v-if="charactersAtPlace(model, cell.node).length > 0" class="cell-markers">
+                <button
+                  v-for="(char, charIndex) in charactersAtPlace(model, cell.node).slice(0, 3)"
+                  :key="char.name"
+                  type="button"
+                  class="cell-marker"
+                  :style="markerStyle(charIndex, charactersAtPlace(model, cell.node).length)"
+                  :data-sp-test="`map-cell-marker-${cell.index}-${charIndex}`"
+                  :data-character-name="char.name"
+                  :aria-label="`查看人物 ${char.name}`"
+                  :title="`${char.name}${char.status ? ` · ${char.status}` : ''}`"
+                  @click.stop="goToCharacter(char)"
+                >
+                  <img
+                    v-if="avatarOf(char) && !broken[charAvatarKey(char)]"
+                    :src="avatarOf(char)"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                    @error="markBroken(charAvatarKey(char))"
+                  />
+                  <span v-else class="cell-marker-initial">{{ initialOf(char.name) }}</span>
+                  <span class="cell-marker-pin" aria-hidden="true">📍</span>
+                </button>
+                <span
+                  v-if="charactersAtPlace(model, cell.node).length > 3"
+                  class="cell-marker-more"
+                  :aria-label="`另有 ${charactersAtPlace(model, cell.node).length - 3} 人`"
+                >+{{ charactersAtPlace(model, cell.node).length - 3 }}</span>
+              </div>
             </div>
             <div v-else class="map-cell map-cell--empty" data-sp-test="map-empty-cell" aria-hidden="true">
               <span class="empty-q">?</span>
@@ -529,8 +650,17 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
           <p v-if="selectedNode.description" class="sheet-desc" data-sp-test="map-detail-description">{{ selectedNode.description }}</p>
 
           <section class="detail-block">
+            <h3 class="detail-heading">所在位置</h3>
+            <div class="detail-box detail-loc" data-sp-test="map-detail-location">
+              <span>📍 {{ selectedNode.path }}</span>
+              <span v-if="selectedNode.position !== null" class="detail-loc-pos">第 {{ selectedNode.position }} 格</span>
+              <span v-if="selectedIsMyLocation" class="detail-loc-me">我的位置</span>
+            </div>
+          </section>
+
+          <section class="detail-block">
             <h3 class="detail-heading">人物</h3>
-            <template v-if="selectedMainChars.length > 0 || selectedOtherChars.length > 0">
+            <template v-if="selectedMainChars.length > 0 || selectedOtherChars.length > 0 || selectedNode.otherCharacters">
               <template v-if="selectedMainChars.length > 0">
                 <div class="char-group-label">主要人物</div>
                 <button
@@ -543,8 +673,8 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
                 >
                   <span class="char-avatar char-avatar--detail">
                     <img
-                      v-if="char.avatar && !broken[charAvatarKey(char)]"
-                      :src="char.avatar"
+                      v-if="avatarOf(char) && !broken[charAvatarKey(char)]"
+                      :src="avatarOf(char)"
                       alt=""
                       loading="lazy"
                       decoding="async"
@@ -563,18 +693,24 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
                   </span>
                 </button>
               </template>
-              <template v-if="selectedOtherChars.length > 0">
-                <div class="char-group-label">其他人物</div>
-                <div class="other-chars" data-sp-test="map-detail-other-chars">
-                  <button
-                    v-for="char in selectedOtherChars"
-                    :key="char.name"
-                    type="button"
-                    class="other-char-chip"
-                    @click="goToCharacter(char)"
-                  >👥 {{ char.name }}</button>
-                </div>
-              </template>
+              <div class="char-group-label">其他人物</div>
+              <!-- 旧版：「其他人物」按 AI 的 otherCharacters 原文整段显示（截图 115），无则「无其他人物」 -->
+              <div
+                v-if="selectedNode.otherCharacters || selectedOtherChars.length > 0"
+                class="other-chars"
+                data-sp-test="map-detail-other-characters"
+              >
+                <span v-if="selectedNode.otherCharacters" class="other-chars-text">👥 {{ selectedNode.otherCharacters }}</span>
+                <button
+                  v-for="char in selectedOtherChars"
+                  :key="char.name"
+                  type="button"
+                  class="other-char-chip"
+                  data-sp-test="map-detail-other-chars"
+                  @click="goToCharacter(char)"
+                >👥 {{ char.name }}</button>
+              </div>
+              <p v-else class="detail-muted">无其他人物</p>
             </template>
             <p v-else class="detail-muted">当前没有人物在此地点</p>
           </section>
@@ -622,6 +758,13 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
         <footer class="sheet-actions">
           <button
             type="button"
+            class="sheet-action sheet-action--goto"
+            :disabled="selectedIsMyLocation"
+            data-sp-test="map-detail-travel"
+            @click="travelTo"
+          >{{ selectedIsMyLocation ? '🚶 已在此处' : '🚶 前往' }}</button>
+          <button
+            type="button"
             class="sheet-action"
             :class="{ 'is-on': selectedFavorite }"
             :aria-pressed="selectedFavorite"
@@ -643,6 +786,57 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
             data-sp-test="map-detail-checkin"
             @click="checkIn"
           >{{ selectedIsMyLocation ? '📍 已签到' : '📍 签到' }}</button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- 人物详情弹层（旧版 character-detail-popup：头像 / 姓名 / 位置 / 状态 / 发消息） -->
+    <div v-if="selectedCharacter" class="map-mask" data-sp-test="map-character-detail" @click.self="closeCharacter">
+      <section class="map-sheet map-sheet--char" role="dialog" aria-modal="true" :aria-label="`${selectedCharacter.name} 人物详情`">
+        <button type="button" class="sheet-close sheet-close--float" data-sp-test="map-character-detail-close" aria-label="关闭人物详情" @click="closeCharacter">✕</button>
+        <header class="char-detail-head">
+          <span class="char-avatar char-avatar--big">
+            <img
+              v-if="characterAvatar && !broken[charAvatarKey(selectedCharacter)]"
+              :src="characterAvatar"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              referrerpolicy="no-referrer"
+              @error="markBroken(charAvatarKey(selectedCharacter))"
+            />
+            <span v-else class="char-initial char-initial--big">{{ initialOf(selectedCharacter.name) }}</span>
+          </span>
+          <div class="char-detail-id">
+            <h2 class="char-detail-name" data-sp-test="map-character-detail-name">{{ selectedCharacter.name }}</h2>
+            <div class="char-detail-loc" data-sp-test="map-character-detail-location">
+              <span aria-hidden="true">📍</span>
+              <span>{{ selectedCharacter.location || '位置未标注' }}</span>
+            </div>
+          </div>
+        </header>
+        <div class="sheet-body">
+          <p class="char-detail-status" data-sp-test="map-character-detail-status">
+            {{ selectedCharacter.status || '暂无状态更新' }}
+          </p>
+          <div v-if="selectedCharacter.emotion || selectedCharacter.event" class="char-detail-extra">
+            <span v-if="selectedCharacter.emotion" class="char-tag">{{ selectedCharacter.emotion }}</span>
+            <span v-if="selectedCharacter.event" class="char-detail-event">事件：{{ selectedCharacter.event }}</span>
+          </div>
+        </div>
+        <footer class="char-detail-actions">
+          <button
+            type="button"
+            class="sheet-action"
+            data-sp-test="map-character-locate"
+            @click="locateCharacterPlace"
+          >去看所在地点</button>
+          <button
+            type="button"
+            class="sheet-action sheet-action--primary"
+            data-sp-test="map-character-message"
+            @click="messageCharacter"
+          >发消息</button>
         </footer>
       </section>
     </div>
@@ -912,6 +1106,60 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
   bottom: 4px;
   font-size: 10px;
   line-height: 1;
+}
+/* ---------- 格子上的角色头像 marker（旧版 character-marker + pin） ---------- */
+.cell-markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cell-marker {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1.5px solid #ffffff;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #a9c6ff 0%, #7da2f5 100%);
+  box-shadow: 0 1px 5px rgba(60, 100, 160, 0.35);
+  pointer-events: auto;
+  cursor: pointer;
+  appearance: none;
+  overflow: visible;
+}
+.cell-marker img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+.cell-marker-initial { font-size: 10px; font-weight: 700; color: #ffffff; line-height: 1; }
+.cell-marker-pin {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 8px;
+  line-height: 1;
+  pointer-events: none;
+}
+.cell-marker-more {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(77, 126, 196, 0.9);
+  color: #ffffff;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  pointer-events: none;
 }
 .cell-badges {
   position: absolute;
@@ -1278,6 +1526,17 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
 }
 .char-row:active { background: #e9f3fd; }
 .other-chars { display: flex; flex-wrap: wrap; gap: 5px; }
+.other-chars { align-items: center; }
+.other-chars-text {
+  padding: 4px 8px;
+  border: 1px solid #d9e9fa;
+  border-radius: 8px;
+  background: #f4f9ff;
+  color: #5b789e;
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
 .other-char-chip {
   display: inline-flex;
   align-items: center;
@@ -1365,7 +1624,7 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
 .sheet-actions {
   flex: none;
   display: grid;
-  grid-template-columns: 1fr 1.15fr 1fr;
+  grid-template-columns: 1fr 1fr 1.15fr 1fr;
   gap: 6px;
   padding: 9px 12px 11px;
   border-top: 1px solid rgba(143, 184, 237, 0.22);
@@ -1388,6 +1647,7 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
 }
 .sheet-action:active { background: #eaf3fd; }
 .sheet-action.is-on { background: #e7f2ff; border-color: #9fc2ee; color: #3568ab; }
+.sheet-action--goto { border-color: #b9d6f5; color: #4171b0; }
 .sheet-action--primary {
   border: none;
   background: linear-gradient(135deg, #6f9ee3 0%, #5b8bd6 100%);
@@ -1396,6 +1656,99 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
 }
 .sheet-action--primary:active { background: linear-gradient(135deg, #6593d6 0%, #527fc9 100%); }
 .sheet-action:disabled { opacity: 0.72; cursor: default; }
+
+/* ---------- 地点详情「所在位置」 ---------- */
+.detail-loc {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b78b6;
+}
+.detail-loc-pos { font-size: 10.5px; font-weight: 500; color: #8da1bb; }
+.detail-loc-me {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e7f2ff;
+  border: 1px solid #9fc2ee;
+  color: #3568ab;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* ---------- 人物详情弹层 ---------- */
+.map-sheet--char {
+  position: relative;
+  max-width: 340px;
+}
+.sheet-close--float {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 2;
+}
+.char-detail-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 16px 40px 10px 16px;
+}
+.char-avatar--big {
+  width: 54px;
+  height: 54px;
+  border-width: 2px;
+  box-shadow: 0 3px 10px rgba(60, 100, 160, 0.28);
+}
+.char-initial--big { font-size: 20px; }
+.char-detail-id { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.char-detail-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #35577f;
+  overflow-wrap: anywhere;
+}
+.char-detail-loc {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #6f93bf;
+  overflow-wrap: anywhere;
+}
+.char-detail-status {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #d9e9fa;
+  border-radius: 10px;
+  background: #ffffff;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #4d6482;
+  overflow-wrap: anywhere;
+}
+.char-detail-extra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.char-detail-event { font-size: 11px; line-height: 1.5; color: #8a7a5a; overflow-wrap: anywhere; }
+.char-detail-actions {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 9px 12px 11px;
+  border-top: 1px solid rgba(143, 184, 237, 0.22);
+  background: rgba(255, 255, 255, 0.82);
+}
 
 .map-toast {
   position: absolute;

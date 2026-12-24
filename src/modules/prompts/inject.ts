@@ -27,9 +27,14 @@
  * 刷新时机：
  * - 模块启用/禁用（`settings.enabledModules.prompts` 变化）
  * - 新消息入库（records 长度 / 末条编号变化）
+ * - 用户编辑 / 恢复默认自定义提示词（`modules.prompts.{mainText,noteText}` 变化）
  * - 切卡 / 切聊天（CHAT_CHANGED -> store 重载状态 -> 状态变化）
  * 前两者由 getPromptSignature 的 Vue `watch` 覆盖；另外额外订阅酒馆事件作为兜底
  * （事件源不可用时静默跳过）。
+ *
+ * 注入内容：**优先用户自定义**（`modules.prompts.mainText` / `noteText`），没编辑则用
+ * `buildPhonePrompt` 自动生成 + 内置 `DEFAULT_NOTE_TEXT`；两条各自受长度上限约束，
+ * 超限按上限截断（见 effective-prompt.ts），不会静默爆上下文。
  *
  * 失败一律静默降级：酒馆没有 setExtensionPrompt 时不抛错，只 console.warn 一次。
  */
@@ -42,11 +47,11 @@ import {
   type TavernUnsubscribe,
 } from '../../platform/tavern';
 import {
-  buildPhonePrompt,
   getPromptSignature,
   readReferenceLimitFromState,
   type BuildPhonePromptOptions,
 } from './prompt-builder';
+import { buildEffectivePrompt, buildInjectedPromptText } from './effective-prompt';
 
 /** 固定的注入 key。全插件只用一个，方便整体刷新 / 清空。 */
 export const PHONE_PROMPT_KEY = 'smallphone';
@@ -89,11 +94,11 @@ export type SetExtensionPromptFn = (
   filter?: (() => boolean | Promise<boolean>) | null,
 ) => void;
 
-/** 提示词模块自身可持久化的 state（目前只有「注入开关」以外的可选项留空）。 */
-export interface PromptsModuleState {
-  /** 可引用编号条数（默认 20）。 */
-  referenceLimit?: number;
-}
+/**
+ * 提示词模块自身可持久化的 state：见 overrides.ts 的 `PromptsModuleState`
+ * （`referenceLimit` / `mainText` / `noteText` / `updatedAt`）。这里保留 re-export 兼容旧引用。
+ */
+export type { PromptsModuleState } from './overrides';
 
 /** 是否要把提示词注入酒馆：`settings.enabledModules.prompts !== false`。 */
 export function isPromptInjectionEnabled(): boolean {
@@ -149,7 +154,7 @@ function applyPrompt(
     ...options,
     referenceLimit: options.referenceLimit ?? readReferenceLimit(),
   };
-  const next = enabled ? buildPhonePrompt(phoneStore.state, effective) : '';
+  const next = enabled ? buildInjectedPromptText(phoneStore.state, effective) : '';
 
   // 关闭时：只有此前确实注入过才清空，避免无意义的空写入。
   if (next === '') {

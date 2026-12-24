@@ -14,6 +14,7 @@ import {
   CALENDAR_EVENT_TYPES,
   compareEvents,
   groupEventsByDate,
+  listCalendarEvents,
   normalizeCalendarState,
   toCalendarEventView,
   type CalendarEventType,
@@ -50,6 +51,13 @@ export interface CalendarDayCell {
   eventTypes: CalendarEventType[];
   /** 这一天的日程条数（与消息 count 独立，不受聊天类型筛选影响）。 */
   eventCount: number;
+  /**
+   * 旧版格子 `has-event` 类：当前事件类型筛选下当天有可见日程时为 true。
+   * 旧版 `ee()` 只查事件列表，不含聊天消息；旧 CSS 也没有对应规则（纯语义钩子），这里保持同口径。
+   */
+  hasEvent: boolean;
+  /** 当天是否有手机消息（旧版无此字段；新 UI 用它区分「有消息但无日程」的格子）。 */
+  hasMessages: boolean;
 }
 
 export interface CalendarWeekRow {
@@ -305,6 +313,7 @@ export function buildCalendarViewModel(
       // 选中该补位格时 View 会切到对应月份，`selectedEvents` 仍能按 eventsByDate 取到当天日程。
       const dayEvents = inMonth ? (eventsByDate[cellDate] ?? []) : [];
       const dayEventTypes = CALENDAR_EVENT_TYPES.filter(type => dayEvents.some(event => event.type === type));
+      const hasMessages = privateCount + groupCount > 0;
       days.push({
         date: cellDate,
         day: dayNumber,
@@ -316,6 +325,8 @@ export function buildCalendarViewModel(
         groupCount,
         eventTypes: dayEventTypes,
         eventCount: dayEvents.length,
+        hasEvent: dayEvents.length > 0,
+        hasMessages,
       });
     }
     weeks.push({ key: `week-${row}`, days });
@@ -385,4 +396,73 @@ export function monthOfDate(dateKey: string): { year: number; month: number } | 
 export function defaultSelectedForMonth(year: number, month: number, today: Date | string = new Date()): string {
   const normalized = normalizeToday(today);
   return defaultSelected(year, month, normalized);
+}
+
+// ---------------------------------------------------------------------------
+// 旧版「所有日程」列表视图（V6.19 的 列表/月历 切换右侧那一页）
+// ---------------------------------------------------------------------------
+
+/** 旧版日期徽标口径：今天 → `今天 M/D`；明天 → `明天 M/D`；其余 → `M月D日 周X`。 */
+export function calendarDayBadge(date: string, today: Date | string = new Date()): string {
+  const parsed = parseDateKey(date);
+  if (!parsed) return date;
+  const anchor = normalizeToday(today);
+  const anchorDate = new Date(anchor.year, anchor.month - 1, anchor.day);
+  const tomorrow = new Date(anchor.year, anchor.month - 1, anchor.day + 1);
+  if (parsed.date === anchor.date) return `今天 ${parsed.month}/${parsed.day}`;
+  if (parsed.date === toDateKey(tomorrow)) return `明天 ${parsed.month}/${parsed.day}`;
+  const weekday = DEFAULT_WEEKDAYS[weekdayOf(parsed.date)] ?? '';
+  return `${parsed.month}月${parsed.day}日 周${weekday}`;
+}
+
+export interface CalendarListItemView extends CalendarEventView {
+  /** 旧版列表左侧日期徽标（今天/明天/M月D日 周X）。 */
+  dayBadge: string;
+  /** `M月D日`，供列表副标题/无障碍文案使用。 */
+  dateLabel: string;
+}
+
+export interface CalendarListViewModel {
+  /** 当前事件类型筛选下、按 日期 → 全天优先 → 时间 升序的全部日程。 */
+  items: CalendarListItemView[];
+  /** 总条数；旧版标题右侧显示 `${total}项`。 */
+  total: number;
+  /** 旧版标题文案。 */
+  title: string;
+  /** 旧版计数徽标文案（`N项`）。 */
+  countLabel: string;
+}
+
+export interface BuildCalendarListOptions {
+  /** 今天（Date 或 YYYY-MM-DD）；缺省当前时间。用于「今天/明天」徽标。 */
+  today?: Date | string;
+  /** 事件类型筛选；缺省四类全开。 */
+  eventTypes?: readonly CalendarEventType[];
+}
+
+/**
+ * 旧版「所有日程」列表视图：不受显示月份限制，列出全部（含跨月）日程。
+ * 排序沿用 `compareEvents`：日期升序 → 全天在前 → 时间 → 类型 → 标题。
+ */
+export function buildCalendarListViewModel(
+  calendarState: unknown,
+  options: BuildCalendarListOptions = {},
+): CalendarListViewModel {
+  const activeEventTypes: CalendarEventType[] = Array.isArray(options.eventTypes)
+    ? CALENDAR_EVENT_TYPES.filter(type => options.eventTypes!.includes(type))
+    : [...CALENDAR_EVENT_TYPES];
+  const items = listCalendarEvents(calendarState, { types: activeEventTypes }).map(event => {
+    const parsed = parseDateKey(event.date);
+    return {
+      ...event,
+      dayBadge: calendarDayBadge(event.date, options.today),
+      dateLabel: parsed ? `${parsed.month}月${parsed.day}日` : event.date,
+    } satisfies CalendarListItemView;
+  });
+  return {
+    items,
+    total: items.length,
+    title: '所有日程',
+    countLabel: `${items.length}项`,
+  };
 }

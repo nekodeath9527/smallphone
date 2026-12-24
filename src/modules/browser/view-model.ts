@@ -95,6 +95,12 @@ export interface BrowserLocalSearchResult {
   search: BrowserSearchRecord | null;
 }
 
+/** 「分享给联系人」面板用到的联系人（只读角色卡 profile.contacts，不含群聊）。 */
+export interface BrowserShareContact {
+  name: string;
+  avatar: string;
+}
+
 export interface BrowserContentBlock {
   type: 'heading' | 'paragraph' | 'list' | 'quote';
   text: string;
@@ -972,3 +978,95 @@ export function browserPageLabel(page: BrowserPage): string {
       return '';
   }
 }
+
+// ---------------------------------------------------------------------------
+// 分享给联系人（旧版：详情页蓝色悬浮分享按钮 → 「分享给」联系人弹层）
+// ---------------------------------------------------------------------------
+
+/**
+ * 读取角色卡里的私聊联系人（只读 `profile.contacts`，不含群聊，与旧版 `Ae.characters` 对齐）。
+ * 旧版取 `ar().characters` 的 id/name/avatar；这里用昵称优先（会话列表同名），并跳过空名字。
+ */
+export function getBrowserShareContacts(cardState: unknown): BrowserShareContact[] {
+  if (!isRecord(cardState)) return [];
+  const profile = cardState.profile;
+  if (!isRecord(profile)) return [];
+  const contacts = profile.contacts;
+  if (!Array.isArray(contacts)) return [];
+  const out: BrowserShareContact[] = [];
+  const seen = new Set<string>();
+  for (const item of contacts) {
+    if (!isRecord(item)) continue;
+    const name = firstText(item.nickname, item.name);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, avatar: firstText(item.avatar) });
+  }
+  return out;
+}
+
+/**
+ * 生成分享给联系人的纯文本（旧版 browser-share 消息的 title/source/description/url 四项）。
+ * 新版没有 `browser-share` 消息类型，改为「可粘贴文本 + 跳到该联系人聊天」，不伪造聊天记录。
+ */
+export function buildBrowserShareText(result: BrowserResultRecord): string {
+  const lines: string[] = [];
+  const title = result.title || result.url || '未命名页面';
+  lines.push(title);
+  if (result.preview) lines.push(result.preview);
+  if (result.source) lines.push(`来源：${result.source}`);
+  if (result.url) lines.push(result.url);
+  return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// 地址栏伪协议（旧版 `search://…`；新版同时接受 `www://…` 别名）
+// ---------------------------------------------------------------------------
+
+export const BROWSER_ADDRESS_SCHEMES = ['search://', 'www://'] as const;
+
+export type BrowserAddressCommand =
+  | { kind: 'search'; query: string }
+  | { kind: 'page'; page: 'home' | 'newtab' | 'bookmarks' | 'results'; query: string };
+
+function decodeBrowserQuery(raw: string): string {
+  const value = raw
+    .split('&')
+    .filter(part => /^q=/.test(part))
+    .map(part => part.slice(2))
+    .join('');
+  if (!value) return '';
+  try {
+    return decodeURIComponent(value.replace(/\+/g, ' ')).trim();
+  } catch {
+    return value.replace(/\+/g, ' ').trim();
+  }
+}
+
+/**
+ * 解析搜索框 / 地址栏输入：
+ * - `search://homepage` / `www://homepage` → 首页
+ * - `…/newtab` → 新标签页；`…/bookmarks` → 收藏夹
+ * - `…/results?q=关键词` → 结果页（关键词为空时按普通搜索处理）
+ * - 其它（含 `https://…`）→ 普通本地搜索，行为与旧版一致（不打开真实网页）
+ */
+export function parseBrowserAddressInput(input: string): BrowserAddressCommand {
+  const raw = String(input ?? '').trim();
+  const scheme = BROWSER_ADDRESS_SCHEMES.find(item => raw.toLowerCase().startsWith(item));
+  if (!scheme) return { kind: 'search', query: raw };
+  const rest = raw.slice(scheme.length);
+  const [pathRaw = '', searchRaw = ''] = rest.split('?');
+  const path = pathRaw.toLowerCase();
+  if (path === '' || path === 'homepage' || path === 'home') return { kind: 'page', page: 'home', query: '' };
+  if (path === 'newtab' || path === 'new-tab') return { kind: 'page', page: 'newtab', query: '' };
+  if (path === 'bookmarks' || path === 'favorites') return { kind: 'page', page: 'bookmarks', query: '' };
+  if (path === 'results' || path === 'search') {
+    const query = decodeBrowserQuery(searchRaw);
+    if (query) return { kind: 'page', page: 'results', query };
+  }
+  // 未知伪路径（如旧版 search://loading | search://error）：当作普通搜索词，不伪造页面。
+  return { kind: 'search', query: rest };
+}
+
+/** 首页 / 新标签页展示用的标准首页地址（旧版 `search://homepage`，新版别名 `www://homepage`）。 */
+export const BROWSER_HOME_ADDRESS = 'search://homepage';

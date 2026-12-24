@@ -45,6 +45,13 @@ export interface MusicState {
   favorites: string[];
   appliedHashes: string[];
   listenTogether: MusicListenTogether | null;
+  /**
+   * 0.2.4：上一次静音前记住的音量（0 表示「当前是静音、按原音量恢复 0.7」）。
+   * 旧版音乐页的音量键点一下就是静音/恢复，这里持久化这个临时状态。
+   */
+  mutedVolume: number;
+  /** 0.2.4：用户从歌单里移除的曲目 id（内置曲目靠它隐藏，assets.music 不动）。 */
+  removed: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -73,6 +80,12 @@ export interface MusicViewModel {
   total: number;
   isEmpty: boolean;
   addedCount: number;
+  /** 0.2.4：是否处于静音（volume === 0 且有可恢复音量）。 */
+  muted: boolean;
+  /** 0.2.4：被用户移除的曲目 id 列表。 */
+  removed: string[];
+  /** 0.2.4：被移除的曲目（可在歌单里「恢复」）。 */
+  removedTracks: MusicTrack[];
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -81,6 +94,8 @@ const TINTS = ['#6d9be0', '#e293ad', '#d6a768', '#5fb399', '#8b9bea', '#a68ce4',
 const TRACK_LIMIT = 200;
 const HASH_LIMIT = 120;
 export const FALLBACK_DURATION_SECONDS = 180;
+/** 默认音量（旧版 V6.19 的 store 初值）。 */
+export const DEFAULT_MUSIC_VOLUME = 0.7;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -277,10 +292,12 @@ export function createInitialMusicState(now: number = Date.now()): MusicState {
     currentTrackId: '',
     progress: 0,
     playMode: 'sequence',
-    volume: 0.7,
+    volume: DEFAULT_MUSIC_VOLUME,
     favorites: [],
     appliedHashes: [],
     listenTogether: null,
+    mutedVolume: 0,
+    removed: [],
     createdAt: stamp,
     updatedAt: stamp,
   };
@@ -326,10 +343,20 @@ export function normalizeMusicState(raw: unknown, now: number = Date.now()): Mus
     }
   }
   const playMode: MusicPlayMode = raw.playMode === 'single' || raw.playMode === 'shuffle' ? raw.playMode : 'sequence';
-  const volumeRaw = finiteOr(raw.volume, 0.7);
+  const volumeRaw = finiteOr(raw.volume, DEFAULT_MUSIC_VOLUME);
   const volume = Math.min(1, Math.max(0, volumeRaw));
   const progressRaw = finiteOr(raw.progress, 0);
   const progress = Math.max(0, progressRaw);
+  const removed: string[] = [];
+  if (Array.isArray(raw.removed)) {
+    for (const item of raw.removed) {
+      if (typeof item !== 'string') continue;
+      const id = item.trim();
+      if (id && !removed.includes(id)) removed.push(id);
+    }
+  }
+  const mutedRaw = finiteOr(raw.mutedVolume, 0);
+  const mutedVolume = Math.min(1, Math.max(0, mutedRaw));
   return {
     schemaVersion: 1,
     tracks,
@@ -340,6 +367,8 @@ export function normalizeMusicState(raw: unknown, now: number = Date.now()): Mus
     favorites,
     appliedHashes: hashes.slice(-HASH_LIMIT),
     listenTogether: normalizeListenTogether(raw.listenTogether),
+    mutedVolume,
+    removed: removed.slice(-TRACK_LIMIT),
     createdAt: finiteOr(raw.createdAt, fallback.createdAt),
     updatedAt: finiteOr(raw.updatedAt, fallback.updatedAt),
   };
@@ -389,7 +418,10 @@ export function buildMusicViewModel(cardState: unknown, moduleRaw?: unknown): Mu
   const module = moduleRaw !== undefined ? moduleRaw : readModuleMusicRaw(cardState);
   const state = normalizeMusicState(module);
   const cardTracks = readCardMusicTracks(cardState);
-  const tracks = mergeMusicTracks(cardTracks, state.tracks);
+  const allTracks = mergeMusicTracks(cardTracks, state.tracks);
+  const removed = state.removed;
+  const tracks = removed.length === 0 ? allTracks : allTracks.filter(track => !removed.includes(track.id));
+  // 当前曲目被隐藏（移除）时不要在 UI 继续显示它
   const currentIndex = tracks.findIndex(track => track.id === state.currentTrackId);
   const currentTrack = currentIndex >= 0 ? tracks[currentIndex]! : tracks[0] ?? null;
   const progress = currentIndex >= 0 ? state.progress : 0;
@@ -409,6 +441,10 @@ export function buildMusicViewModel(cardState: unknown, moduleRaw?: unknown): Mu
     total: tracks.length,
     isEmpty: tracks.length === 0,
     addedCount: state.tracks.length,
+    // 音量 0 就是静音态（不依赖有没有「上一档记忆」）。
+    muted: state.volume <= 0,
+    removed,
+    removedTracks: allTracks.filter(track => removed.includes(track.id)),
   };
 }
 
@@ -533,7 +569,72 @@ export function setMusicVolume(state: MusicState, volume: number, now?: number):
   const current = normalizeMusicState(state);
   const value = Number.isFinite(volume) ? Math.min(1, Math.max(0, Math.round(volume * 100) / 100)) : 0;
   if (current.volume === value) return current;
-  return { ...current, volume: value, updatedAt: stampOf(now, current.updatedAt) };
+  // 手动把音量拨到 >0 就是取消静音，前一档静音记忆失效。
+  return {
+    ...current,
+    volume: value,
+    mutedVolume: value > 0 ? 0 : current.mutedVolume,
+    updatedAt: stampOf(now, current.updatedAt),
+  };
+}
+
+/**
+ * 一键静音 / 恢复（旧版音乐页音量键的行为）：
+ * - 当前有声 → 记住当前音量、volume 归 0；
+ * - 当前静音 → 恢复到记住的音量（没有记忆时回 0.7）。
+ * 两种情况都持久化，刷新后音量状态不丢。
+ */
+export function toggleMusicMute(state: MusicState, now?: number): MusicState {
+  const current = normalizeMusicState(state);
+  if (current.volume > 0) {
+    return {
+      ...current,
+      volume: 0,
+      mutedVolume: current.volume,
+      updatedAt: stampOf(now, current.updatedAt),
+    };
+  }
+  const restore = current.mutedVolume > 0 ? current.mutedVolume : DEFAULT_MUSIC_VOLUME;
+  return {
+    ...current,
+    volume: Math.min(1, Math.max(0, Math.round(restore * 100) / 100)),
+    mutedVolume: 0,
+    updatedAt: stampOf(now, current.updatedAt),
+  };
+}
+
+/**
+ * 从歌单里移除一首曲子（旧版没有，但新版曲库由卡 + AI 合并，需要能隐藏）：
+ * - 写进 state.removed（不改 assets.music，不删 AI 曲目数据，可恢复）；
+ * - 若移的是当前曲目：清空 currentTrackId 与进度，由 UI 选下一首。
+ * 重复移除同一首是幂等的。
+ */
+export function removeMusicTrack(state: MusicState, trackId: string, now?: number): MusicState {
+  const current = normalizeMusicState(state);
+  const id = trackId.trim();
+  if (!id) return current;
+  const removed = current.removed.includes(id) ? current.removed : [...current.removed, id].slice(-TRACK_LIMIT);
+  const wasCurrent = current.currentTrackId === id;
+  if (!wasCurrent && removed === current.removed) return current;
+  return {
+    ...current,
+    removed,
+    currentTrackId: wasCurrent ? '' : current.currentTrackId,
+    progress: wasCurrent ? 0 : current.progress,
+    updatedAt: stampOf(now, current.updatedAt),
+  };
+}
+
+/** 把移除过的曲子放回歌单（内置曲目 / AI 曲目都适用）。 */
+export function restoreMusicTrack(state: MusicState, trackId: string, now?: number): MusicState {
+  const current = normalizeMusicState(state);
+  const id = trackId.trim();
+  if (!id || !current.removed.includes(id)) return current;
+  return {
+    ...current,
+    removed: current.removed.filter(item => item !== id),
+    updatedAt: stampOf(now, current.updatedAt),
+  };
 }
 
 export function toggleMusicFavorite(state: MusicState, trackId: string, now?: number): MusicState {
@@ -566,18 +667,50 @@ export function endListenTogether(state: MusicState, now?: number): MusicState {
   return { ...current, listenTogether: null, updatedAt: stampOf(now, current.updatedAt) };
 }
 
-/** 可邀请一起听的联系人（来自角色卡 profile.contacts；只做本地状态展示）。 */
+/**
+ * 可邀请一起听的联系人（只做本地状态展示）。
+ *
+ * 0.2.4：除了角色卡 `profile.contacts`，也合并电话模块里 AI / 用户新增的联系人
+ *（`state.modules.phone.contacts`）——否则「电话里新建的人」在音乐里邀请不到。
+ * 电话模块状态在 `modules.phone` 下，这里按「本机存档结构」只读一份最小字段，
+ * 不 import 电话模块（模块边界测试不允许跨模块深引）。
+ */
 export function buildInviteCandidates(cardState: unknown): MusicInviteCandidate[] {
-  if (!isRecord(cardState) || !isRecord(cardState.profile) || !Array.isArray(cardState.profile.contacts)) return [];
   const out: MusicInviteCandidate[] = [];
   const seen = new Set<string>();
-  for (let index = 0; index < cardState.profile.contacts.length; index += 1) {
-    const raw = cardState.profile.contacts[index];
+  const seenNames = new Set<string>();
+  if (!isRecord(cardState)) return out;
+  const profile = isRecord(cardState.profile) ? cardState.profile : null;
+  const cardContacts = profile && Array.isArray(profile.contacts) ? profile.contacts : [];
+  for (let index = 0; index < cardContacts.length; index += 1) {
+    const raw = cardContacts[index];
     if (!isRecord(raw)) continue;
     const id = text(raw.id) || `contact-${index + 1}`;
     const name = text(raw.name) || text(raw.nickname) || '未命名联系人';
     if (seen.has(id)) continue;
     seen.add(id);
+    seenNames.add(name.toLowerCase());
+    out.push({
+      id,
+      name,
+      nickname: text(raw.nickname),
+      avatar: text(raw.avatar),
+      initial: initialOf(name),
+      tint: tintOf(id || name),
+    });
+  }
+  // 电话模块里 AI / 用户新增的联系人（同 id 或同名不重复）。
+  const modules = isRecord(cardState.modules) ? cardState.modules : null;
+  const phone = modules && isRecord(modules.phone) ? modules.phone : null;
+  const extraContacts = phone && Array.isArray(phone.contacts) ? phone.contacts : [];
+  for (let index = 0; index < extraContacts.length; index += 1) {
+    const raw = extraContacts[index];
+    if (!isRecord(raw)) continue;
+    const id = text(raw.id) || `phone-contact-${index + 1}`;
+    const name = text(raw.name) || text(raw.nickname) || text(raw.phone) || '未命名联系人';
+    if (seen.has(id) || seenNames.has(name.toLowerCase())) continue;
+    seen.add(id);
+    seenNames.add(name.toLowerCase());
     out.push({
       id,
       name,

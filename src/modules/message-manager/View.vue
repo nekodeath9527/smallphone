@@ -1,15 +1,30 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { openConversation, phoneStore } from '../../app/store';
 import {
   MAX_UNDO_RECORDS,
+  MIN_SCAN_FLOORS,
   UNDO_WINDOW_MS,
   deleteStoredMessage,
   deleteStoredMessages,
   getPendingUndo,
+  listMessageConflicts,
+  resolveMessageConflict,
+  scanAssistantMessagesForPhone,
   undoLastDeletedMessages,
+  type ConflictGroup,
 } from '../messages';
-import { buildMessageManagerViewModel, type MessageManagerRow } from './view-model';
+import { buildMessageManagerViewModel, collectRecentAssistantTexts, type MessageManagerRow } from './view-model';
+import { parsePhoneAppBlocks } from '../../core/app-content';
+import {
+  buildAppCards,
+  countCardsByType,
+  isCardOpen,
+  readCardPrefs,
+  writeCardPref,
+  type AppCard,
+} from './card-view';
+import { getContext } from '../../platform/tavern';
 
 const searchQuery = ref('');
 const kindFilter = ref<'all' | 'private' | 'group'>('all');
@@ -214,6 +229,227 @@ function openChat(row: MessageManagerRow): void {
   openConversation(row.conversation);
 }
 
+// ---------------------------------------------------------------------------
+// 统一旧消息扫描（旧版「统一旧消息」+ 范围弹窗：最近 N 层 / 不限范围，最小 10 层）
+// ---------------------------------------------------------------------------
+
+const scanOpen = ref(false);
+const scanMode = ref<'recent' | 'all'>('recent');
+const scanCount = ref(50);
+const scanNotice = ref<string | null>(null);
+const scanError = ref<string | null>(null);
+/** 最近一次扫描结果（给用户看「扫描了哪些楼层、新增多少条、跳过多少用户楼层」）。 */
+const lastScan = ref<{
+  start: number;
+  end: number;
+  floorCount: number;
+  added: number;
+  updated: number;
+  skippedUser: number;
+  unlimited: boolean;
+} | null>(null);
+
+function openScanPanel(): void {
+  scanOpen.value = true;
+  scanError.value = null;
+  scanNotice.value = null;
+}
+
+function closeScanPanel(): void {
+  scanOpen.value = false;
+}
+
+function runScan(): void {
+  scanError.value = null;
+  scanNotice.value = null;
+  const count = Math.max(MIN_SCAN_FLOORS, Math.floor(Number(scanCount.value) || 0));
+  scanCount.value = count;
+  const result = scanAssistantMessagesForPhone({ mode: scanMode.value, count });
+  if (result.empty) {
+    scanError.value = '当前聊天还没有楼层，先聊几句再回来扫描。';
+    return;
+  }
+  lastScan.value = {
+    start: result.start,
+    end: result.end,
+    floorCount: result.floorCount,
+    added: result.added,
+    updated: result.updated,
+    skippedUser: result.skippedUser,
+    unlimited: result.unlimited,
+  };
+  scanNotice.value =
+    `已检测 ${result.start}–${result.end} 层（共 ${result.floorCount} 层）：新增 ${result.added} 条，更新 ${result.updated} 条` +
+    (result.skippedUser > 0 ? `；已跳过 ${result.skippedUser} 层用户消息（不读取、不保存）` : '') +
+    '。';
+  scanOpen.value = false;
+  clearSelection();
+}
+
+// ---------------------------------------------------------------------------
+// 冲突检测与排序（旧版「冲突详情 → 按顺序排序 +1 秒」；新版按编号唯一键重排）
+// ---------------------------------------------------------------------------
+
+/** 总账里的冲突组；`phoneStore.state` 变化会重算，所以删/改后自动更新。 */
+const conflicts = computed<ConflictGroup[]>(() => {
+  // 依赖 model.total 让状态变化时重算（records 变化 → total 变化）。
+  void model.value.total;
+  return listMessageConflicts();
+});
+const conflictMessageCount = computed(() => conflicts.value.reduce((sum, group) => sum + group.ids.length, 0));
+
+const conflictOpenKey = ref<string | null>(null);
+/** 用户在冲突弹窗里调整后的顺序（按组 key 保存）。 */
+const conflictOrder = ref<Record<string, string[]>>({});
+const conflictNotice = ref<string | null>(null);
+const conflictError = ref<string | null>(null);
+
+const activeConflict = computed<ConflictGroup | null>(
+  () => conflicts.value.find(group => group.key === conflictOpenKey.value) ?? null,
+);
+
+function conflictOrderOf(group: ConflictGroup): string[] {
+  const saved = conflictOrder.value[group.key];
+  if (saved === undefined) return group.ids.slice();
+  // 组内容变化后，保存的顺序可能缺项/多项：以当前组为准过滤，再补上缺的。
+  const kept = saved.filter(id => group.ids.includes(id));
+  return [...kept, ...group.ids.filter(id => !kept.includes(id))];
+}
+
+function openConflict(group: ConflictGroup): void {
+  conflictOpenKey.value = group.key;
+  conflictError.value = null;
+  conflictNotice.value = null;
+}
+
+function closeConflict(): void {
+  conflictOpenKey.value = null;
+}
+
+/** 把某条消息在组内上移 / 下移一位。 */
+function moveConflictMessage(id: string, delta: -1 | 1): void {
+  const group = activeConflict.value;
+  if (!group) return;
+  const order = conflictOrderOf(group).slice();
+  const from = order.indexOf(id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= order.length) return;
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved!);
+  conflictOrder.value = { ...conflictOrder.value, [group.key]: order };
+  conflictError.value = null;
+}
+
+function applyConflictResolution(): void {
+  const group = activeConflict.value;
+  if (!group) return;
+  conflictError.value = null;
+  conflictNotice.value = null;
+  const result = resolveMessageConflict(group.key, conflictOrderOf(group));
+  if (!result.ok) {
+    conflictError.value = result.error ?? '排序失败。';
+    return;
+  }
+  conflictOpenKey.value = null;
+  delete conflictOrder.value[group.key];
+  conflictNotice.value = `已按顺序重排 ${result.changed} 条消息，冲突已解决。`;
+  clearSelection();
+}
+
+/** 冲突弹窗里的一行：编号 + 发言 + 时间。 */
+function conflictRowLabel(id: string): string {
+  const row = model.value.rows.find(item => item.id === id);
+  return row ? `${row.sender || row.conversation} · ${row.summary}` : id;
+}
+
+// ---------------------------------------------------------------------------
+// 正文卡片（旧版在酒馆正文里把 <phone_module> 渲染成可折叠卡；新版在手机里看）
+// ---------------------------------------------------------------------------
+
+/** 顶部分段：消息总账 / 正文卡片。 */
+const activeView = ref<'messages' | 'cards'>('messages');
+
+/** 卡片折叠偏好的本机副本（读一次 localStorage，切换时写回）。 */
+const cardPrefs = ref<Record<string, boolean>>({});
+/** 「重新读取」用的自增计数（触发 appCards 重算）。 */
+const reloadTick = ref(0);
+
+function prefsStorage(): Storage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 当前聊天里的手机内容块 → 卡片。 */
+const appCards = computed<AppCard[]>(() => {
+  // 依赖 model.total / reloadTick：切换聊天、新增消息或点「重新读取」时重算。
+  void model.value.total;
+  void reloadTick.value;
+  let chat: unknown = [];
+  try {
+    chat = (getContext() as unknown as { chat?: unknown }).chat ?? [];
+  } catch {
+    chat = [];
+  }
+  const rows = collectRecentAssistantTexts(chat, 30);
+  const blocks = rows.flatMap(row => parsePhoneAppBlocks(row.text));
+  return buildAppCards(blocks);
+});
+
+const cardTypeSummary = computed(() => {
+  const counts = countCardsByType(appCards.value);
+  return counts.map(item => `${item.title} ${item.count}`).join(' · ');
+});
+
+/**
+ * 卡片展开/收起：直接用 `<details>` 自己的 `open` 状态写偏好，
+ * 不要「取反当前偏好」——`open` 是绑定属性，取反会和 DOM 实际状态错位。
+ *
+ * 注意：浏览器在首次渲染时也会触发一次 `toggle`，所以这里要区分「用户操作」
+ * 与「初始同步」——只在 DOM 的 open 与已存偏好不一致（即真的被人点了）时才写。
+ */
+function onCardToggle(type: string, event: Event): void {
+  const target = event.target as HTMLDetailsElement | null;
+  if (target === null) return;
+  const open = target.open === true;
+  if (isCardOpen(cardPrefs.value, type) === open) return;
+  cardPrefs.value = writeCardPref(prefsStorage(), type, open);
+}
+
+/**
+ * 把已存偏好应用到所有已渲染的卡片上。
+ * `:open` 绑定在 v-for 里首次挂载时可能被浏览器的默认值覆盖，
+ * 所以在挂载后 / 重算后显式同步一次（幂等，不会触发 toggle 写偏好）。
+ */
+const cardsRootRef = ref<HTMLElement | null>(null);
+
+function syncCardOpenState(): void {
+  const root = cardsRootRef.value;
+  if (root === null) return;
+  for (const el of root.querySelectorAll<HTMLDetailsElement>('[data-sp-test="mm-card"]')) {
+    const type = el.getAttribute('data-card-type') ?? '';
+    const shouldOpen = isCardOpen(cardPrefs.value, type);
+    if (el.open !== shouldOpen) el.open = shouldOpen;
+  }
+}
+
+onMounted(() => {
+  cardPrefs.value = readCardPrefs(prefsStorage());
+  void nextTick(syncCardOpenState);
+});
+
+watch(appCards, () => {
+  void nextTick(syncCardOpenState);
+});
+
+function reloadCards(): void {
+  cardPrefs.value = readCardPrefs(prefsStorage());
+  // 触发一次重算（聊天内容可能刚被 AI 更新）。
+  reloadTick.value += 1;
+}
+
 const openChatStyle: Record<string, string> = {
   flex: '0 0 auto',
   padding: '3px 9px',
@@ -386,6 +622,197 @@ function kindStyle(label: string): string {
       >✅ {{ undoNotice }}</div>
 
       <template v-if="model.readable && model.total > 0">
+        <!-- 分段：消息总账 / 正文卡片（旧版在正文里折叠看，新版在手机里看同一批块） -->
+        <div data-sp-test="mm-view-switch" role="tablist" aria-label="消息管理视图" style="display:flex;gap:6px;padding:4px;border-radius:12px;background:#eef2f7;">
+          <button
+            type="button"
+            role="tab"
+            data-sp-test="mm-view-messages"
+            :aria-selected="activeView === 'messages'"
+            :style="{
+              flex: '1 1 0', padding: '6px 10px', borderRadius: '9px', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+              fontSize: '11.5px', fontWeight: '700', lineHeight: '1.6',
+              background: activeView === 'messages' ? '#ffffff' : 'transparent',
+              color: activeView === 'messages' ? '#2563eb' : '#64748b',
+              boxShadow: activeView === 'messages' ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+            }"
+            @click="activeView = 'messages'"
+          >消息总账</button>
+          <button
+            type="button"
+            role="tab"
+            data-sp-test="mm-view-cards"
+            :aria-selected="activeView === 'cards'"
+            :style="{
+              flex: '1 1 0', padding: '6px 10px', borderRadius: '9px', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+              fontSize: '11.5px', fontWeight: '700', lineHeight: '1.6',
+              background: activeView === 'cards' ? '#ffffff' : 'transparent',
+              color: activeView === 'cards' ? '#2563eb' : '#64748b',
+              boxShadow: activeView === 'cards' ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+            }"
+            @click="activeView = 'cards'"
+          >正文卡片{{ appCards.length > 0 ? '（' + appCards.length + '）' : '' }}</button>
+        </div>
+
+        <!-- 正文卡片视图 -->
+        <section
+          v-if="activeView === 'cards'"
+          ref="cardsRootRef"
+          data-sp-test="mm-cards"
+          style="display:flex;flex-direction:column;gap:8px;"
+        >
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid #e6eaf3;border-radius:14px;background:#ffffff;">
+            <span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#6366f1;">正文卡片</span>
+            <span v-if="cardTypeSummary" data-sp-test="mm-cards-summary" style="font-size:10.5px;line-height:1.6;color:#64748b;">{{ cardTypeSummary }}</span>
+            <button
+              type="button"
+              data-sp-test="mm-cards-reload"
+              title="重新读取当前聊天的手机内容块"
+              style="margin-left:auto;flex:0 0 auto;padding:3px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:10.5px;cursor:pointer;font-family:inherit;"
+              @click="reloadCards"
+            >重新读取</button>
+          </div>
+
+          <p
+            v-if="appCards.length === 0"
+            data-sp-test="mm-cards-empty"
+            style="margin:0;padding:24px 16px;border:1px dashed #cbd5e1;border-radius:14px;background:#fff;text-align:center;font-size:12px;line-height:1.7;color:#64748b;"
+          >
+            当前聊天里还没有手机内容块。<br />
+            AI 回复里写 <code>&lt;phone_module type="forum"&gt;…&lt;/phone_module&gt;</code> 这类块后，就会在这里出现折叠卡片。
+          </p>
+
+          <template v-else>
+            <details
+              v-for="card in appCards"
+              :key="card.key"
+              data-sp-test="mm-card"
+              :data-card-type="card.type"
+              :open="isCardOpen(cardPrefs, card.type)"
+              style="border:1px solid #dbe7fb;border-radius:13px;background:#f8fbff;overflow:hidden;"
+              @toggle="onCardToggle(card.type, $event)"
+            >
+              <summary
+                data-sp-test="mm-card-summary"
+                style="display:flex;align-items:center;gap:7px;padding:9px 12px;cursor:pointer;list-style:none;background:#eaf2fd;color:#2c5b96;font-size:12px;font-weight:700;line-height:1.5;"
+              >
+                <span>{{ card.title }}</span>
+                <span v-if="card.subtitle" style="font-size:10.5px;font-weight:400;color:#6b86a8;">{{ card.subtitle }}</span>
+                <span v-if="card.countLabel" style="margin-left:auto;font-size:10.5px;font-weight:600;color:#3f7bbf;">{{ card.countLabel }}</span>
+              </summary>
+              <div style="display:flex;flex-direction:column;gap:5px;padding:9px 12px 11px;">
+                <p v-if="card.error" data-sp-test="mm-card-error" role="alert" style="margin:0;padding:4px 8px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;font-size:10.5px;line-height:1.5;color:#b91c1c;">
+                  这块内容解析失败：{{ card.error }}
+                </p>
+                <p v-if="card.summary" data-sp-test="mm-card-text" style="margin:0;font-size:11.5px;line-height:1.65;color:#3d5372;overflow-wrap:anywhere;">{{ card.summary }}</p>
+                <div v-for="field in card.fields" :key="field.label" style="display:flex;gap:6px;font-size:10.5px;line-height:1.55;color:#5b6f8c;">
+                  <span style="flex:0 0 auto;color:#94a3b8;">{{ field.label }}</span>
+                  <span style="min-width:0;overflow-wrap:anywhere;">{{ field.value }}</span>
+                </div>
+              </div>
+            </details>
+          </template>
+        </section>
+
+        <template v-if="activeView === 'messages'">
+        <!-- 统一旧消息：从聊天里扫描手机消息（旧版「统一旧消息」+ 范围弹窗） -->
+        <section
+          data-sp-test="mm-scan-panel"
+          style="display:flex;flex-direction:column;gap:7px;padding:11px 13px;border:1px solid #dbeafe;border-radius:14px;background:#f8fbff;box-shadow:0 1px 2px rgba(15,23,42,0.04);"
+        >
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#2563eb;">统一旧消息</span>
+            <button
+              type="button"
+              data-sp-test="mm-scan-open"
+              title="从当前聊天里扫描手机消息并补进总账"
+              style="flex:0 0 auto;padding:4px 12px;border-radius:999px;border:1px solid #2563eb;background:#2563eb;color:#fff;font-size:11px;font-weight:700;line-height:1.6;cursor:pointer;font-family:inherit;"
+              @click="openScanPanel"
+            >扫描聊天</button>
+            <button
+              v-if="conflicts.length > 0"
+              type="button"
+              data-sp-test="mm-conflict-badge"
+              :aria-label="'查看 ' + conflicts.length + ' 组冲突'"
+              :title="'有 ' + conflicts.length + ' 组同秒冲突，点开处理'"
+              style="flex:0 0 auto;padding:4px 11px;border-radius:999px;border:1px solid #f59e0b;background:#fffbeb;color:#b45309;font-size:11px;font-weight:700;line-height:1.6;cursor:pointer;font-family:inherit;"
+              @click="openConflict(conflicts[0]!)"
+            >⚠️ {{ conflicts.length }} 组冲突（{{ conflictMessageCount }} 条）</button>
+            <span v-else data-sp-test="mm-conflict-none" style="flex:0 0 auto;font-size:11px;line-height:1.6;color:#94a3b8;">没有同秒冲突</span>
+          </div>
+          <div v-if="scanNotice" data-sp-test="mm-scan-notice" role="status" style="padding:5px 9px;border-radius:9px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:10.5px;line-height:1.55;color:#047857;">✅ {{ scanNotice }}</div>
+          <div v-if="lastScan" data-sp-test="mm-scan-last" style="font-size:10.5px;line-height:1.55;color:#94a3b8;">
+            上次扫描：{{ lastScan.start }}–{{ lastScan.end }} 层（共 {{ lastScan.floorCount }} 层）{{ lastScan.unlimited ? ' · 不限范围' : '' }}
+          </div>
+          <div style="font-size:10.5px;line-height:1.55;color:#94a3b8;">
+            扫描只读取 AI 楼层里的手机消息；用户楼层不读取、不保存。同会话同楼层同秒的消息会共用编号，出现冲突时点上面的按钮按顺序重排。
+          </div>
+        </section>
+
+        <!-- 冲突详情：按顺序排序（第一条不动，其余逐秒顺延） -->
+        <section
+          v-if="activeConflict"
+          data-sp-test="mm-conflict-panel"
+          role="dialog"
+          style="display:flex;flex-direction:column;gap:7px;padding:11px 13px;border:1px solid #fcd34d;border-radius:14px;background:#fffbeb;box-shadow:0 1px 2px rgba(15,23,42,0.06);"
+        >
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:12px;font-weight:700;color:#92400e;">冲突详情</span>
+            <span style="font-size:10.5px;line-height:1.6;color:#a16207;">{{ activeConflict.conversationName }} · 第 {{ activeConflict.floor }} 层 · {{ activeConflict.time }} · 共 {{ activeConflict.count }} 条</span>
+            <button
+              type="button"
+              data-sp-test="mm-conflict-close"
+              style="margin-left:auto;flex:0 0 auto;padding:3px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:10.5px;cursor:pointer;font-family:inherit;"
+              @click="closeConflict"
+            >关闭</button>
+          </div>
+          <ol data-sp-test="mm-conflict-list" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;">
+            <li
+              v-for="(id, index) in conflictOrderOf(activeConflict)"
+              :key="id"
+              data-sp-test="mm-conflict-item"
+              :data-message-id="id"
+              style="font-size:11.5px;line-height:1.6;color:#475569;overflow-wrap:anywhere;"
+            >
+              <span style="margin-right:5px;color:#a16207;">{{ index === 0 ? '保持' : '+' + index + ' 秒' }}</span>
+              <span>{{ conflictRowLabel(id) }}</span>
+              <button
+                type="button"
+                data-sp-test="mm-conflict-up"
+                :disabled="index === 0"
+                :aria-label="'把这条上移'"
+                style="margin-left:5px;padding:1px 6px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#64748b;font-size:10px;cursor:pointer;font-family:inherit;"
+                @click="moveConflictMessage(id, -1)"
+              >↑</button>
+              <button
+                type="button"
+                data-sp-test="mm-conflict-down"
+                :disabled="index === conflictOrderOf(activeConflict).length - 1"
+                :aria-label="'把这条下移'"
+                style="margin-left:3px;padding:1px 6px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#64748b;font-size:10px;cursor:pointer;font-family:inherit;"
+                @click="moveConflictMessage(id, 1)"
+              >↓</button>
+            </li>
+          </ol>
+          <div v-if="conflictError" data-sp-test="mm-conflict-error" role="alert" style="padding:5px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fecaca;font-size:10.5px;line-height:1.55;color:#b91c1c;">⚠️ {{ conflictError }}</div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button
+              type="button"
+              data-sp-test="mm-conflict-resolve"
+              title="按上面的顺序重排：第一条不动，其余逐秒顺延"
+              style="flex:0 0 auto;padding:5px 13px;border-radius:999px;border:1px solid #d97706;background:#d97706;color:#fff;font-size:11px;font-weight:700;line-height:1.6;cursor:pointer;font-family:inherit;"
+              @click="applyConflictResolution"
+            >按顺序排序</button>
+            <span style="font-size:10.5px;line-height:1.55;color:#a16207;">排序只改手机总账里的编号与时间，不动酒馆聊天正文。</span>
+          </div>
+        </section>
+
+        <div
+          v-if="conflictNotice"
+          data-sp-test="mm-conflict-notice"
+          role="status"
+          style="padding:7px 11px;border-radius:11px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:11px;line-height:1.55;color:#047857;"
+        >✅ {{ conflictNotice }}</div>
         <section
           style="display:flex;flex-direction:column;gap:4px;padding:13px 15px;border:1px solid #e0e7ff;border-radius:16px;background:linear-gradient(135deg,#eef2ff 0%,#ffffff 72%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"
         >
@@ -595,6 +1022,7 @@ function kindStyle(label: string): string {
         <p style="margin:2px 2px 0;font-size:11px;line-height:1.6;color:#94a3b8;">
           显示已入库的消息；最新消息排在最上方，当前显示 {{ model.rows.length }} / {{ model.total }} 条，更早的记录可用「加载更多」继续查看。删除只影响手机总账。
         </p>
+        </template>
       </template>
 
       <div
@@ -615,7 +1043,65 @@ function kindStyle(label: string): string {
         <span style="font-size:34px;line-height:1.2;" aria-hidden="true">🗂️</span>
         <div style="font-size:15px;font-weight:600;color:#0f172a;">暂无消息记录</div>
         <div style="font-size:12px;line-height:1.6;color:#64748b;">
-          消息总账里还没有已入库的记录。收到并保存消息后会自动出现。
+          消息总账里还没有已入库的记录。可以从当前聊天里扫描一次，把已有的手机消息补进来。
+        </div>
+        <button
+          type="button"
+          data-sp-test="mm-scan-open-empty"
+          style="margin-top:2px;padding:6px 16px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;"
+          @click="openScanPanel"
+        >统一旧消息</button>
+      </div>
+
+      <!-- 扫描范围弹窗（旧版范围弹窗：最近 N 层 / 不限范围，最小 10 层） -->
+      <div
+        v-if="scanOpen"
+        data-sp-test="mm-scan-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="统一旧消息范围"
+        style="position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,0.42);"
+        @click.self="closeScanPanel"
+      >
+        <div
+          style="width:100%;max-width:320px;display:flex;flex-direction:column;gap:9px;padding:15px 16px;border-radius:16px;background:#fff;box-shadow:0 12px 34px rgba(15,23,42,0.28);"
+        >
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:14px;font-weight:700;color:#0f172a;">统一旧消息</span>
+            <button
+              type="button"
+              data-sp-test="mm-scan-cancel"
+              style="margin-left:auto;flex:0 0 auto;padding:3px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:10.5px;cursor:pointer;font-family:inherit;"
+              @click="closeScanPanel"
+            >取消</button>
+          </div>
+          <div style="font-size:11px;line-height:1.6;color:#64748b;">
+            从当前聊天的 AI 楼层里重新读取手机消息；用户楼层会跳过（不读取、不保存）。
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:1.6;color:#334155;cursor:pointer;">
+            <input v-model="scanMode" type="radio" value="recent" data-sp-test="mm-scan-mode-recent" style="margin:0;accent-color:#2563eb;" />
+            最近
+            <input
+              v-model.number="scanCount"
+              type="number"
+              :min="MIN_SCAN_FLOORS"
+              data-sp-test="mm-scan-count"
+              aria-label="扫描最近多少层"
+              style="width:64px;padding:3px 7px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;color:#0f172a;font-size:12px;font-family:inherit;"
+            />
+            层（最小 {{ MIN_SCAN_FLOORS }} 层）
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:1.6;color:#334155;cursor:pointer;">
+            <input v-model="scanMode" type="radio" value="all" data-sp-test="mm-scan-mode-all" style="margin:0;accent-color:#2563eb;" />
+            不限范围（从第 1 层开始）
+          </label>
+          <div v-if="scanError" data-sp-test="mm-scan-error" role="alert" style="padding:5px 9px;border-radius:9px;background:#fef2f2;border:1px solid #fecaca;font-size:10.5px;line-height:1.55;color:#b91c1c;">⚠️ {{ scanError }}</div>
+          <button
+            type="button"
+            data-sp-test="mm-scan-run"
+            style="padding:7px 16px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;"
+            @click="runScan"
+          >开始扫描</button>
         </div>
       </div>
     </div>

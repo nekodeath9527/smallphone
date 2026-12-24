@@ -137,3 +137,106 @@ export function buildLibrary(state: unknown): SettingsLibrary {
     .map(record => ({ name: str(record.name) || '未命名表情', url: str(record.url) }));
   return { avatars, backgrounds, fonts, music, stickers };
 }
+
+/* --------------------------------------------------------------------------
+ * 子页用的扩展视图模型
+ * ------------------------------------------------------------------------ */
+
+/** 一行「字段名 + 值」，用于角色详情（旧版 CharacterData 的逐字段展示）。 */
+export interface SettingsFieldRow {
+  key: string;
+  label: string;
+  value: string;
+}
+
+/** 联系人详情：列表行 + 点开后能看的全部字段（旧版「角色数据」子页）。 */
+export interface SettingsContactDetail extends SettingsContactRow {
+  /** 全部字段（含聊天背景 / 动态背景 / 线上风格 / 邮箱）。 */
+  fields: SettingsFieldRow[];
+}
+
+export interface SettingsGroupDetail extends SettingsGroupRow {
+  fields: SettingsFieldRow[];
+}
+
+function fieldRows(pairs: Array<[string, string, string]>): SettingsFieldRow[] {
+  return pairs.map(([key, label, value]) => ({ key, label, value: value || '—' }));
+}
+
+/**
+ * 联系人详情：旧版「角色数据 → 选角色」可编辑的字段（姓名 / 角色名 / 网名 / 邮箱 /
+ * 聊天背景 / 动态背景 / 线上风格）。新版只读展示角色卡里的真实值。
+ */
+export function buildContactDetails(state: unknown): SettingsContactDetail[] {
+  const contacts = asArray(asRecord(asRecord(state).profile).contacts);
+  const rows: SettingsContactDetail[] = [];
+  for (const item of contacts) {
+    const record = asRecord(item);
+    const name = str(record.name);
+    const nickname = str(record.nickname);
+    if (!name && !nickname) continue;
+    rows.push({
+      id: str(record.id),
+      name,
+      nickname,
+      roleLabel: formatRoleCode(record.roleCode),
+      avatar: str(record.avatar),
+      fields: fieldRows([
+        ['name', '姓名', str(record.name)],
+        ['nickname', '网名', str(record.nickname)],
+        ['role', '角色编码', formatRoleCode(record.roleCode)],
+        ['id', '内部ID', str(record.id)],
+        ['email', '邮箱', str(record.email)],
+        ['onlineStyle', '线上风格', str(record.onlineStyle)],
+        ['chatBg', '聊天背景', str(record.chatBg)],
+        ['dynamicBg', '动态背景', str(record.dynamicBg)],
+        ['avatar', '头像', str(record.avatar)],
+      ]),
+    });
+  }
+  return rows;
+}
+
+export function buildGroupDetails(state: unknown): SettingsGroupDetail[] {
+  const groups = asArray(asRecord(asRecord(state).profile).groups);
+  const base = buildGroupRows(state);
+  const details: SettingsGroupDetail[] = [];
+  for (const row of base) {
+    const record = asRecord(groups.find(item => {
+      const candidate = asRecord(item);
+      return str(candidate.name) === row.name && str(candidate.id) === row.id;
+    }));
+    details.push({
+      ...row,
+      fields: fieldRows([
+        ['name', '群名称', str(record.name)],
+        ['id', '内部ID', str(record.id)],
+        ['members', '成员', row.membersLabel],
+        ['description', '简介', str(record.description)],
+        ['chatBg', '聊天背景', str(record.chatBg)],
+        ['avatar', '群头像', str(record.avatar)],
+      ]),
+    });
+  }
+  return details;
+}
+
+/** 各库的条数（菜单行副标题 / 子页标题都用同一份计数，避免两处口径不一致）。 */
+export interface SettingsLibraryCounts {
+  avatars: number;
+  backgrounds: number;
+  fonts: number;
+  music: number;
+  stickers: number;
+}
+
+export function buildLibraryCounts(state: unknown): SettingsLibraryCounts {
+  const library = buildLibrary(state);
+  return {
+    avatars: library.avatars.length,
+    backgrounds: library.backgrounds.length,
+    fonts: library.fonts.length,
+    music: library.music.length,
+    stickers: library.stickers.length,
+  };
+}

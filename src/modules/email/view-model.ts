@@ -166,6 +166,8 @@ export interface EmailUiState {
   tab: EmailTab;
   filter: EmailFilter;
   query: string;
+  /** 归档页签的独立搜索词（与收件箱搜索互不影响；旧版归档页不存在，属新增能力）。 */
+  archiveQuery: string;
   page: number;
   detailId: string | null;
   contactKey: string | null;
@@ -972,6 +974,44 @@ export function selectContactThread(state: EmailState, contact: EmailContactRow)
   return sortEmails(state.emails.filter(matches));
 }
 
+/**
+ * 附件说明的固定口径：只展示信息、不下载真实文件。
+ * 旧版 V6.19 的「下载附件」按钮只弹 2 秒假 toast「下载成功」，实际不下载；
+ * 新版保留该信息展示，但文案如实说明「不下载」，不伪造成功反馈。
+ */
+export const EMAIL_ATTACHMENT_NOTICE = '当前版本不下载真实附件：只展示文件名、大小与说明。';
+
+/**
+ * 一封邮件对应联系人的头像地址（旧版详情按发件人姓名匹配角色卡联系人头像）。
+ * 先按邮箱、再按姓名/昵称匹配聚合后的联系人行；匹配不到或联系人为首字头像时返回 ''，
+ * 由界面用首字兜底（不伪造默认头像图）。
+ */
+export function findEmailContactAvatar(
+  rows: readonly EmailContactRow[],
+  email: Pick<EmailRecord, 'direction' | 'sender' | 'senderEmail' | 'toName' | 'toEmail'>,
+): string {
+  if (!Array.isArray(rows) || rows.length === 0) return '';
+  const list: EmailContactRow[] = rows;
+  const incoming = email.direction !== 'sent';
+  const mailKey = normalizeEmailKey(incoming ? email.senderEmail : email.toEmail);
+  const nameKey = normalizeNameKey(incoming ? email.sender : email.toName || email.toEmail);
+  if (mailKey) {
+    const byMail = list.find(row => (
+      normalizeEmailKey(row.email) === mailKey
+      || row.emails.some((item: string) => normalizeEmailKey(item) === mailKey)
+    ));
+    if (byMail?.avatar) return byMail.avatar;
+  }
+  if (nameKey) {
+    const byName = list.find(row => (
+      normalizeNameKey(row.name) === nameKey
+      || (row.nickname !== '' && normalizeNameKey(row.nickname) === nameKey)
+    ));
+    if (byName?.avatar) return byName.avatar;
+  }
+  return '';
+}
+
 // ---------------------------------------------------------------------------
 // 动作（纯函数：返回新 EmailState，不修改入参）
 // ---------------------------------------------------------------------------
@@ -1075,6 +1115,45 @@ export function buildReplyDraft(email: EmailRecord): EmailReplyDraft {
   return { to: formatEmailRecipient(targetName, targetEmail), subject, inReplyTo: email.id };
 }
 
+/**
+ * 「向主 AI 请求新邮件」的提示词（旧版刷新 / 发信后等都靠 AI 产出新邮件）。
+ * 新版不调用外部 API、也不写酒馆输入栏以外的任何东西：本函数只返回要复制/发送的文本。
+ */
+export function buildEmailAiRequest(
+  kind: 'refresh' | 'compose',
+  options: {
+    user?: string;
+    to?: string;
+    subject?: string;
+    body?: string;
+    replyTo?: string;
+    signature?: string;
+  } = {},
+): string {
+  const user = (options.user || '').trim() || '我';
+  if (kind === 'compose') {
+    const to = (options.to || '').trim() || '（收件人）';
+    const subject = (options.subject || '').trim() || '（无主题）';
+    const body = (options.body || '').trim();
+    const signature = (options.signature || '').trim();
+    const replyLine = (options.replyTo || '').trim()
+      ? [`这是对邮件《${(options.replyTo || '').trim()}》的回复。`]
+      : [];
+    return [
+      `我（${user}）用小手机给 ${to} 发了一封邮件：主题《${subject}》。`,
+      ...replyLine,
+      body ? `内容：${body}` : '',
+      signature ? `签名：—— ${signature}` : '',
+      '请按小手机邮箱格式返回最新的邮箱内容（包含对方的回信），只输出一个 <phone_module type="email" version="1"> 内容块，块内是 JSON，不要代码围栏和额外解释。',
+    ].filter(Boolean).join('\n');
+  }
+  return [
+    `我（${user}）刷新了小手机邮箱，想看最新的来信。`,
+    '请按小手机邮箱格式返回最新的邮箱内容，只输出一个 <phone_module type="email" version="1"> 内容块，块内是 JSON，不要代码围栏和额外解释。',
+    '邮件字段：id / sender / email / date / time / subject / preview / read / starred / content / attachment（无附件写 null）。',
+  ].join('\n');
+}
+
 /** 发信前校验：返回第一条错误文案；全部通过返回空字符串。 */
 export function getEmailSendError(input: Pick<EmailSendInput, 'to' | 'subject' | 'body'>): string {
   if (!input.to.trim()) return '请填写收件人';
@@ -1156,10 +1235,22 @@ export function sendEmail(state: EmailState, input: EmailSendInput, options: Ema
 // ---------------------------------------------------------------------------
 
 export function createEmailUiState(tab: EmailTab = 'inbox'): EmailUiState {
-  return { tab, filter: 'all', query: '', page: 1, detailId: null, contactKey: null, confirmDeleteId: null };
+  return {
+    tab,
+    filter: 'all',
+    query: '',
+    archiveQuery: '',
+    page: 1,
+    detailId: null,
+    contactKey: null,
+    confirmDeleteId: null,
+  };
 }
 
-/** 切换底栏页签：四个页签互相独立；清掉详情/联系人子弹层/删除确认，不清收件箱的筛选与搜索词。 */
+/**
+ * 切换底栏页签：四个页签互相独立；清掉详情/联系人子弹层/删除确认，不清收件箱的筛选与搜索词。
+ * 归档搜索词（archiveQuery）也保留，方便来回切换后继续看同一批归档结果。
+ */
 export function switchEmailTab(ui: EmailUiState, tab: EmailTab): EmailUiState {
   return { ...ui, tab, detailId: null, contactKey: null, confirmDeleteId: null, page: 1 };
 }

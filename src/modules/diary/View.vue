@@ -66,6 +66,58 @@ function avatarBg(character: DiaryCharacter): string {
 }
 
 // ---------------------------------------------------------------------------
+// 角色卡横向拖拽滚动（旧版 V6.19 的 mousedown/mousemove/mouseup 实现）
+// 触摸设备由原生横向滚动承担；这里只补桌面鼠标拖拽，不改变点击选中行为。
+// ---------------------------------------------------------------------------
+const characterListEl = ref<HTMLElement | null>(null);
+const dragging = ref(false);
+let dragStartX = 0;
+let dragStartScroll = 0;
+/** 真正拖动超过该阈值才吞掉后续 click，避免"想拖却选中了角色"。 */
+const DRAG_CLICK_THRESHOLD = 4;
+let dragMoved = false;
+
+/**
+ * 旧版用 `pageX`；这里用 `clientX`：角色条只在手机面板内部横向滚动，页面本身不会横向滚动，
+ * 两者差值等价，且 `clientX` 在浏览器与测试环境（happy-dom）里都可靠。
+ */
+function pointerX(event: MouseEvent): number {
+  return Number.isFinite(event.clientX) ? event.clientX : 0;
+}
+
+function onCharacterDragStart(event: MouseEvent): void {
+  const el = characterListEl.value;
+  if (!el || event.button !== 0) return;
+  dragging.value = true;
+  dragMoved = false;
+  dragStartX = pointerX(event);
+  dragStartScroll = el.scrollLeft;
+}
+
+function onCharacterDragMove(event: MouseEvent): void {
+  const el = characterListEl.value;
+  if (!dragging.value || !el) return;
+  const delta = pointerX(event) - dragStartX;
+  if (!dragMoved && Math.abs(delta) > DRAG_CLICK_THRESHOLD) dragMoved = true;
+  if (!dragMoved) return;
+  if (typeof event.preventDefault === 'function') event.preventDefault();
+  el.scrollLeft = dragStartScroll - delta;
+}
+
+function onCharacterDragEnd(): void {
+  dragging.value = false;
+}
+
+/** 刚拖动过就不触发选中（click 在 mouseup 之后派发），避免"想拖却切换了角色"。 */
+function handleCharacterClick(character: DiaryCharacter): void {
+  if (dragMoved) {
+    dragMoved = false;
+    return;
+  }
+  selectCharacter(character);
+}
+
+// ---------------------------------------------------------------------------
 // 视图状态
 // ---------------------------------------------------------------------------
 const detailId = ref<string | null>(null);
@@ -422,7 +474,18 @@ onBeforeUnmount(() => {
         <template v-else>
           <section class="diaryv-char-section">
             <div class="diaryv-section-title">选择角色</div>
-            <div class="diaryv-character-list" role="listbox" aria-label="选择日记角色" data-sp-test="diary-characters">
+            <div
+              ref="characterListEl"
+              class="diaryv-character-list"
+              :class="{ 'is-dragging': dragging }"
+              role="listbox"
+              aria-label="选择日记角色"
+              data-sp-test="diary-characters"
+              @mousedown="onCharacterDragStart"
+              @mousemove="onCharacterDragMove"
+              @mouseup="onCharacterDragEnd"
+              @mouseleave="onCharacterDragEnd"
+            >
               <button
                 v-for="character in characters"
                 :key="character.id"
@@ -433,7 +496,7 @@ onBeforeUnmount(() => {
                 :aria-selected="activeCharacter?.name === character.name"
                 :data-sp-test="'diary-character-' + character.name"
                 :data-character-name="character.name"
-                @click="selectCharacter(character)"
+                @click="handleCharacterClick(character)"
               >
                 <span class="diaryv-char-avatar-wrap">
                   <img
@@ -618,7 +681,9 @@ onBeforeUnmount(() => {
   overflow-x: auto;
   padding: 2px 2px 6px;
   scrollbar-width: thin;
+  cursor: grab;
 }
+.diaryv-character-list.is-dragging { cursor: grabbing; user-select: none; }
 .diaryv-character {
   flex: 0 0 auto;
   width: 88px;

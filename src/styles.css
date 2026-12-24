@@ -1212,6 +1212,19 @@
   min-width: 0;
 }
 .phone-wrapper .msg-stack--out { align-items: flex-end; }
+/* 居中窄条（撤回 / 戳一戳 / 通话 / 一起听应答 / 切歌）：不分左右，横向居中展示。 */
+.phone-wrapper .msg-center {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: rgba(120, 136, 158, 0.09);
+}
+.phone-wrapper .msg-row--out .msg-center {
+  background: rgba(120, 136, 158, 0.12);
+}
 .phone-wrapper .msg-sender {
   font-size: 10.5px;
   color: #6b7484;

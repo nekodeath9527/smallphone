@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { goHome, phoneStore, scheduleSave } from '../../app/store';
+import { goHome, openConversation, phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
 import {
   BROWSER_QUICK_LINKS,
@@ -15,10 +15,12 @@ import {
   browserOpenResult,
   browserShowResults,
   browserSwitchToCurrentTab,
+  buildBrowserShareText,
   clearBrowserBookmarks,
   clearBrowserHistory,
   createBrowserUiState,
   createInitialBrowserState,
+  getBrowserShareContacts,
   getBrowserAddress,
   getBrowserTabTitle,
   getRelatedBrowserResults,
@@ -27,9 +29,11 @@ import {
   localSearchBrowser,
   normalizeBrowserState,
   parseBrowserContent,
+  parseBrowserAddressInput,
   removeBrowserBookmark,
   selectRecentSearches,
   toggleBrowserBookmark,
+  type BrowserShareContact,
   type BrowserResultOrigin,
   type BrowserResultRecord,
   type BrowserSearchRecord,
@@ -46,6 +50,7 @@ const homeError = ref('');
 const newTabError = ref('');
 const toast = ref('');
 const confirmClearBookmarks = ref(false);
+const shareOpen = ref(false);
 const contentRef = ref<HTMLElement | null>(null);
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -65,6 +70,7 @@ const relatedResults = computed<BrowserResultRecord[]>(() =>
 );
 const detailBlocks = computed(() => (detail.value ? parseBrowserContent(detail.value.content) : []));
 const detailBookmarked = computed(() => (detail.value ? isBrowserBookmarked(state.value, detail.value) : false));
+const shareContacts = computed<BrowserShareContact[]>(() => getBrowserShareContacts(phoneStore.state));
 
 function notify(message: string): void {
   toast.value = message;
@@ -121,6 +127,38 @@ function performSearch(rawQuery: string): void {
     else homeError.value = '请输入搜索内容';
     return;
   }
+  // 地址栏伪协议：search://homepage / www://homepage / …/newtab / …/bookmarks / …/results?q=…
+  const command = parseBrowserAddressInput(cleaned);
+  if (command.kind === 'page') {
+    homeError.value = '';
+    newTabError.value = '';
+    if (command.page === 'home') {
+      homeInput.value = '';
+      newTabInput.value = '';
+      goHomePage();
+      return;
+    }
+    if (command.page === 'newtab') {
+      homeInput.value = '';
+      newTabInput.value = '';
+      openNewTab();
+      return;
+    }
+    if (command.page === 'bookmarks') {
+      homeInput.value = '';
+      newTabInput.value = '';
+      goBookmarks();
+      return;
+    }
+    homeInput.value = command.query;
+    runLocalSearch(command.query);
+    return;
+  }
+  runLocalSearch(cleaned);
+}
+
+/** 真正执行一次本地搜索（不处理伪协议）。 */
+function runLocalSearch(cleaned: string): void {
   const result = applyLocalSearch(state.value, cleaned, Date.now());
   if (result.state !== state.value) persist(result.state);
   const query = result.search?.query ?? cleaned;
@@ -159,12 +197,14 @@ function editSearch(): void {
 
 function goHomePage(): void {
   homeError.value = '';
+  shareOpen.value = false;
   Object.assign(ui, browserGoHome(ui));
   scrollTop();
 }
 
 function goBookmarks(): void {
   confirmClearBookmarks.value = false;
+  shareOpen.value = false;
   Object.assign(ui, browserOpenBookmarks(ui));
   scrollTop();
 }
@@ -187,21 +227,25 @@ function closeNewTab(): void {
 }
 
 function openResultFromList(result: BrowserResultRecord): void {
+  shareOpen.value = false;
   Object.assign(ui, browserOpenResult(ui, result));
   scrollTop();
 }
 
 function openBookmark(result: BrowserResultRecord): void {
+  shareOpen.value = false;
   Object.assign(ui, browserOpenResult(ui, result));
   scrollTop();
 }
 
 function openRelated(result: BrowserResultRecord): void {
+  shareOpen.value = false;
   Object.assign(ui, browserOpenRelatedResult(ui, result));
   scrollTop();
 }
 
 function backFromDetail(): void {
+  shareOpen.value = false;
   Object.assign(ui, browserBackFromDetail(ui));
   scrollTop();
 }
@@ -255,36 +299,70 @@ function clearHistory(): void {
 
 // ----- 复制链接（应用内；不打开外部网页） -----
 
-async function copyLink(result: BrowserResultRecord): Promise<void> {
-  const value = result.url || result.title;
-  let ok = false;
+/** 复制纯文本：优先 clipboard API，失败回退到隐藏 textarea + execCommand（与日记/辅助页同一套）。 */
+async function copyText(text: string): Promise<boolean> {
+  const value = String(text ?? '');
+  if (!value) return false;
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       await navigator.clipboard.writeText(value);
-      ok = true;
+      return true;
     }
   } catch {
-    ok = false;
+    // 落到下面的 fallback。
   }
-  if (!ok) {
-    try {
-      const textarea = document.createElement('textarea');
-      textarea.value = value;
-      textarea.setAttribute('readonly', '');
-      textarea.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
-      document.body.appendChild(textarea);
-      textarea.select();
-      ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
-      textarea.remove();
-    } catch {
-      ok = false;
-    }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = value;
+    textarea.setAttribute('readonly', '');
+    textarea.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+    textarea.remove();
+    return ok;
+  } catch {
+    return false;
   }
+}
+
+async function copyLink(result: BrowserResultRecord): Promise<void> {
+  const ok = await copyText(result.url || result.title);
   notify(ok ? '链接已复制' : '复制失败，请手动选择链接复制');
 }
 
 function originShort(origin: BrowserResultOrigin): string {
   return origin === 'demo' ? '演示' : 'AI';
+}
+
+// ----- 分享给联系人（旧版：详情页蓝色悬浮分享按钮 → 「分享给」弹层 → 发到该私聊） -----
+
+function openShare(): void {
+  if (!detail.value) return;
+  shareOpen.value = true;
+}
+
+function closeShare(): void {
+  shareOpen.value = false;
+}
+
+/** 分享：复制可粘贴文本 + 跳到该联系人的私聊（新版无 browser-share 消息类型，不伪造消息）。 */
+async function shareToContact(contact: BrowserShareContact): Promise<void> {
+  const result = detail.value;
+  if (!result) return;
+  const payload = buildBrowserShareText(result);
+  // 先同步关面板、跳会话，再异步复制：避免 await 期间 UI 停在分享面板上。
+  shareOpen.value = false;
+  openConversation(contact.name);
+  notify(`已打开与「${contact.name}」的聊天`);
+  const ok = await copyText(payload);
+  if (ok) notify(`已复制链接文本，并打开与「${contact.name}」的聊天`);
+  else notify(`已打开与「${contact.name}」的聊天（复制失败，可长按链接手动复制）`);
+}
+
+function initialOf(name: string): string {
+  const first = Array.from(String(name ?? '').trim())[0];
+  return first ? first.toUpperCase() : '?';
 }
 
 watch(
@@ -296,6 +374,7 @@ watch(
     homeError.value = '';
     newTabError.value = '';
     confirmClearBookmarks.value = false;
+    shareOpen.value = false;
     toast.value = '';
   },
 );
@@ -377,7 +456,12 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="br-logo br-logo--small" aria-label="ABSTRACT 浏览器">
-          <span v-for="(letter, index) in 'ABSTRACT'" :key="index" class="br-logo-letter" :style="{ opacity: 0.45 + index * 0.07 }">{{ letter }}</span>
+          <span
+            v-for="(letter, index) in 'ABSTRACT'"
+            :key="index"
+            class="br-logo-letter"
+            :style="{ animationDelay: `${0.12 * index}s` }"
+          >{{ letter }}</span>
         </div>
         <form class="br-search-form" @submit.prevent="submitNewTabSearch">
           <div class="br-search-box">
@@ -441,7 +525,12 @@ onBeforeUnmount(() => {
       <section v-else-if="currentPage === 'home'" class="br-page br-home-page" data-sp-test="browser-page-home">
         <div class="br-home-hero">
           <div class="br-logo" aria-label="ABSTRACT 浏览器">
-            <span v-for="(letter, index) in 'ABSTRACT'" :key="index" class="br-logo-letter" :style="{ opacity: 0.42 + index * 0.075 }">{{ letter }}</span>
+            <span
+              v-for="(letter, index) in 'ABSTRACT'"
+              :key="index"
+              class="br-logo-letter"
+              :style="{ animationDelay: `${0.12 * index}s` }"
+            >{{ letter }}</span>
           </div>
           <div class="br-home-tagline">本地浏览器 · 不联网</div>
         </div>
@@ -615,6 +704,9 @@ onBeforeUnmount(() => {
             <button type="button" class="br-action-btn" data-sp-test="browser-copy-link" @click="copyLink(detail)">
               <span aria-hidden="true">🔗</span> 复制链接
             </button>
+            <button type="button" class="br-action-btn" data-sp-test="browser-share-open" @click="openShare">
+              <span aria-hidden="true">📤</span> 分享给联系人
+            </button>
             <button type="button" class="br-action-btn" data-sp-test="browser-back-to-results" @click="backFromDetail">
               <span aria-hidden="true">↩</span> 返回
             </button>
@@ -763,6 +855,47 @@ onBeforeUnmount(() => {
           <button type="button" class="br-ghost-btn" data-sp-test="browser-bookmarks-clear-cancel" @click="cancelClearBookmarks">取消</button>
           <button type="button" class="br-danger-btn" data-sp-test="browser-bookmarks-clear-confirm-btn" @click="doClearBookmarks">确认清空</button>
         </div>
+      </section>
+    </div>
+
+    <!-- 分享给联系人（旧版「分享给」弹层；底部抽屉） -->
+    <div v-if="shareOpen && detail" class="br-overlay br-overlay--sheet" data-sp-test="browser-share-panel" @click.self="closeShare">
+      <section class="br-share-sheet" role="dialog" aria-modal="true" aria-label="分享给">
+        <header class="br-share-head">
+          <div class="br-share-head-text">
+            <div class="br-share-title">分享给</div>
+            <div class="br-share-sub">{{ detail.title }}</div>
+          </div>
+          <button type="button" class="br-share-close" data-sp-test="browser-share-close" aria-label="关闭分享面板" @click="closeShare">✕</button>
+        </header>
+        <div v-if="shareContacts.length > 0" class="br-share-list">
+          <button
+            v-for="(contact, index) in shareContacts"
+            :key="contact.name"
+            type="button"
+            class="br-share-contact"
+            :data-sp-test="`browser-share-contact-${index}`"
+            :aria-label="`分享给 ${contact.name}`"
+            @click="shareToContact(contact)"
+          >
+            <span class="br-share-avatar">
+              <img
+                v-if="contact.avatar"
+                :src="contact.avatar"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+                @error="($event.target as HTMLImageElement).style.display = 'none'"
+              />
+              <span class="br-share-initial">{{ initialOf(contact.name) }}</span>
+            </span>
+            <span class="br-share-name">{{ contact.name }}</span>
+            <span class="br-share-go" aria-hidden="true">分享 ›</span>
+          </button>
+        </div>
+        <div v-else class="br-share-empty" data-sp-test="browser-share-empty">暂无联系人</div>
+        <p class="br-share-hint">分享会把标题、预览、来源与链接复制到剪贴板，并打开与该联系人的聊天；不会自动发送消息。</p>
       </section>
     </div>
 
@@ -954,6 +1087,13 @@ onBeforeUnmount(() => {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
+  /* 旧版：每个字母 0.12s 递增延迟、0.7s 淡入上移（animationDelay 由模板给）。 */
+  opacity: 0;
+  transform: translateY(12px);
+  animation: br-letter-in 0.7s ease forwards;
+}
+@keyframes br-letter-in {
+  to { opacity: 1; transform: translateY(0); }
 }
 .br-logo--small { font-size: 25px; letter-spacing: 2.4px; padding: 2px 0 4px; }
 .br-home-tagline {
@@ -1481,6 +1621,122 @@ onBeforeUnmount(() => {
   cursor: pointer;
   box-shadow: 0 3px 8px rgba(212, 91, 91, 0.25);
 }
+/* ---------- 分享给联系人（底部抽屉） ---------- */
+.br-overlay--sheet {
+  align-items: flex-end;
+  padding: 0;
+}
+.br-share-sheet {
+  width: 100%;
+  max-height: 72%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
+  background: #ffffff;
+  box-shadow: 0 -10px 30px rgba(42, 61, 90, 0.24);
+  animation: br-sheet-up 0.22s ease;
+}
+@keyframes br-sheet-up {
+  from { transform: translateY(18px); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.br-share-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 14px 8px 16px;
+  border-bottom: 1px solid rgba(143, 184, 237, 0.22);
+}
+.br-share-head-text { min-width: 0; flex: 1 1 auto; }
+.br-share-title { font-size: 14px; font-weight: 700; color: #3f5a82; line-height: 1.4; }
+.br-share-sub {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #93a8c6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.br-share-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(143, 184, 237, 0.35);
+  border-radius: 50%;
+  background: #ffffff;
+  color: #6a88b8;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.br-share-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scrollbar-width: thin;
+}
+.br-share-contact {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid rgba(143, 184, 237, 0.22);
+  border-radius: 12px;
+  background: #fbfdff;
+  color: #4c6a92;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.br-share-contact:hover { background: #f2f8ff; border-color: rgba(143, 184, 237, 0.5); }
+.br-share-avatar {
+  flex: none;
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #a9c6ff 0%, #7da2f5 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+}
+.br-share-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.br-share-initial { font-size: 13px; font-weight: 700; color: #ffffff; line-height: 1; }
+.br-share-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-share-go { flex: none; font-size: 10.5px; font-weight: 600; color: #6b8fe0; white-space: nowrap; }
+.br-share-empty {
+  flex: none;
+  padding: 30px 16px;
+  color: #9cb0ca;
+  font-size: 12px;
+  text-align: center;
+}
+.br-share-hint {
+  flex: none;
+  margin: 0;
+  padding: 7px 16px 12px;
+  font-size: 10px;
+  line-height: 1.6;
+  color: #9cb0ca;
+}
 .br-toast {
   position: absolute;
   left: 50%;
@@ -1503,5 +1759,7 @@ onBeforeUnmount(() => {
 }
 @media (prefers-reduced-motion: reduce) {
   .br-page { animation: none; }
+  .br-logo-letter { animation: none; opacity: 1; transform: none; }
+  .br-share-sheet { animation: none; }
 }
 </style>

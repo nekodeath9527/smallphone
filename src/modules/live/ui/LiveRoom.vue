@@ -2,7 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   LIVE_AMOUNT_PRESETS,
+  LIVE_GIFTS,
   formatLiveAmount,
+  formatLiveCount,
   initialOf,
   validateLiveSuperchat,
   type LiveRoomDetailView,
@@ -16,13 +18,15 @@ const emit = defineEmits<{
   (event: 'like'): void;
   (event: 'next-content'): void;
   (event: 'send-barrage', text: string): void;
-  (event: 'send-superchat', payload: { amount: number; text: string }): void;
+  (event: 'send-superchat', payload: { amount: number; text: string; anonymous: boolean }): void;
+  (event: 'send-gift', payload: { gift: string; icon: string; price: number; anonymous: boolean }): void;
 }>();
 
 const BARRAGE_INPUT_ID = 'sp-live-barrage-input';
 const SC_AMOUNT_ID = 'sp-live-sc-amount';
 const SC_TEXT_ID = 'sp-live-sc-text';
 const SC_TITLE_ID = 'sp-live-sc-title';
+const GIFT_TITLE_ID = 'sp-live-gift-title';
 
 const barrageDraft = ref('');
 const thoughtOpen = ref(false);
@@ -30,6 +34,9 @@ const scOpen = ref(false);
 const scAmount = ref('30');
 const scText = ref('');
 const scError = ref('');
+const scAnonymous = ref(false);
+const giftOpen = ref(false);
+const giftAnonymous = ref(false);
 const toast = ref('');
 const coverFailed = ref(false);
 const barrageListEl = ref<HTMLElement | null>(null);
@@ -119,6 +126,7 @@ function sendBarrage(): void {
 function openSc(): void {
   scError.value = '';
   scOpen.value = true;
+  giftOpen.value = false;
   nextTick(() => {
     scTextareaEl.value?.focus();
   });
@@ -127,6 +135,15 @@ function openSc(): void {
 function closeSc(): void {
   scOpen.value = false;
   scError.value = '';
+}
+
+function openGift(): void {
+  giftOpen.value = true;
+  scOpen.value = false;
+}
+
+function closeGift(): void {
+  giftOpen.value = false;
 }
 
 function pickAmount(amount: number): void {
@@ -140,12 +157,22 @@ function submitSc(): void {
     scError.value = check.error;
     return;
   }
-  emit('send-superchat', { amount: check.amount, text: check.text });
+  emit('send-superchat', { amount: check.amount, text: check.text, anonymous: scAnonymous.value });
   scOpen.value = false;
   scError.value = '';
   scAmount.value = '30';
   scText.value = '';
-  showToast(`醒目留言已发送 · ¥${formatLiveAmount(check.amount)}（仅本地保存）`);
+  const who = scAnonymous.value ? '匿名' : '';
+  scAnonymous.value = false;
+  showToast(`醒目留言已发送${who} · ¥${formatLiveAmount(check.amount)}（仅本地保存）`);
+}
+
+function sendGift(gift: { name: string; icon: string; price: number }): void {
+  const anonymous = giftAnonymous.value;
+  emit('send-gift', { gift: gift.name, icon: gift.icon, price: gift.price, anonymous });
+  giftOpen.value = false;
+  giftAnonymous.value = false;
+  showToast(`已送出 ${gift.icon}${gift.name}（${gift.price} 币）${anonymous ? ' · 匿名' : ''} · 仅本地保存`);
 }
 
 // 弹幕列表随新消息滚动到底部（最新在下）。
@@ -164,6 +191,9 @@ watch(
     thoughtOpen.value = false;
     scOpen.value = false;
     scError.value = '';
+    giftOpen.value = false;
+    giftAnonymous.value = false;
+    scAnonymous.value = false;
     barrageDraft.value = '';
     coverFailed.value = false;
     clearHearts();
@@ -223,7 +253,7 @@ onBeforeUnmount(() => {
       >{{ detail.followed ? '已关注' : '+ 关注' }}</button>
     </header>
 
-    <div class="sp-live-room-scroll" :class="{ 'is-locked': scOpen }">
+    <div class="sp-live-room-scroll" :class="{ 'is-locked': scOpen || giftOpen }">
       <section
         class="sp-live-stage"
         :class="`sp-live-tone-${detail.tone}`"
@@ -374,7 +404,10 @@ onBeforeUnmount(() => {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4h9v4.2a4.5 4.5 0 0 1-9 0V4Z" /><path d="M7.5 5.6H4.6v1.6a3 3 0 0 0 3 3M16.5 5.6h2.9v1.6a3 3 0 0 1-3 3M12 12.8v4.4M8.5 20h7M9.5 17.2h5" /></svg>
             贡献榜
           </span>
-          <span class="sp-live-head-hint">积分 Top {{ detail.ranking.length }}</span>
+          <span class="sp-live-head-hint">
+            <template v-if="detail.contribution > 0">我的贡献 {{ formatLiveCount(detail.contribution) }}</template>
+            <template v-else>积分 Top {{ detail.ranking.length }}</template>
+          </span>
         </div>
         <ol v-if="detail.ranking.length" class="sp-live-rank-list" data-sp-test="live-ranking-list">
           <li
@@ -390,6 +423,34 @@ onBeforeUnmount(() => {
           </li>
         </ol>
         <p v-else class="sp-live-panel-empty">还没有人上榜，等待后续直播内容补全贡献榜。</p>
+
+        <p v-if="detail.contribution > 0" class="sp-live-mine-contribution" data-sp-test="live-mine-contribution">
+          你在本房间累计贡献 <b>{{ formatLiveCount(detail.contribution) }}</b> 积分（醒目留言 + 礼物，仅本地记录）。
+        </p>
+      </section>
+
+      <section v-if="detail.giftLog.length" class="sp-live-panel" aria-label="礼物记录">
+        <div class="sp-live-panel-head">
+          <span class="sp-live-panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M3 12h18M12 8v13" /><path d="M12 8c-1.4-3.2-5-3.2-5-.8 0 1.4 3 1.8 5 .8Zm0 0c1.4-3.2 5-3.2 5-.8 0 1.4-3 1.8-5 .8Z" /></svg>
+            礼物记录<span class="sp-live-count-chip">{{ detail.giftLog.length }}</span>
+          </span>
+          <span class="sp-live-head-hint">新 → 旧</span>
+        </div>
+        <div class="sp-live-gift-log" data-sp-test="live-gift-log">
+          <article
+            v-for="entry in detail.giftLog"
+            :key="entry.id"
+            class="sp-live-gift-log-item"
+            data-sp-test="live-gift-log-item"
+          >
+            <span class="sp-live-gift-log-icon" aria-hidden="true">{{ entry.icon }}</span>
+            <span class="sp-live-gift-log-body">
+              <span class="sp-live-gift-log-name">{{ entry.name }} 送出 {{ entry.gift }}<span v-if="entry.mine" class="sp-live-mine-tag">我</span></span>
+              <span class="sp-live-gift-log-price">{{ entry.price }} 币<span v-if="entry.anonymous"> · 匿名</span></span>
+            </span>
+          </article>
+        </div>
       </section>
 
       <section class="sp-live-panel sp-live-chat-panel" aria-label="弹幕">
@@ -462,6 +523,17 @@ onBeforeUnmount(() => {
 
       <button
         type="button"
+        class="sp-live-sc-entry sp-live-gift-entry"
+        data-sp-test="live-gift-open"
+        aria-label="送礼物"
+        title="送礼物"
+        @click="openGift"
+      >
+        <span class="sp-live-sc-entry-icon" aria-hidden="true">🎁</span><span>礼物</span>
+      </button>
+
+      <button
+        type="button"
         class="sp-live-sc-entry"
         data-sp-test="live-superchat-open"
         aria-label="发送醒目留言"
@@ -494,6 +566,16 @@ onBeforeUnmount(() => {
         <p class="sp-live-sheet-note">醒目留言会展示在直播间列表最上方，并保存在本机角色卡里。这是本地演示，不会真实扣款。</p>
 
         <form class="sp-live-sc-form" novalidate @submit.prevent="submitSc">
+          <label class="sp-live-anon-row" for="sp-live-sc-anon">
+            <input
+              id="sp-live-sc-anon"
+              v-model="scAnonymous"
+              type="checkbox"
+              class="sp-live-anon-input"
+              data-sp-test="live-sc-anonymous"
+            />
+            <span class="sp-live-anon-text">匿名发送（显示为“匿名用户”）</span>
+          </label>
           <div class="sp-live-field">
             <span class="sp-live-field-label">金额（元）</span>
             <div class="sp-live-amount-row" role="group" aria-label="快捷金额">
@@ -554,6 +636,59 @@ onBeforeUnmount(() => {
             <button type="submit" class="sp-live-btn-gold" data-sp-test="live-sc-send">发送醒目留言</button>
           </div>
         </form>
+      </section>
+    </div>
+
+    <div
+      v-if="giftOpen"
+      class="sp-live-sheet-mask"
+      data-sp-test="live-gift-panel"
+      @click.self="closeGift"
+    >
+      <section
+        class="sp-live-sheet"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="GIFT_TITLE_ID"
+        @keydown.esc.stop="closeGift"
+      >
+        <header class="sp-live-sheet-head">
+          <h3 :id="GIFT_TITLE_ID">送礼物</h3>
+          <button type="button" class="sp-live-sheet-close" data-sp-test="live-gift-close" aria-label="关闭礼物面板" title="关闭" @click="closeGift">✕</button>
+        </header>
+        <p class="sp-live-sheet-note">礼物只记录在本机角色卡，不会真实付费；主播与榜单不会自动回应。</p>
+
+        <label class="sp-live-anon-row" for="sp-live-gift-anon">
+          <input
+            id="sp-live-gift-anon"
+            v-model="giftAnonymous"
+            type="checkbox"
+            class="sp-live-anon-input"
+            data-sp-test="live-gift-anonymous"
+          />
+          <span class="sp-live-anon-text">匿名发送（显示为“匿名用户”）</span>
+        </label>
+
+        <div class="sp-live-gift-grid" role="group" aria-label="礼物列表">
+          <button
+            v-for="gift in LIVE_GIFTS"
+            :key="gift.name"
+            type="button"
+            class="sp-live-gift-item"
+            :data-sp-test="`live-gift-${gift.name}`"
+            :aria-label="`送出${gift.name}，${gift.price}币`"
+            :title="`${gift.name} · ${gift.price}币`"
+            @click="sendGift(gift)"
+          >
+            <span class="sp-live-gift-icon" aria-hidden="true">{{ gift.icon }}</span>
+            <span class="sp-live-gift-name">{{ gift.name }}</span>
+            <span class="sp-live-gift-price">{{ gift.price }}币</span>
+          </button>
+        </div>
+
+        <div class="sp-live-sheet-actions">
+          <button type="button" class="sp-live-btn-ghost" data-sp-test="live-gift-cancel" @click="closeGift">取消</button>
+        </div>
       </section>
     </div>
   </section>
@@ -1761,6 +1896,116 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   border: 0;
 }
+
+/* ---------- 匿名复选框 / 礼物面板 / 礼物记录 / 我的贡献 ---------- */
+
+.sp-live-anon-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 10px;
+  cursor: pointer;
+  user-select: none;
+}
+.sp-live-anon-input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #f7b733;
+  cursor: pointer;
+}
+.sp-live-anon-text {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.sp-live-gift-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.sp-live-gift-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 4px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.sp-live-gift-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(247, 183, 51, 0.5);
+}
+.sp-live-gift-item:active { transform: scale(0.95); }
+.sp-live-gift-icon { font-size: 20px; line-height: 1.1; }
+.sp-live-gift-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.9);
+}
+.sp-live-gift-price {
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: rgba(251, 191, 36, 0.9);
+}
+
+.sp-live-gift-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sp-live-gift-log-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+}
+.sp-live-gift-log-icon { font-size: 16px; line-height: 1; }
+.sp-live-gift-log-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sp-live-gift-log-name {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.86);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-live-gift-log-price {
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: rgba(251, 191, 36, 0.82);
+}
+
+.sp-live-mine-contribution {
+  margin: 8px 0 0;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.58);
+}
+.sp-live-mine-contribution b {
+  color: #fbbf24;
+  font-weight: 800;
+}
+
+.sp-live-gift-entry .sp-live-sc-entry-icon { font-size: 13px; }
 
 .sp-live-room button:focus-visible,
 .sp-live-room input:focus-visible,

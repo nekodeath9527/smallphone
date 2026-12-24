@@ -4,6 +4,8 @@
  * 对外契约：
  * - default 导出 PhoneModule（id 'prompts' / title '提示词' / icon '📜' / order 120 / component）
  * - 命名导出 buildPhonePrompt / installPhonePrompt / disposePhonePrompt（UI 与测试共用）
+ * - 自定义提示词：readPromptOverrides / writePromptOverrides / clearPromptOverrides
+ *   + buildEffectivePrompt（生效全文 = 自定义优先，缺省用自动生成 + 内置附加约束）
  *
  * 副作用策略（已选：**View 的 onMounted 安装**，import 本身无任何副作用）
  * - 本文件与 inject.ts 在 import 时都不读酒馆、不注入、不注册监听，
@@ -38,8 +40,35 @@ export {
   contactDisplayNames,
   listReferencableMessages,
   readReferenceLimitFromState,
+  readPromptTextsFromState,
   summarizeMessageText,
 } from './prompt-builder';
+export {
+  DEFAULT_TOTAL_PROMPT_MAX_CHARS,
+  DEFAULT_NOTE_MAX_CHARS,
+  DEFAULT_NOTE_TEXT,
+  SECTION_SEPARATOR,
+  TRUNCATE_ELLIPSIS,
+  buildEffectivePrompt,
+  buildInjectedPromptText,
+  clampPromptText,
+} from './effective-prompt';
+export type {
+  EffectivePrompt,
+  EffectiveSection,
+} from './effective-prompt';
+export {
+  PROMPTS_MODULE_KEY,
+  clearPromptOverrides,
+  hasPromptOverrides,
+  readPromptOverrides,
+  readPromptsSlot,
+  writePromptOverrides,
+} from './overrides';
+export type {
+  PromptOverrides,
+  PromptsModuleState,
+} from './overrides';
 export {
   PHONE_PROMPT_KEY,
   PHONE_PROMPT_DEPTH,

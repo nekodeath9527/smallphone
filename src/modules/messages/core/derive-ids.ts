@@ -44,6 +44,11 @@ export interface DeriveIdsResult {
 }
 
 const HEADER_RE = /^(私聊|群聊)\s*[:：]\s*(.+?)\s*$/;
+/**
+ * 「偷看：A,B」：旧版 `<chat_history type="peek" target="A,B">` 的新版等价标题。
+ * 会话名规范成 `A,B`（半角逗号），kind 记 private；只接受恰好两方。
+ */
+const PEEK_HEADER_RE = /^偷看\s*[:：]\s*(.+?)\s*$/;
 const WITH_ID_RE = /^([0-9A-Za-z]{18})\s+(\d{1,2}\s*[:：]\s*\d{2}(?:\s*[:：]\s*\d{2})?)\s+(\S.*)$/;
 const TIME_ONLY_RE = /^(\d{1,2})\s*[:：]\s*(\d{2})\s+(\S.*)$/;
 
@@ -98,6 +103,17 @@ export function deriveMessageIds(text: string, options: DeriveIdsOptions): Deriv
         kind: header[1] === '私聊' ? 'private' : 'group',
         conversationName: header[2]!.trim(),
       };
+      out.push(raw);
+      continue;
+    }
+
+    // 「偷看：A,B」→ kind=private、会话名规范成 `A,B`（与 parser.ts 的 PEEK_HEADER_RE 一致）。
+    const peekHeader = PEEK_HEADER_RE.exec(trimmed);
+    if (peekHeader) {
+      const parts = peekHeader[1]!.split(/[,，]/).map(part => part.trim()).filter(part => part !== '');
+      if (parts.length === 2) {
+        block = { kind: 'private', conversationName: parts.join(',') };
+      }
       out.push(raw);
       continue;
     }

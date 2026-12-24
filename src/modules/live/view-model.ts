@@ -50,6 +50,30 @@ export interface LiveSuperchatEntry {
   source?: AiContentSource;
 }
 
+/** 本机送出的一件礼物（只记本地流水，不联网、不扣真实款项）。 */
+export interface LiveGiftEntry {
+  id: string;
+  roomId: string;
+  /** 礼物名，取值见 LIVE_GIFTS（也接受 AI / 旧数据里的任意名字）。 */
+  gift: string;
+  icon: string;
+  /** 礼物价值（币）。 */
+  price: number;
+  /** 送出者显示名；匿名发送时是“匿名用户”。 */
+  name: string;
+  anonymous: boolean;
+  at: number;
+  mine: boolean;
+  source?: AiContentSource;
+}
+
+/** 礼物档位（与旧 V6.19 礼物面板 12 档一致）。 */
+export interface LiveGiftOption {
+  name: string;
+  icon: string;
+  price: number;
+}
+
 export interface LiveRoom {
   id: string;
   streamer: string;
@@ -92,6 +116,10 @@ export interface LiveState {
   likedRoomIds: string[];
   /** roomId -> 当前展示的内容索引（0 起）。 */
   contentIndex: Record<string, number>;
+  /** 本机送出的礼物流水（旧版礼物面板的本地落地；不联网、不扣款）。 */
+  giftLog: LiveGiftEntry[];
+  /** roomId -> 本机在該房间累计贡献（醒目留言金额 + 礼物币值），用于贡献榜展示。 */
+  contributions: Record<string, number>;
   /** 已消费的 AI 内容块指纹（最多 LIVE_APPLIED_HASH_LIMIT 条）。 */
   appliedHashes: string[];
   createdAt: number;
@@ -137,6 +165,10 @@ export interface LiveRoomView {
   contentCount: number;
   barrageCount: number;
   superchatCount: number;
+  /** 本机在该房间送出的礼物件数。 */
+  giftCount: number;
+  /** 本机在该房间的累计贡献（醒目留言金额 + 礼物币值）。 */
+  contribution: number;
   selected: boolean;
 }
 
@@ -176,6 +208,8 @@ export interface LiveRoomDetailView extends LiveRoomView {
   superchat: LiveSuperchatEntry[];
   /** 按时间倒序（新 -> 旧），用于醒目留言面板展示。 */
   superchatNewestFirst: LiveSuperchatEntry[];
+  /** 本机在该房间送出的礼物，按时间倒序（新 -> 旧）。 */
+  giftLog: LiveGiftEntry[];
   isEnded: boolean;
 }
 
@@ -203,6 +237,27 @@ export const LIVE_STATUS_LABELS: Record<LiveRoomStatus, string> = {
 };
 
 export const LIVE_AMOUNT_PRESETS = [30, 50, 100, 200] as const;
+
+/** 旧 V6.19 礼物面板的 12 档：玫瑰1 … 游艇10000（单位“币”）。 */
+export const LIVE_GIFTS: readonly LiveGiftOption[] = [
+  { name: '玫瑰', icon: '🌹', price: 1 },
+  { name: '爱心', icon: '💖', price: 5 },
+  { name: '糖果', icon: '🍬', price: 10 },
+  { name: '礼盒', icon: '🎁', price: 20 },
+  { name: '星星', icon: '🌟', price: 50 },
+  { name: '火箭', icon: '🚀', price: 100 },
+  { name: '钻石', icon: '💎', price: 200 },
+  { name: '皇冠', icon: '👑', price: 500 },
+  { name: '独角兽', icon: '🦄', price: 1000 },
+  { name: '城堡', icon: '🏰', price: 2000 },
+  { name: '彩虹', icon: '🌈', price: 5000 },
+  { name: '游艇', icon: '🚢', price: 10000 },
+];
+
+/** 匿名发送时展示的名字（旧版同为“匿名用户”）。 */
+export const LIVE_ANONYMOUS_NAME = '匿名用户';
+export const LIVE_GIFT_LOG_LIMIT = 200;
+
 export const LIVE_TONE_COUNT = 6;
 export const LIVE_CONTENT_LIMIT = 30;
 export const LIVE_RANKING_LIMIT = 12;
@@ -870,6 +925,8 @@ export function createInitialLiveState(now: number = Date.now()): LiveState {
     followedRoomIds: [],
     likedRoomIds: [],
     contentIndex: {},
+    giftLog: [],
+    contributions: {},
     appliedHashes: [],
     createdAt: at,
     updatedAt: at,
@@ -952,6 +1009,68 @@ function rebuildContentIndex(raw: unknown, rooms: readonly LiveRoom[]): Record<s
   return out;
 }
 
+/** 从礼物名 / 图标反查档位；未知礼物回退 price，再回退 0。 */
+export function findLiveGift(name: unknown, icon?: unknown): LiveGiftOption | null {
+  const key = lineValue(name);
+  if (!key) return null;
+  const exact = LIVE_GIFTS.find(gift => gift.name === key);
+  if (exact) return exact;
+  // 旧数据 / AI 有时把 emoji 直接放在名字里，也认。
+  const nameAsIcon = LIVE_GIFTS.find(gift => gift.icon === key);
+  if (nameAsIcon) return nameAsIcon;
+  const iconText = typeof icon === 'string' ? icon.trim() : '';
+  if (!iconText) return null;
+  return LIVE_GIFTS.find(gift => gift.icon === iconText) ?? null;
+}
+
+function normalizeGiftEntry(item: unknown, ids: Set<string>, now: number): LiveGiftEntry | null {
+  if (!isRecord(item)) return null;
+  const roomId = typeof item.roomId === 'string' ? item.roomId.trim() : '';
+  if (!roomId || !ids.has(roomId)) return null;
+  const giftName = pickString(item, ['gift', 'name', 'giftName', 'gift_name']);
+  if (!giftName) return null;
+  const known = findLiveGift(giftName, item.icon);
+  const price = parseLiveCount(firstValue(item, ['price', 'amount', 'value', 'coin', 'coins']));
+  const finalPrice = price ?? known?.price ?? 0;
+  const rawIcon = typeof item.icon === 'string' ? Array.from(item.icon.trim()).slice(0, 4).join('') : '';
+  return {
+    id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : makeLiveId('live-gift'),
+    roomId,
+    gift: giftName,
+    icon: rawIcon || known?.icon || '🎁',
+    price: finalPrice,
+    name: pickString(item, ['name', 'user', 'from', 'nickname', 'sender']) || LIVE_ANONYMOUS_NAME,
+    anonymous: item.anonymous === true,
+    at: finiteNumber(item.at) ?? now,
+    mine: item.mine === true,
+    ...(normalizeAiSource(item.source) ? { source: normalizeAiSource(item.source)! } : {}),
+  };
+}
+
+function normalizeGiftLog(raw: unknown, ids: Set<string>, now: number): LiveGiftEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LiveGiftEntry[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const entry = normalizeGiftEntry(item, ids, now);
+    if (!entry || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    out.push(entry);
+  }
+  return out.slice(-LIVE_GIFT_LOG_LIMIT);
+}
+
+function rebuildContributions(raw: unknown, ids: Set<string>): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isRecord(raw)) return out;
+  for (const [roomId, value] of Object.entries(raw)) {
+    if (!ids.has(roomId)) continue;
+    const numeric = parseLiveCount(value);
+    if (numeric !== null && numeric > 0) out[roomId] = numeric;
+  }
+  return out;
+}
+
 /**
  * 把任意原始 `modules.live` 数据归一化成可用状态。
  * - null / 非对象 / rooms 为空 / 全部是坏条目 → 回落内置演示房间（保留已记录的 appliedHashes）；
@@ -990,6 +1109,8 @@ export function normalizeLiveState(raw: unknown, now: number = Date.now()): Live
     followedRoomIds: keepExisting(raw.followedRoomIds),
     likedRoomIds: keepExisting(raw.likedRoomIds),
     contentIndex: rebuildContentIndex(raw.contentIndex, rooms),
+    giftLog: normalizeGiftLog(raw.giftLog, ids, at),
+    contributions: rebuildContributions(raw.contributions, ids),
     appliedHashes,
     createdAt,
     updatedAt,
@@ -1036,6 +1157,8 @@ function roomToView(room: LiveRoom, state: LiveState): LiveRoomView {
     contentCount: room.contents.length,
     barrageCount: room.barrage.length,
     superchatCount: room.superchat.length,
+    giftCount: state.giftLog.filter(entry => entry.roomId === room.id).length,
+    contribution: state.contributions[room.id] ?? 0,
     selected: state.selectedRoomId === room.id,
   };
 }
@@ -1120,6 +1243,11 @@ export function buildLiveRoomViewModel(rawState: unknown, roomId?: string | null
     barrage: room.barrage.map(item => ({ ...item })),
     superchat: room.superchat.map(item => ({ ...item })),
     superchatNewestFirst: room.superchat.slice().reverse().map(item => ({ ...item })),
+    giftLog: state.giftLog
+      .filter(entry => entry.roomId === room.id)
+      .slice()
+      .reverse()
+      .map(entry => ({ ...entry })),
     isEnded: room.status === 'ended',
   };
 }
@@ -1259,25 +1387,160 @@ export function validateLiveSuperchat(rawAmount: unknown, rawText: unknown): Liv
 export function sendLiveSuperchat(
   state: LiveState,
   roomId: string,
-  input: { amount: unknown; text: string; name?: string },
+  input: { amount: unknown; text: string; name?: string; anonymous?: boolean },
   now: number = Date.now(),
 ): LiveState {
   if (!state.rooms.some(room => room.id === roomId)) return state;
   const check = validateLiveSuperchat(input.amount, input.text);
   if (!check.ok) return state;
   const at = touch(state, now);
+  const anonymous = input.anonymous === true;
   const entry: LiveSuperchatEntry = {
     id: makeLiveId('live-superchat'),
-    name: lineValue(input.name) || '我',
+    name: anonymous ? LIVE_ANONYMOUS_NAME : lineValue(input.name) || '我',
     amount: check.amount,
     text: check.text,
     at,
     mine: true,
   };
-  return updateRoom(state, roomId, room => ({
+  const next = updateRoom(state, roomId, room => ({
     ...room,
     superchat: [...room.superchat, entry].slice(-LIVE_SUPERCHAT_LIMIT),
   }), at);
+  // 醒目留言金额同样计入本机贡献值（旧版贡献榜按消费累计）。
+  return bumpContribution(next, roomId, check.amount, at);
+}
+
+function bumpContribution(state: LiveState, roomId: string, amount: number, now: number): LiveState {
+  if (!Number.isFinite(amount) || amount <= 0) return state;
+  return {
+    ...state,
+    contributions: {
+      ...state.contributions,
+      [roomId]: (state.contributions[roomId] ?? 0) + amount,
+    },
+    updatedAt: now,
+  };
+}
+
+export interface SendLiveGiftInput {
+  gift?: string;
+  icon?: string;
+  price?: unknown;
+  anonymous?: boolean;
+  name?: string;
+}
+
+export interface SendLiveGiftResult {
+  state: LiveState;
+  /** 送出的礼物；校验失败时为 null（state 原样返回）。 */
+  gift: LiveGiftEntry | null;
+  error: string;
+}
+
+/**
+ * 送礼物：只记本地流水（不联网、不扣款），并把礼物币值累加进该房间的本机贡献值。
+ * 礼物名从 LIVE_GIFTS 反查；未知名字用传入 price（缺失时按 0）。
+ */
+export function sendLiveGift(
+  state: LiveState,
+  roomId: string,
+  input: SendLiveGiftInput,
+  now: number = Date.now(),
+): SendLiveGiftResult {
+  if (!state.rooms.some(room => room.id === roomId)) {
+    return { state, gift: null, error: '直播间不存在。' };
+  }
+  const rawName = lineValue(input.gift);
+  const known = findLiveGift(rawName, input.icon);
+  const giftName = known?.name || rawName;
+  if (!giftName) return { state, gift: null, error: '请选择要送出的礼物。' };
+  const price = parseLiveCount(input.price) ?? known?.price ?? 0;
+  const at = touch(state, now);
+  const anonymous = input.anonymous === true;
+  const entry: LiveGiftEntry = {
+    id: makeLiveId('live-gift'),
+    roomId,
+    gift: giftName,
+    icon: known?.icon || (typeof input.icon === 'string' && input.icon.trim() ? Array.from(input.icon.trim()).slice(0, 4).join('') : '🎁'),
+    price,
+    name: anonymous ? LIVE_ANONYMOUS_NAME : lineValue(input.name) || '我',
+    anonymous,
+    at,
+    mine: true,
+  };
+  const next: LiveState = {
+    ...state,
+    giftLog: [...state.giftLog, entry].slice(-LIVE_GIFT_LOG_LIMIT),
+    updatedAt: at,
+  };
+  return { state: bumpContribution(next, roomId, price, at), gift: entry, error: '' };
+}
+
+/** 本机在某个房间的礼物流水（新 -> 旧）；roomId 缺省时返回全部。 */
+export function listLiveGifts(state: LiveState, roomId?: string | null): LiveGiftEntry[] {
+  const list = roomId ? state.giftLog.filter(entry => entry.roomId === roomId) : state.giftLog.slice();
+  return list.reverse();
+}
+
+export interface LiveContributionView {
+  /** 主播自己的 AI 贡献榜。 */
+  ranking: LiveRankingView[];
+  /** 本机在该房间的累计贡献值。 */
+  mine: number;
+  mineText: string;
+  /** 把本机贡献并入榜单后的完整排名（含“我”这一行）。 */
+  merged: LiveRankingView[];
+  /** 本机是否已经进入榜单。 */
+  mineRanked: boolean;
+  /** 本机排名（1 起）；未上榜为 0。 */
+  mineRank: number;
+}
+
+/**
+ * 贡献榜视图：主播 AI 榜单 + 本机累计贡献（醒目留言 + 礼物）合并排名。
+ * 本机没有贡献时 merged 与 ranking 一致，mineRanked=false。
+ */
+export function buildLiveContributionView(
+  rawState: unknown,
+  roomId: string | null | undefined,
+  myName = '我',
+): LiveContributionView {
+  const state = normalizeLiveState(rawState);
+  const id = typeof roomId === 'string' ? roomId : '';
+  const room = id ? state.rooms.find(item => item.id === id) : null;
+  const baseRanking = room
+    ? room.ranking.map((entry, index) => ({
+      rank: index + 1,
+      name: entry.name,
+      initial: initialOf(entry.name),
+      score: entry.score,
+      scoreText: formatLiveCount(entry.score),
+    }))
+    : [];
+  const mine = id ? state.contributions[id] ?? 0 : 0;
+  const selfName = lineValue(myName) || '我';
+  const mergedEntries: LiveRankingEntry[] = [
+    ...(room ? room.ranking : []).map(entry => ({ ...entry })),
+    ...(mine > 0 ? [{ name: selfName, score: mine }] : []),
+  ];
+  mergedEntries.sort((left, right) => right.score - left.score || left.name.localeCompare(right.name, 'zh-CN'));
+  const merged: LiveRankingView[] = mergedEntries.map((entry, index) => ({
+    rank: index + 1,
+    name: entry.name,
+    initial: initialOf(entry.name),
+    score: entry.score,
+    scoreText: formatLiveCount(entry.score),
+  }));
+  const mineRow = mine > 0 ? merged.find(item => item.name === selfName && item.score === mine) : undefined;
+  return {
+    ranking: baseRanking,
+    mine,
+    mineText: formatLiveCount(mine),
+    merged: merged.slice(0, LIVE_RANKING_LIMIT),
+    mineRanked: Boolean(mineRow),
+    mineRank: mineRow?.rank ?? 0,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1458,6 +1721,8 @@ function pruneRefs(state: LiveState, rooms: LiveRoom[], now: number): LiveState 
     followedRoomIds: state.followedRoomIds.filter(id => ids.has(id)),
     likedRoomIds: state.likedRoomIds.filter(id => ids.has(id)),
     contentIndex: rebuildContentIndex(state.contentIndex, rooms),
+    giftLog: state.giftLog.filter(entry => ids.has(entry.roomId)),
+    contributions: rebuildContributions(state.contributions, ids),
     updatedAt: now,
   };
 }
@@ -1698,7 +1963,9 @@ export function resetLiveSource(state: LiveState, scope: PhoneAppSourceScope): L
       const hasLocalInteraction = state.likedRoomIds.includes(next.id)
         || state.followedRoomIds.includes(next.id)
         || next.barrage.some(item => item.mine)
-        || next.superchat.some(item => item.mine);
+        || next.superchat.some(item => item.mine)
+        || state.giftLog.some(entry => entry.roomId === next.id)
+        || (state.contributions[next.id] ?? 0) > 0;
       const { aiSource: _dropSource, ...rest } = next;
       changed = true;
       // AI 新建且无本地互动 → 删除；有本地互动 / 演示房间 / 无来源旧 AI 房间 → 清除来源标记保留房间。

@@ -6,13 +6,19 @@ import {
   addPhoneContact,
   advancePhoneCall,
   buildPhoneViewModel,
+  buildCallLineTimeline,
+  buildCallReplyPrompt,
+  buildDialPrompt,
   callDirectionGlyph,
   callDirectionLabel,
   callElapsedSeconds,
+  callLineRemainingMs,
   callStatusLabel,
   clearPhoneHistory,
+  clearCallWaitingReply,
   contactTarget,
   createInitialPhoneState,
+  findDialogueFor,
   deletePhoneCallRecord,
   endPhoneCall,
   formatCallDateTime,
@@ -22,6 +28,7 @@ import {
   normalizePhoneState,
   removePhoneContact,
   resolveDialTarget,
+  sayInCall,
   searchPhoneContacts,
   setCallEmotion,
   setCallNote,
@@ -30,11 +37,15 @@ import {
   toggleCallMute,
   toggleCallSpeaker,
   togglePhoneFavorite,
+  type CallDialogue,
+  type CallLineTimelineItem,
+  type CallRecord,
   type PhoneContactRow,
   type PhoneState,
 } from './view-model';
+import { resolvePhoneUserDisplayName } from '../../shared/user-name';
 
-type Screen = 'contacts' | 'history' | 'dial' | 'contact' | 'call';
+type Screen = 'contacts' | 'history' | 'dial' | 'contact' | 'call' | 'callDetail';
 type Tab = 'contacts' | 'history' | 'dial';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'] as const;
@@ -48,6 +59,16 @@ const query = ref('');
 const broken = ref<Record<string, boolean>>({});
 const toast = ref('');
 const nowTick = ref(Date.now());
+
+// 通话对白逐行播放（旧版 VoiceCall：0.5s 首行、之后 1.5–2.5s 一行）
+const dialogueStartedAt = ref(0);
+const dialoguePlayedId = ref('');
+const sayDraft = ref('');
+const showSayModal = ref(false);
+const sayError = ref('');
+
+// 通话记录详情（0.2.4 新增：点记录看详情 / 对白回放 / 再拨）
+const detailRecord = ref<CallRecord | null>(null);
 
 // 新建联系人
 const showAddContact = ref(false);
@@ -111,6 +132,7 @@ const contactDialogues = computed(() => {
 });
 const headerTitle = computed(() => {
   if (screen.value === 'contact') return selectedContact.value?.displayName || '联系人';
+  if (screen.value === 'callDetail') return '通话详情';
   return '电话';
 });
 const activeCall = computed(() => model.value.activeCall);
@@ -118,7 +140,36 @@ const callElapsed = computed(() => callElapsedSeconds(activeCall.value, nowTick.
 const latestCallDialogue = computed(() => {
   const call = activeCall.value;
   if (!call) return null;
-  return model.value.dialogues.find(dialogue => dialogue.name === call.contactName || (call.number && dialogue.name === call.number)) ?? null;
+  return findDialogueFor(model.value, call.contactName, call.number);
+});
+/** 当前通话要播放的对白正文（AI call 对白块里的 content）。 */
+const callDialogueText = computed(() => latestCallDialogue.value?.content ?? '');
+/** 逐行时间线；对白变化时重建。 */
+const callTimeline = computed<CallLineTimelineItem[]>(() => buildCallLineTimeline(callDialogueText.value));
+/** 已经过去多久（相对本轮对白开始播放）。 */
+const callDialogueElapsed = computed(() => {
+  const start = dialogueStartedAt.value;
+  if (!start) return 0;
+  return Math.max(0, nowTick.value - start);
+});
+const callVisibleLines = computed<string[]>(() => {
+  const timeline = callTimeline.value;
+  if (timeline.length === 0) return [];
+  const elapsed = callDialogueElapsed.value;
+  return timeline.filter(item => elapsed + 0.5 >= item.at).map(item => item.text);
+});
+/** 对白还在逐行出现（用于显示「对方正在说话…」）。 */
+const callDialoguePlaying = computed(() => {
+  const timeline = callTimeline.value;
+  if (timeline.length === 0) return false;
+  return callLineRemainingMs(timeline, callDialogueElapsed.value) > 0;
+});
+const userDisplayName = computed(() => resolvePhoneUserDisplayName(phoneStore.state?.profile?.user));
+/** 通话记录详情对应的 AI 对白（按联系人姓名 / 号码匹配）。 */
+const detailDialogue = computed<CallDialogue | null>(() => {
+  const record = detailRecord.value;
+  if (!record) return null;
+  return findDialogueFor(model.value, record.contactName, record.number);
 });
 const dialMatchedContact = computed<PhoneContactRow | null>(() => {
   const target = resolveDialTarget(contacts.value, dialInput.value);
@@ -156,6 +207,16 @@ function switchTab(tab: Tab): void {
 
 function onBack(): void {
   if (screen.value === 'call') return; // 通话界面自己处理挂断
+  if (screen.value === 'callDetail') {
+    detailRecord.value = null;
+    screen.value = 'history';
+    return;
+  }
+  if (showSayModal.value) {
+    showSayModal.value = false;
+    sayError.value = '';
+    return;
+  }
   if (screen.value === 'contact') {
     screen.value = 'contacts';
     selectedContactId.value = null;
@@ -299,6 +360,80 @@ function tickCall(): void {
   }
 }
 
+/** 对白内容变化 → 重新开始逐行播放（旧版 watch(callData.content) 重置）。 */
+function restartDialoguePlayback(): void {
+  dialogueStartedAt.value = Date.now();
+  nowTick.value = dialogueStartedAt.value;
+}
+
+/** 复制文本到剪贴板（失败返回 false，由调用方提示手动复制）；不联网。 */
+async function copyText(value: string): Promise<boolean> {
+  if (!value.trim()) return false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // 剪贴板被拒（非用户手势 / 无权限）时走失败提示。
+  }
+  return false;
+}
+
+// ---- 通话中「请讲话」（旧版麦克风弹窗；这里只产出提示词，不录音、不联网） ----
+function openSayModal(): void {
+  if (!activeCall.value) return;
+  sayDraft.value = '';
+  sayError.value = '';
+  showSayModal.value = true;
+}
+
+function closeSayModal(): void {
+  showSayModal.value = false;
+  sayError.value = '';
+}
+
+function submitSay(): void {
+  const call = activeCall.value;
+  if (!call) return;
+  const line = sayDraft.value.trim();
+  if (!line) {
+    sayError.value = '请先输入你想说的话';
+    return;
+  }
+  commit(state => sayInCall(state, line, Date.now()));
+  showSayModal.value = false;
+  sayError.value = '';
+  sayDraft.value = '';
+  showToast('已记下你这句话；等 AI 的 call 对白块回来会接着播');
+}
+
+/** 复制「通话中我说了…」的提示词给主 AI（用户自己粘贴发送）。 */
+async function copyReplyPrompt(): Promise<void> {
+  const call = activeCall.value;
+  if (!call) return;
+  const said = (call.saidLines ?? []).slice(-1)[0] ?? sayDraft.value.trim();
+  if (!said) {
+    showToast('先说一句话，再复制提示词');
+    return;
+  }
+  const ok = await copyText(buildCallReplyPrompt(call.contactName, said, userDisplayName.value));
+  showToast(ok ? '已复制提示词，粘到酒馆输入栏发给主 AI' : '复制失败，请手动复制提示词');
+}
+
+/** 复制「拨通电话」的提示词（通话开始时用；不自动发送）。 */
+async function copyDialPrompt(name: string): Promise<void> {
+  const ok = await copyText(buildDialPrompt(name, userDisplayName.value));
+  showToast(ok ? '已复制通话提示词，粘到酒馆输入栏发给主 AI' : '复制失败，请手动复制提示词');
+}
+
+/** 手动结束「等待对方回复」（AI 没回应 / 想继续说话时）。 */
+function cancelWaitingReply(): void {
+  if (!activeCall.value) return;
+  commit(state => clearCallWaitingReply(state, Date.now()));
+  showToast('已取消等待，可以继续说');
+}
+
 function onMute(): void {
   if (!activeCall.value) return;
   commit(state => toggleCallMute(state, Date.now()));
@@ -349,7 +484,45 @@ function handleHangup(): void {
 // ---- 通话记录 ----
 function deleteHistory(recordId: string): void {
   commit(state => deletePhoneCallRecord(state, recordId, Date.now()));
+  if (detailRecord.value && detailRecord.value.id === recordId) {
+    detailRecord.value = null;
+    screen.value = 'history';
+  }
   showToast('已删除一条通话记录');
+}
+
+/** 点一条通话记录 → 详情页（含 AI 对白回放、再拨、删除）。 */
+function openRecordDetail(record: CallRecord): void {
+  detailRecord.value = record;
+  screen.value = 'callDetail';
+}
+
+function closeRecordDetail(): void {
+  detailRecord.value = null;
+  screen.value = 'history';
+}
+
+/** 从详情页回拨同一个联系人 / 号码。 */
+function redialFromDetail(): void {
+  const record = detailRecord.value;
+  if (!record) return;
+  const matched = contacts.value.find(row =>
+    (record.contactId && row.id === record.contactId)
+    || (row.name && row.name === record.contactName)
+    || (row.displayName && row.displayName === record.contactName),
+  );
+  const target = matched
+    ? contactTarget(matched)
+    : {
+      contactId: record.contactId || null,
+      name: record.contactName,
+      number: record.number,
+      avatar: '',
+      initial: historyInitial(record.contactName),
+      tint: historyTint(record.contactName),
+    };
+  detailRecord.value = null;
+  startCall(target);
 }
 
 function askClearHistory(): void {
@@ -380,8 +553,29 @@ watch(
       if (screen.value === 'call') screen.value = 'history';
       callNoteDraft.value = '';
       callEmotionDraft.value = '';
+      showSayModal.value = false;
+      sayDraft.value = '';
+      sayError.value = '';
+      dialogueStartedAt.value = 0;
+      dialoguePlayedId.value = '';
     }
   },
+);
+
+// 通话里的 AI 对白换了一条（新 call 块 / 重新生成）→ 从头逐行重播（旧版 watch(callData.content)）。
+watch(
+  () => latestCallDialogue.value?.id ?? '',
+  next => {
+    if (!next || !activeCall.value) {
+      dialogueStartedAt.value = 0;
+      dialoguePlayedId.value = '';
+      return;
+    }
+    if (dialoguePlayedId.value === next && dialogueStartedAt.value > 0) return;
+    dialoguePlayedId.value = next;
+    restartDialoguePlayback();
+  },
+  { immediate: true },
 );
 
 watch(selectedContact, next => {
@@ -449,7 +643,7 @@ onBeforeUnmount(() => {
           type="button"
           class="phone-head-btn phone-head-back"
           data-sp-test="phone-back"
-          :aria-label="screen === 'contact' ? '返回联系人' : '返回首页'"
+          :aria-label="screen === 'contact' ? '返回联系人' : screen === 'callDetail' ? '返回通话记录' : '返回首页'"
           title="返回"
           @click="onBack"
         >
@@ -681,29 +875,37 @@ onBeforeUnmount(() => {
               :data-record-id="record.id"
               :data-record-status="record.status"
             >
-              <span class="history-avatar" :style="{ background: historyTint(record.contactName) }">{{ historyInitial(record.contactName) }}</span>
-              <div class="history-main">
-                <div class="history-top">
-                  <strong class="history-name">{{ record.contactName }}</strong>
-                  <span class="status-pill" :class="`status-${record.status}`">{{ callStatusLabel(record.status) }}</span>
-                  <span class="history-dir" :class="`dir-${record.direction}`" :title="callDirectionLabel(record.direction)">
-                    {{ callDirectionGlyph(record.direction) }} {{ callDirectionLabel(record.direction) }}
-                  </span>
-                </div>
-                <div class="history-meta">
-                  <span>{{ formatCallDateTime(record.startedAt) }}</span>
-                  <span class="meta-dot" aria-hidden="true">·</span>
-                  <span>时长 {{ formatCallRecordDuration(record) }}</span>
-                  <template v-if="record.number">
+              <button
+                type="button"
+                class="history-open"
+                :data-sp-test="`phone-history-open-${index}`"
+                :aria-label="`查看与 ${record.contactName} 的通话详情`"
+                @click="openRecordDetail(record)"
+              >
+                <span class="history-avatar" :style="{ background: historyTint(record.contactName) }">{{ historyInitial(record.contactName) }}</span>
+                <div class="history-main">
+                  <div class="history-top">
+                    <strong class="history-name">{{ record.contactName }}</strong>
+                    <span class="status-pill" :class="`status-${record.status}`">{{ callStatusLabel(record.status) }}</span>
+                    <span class="history-dir" :class="`dir-${record.direction}`" :title="callDirectionLabel(record.direction)">
+                      {{ callDirectionGlyph(record.direction) }} {{ callDirectionLabel(record.direction) }}
+                    </span>
+                  </div>
+                  <div class="history-meta">
+                    <span>{{ formatCallDateTime(record.startedAt) }}</span>
                     <span class="meta-dot" aria-hidden="true">·</span>
-                    <span class="history-number">{{ record.number }}</span>
-                  </template>
+                    <span>时长 {{ formatCallRecordDuration(record) }}</span>
+                    <template v-if="record.number">
+                      <span class="meta-dot" aria-hidden="true">·</span>
+                      <span class="history-number">{{ record.number }}</span>
+                    </template>
+                  </div>
+                  <div v-if="record.note || record.emotion" class="history-extra">
+                    <span v-if="record.emotion" class="emotion-chip">{{ record.emotion }}</span>
+                    <span v-if="record.note" class="history-note">📝 {{ record.note }}</span>
+                  </div>
                 </div>
-                <div v-if="record.note || record.emotion" class="history-extra">
-                  <span v-if="record.emotion" class="emotion-chip">{{ record.emotion }}</span>
-                  <span v-if="record.note" class="history-note">📝 {{ record.note }}</span>
-                </div>
-              </div>
+              </button>
               <button
                 type="button"
                 class="history-delete"
@@ -745,6 +947,63 @@ onBeforeUnmount(() => {
               来自 AI 的 &lt;phone_module type="call"&gt; 对白，只在本地展示；不会生成真实拨出的通话记录。
             </p>
           </template>
+        </template>
+
+        <!-- 通话记录详情（点一条记录进入；含 AI 对白回放 / 再拨 / 删除） -->
+        <template v-else-if="screen === 'callDetail' && detailRecord">
+          <section class="detail-hero">
+            <span class="avatar avatar--hero">
+              <span class="avatar-initial avatar-initial--hero">{{ historyInitial(detailRecord.contactName) }}</span>
+            </span>
+            <div class="detail-identity">
+              <div class="detail-name-line">
+                <h2 data-sp-test="phone-call-detail-name">{{ detailRecord.contactName }}</h2>
+                <em class="source-tag">{{ detailRecord.source === 'ai' ? 'AI 记录' : '本地记录' }}</em>
+              </div>
+              <div class="detail-tags">
+                <span class="status-pill" :class="`status-${detailRecord.status}`">{{ callStatusLabel(detailRecord.status) }}</span>
+                <span class="history-dir" :class="`dir-${detailRecord.direction}`">
+                  {{ callDirectionGlyph(detailRecord.direction) }} {{ callDirectionLabel(detailRecord.direction) }}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <div class="detail-actions">
+            <button type="button" class="btn btn-primary detail-call" data-sp-test="phone-call-detail-redial" @click="redialFromDetail">
+              再拨一次（本地模拟）
+            </button>
+            <button type="button" class="btn btn-ghost" data-sp-test="phone-call-detail-back" @click="closeRecordDetail">返回记录</button>
+          </div>
+
+          <section class="detail-card">
+            <h3 class="card-title">通话信息</h3>
+            <dl class="info-list">
+              <div class="info-row"><dt>时间</dt><dd data-sp-test="phone-call-detail-time">{{ formatCallDateTime(detailRecord.startedAt) }}</dd></div>
+              <div class="info-row"><dt>时长</dt><dd data-sp-test="phone-call-detail-duration">{{ formatCallRecordDuration(detailRecord) }}</dd></div>
+              <div class="info-row"><dt>号码</dt><dd>{{ detailRecord.number || '未登记号码' }}</dd></div>
+              <div class="info-row"><dt>情绪</dt><dd>{{ detailRecord.emotion || '未记录' }}</dd></div>
+            </dl>
+            <div v-if="detailRecord.note" class="saved-note" data-sp-test="phone-call-detail-note">📝 {{ detailRecord.note }}</div>
+          </section>
+
+          <section v-if="detailDialogue" class="detail-card" data-sp-test="phone-call-detail-dialogue">
+            <h3 class="card-title">AI 通话对白回放</h3>
+            <div class="dialogue-head">
+              <strong>{{ detailDialogue.name }}</strong>
+              <small>{{ formatCallDateTime(detailDialogue.timestamp) }}</small>
+            </div>
+            <p v-if="detailDialogue.content" class="dialogue-content">{{ detailDialogue.content }}</p>
+            <p v-if="detailDialogue.thought" class="dialogue-thought">内心：{{ detailDialogue.thought }}</p>
+          </section>
+          <p v-else class="foot-note" data-sp-test="phone-call-detail-no-dialogue">
+            这条记录还没有对应的 AI 通话对白（AI 只写 &lt;phone_module type="call"&gt; 的 calls 记录时不会自动生成对白）。
+          </p>
+
+          <div class="remove-zone">
+            <button type="button" class="text-btn danger" data-sp-test="phone-call-detail-delete" @click="deleteHistory(detailRecord.id)">删除这条记录</button>
+          </div>
+          <p class="foot-note">通话记录只保存在本地角色卡；「再拨一次」仍是本地模拟，不会真实拨号。</p>
         </template>
 
         <!-- 拨号盘 -->
@@ -960,10 +1219,34 @@ onBeforeUnmount(() => {
           {{ activeCall?.phase === 'connected' ? '通话进行中，挂断后会写入通话记录' : '等待对方接通…' }}
         </div>
 
-        <div v-if="latestCallDialogue" class="call-dialogue" data-sp-test="phone-call-dialogue">
+        <div v-if="latestCallDialogue" class="call-dialogue" data-sp-test="phone-call-dialogue" data-call-dialogue-id="latestCallDialogue.id">
           <div class="call-dialogue-label">AI 通话对白 · {{ latestCallDialogue.name }}</div>
-          <p v-if="latestCallDialogue.content">“{{ latestCallDialogue.content }}”</p>
-          <small v-if="latestCallDialogue.thought">内心：{{ latestCallDialogue.thought }}</small>
+          <div class="call-lines" data-sp-test="phone-call-lines" :data-visible-count="callVisibleLines.length">
+            <p
+              v-for="(line, index) in callVisibleLines"
+              :key="`${latestCallDialogue.id}-${index}`"
+              class="conversation-line"
+              :data-sp-test="`phone-call-line-${index}`"
+            >{{ line }}</p>
+            <div v-if="callDialoguePlaying" class="call-typing" data-sp-test="phone-call-typing" aria-live="polite">
+              <span class="call-typing-dot" aria-hidden="true"></span>
+              <span class="call-typing-dot" aria-hidden="true"></span>
+              <span class="call-typing-dot" aria-hidden="true"></span>
+              <small>对方正在说话…</small>
+            </div>
+          </div>
+          <small v-if="latestCallDialogue.thought" class="call-thought" data-sp-test="phone-call-thought">内心：{{ latestCallDialogue.thought }}</small>
+        </div>
+
+        <div v-if="activeCall?.waitingReply" class="call-waiting" data-sp-test="phone-call-waiting" aria-live="polite">
+          <span class="waiting-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>对方正在思考…</span>
+          <button type="button" class="link-btn" data-sp-test="phone-call-waiting-cancel" @click="cancelWaitingReply">不等了</button>
+        </div>
+
+        <div v-if="(activeCall?.saidLines?.length ?? 0) > 0" class="call-said" data-sp-test="phone-call-said">
+          <div class="call-said-label">我说过</div>
+          <p v-for="(line, index) in activeCall?.saidLines" :key="`said-${index}`" class="call-said-line">「{{ line }}」</p>
         </div>
       </div>
 
@@ -982,6 +1265,18 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="call-toggle"
+          :class="{ active: showSayModal }"
+          :aria-pressed="showSayModal"
+          data-sp-test="phone-call-say"
+          aria-label="我说话（生成给主 AI 的提示词）"
+          @click="openSayModal"
+        >
+          <span class="call-toggle-icon" aria-hidden="true">💬</span>
+          <span class="call-toggle-label">我说话</span>
+        </button>
+        <button
+          type="button"
+          class="call-toggle"
           :class="{ active: activeCall?.speakerOn }"
           :aria-pressed="activeCall?.speakerOn"
           data-sp-test="phone-call-speaker"
@@ -989,6 +1284,15 @@ onBeforeUnmount(() => {
         >
           <span class="call-toggle-icon" aria-hidden="true">{{ activeCall?.speakerOn ? '🔊' : '🔈' }}</span>
           <span class="call-toggle-label">{{ activeCall?.speakerOn ? '免提开' : '免提' }}</span>
+        </button>
+      </div>
+
+      <div class="call-prompt-row">
+        <button type="button" class="link-btn" data-sp-test="phone-call-copy-prompt" @click="copyDialPrompt(activeCall?.contactName ?? '')">
+          复制「发起通话」提示词
+        </button>
+        <button v-if="(activeCall?.saidLines?.length ?? 0) > 0" type="button" class="link-btn" data-sp-test="phone-call-copy-reply" @click="copyReplyPrompt">
+          复制「我说话」提示词
         </button>
       </div>
 
@@ -1043,6 +1347,28 @@ onBeforeUnmount(() => {
           <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 16.9c.2.3.2.7 0 1l-1.8 1.8c-.4.4-1 .5-1.5.3-2.6-1-5-2.5-7-4.5s-3.5-4.4-4.5-7c-.2-.5-.1-1.1.3-1.5L8.9 5c.4-.4.9-.5 1.4-.3.4.2.8.5 1 .9l1.3 2.9c.2.4.1.9-.2 1.2l-1.2 1.2c1.1 2 2.7 3.6 4.7 4.7l1.2-1.2c.3-.3.8-.4 1.2-.2l2.9 1.3c.4.2.7.5.9 1z" /></svg>
         </button>
         <span class="hangup-label">{{ activeCall?.phase === 'connected' ? '挂断' : '取消拨号' }}</span>
+      </div>
+
+      <!-- 请讲话（旧版麦克风弹窗）：只记本地一句 + 复制提示词，不录音、不联网 -->
+      <div v-if="showSayModal" class="say-mask" data-sp-test="phone-say-modal" @click.self="closeSayModal">
+        <section class="say-card" role="dialog" aria-modal="true" aria-label="我说话">
+          <h3 class="say-title">请讲话</h3>
+          <p class="say-desc">写下你在这通电话里说的一句话。它只会记在本地；复制提示词发给主 AI 后，主 AI 写的 call 对白会接着出现在通话界面。</p>
+          <textarea
+            v-model="sayDraft"
+            class="say-input"
+            data-sp-test="phone-say-input"
+            aria-label="我说的话"
+            placeholder="输入你想说的话..."
+            maxlength="200"
+            rows="3"
+          ></textarea>
+          <div v-if="sayError" class="form-error" role="alert" data-sp-test="phone-say-error">{{ sayError }}</div>
+          <div class="say-actions">
+            <button type="button" class="btn btn-ghost" data-sp-test="phone-say-cancel" @click="closeSayModal">取消</button>
+            <button type="button" class="btn btn-primary" data-sp-test="phone-say-submit" @click="submitSay">确认</button>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -1549,6 +1875,22 @@ onBeforeUnmount(() => {
   font-weight: 700;
   line-height: 1;
 }
+.history-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+.history-open:active { opacity: 0.84; }
 .history-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .history-top { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .history-name {
@@ -1952,6 +2294,132 @@ onBeforeUnmount(() => {
 .call-dialogue-label { font-size: 9.5px; font-weight: 600; letter-spacing: 0.03em; color: rgba(255, 255, 255, 0.76); }
 .call-dialogue p { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: #ffffff; overflow-wrap: anywhere; }
 .call-dialogue small { display: block; margin-top: 2px; font-size: 10px; line-height: 1.55; color: rgba(255, 255, 255, 0.7); overflow-wrap: anywhere; }
+
+/* 逐行对白 / 打字指示 / 我方发言 / 等待回复 */
+.call-lines { max-height: 96px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.34) transparent; }
+.call-lines .conversation-line {
+  margin: 3px 0 0;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+  animation: call-line-in 0.24s ease-out;
+}
+@keyframes call-line-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.call-typing { display: flex; align-items: center; gap: 4px; margin-top: 4px; padding-left: 3px; }
+.call-typing small { margin: 0 0 0 3px; font-size: 9.5px; color: rgba(255, 255, 255, 0.68); }
+.call-typing-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  animation: call-typing 1.1s ease-in-out infinite;
+}
+.call-typing-dot:nth-child(2) { animation-delay: 0.16s; }
+.call-typing-dot:nth-child(3) { animation-delay: 0.32s; }
+@keyframes call-typing {
+  0%, 60%, 100% { opacity: 0.24; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-2px); }
+}
+.call-thought { display: block; margin-top: 4px; font-size: 10px; line-height: 1.55; color: rgba(255, 255, 255, 0.7); overflow-wrap: anywhere; }
+.call-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.94);
+}
+.waiting-dots { display: inline-flex; gap: 3px; }
+.waiting-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffffff;
+  animation: call-typing 1.1s ease-in-out infinite;
+}
+.waiting-dots i:nth-child(2) { animation-delay: 0.16s; }
+.waiting-dots i:nth-child(3) { animation-delay: 0.32s; }
+.call-said {
+  width: 100%;
+  max-width: 300px;
+  margin-top: 8px;
+  padding: 6px 9px;
+  border: 1px dashed rgba(255, 255, 255, 0.34);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  text-align: left;
+}
+.call-said-label { font-size: 9.5px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.call-said-line { margin: 2px 0 0; font-size: 11px; line-height: 1.55; color: #ffffff; overflow-wrap: anywhere; }
+.call-prompt-row { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 2px 0 4px; }
+.link-btn {
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.6;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  appearance: none;
+}
+.link-btn:active { opacity: 0.72; }
+
+/* 请讲话弹窗 */
+.say-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: rgba(26, 44, 74, 0.44);
+}
+.say-card {
+  width: 100%;
+  max-width: 300px;
+  padding: 14px;
+  border-radius: 15px;
+  background: #f6faff;
+  color: #3f5068;
+  box-shadow: 0 14px 34px rgba(20, 42, 76, 0.28);
+}
+.say-title { margin: 0 0 5px; font-size: 15px; font-weight: 700; color: #33557f; }
+.say-desc { margin: 0 0 8px; font-size: 10.5px; line-height: 1.6; color: #6e8199; }
+.say-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 62px;
+  padding: 7px 9px;
+  border: 1px solid #cbdcf2;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #3f5068;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+}
+.say-input:focus { border-color: #8fb3e2; box-shadow: 0 0 0 2px rgba(143, 184, 237, 0.16); }
+.say-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 9px; }
+
 .call-controls {
   position: relative;
   z-index: 1;
