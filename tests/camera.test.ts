@@ -5,7 +5,7 @@ import type { PhoneAppIngestContext } from '../src/modules/types';
 import { phoneStore, stopStore } from '../src/app/store';
 import cameraModule from '../src/modules/camera';
 import CameraView from '../src/modules/camera/View.vue';
-import { ingestCamera } from '../src/modules/camera/ingest';
+import { ingestCamera, resetCameraSource } from '../src/modules/camera/ingest';
 import {
   CAMERA_FILTERS,
   CAMERA_MODES,
@@ -821,7 +821,7 @@ describe('camera ingest · AI 相机内容块', () => {
     expect(state.appliedHashes).toEqual(['array-1']);
   });
 
-  it('幂等：同一 blockHash 重复回扫不重复追加；同来源楼层相同内容去重；新楼层 / 新内容仍追加', () => {
+  it('幂等：同一 blockHash 重复回扫不重复追加；同来源楼层相同内容去重；同层重新生成先 resetSource 再 ingest 时旧 AI 条目被替换；新楼层 / 新聊天仍追加', () => {
     const card = makeCard();
     const block = { image: '操场上空无一人，跑道被晚霞染红。', date: '2026年12月24日', time: '18:40', filter: '暖阳' };
 
@@ -837,17 +837,20 @@ describe('camera ingest · AI 相机内容块', () => {
     expect(camState(card).photos).toHaveLength(1);
     expect(camState(card).appliedHashes).toEqual(['same-block', 'regen-same-content']);
 
-    // 同一楼层新内容 → 追加
+    // 同一楼层重新生成：捕获器会先调 resetSource 撤销该层旧 AI 条目，再 ingest 新内容 → 旧图被替换而不是追加。
+    cameraModule.resetSource!(card, { chatId: 'chat-1', floor: 7, blockHashes: ['same-block', 'regen-same-content'] });
+    expect(camState(card).photos).toHaveLength(0);
     expect(ingestCamera(card, { image: '教室里只剩一盏灯还亮着。', time: '21:10' }, ctx({ blockHash: 'regen-new-content' }))).toBe(true);
-    expect(camState(card).photos).toHaveLength(2);
+    expect(camState(card).photos).toHaveLength(1);
+    expect(camState(card).photos[0]!.caption).toBe('教室里只剩一盏灯还亮着。');
 
     // 另一个楼层、相同内容 → 视为新的一条
     expect(ingestCamera(card, block, ctx({ blockHash: 'other-floor', floor: 8 }))).toBe(true);
-    expect(camState(card).photos).toHaveLength(3);
+    expect(camState(card).photos).toHaveLength(2);
 
     // 另一个聊天、同一楼层号、相同内容 → 也追加（去重限定在同一 chat + floor）
     expect(ingestCamera(card, block, ctx({ blockHash: 'other-chat', chatId: 'chat-2' }))).toBe(true);
-    expect(camState(card).photos).toHaveLength(4);
+    expect(camState(card).photos).toHaveLength(3);
   });
 
   it('坏数据 / 错类型 / 空数组：不崩、不误接，camera 类型仍算已消费', () => {
@@ -909,10 +912,86 @@ describe('camera ingest · AI 相机内容块', () => {
     expect(camState(many).photos.length).toBeLessThanOrEqual(24);
     expect(camState(many).photos.length).toBeGreaterThan(0);
   });
+
+  it('resetSource：只撤销同 chat+floor 的 AI 照片 / 视频；本地快门、改过配文的 pin、无 sourceMeta 旧 AI、其它楼层 / 聊天保留；相册与设置不被重置', () => {
+    const card = makeCard();
+    let local = fresh();
+    local = takePhoto(local, T0 - 60_000);
+    card.modules.camera = local;
+
+    ingestCamera(card, {
+      photos: [
+        { image: '同层旧 AI 照片一', createdAt: T0 + 1 },
+        { image: '同层旧 AI 照片二（待改配文）', createdAt: T0 + 2 },
+      ],
+      videos: [{ image: '同层旧 AI 视频', createdAt: T0 + 3 }],
+    }, ctx({ blockHash: 'reset-same', floor: 7 }));
+    ingestCamera(card, { image: '八层的 AI 照片' }, ctx({ blockHash: 'reset-floor-8', floor: 8 }));
+    ingestCamera(card, { image: '别的聊天的 AI 照片' }, ctx({ blockHash: 'reset-chat-2', chatId: 'chat-2', floor: 7 }));
+
+    // 无 sourceMeta 的旧 AI 记录（0.2.0 之前写入）应保留
+    const withLegacy = camState(card);
+    withLegacy.photos.push({
+      ...withLegacy.photos[0]!,
+      id: 'legacy-ai-photo',
+      caption: '无来源标记的旧 AI 照片',
+      source: 'ai',
+      sourceMeta: undefined,
+      createdAt: T0 - 30_000,
+    });
+    // 用户本地改配文 → pin：删掉 AI 来源标记
+    const target = withLegacy.photos.find(photo => photo.caption === '同层旧 AI 照片二（待改配文）')!;
+    card.modules.camera = setMediaCaption(withLegacy, target.id, '我改过的配文', T0 + 4);
+    // 打开相册并选中「待撤销」的照片，验证 reset 后 editingId 被清、相册状态 / 设置保留
+    const doomed = camState(card).photos.find(photo => photo.caption === '同层旧 AI 照片一')!;
+    card.modules.camera = openAlbumItem(openAlbum(camState(card), T0 + 5), doomed.id, T0 + 6);
+    const before = camState(card);
+    const beforeSettings = JSON.stringify(before.settings);
+    const beforeHashes = [...before.appliedHashes];
+
+    resetCameraSource(card, { chatId: 'chat-1', floor: 7, blockHashes: ['reset-same'] });
+    const after = camState(card);
+
+    const captions = after.photos.map(photo => photo.caption);
+    expect(captions).toContain('我改过的配文');
+    expect(captions).toContain('无来源标记的旧 AI 照片');
+    expect(captions).toContain('八层的 AI 照片');
+    expect(captions).toContain('别的聊天的 AI 照片');
+    expect(captions).not.toContain('同层旧 AI 照片一');
+    expect(captions).not.toContain('同层旧 AI 照片二（待改配文）');
+    expect(after.videos).toHaveLength(0);
+    expect(after.photos.some(photo => photo.source === 'shutter')).toBe(true);
+    const pinned = after.photos.find(photo => photo.caption === '我改过的配文')!;
+    expect(pinned.source).toBe('ai');
+    expect(pinned.sourceMeta).toBeUndefined();
+    const legacy = after.photos.find(photo => photo.id === 'legacy-ai-photo')!;
+    expect(legacy.sourceMeta).toBeUndefined();
+
+    expect(after.albumOpen).toBe(true);
+    expect(after.editingId).toBeNull(); // 正在查看的条目被撤销 → 清掉详情 id
+    expect(after.albumView).toBe(before.albumView);
+    expect(JSON.stringify(after.settings)).toBe(beforeSettings);
+    expect(after.appliedHashes).toEqual(beforeHashes); // appliedHashes 由捕获器统一处理
+    expect(after.photos.map(photo => photo.id)).toEqual(
+      expect.arrayContaining(before.photos.filter(photo => photo.id !== doomed.id).map(photo => photo.id)),
+    );
+
+    // 再次 reset 同层：状态不再变化（幂等）；不匹配的 chat / floor 不碰任何条目。
+    const snapshot = JSON.stringify(after);
+    resetCameraSource(card, { chatId: 'chat-1', floor: 7, blockHashes: ['reset-same'] });
+    expect(JSON.stringify(camState(card))).toBe(snapshot);
+    resetCameraSource(card, { chatId: 'chat-1', floor: 99, blockHashes: ['x'] });
+    expect(JSON.stringify(camState(card))).toBe(snapshot);
+
+    // 模块从未初始化时 reset 是 no-op（不写默认相机状态）。
+    const empty = makeCard();
+    resetCameraSource(empty, { chatId: 'chat-1', floor: 7, blockHashes: [] });
+    expect(empty.modules.camera).toBeUndefined();
+  });
 });
 
 describe('camera module · 入口元数据与完整闭环', () => {
-  it('默认导出保留 title / icon / order，chrome 为 none，并挂上 ingest', () => {
+  it('默认导出保留 title / icon / order，chrome 为 none，并挂上 ingest 与 resetSource', () => {
     expect(cameraModule.id).toBe('camera');
     expect(cameraModule.title).toBe('相机');
     expect(cameraModule.icon).toBe('📷');
@@ -920,6 +999,7 @@ describe('camera module · 入口元数据与完整闭环', () => {
     expect(cameraModule.chrome).toBe('none');
     expect(cameraModule.component).toBeTruthy();
     expect(cameraModule.ingest).toBe(ingestCamera);
+    expect(cameraModule.resetSource).toBe(resetCameraSource);
   });
 
   it('完整闭环：调设置 → 拍照 → 相册编辑配文 → 录视频 → 查看 → 删除 → 清空，状态均可在刷新后还原', () => {
@@ -1176,4 +1256,3 @@ describe('camera UI 冒烟（happy-dom 挂载 View.vue，真实点击 data-sp-te
     expect(el('[data-sp-test="camera-notice"]')?.textContent).toContain('已停止录制并保存视频');
   });
 });
-

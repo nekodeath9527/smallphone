@@ -24,7 +24,7 @@ import {
   validateLiveSuperchat,
   type LiveState,
 } from '../src/modules/live/view-model';
-import { ingestLive } from '../src/modules/live/ingest';
+import { ingestLive, resetLiveSource } from '../src/modules/live/ingest';
 import { parsePhoneAppBlocks } from '../src/core/app-content';
 import type { CardState } from '../src/core/card-state';
 import type { PhoneAppIngestContext } from '../src/modules/types';
@@ -942,6 +942,302 @@ describe('live · ingest 坏数据、类型分派与解析管线', () => {
     const cs2 = makeCardState();
     expect(ingestLive(cs2, { rooms: [{ name: '语调兼容', title: '其实是列表', status: '直播中' }] }, makeCtx({ type: 'live', blockHash: 'live-as-list' }))).toBe(true);
     expect(readLive(cs2).rooms.map(room => room.streamer)).toEqual(['语调兼容']);
+  });
+});
+
+describe('live · 同楼层重生成 resetSource 对账', () => {
+  it('ingest 写入房间 / 详情 / 弹幕 / 醒目留言来源；AI payload 自带的来源字段不被采信；normalize 后来源不丢', () => {
+    const cs = makeCardState();
+    ingestLive(cs, {
+      aiSource: { chatId: 'evil', floor: 99, blockHash: 'evil' },
+      aiCreated: false,
+      rooms: [{ name: '来源主播', title: '来源直播间', aiSource: { chatId: 'evil', floor: 99, blockHash: 'evil' } }],
+    }, makeCtx({ type: 'liveList', blockHash: 'src-list', floor: 2 }));
+    ingestLive(cs, {
+      streamer: '来源主播',
+      roomTitle: '来源直播间',
+      thought: '来源想法',
+      contents: [{ dialogue: '来源内容', state: '来源状态' }],
+      ranking: [{ name: '来源榜一', score: 10 }],
+      aiDetailSource: { chatId: 'evil', floor: 99, blockHash: 'evil' },
+      barrage: [{ name: '来源观众', c: '来源弹幕', source: { chatId: 'evil', floor: 99, blockHash: 'evil' } }],
+      superchat: [{ name: '来源榜一', amount: 30, c: '来源SC', source: { chatId: 'evil', floor: 99, blockHash: 'evil' } }],
+    }, makeCtx({ type: 'live', blockHash: 'src-detail', floor: 2 }));
+
+    const live = readLive(cs);
+    const room = live.rooms.find(item => item.streamer === '来源主播')!;
+    expect(room.aiSource).toEqual({ chatId: 'chat-live-test', floor: 2, blockHash: 'src-list' });
+    expect(room.aiDetailSource).toEqual({ chatId: 'chat-live-test', floor: 2, blockHash: 'src-detail' });
+    expect(room.aiCreated).toBe(true);
+    expect(room.barrage.at(-1)!.source).toEqual({ chatId: 'chat-live-test', floor: 2, blockHash: 'src-detail' });
+    expect(room.superchat.at(-1)!.source).toEqual({ chatId: 'chat-live-test', floor: 2, blockHash: 'src-detail' });
+
+    // 刷新后（JSON 往返 + normalize）来源不丢
+    const reloaded = normalizeLiveState(JSON.parse(JSON.stringify(cs.modules.live)), NOW);
+    const again = reloaded.rooms.find(item => item.streamer === '来源主播')!;
+    expect(again.aiSource).toEqual(room.aiSource);
+    expect(again.aiDetailSource).toEqual(room.aiDetailSource);
+    expect(again.aiCreated).toBe(true);
+    expect(again.barrage.at(-1)!.source).toEqual(room.barrage.at(-1)!.source);
+    expect(again.superchat.at(-1)!.source).toEqual(room.superchat.at(-1)!.source);
+  });
+
+  it('resetSource：有本地互动 → pin 并清空详情只留 mine；演示 / 无来源旧 AI 保留；其它楼层不动；引用 prune', () => {
+    const cs = makeCardState();
+    // 4 个演示房间 + 一个无来源标记的旧 AI 房间（带本地弹幕），模拟 0.2.0 旧数据
+    let base = createInitialLiveState(NOW);
+    const demo = base.rooms[0]!;
+    base = {
+      ...base,
+      rooms: [
+        ...base.rooms,
+        {
+          ...demo,
+          id: 'legacy-room',
+          streamer: '旧AI主播',
+          title: '旧AI房间',
+          origin: 'ai',
+          thought: '',
+          contents: [],
+          ranking: [],
+          barrage: [],
+          superchat: [],
+        },
+      ],
+    };
+    base = sendLiveBarrage(base, 'legacy-room', '旧房间里的本地弹幕', { name: '我', now: NOW + 1 });
+    cs.modules.live = base;
+
+    // floor 2：列表命中演示房间「胡月月」并新建甲 / 乙 / 丁；随后甲、乙、丁各有详情（同层 3 个 live 同类型块）
+    ingestLive(cs, { rooms: [
+      { name: '胡月月', title: '晚自习后的闲聊电台', roomDesc: '二层列表的新简介' },
+      { name: '甲', title: '甲直播间' },
+      { name: '乙', title: '乙直播间' },
+      { name: '丁', title: '丁直播间' },
+    ] }, makeCtx({ type: 'liveList', floor: 2, blockHash: 'f2-list' }));
+    ingestLive(cs, {
+      streamer: '甲',
+      roomTitle: '甲直播间',
+      thought: '甲的想法',
+      contents: [{ dialogue: '甲内容一', state: '甲状态一' }, { dialogue: '甲内容二', state: '' }],
+      ranking: [{ name: '榜一', score: 20 }],
+      barrage: [{ name: '观众A', c: '甲弹幕' }],
+      superchat: [{ name: '观众A', amount: 30, c: '甲SC' }],
+    }, makeCtx({ type: 'live', floor: 2, blockHash: 'f2-detail-jia' }));
+    ingestLive(cs, {
+      streamer: '乙',
+      roomTitle: '乙直播间',
+      thought: '乙的想法',
+      contents: [{ dialogue: '乙内容一', state: '' }, { dialogue: '乙内容二', state: '' }],
+    }, makeCtx({ type: 'live', floor: 2, blockHash: 'f2-detail-yi' }));
+    ingestLive(cs, {
+      streamer: '丁',
+      roomTitle: '丁直播间',
+      thought: '丁的想法',
+      contents: [{ dialogue: '丁内容一', state: '' }, { dialogue: '丁内容二', state: '' }],
+    }, makeCtx({ type: 'live', floor: 2, blockHash: 'f2-detail-ding' }));
+    // floor 3：丙 详情独立新建（另一层，不应被 floor 2 对账影响）
+    ingestLive(cs, {
+      streamer: '丙',
+      roomTitle: '丙直播间',
+      thought: '丙的想法',
+      contents: [{ dialogue: '丙内容', state: '' }],
+      barrage: [{ name: '观众C', c: '丙弹幕' }],
+    }, makeCtx({ type: 'live', floor: 3, blockHash: 'f3-detail-bing' }));
+
+    let live = readLive(cs);
+    expect(live.rooms.map(room => room.streamer)).toEqual(['丙', '胡月月', '甲', '乙', '丁', '旧AI主播']);
+    const jia = live.rooms.find(room => room.streamer === '甲')!;
+    const yi = live.rooms.find(room => room.streamer === '乙')!;
+    const ding = live.rooms.find(room => room.streamer === '丁')!;
+    // 本地互动：甲 → 自己发弹幕 / 醒目留言（mine）；乙 → 关注 / 点赞 / 翻页；
+    // 丁 → 只进入 / 翻页（不算 pin），用于验证未互动的 AI 新建房间被删 + 选中 / 内容索引被 prune
+    live = sendLiveBarrage(live, jia.id, '我在甲直播间的本地弹幕', { name: '我', now: NOW + 10 });
+    live = sendLiveSuperchat(live, jia.id, { amount: 50, text: '我在甲直播间的本地醒目留言', name: '我' }, NOW + 11);
+    live = toggleLiveFollow(live, yi.id, NOW + 12);
+    live = toggleLiveLike(live, yi.id, NOW + 13);
+    live = nextLiveContent(live, yi.id, NOW + 14);
+    live = enterLiveRoom(live, ding.id, NOW + 15);
+    live = nextLiveContent(live, ding.id, NOW + 16);
+    expect(live.contentIndex[yi.id]).toBe(1);
+    expect(live.contentIndex[ding.id]).toBe(1);
+    expect(live.selectedRoomId).toBe(ding.id);
+    cs.modules.live = live;
+
+    resetLiveSource(cs, { chatId: 'chat-live-test', floor: 2, blockHashes: ['f2-list', 'f2-detail-jia', 'f2-detail-yi', 'f2-detail-ding'] });
+    live = readLive(cs);
+    // 未互动的 AI 新建「丁」被删除；甲 / 乙 各有本地互动被 pin，演示房间 / 旧 AI 房间 / 其它楼层房间都保留。
+    expect(live.rooms.map(room => room.streamer)).toEqual(['丙', '胡月月', '甲', '乙', '旧AI主播']);
+
+    // 甲：mine 互动 → pin；详情内容清空，只保留 mine 弹幕 / SC，来源标记清掉
+    const jiaAfter = live.rooms.find(room => room.streamer === '甲')!;
+    expect(jiaAfter.aiSource).toBeUndefined();
+    expect(jiaAfter.aiDetailSource).toBeUndefined();
+    expect(jiaAfter.thought).toBe('');
+    expect(jiaAfter.contents).toEqual([]);
+    expect(jiaAfter.ranking).toEqual([]);
+    expect(jiaAfter.barrage.map(item => item.text)).toEqual(['我在甲直播间的本地弹幕']);
+    expect(jiaAfter.barrage[0]!.mine).toBe(true);
+    expect(jiaAfter.superchat.map(item => item.text)).toEqual(['我在甲直播间的本地醒目留言']);
+    expect(jiaAfter.superchat[0]!.mine).toBe(true);
+
+    // 乙：liked / followed 互动 → pin；详情清空
+    const yiAfter = live.rooms.find(room => room.streamer === '乙')!;
+    expect(yiAfter.aiSource).toBeUndefined();
+    expect(yiAfter.aiDetailSource).toBeUndefined();
+    expect(yiAfter.thought).toBe('');
+    expect(yiAfter.contents).toEqual([]);
+    expect(yiAfter.barrage).toEqual([]);
+    expect(yiAfter.superchat).toEqual([]);
+
+    // 演示房间被列表就地更新：aiCreated 不成立 → 只清来源，不删；原有演示详情不被 aiDetailSource 误清
+    const huyue = live.rooms.find(room => room.streamer === '胡月月')!;
+    expect(huyue.aiSource).toBeUndefined();
+    expect(huyue.aiDetailSource).toBeUndefined();
+    expect(huyue.desc).toBe('二层列表的新简介');
+    expect(huyue.thought.length).toBeGreaterThan(0);
+    expect(huyue.contents).toHaveLength(5);
+    expect(huyue.barrage).toHaveLength(6);
+    expect(huyue.superchat).toHaveLength(2);
+
+    // 无来源旧 AI 房间：不删、不改内容、本地弹幕保留
+    const legacy = live.rooms.find(room => room.id === 'legacy-room')!;
+    expect(legacy.streamer).toBe('旧AI主播');
+    expect(legacy.barrage.map(item => item.text)).toEqual(['旧房间里的本地弹幕']);
+    expect(legacy.aiSource).toBeUndefined();
+    expect(legacy.aiDetailSource).toBeUndefined();
+
+    // 其它楼层（丙）完全不受影响，来源标记仍属于 floor 3
+    const bing = live.rooms.find(room => room.streamer === '丙')!;
+    expect(bing.thought).toBe('丙的想法');
+    expect(bing.contents.map(item => item.dialogue)).toEqual(['丙内容']);
+    expect(bing.aiSource).toEqual({ chatId: 'chat-live-test', floor: 3, blockHash: 'f3-detail-bing' });
+    expect(bing.aiDetailSource).toEqual({ chatId: 'chat-live-test', floor: 3, blockHash: 'f3-detail-bing' });
+    expect(bing.barrage[0]!.source).toEqual({ chatId: 'chat-live-test', floor: 3, blockHash: 'f3-detail-bing' });
+
+    // 引用 prune：指向丁（已删除）的选中 / 内容索引被清理；指向保留房间乙的喜欢 / 关注留存。
+    expect(live.selectedRoomId).toBeNull();
+    expect(live.followedRoomIds).toEqual([yi.id]);
+    expect(live.likedRoomIds).toEqual([yi.id]);
+    expect(live.contentIndex[ding.id]).toBeUndefined();
+    expect(live.contentIndex[yi.id]).toBe(0); // 乙的详情被清空，内容索引夹紧为 0
+    // appliedHashes 不归 resetSource 管（由捕获器统一移除）
+    expect(live.appliedHashes).toEqual(['f2-list', 'f2-detail-jia', 'f2-detail-yi', 'f2-detail-ding', 'f3-detail-bing']);
+  });
+
+  it('resetSource：未互动的 AI 新建房间删除；被列表命中的演示房间保留；详情 / 条目按来源精确清理', () => {
+    const cs = makeCardState();
+    // 演示房间 + floor 2 列表：命中胡月月、新建「待删除」房间；再给「待删除」补一条详情
+    ingestLive(cs, { rooms: [
+      { name: '胡月月', title: '晚自习后的闲聊电台' },
+      { name: '待删除', title: '即将被撤销的直播间' },
+    ] }, makeCtx({ type: 'liveList', floor: 2, blockHash: 'del-list' }));
+    ingestLive(cs, {
+      streamer: '待删除',
+      roomTitle: '即将被撤销的直播间',
+      thought: '待删除的想法',
+      contents: [{ dialogue: '待删除内容', state: '' }],
+      barrage: [{ name: '观众', c: '待删除弹幕' }],
+      superchat: [{ name: '观众', amount: 30, c: '待删除SC' }],
+    }, makeCtx({ type: 'live', floor: 2, blockHash: 'del-detail' }));
+    const before = readLive(cs);
+    const doomed = before.rooms.find(room => room.streamer === '待删除')!;
+    expect(doomed.aiCreated).toBe(true);
+    expect(doomed.aiSource).toEqual({ chatId: 'chat-live-test', floor: 2, blockHash: 'del-list' });
+    expect(doomed.contents).toHaveLength(1);
+
+    resetLiveSource(cs, { chatId: 'chat-live-test', floor: 2, blockHashes: ['del-list', 'del-detail'] });
+    const after = readLive(cs);
+    expect(after.rooms.map(room => room.streamer)).toEqual(['胡月月']);
+    expect(after.rooms[0]!.aiSource).toBeUndefined();
+    expect(after.rooms[0]!.contents).toHaveLength(5);
+    expect(after.rooms[0]!.aiCreated).toBeUndefined();
+  });
+
+  it('详情来源匹配：清空 thought / contents / ranking；弹幕与 SC 只删来源匹配的 AI 条目，保留 mine / 其它来源 / 无来源条目；旧 AI / 演示房间不删', () => {
+    const cs = makeCardState();
+    // 先创建一个无来源标记的旧 AI 房间（无 aiCreated / 无 aiSource），再写入 floor 4 详情（不改变 aiCreated）
+    const base = mergeLiveListData(createInitialLiveState(NOW), { rooms: [{ name: '旧AI主播', title: '旧AI房间' }] }, NOW);
+    cs.modules.live = base;
+    ingestLive(cs, {
+      streamer: '旧AI主播',
+      roomTitle: '旧AI房间',
+      thought: '四层想法',
+      contents: [{ dialogue: '四层内容', state: '' }],
+      ranking: [{ name: '榜一', score: 10 }],
+      barrage: [{ name: '四层观众', c: '四层弹幕' }],
+      superchat: [{ name: '四层榜一', amount: 30, c: '四层SC' }],
+    }, makeCtx({ type: 'live', floor: 4, blockHash: 'f4-detail' }));
+    let live = readLive(cs);
+    const roomId = live.rooms[0]!.id;
+    expect(live.rooms[0]!.aiCreated).toBeUndefined();
+    expect(live.rooms[0]!.aiSource).toBeUndefined();
+    expect(live.rooms[0]!.aiDetailSource).toEqual({ chatId: 'chat-live-test', floor: 4, blockHash: 'f4-detail' });
+    // 注入：本地 mine、来自其它楼层（floor 5）的 AI 条目、无来源旧 AI 条目
+    live = sendLiveBarrage(live, roomId, '本地弹幕要保留', { name: '我', now: NOW + 1 });
+    live = sendLiveSuperchat(live, roomId, { amount: 50, text: '本地SC要保留', name: '我' }, NOW + 2);
+    const rawRoom = live.rooms[0]!;
+    rawRoom.barrage.push(
+      { id: 'other-floor-barrage', name: '五层观众', text: '五层弹幕', at: NOW, mine: false, source: { chatId: 'chat-live-test', floor: 5, blockHash: 'f5' } },
+      { id: 'legacy-barrage', name: '旧观众', text: '无来源旧弹幕', at: NOW, mine: false },
+    );
+    rawRoom.superchat.push(
+      { id: 'other-floor-sc', name: '五层榜一', amount: 30, text: '五层SC', at: NOW, mine: false, source: { chatId: 'chat-live-test', floor: 5, blockHash: 'f5' } },
+      { id: 'legacy-sc', name: '旧榜一', amount: 30, text: '无来源旧SC', at: NOW, mine: false },
+    );
+    cs.modules.live = live;
+
+    resetLiveSource(cs, { chatId: 'chat-live-test', floor: 4, blockHashes: ['f4-detail'] });
+    const after = readLive(cs);
+    expect(after.rooms).toHaveLength(1); // 旧 AI 房间（无 aiCreated）不删
+    const roomAfter = after.rooms[0]!;
+    expect(roomAfter.aiDetailSource).toBeUndefined();
+    expect(roomAfter.aiSource).toBeUndefined();
+    expect(roomAfter.thought).toBe('');
+    expect(roomAfter.contents).toEqual([]);
+    expect(roomAfter.ranking).toEqual([]);
+    expect(roomAfter.barrage.map(item => item.text)).toEqual(['本地弹幕要保留', '五层弹幕', '无来源旧弹幕']);
+    expect(roomAfter.superchat.map(item => item.text)).toEqual(['本地SC要保留', '五层SC', '无来源旧SC']);
+    expect(roomAfter.barrage.find(item => item.text === '本地弹幕要保留')!.mine).toBe(true);
+    expect(roomAfter.superchat.find(item => item.text === '本地SC要保留')!.mine).toBe(true);
+    // 其它楼层 / 无来源条目的 source 原样保留
+    expect(roomAfter.barrage.find(item => item.text === '五层弹幕')!.source).toEqual({ chatId: 'chat-live-test', floor: 5, blockHash: 'f5' });
+    expect(roomAfter.barrage.find(item => item.text === '无来源旧弹幕')!.source).toBeUndefined();
+    expect(roomAfter.superchat.find(item => item.text === '五层SC')!.source).toEqual({ chatId: 'chat-live-test', floor: 5, blockHash: 'f5' });
+
+    // 幂等：再次 reset 同层不再变化
+    const snapshot = JSON.stringify(cs.modules.live);
+    resetLiveSource(cs, { chatId: 'chat-live-test', floor: 4, blockHashes: ['f4-detail'] });
+    expect(JSON.stringify(cs.modules.live)).toBe(snapshot);
+  });
+
+  it('resetSource 幂等；模块未初始化 / 无匹配来源是 no-op；无来源旧 AI 与演示房间不被误删；删除后为空不恢复演示', () => {
+    // 模块未初始化时不写入默认状态
+    const empty = makeCardState();
+    resetLiveSource(empty, { chatId: 'chat-live-test', floor: 1, blockHashes: [] });
+    expect(empty.modules.live).toBeUndefined();
+
+    // 无匹配来源：状态逐字节不变（旧 AI 房间 / 演示房间都不动）
+    const legacyCs = makeCardState(mergeLiveListData(createInitialLiveState(NOW), { rooms: [{ name: '旧AI主播', title: '旧AI房间' }] }, NOW));
+    const legacySnapshot = JSON.stringify(legacyCs.modules.live);
+    resetLiveSource(legacyCs, { chatId: 'chat-live-test', floor: 2, blockHashes: ['x'] });
+    expect(JSON.stringify(legacyCs.modules.live)).toBe(legacySnapshot);
+
+    const demoCs = makeCardState(createInitialLiveState(NOW));
+    const demoSnapshot = JSON.stringify(demoCs.modules.live);
+    resetLiveSource(demoCs, { chatId: 'chat-live-test', floor: 2, blockHashes: [] });
+    expect(JSON.stringify(demoCs.modules.live)).toBe(demoSnapshot);
+
+    // 整层被撤销后没有剩余房间：存储态的 rooms 保持 []（不在 resetSource 里强行恢复演示数据）
+    const onlyCs = makeCardState();
+    ingestLive(onlyCs, { rooms: [{ name: '唯一主播', title: '唯一房间' }] }, makeCtx({ type: 'liveList', floor: 2, blockHash: 'only-list' }));
+    ingestLive(onlyCs, { streamer: '唯一主播', roomTitle: '唯一房间', contents: [{ dialogue: '唯一内容', state: '' }] }, makeCtx({ type: 'live', floor: 2, blockHash: 'only-detail' }));
+    expect((onlyCs.modules.live as LiveState).rooms).toHaveLength(1);
+    resetLiveSource(onlyCs, { chatId: 'chat-live-test', floor: 2, blockHashes: ['only-list', 'only-detail'] });
+    expect((onlyCs.modules.live as LiveState).rooms).toEqual([]);
+    expect((onlyCs.modules.live as LiveState).selectedRoomId).toBeNull();
+    // 既有 normalize 规则：存储态 rooms 为空时视图层仍会回落内置演示房间（边界，不在本次改动范围）。
+    expect(readLive(onlyCs).rooms).toHaveLength(4);
   });
 });
 

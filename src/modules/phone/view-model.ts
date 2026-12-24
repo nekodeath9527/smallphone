@@ -6,6 +6,7 @@
  * - 本地模拟通话：拨号中 → 接通计时 → 挂断；不调用任何真实电话/Asterisk/网络 API。
  * - 通话结束写入 state.history；收藏、联系人备注、AI 通话对白均落在 state.modules.phone。
  */
+import type { AiContentSource } from '../types';
 
 export interface PhoneExtraContact {
   id: string;
@@ -15,6 +16,8 @@ export interface PhoneExtraContact {
   email: string;
   phone: string;
   source: 'ai' | 'user';
+  /** 0.2.1：AI ingest 写入的来源凭证（只由 ingest 根据上下文写入；旧数据缺省 undefined）。 */
+  sourceRef?: AiContentSource;
   createdAt?: number;
 }
 
@@ -35,6 +38,8 @@ export interface CallRecord {
   note: string;
   emotion: string;
   source: 'local' | 'ai';
+  /** 0.2.1：AI ingest 写入的来源凭证（旧数据缺省 undefined，不推断）。 */
+  sourceRef?: AiContentSource;
   createdAt?: number;
 }
 
@@ -44,6 +49,8 @@ export interface CallDialogue {
   thought: string;
   content: string;
   timestamp: number;
+  /** 0.2.1：AI ingest 写入的来源凭证（旧数据缺省 undefined，不推断）。 */
+  sourceRef?: AiContentSource;
 }
 
 export interface ActiveCall {
@@ -233,6 +240,17 @@ function membersOf(value: unknown): string[] {
 // 视图模型
 // ---------------------------------------------------------------------------
 
+/** 只接受结构完整的来源凭证；缺字段/类型不对时返回 undefined（旧数据不推断来源）。 */
+function normalizeSourceRef(raw: unknown): AiContentSource | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (typeof raw.chatId !== 'string' || typeof raw.blockHash !== 'string') return undefined;
+  if (raw.floor === null) return { chatId: raw.chatId, floor: null, blockHash: raw.blockHash };
+  if (typeof raw.floor === 'number' && Number.isFinite(raw.floor)) {
+    return { chatId: raw.chatId, floor: Math.floor(raw.floor), blockHash: raw.blockHash };
+  }
+  return undefined;
+}
+
 function normalizeExtraContact(raw: unknown): PhoneExtraContact | null {
   if (!isRecord(raw)) return null;
   const name = pick(raw, ['name', 'title', 'character', 'displayName', '姓名']);
@@ -240,6 +258,7 @@ function normalizeExtraContact(raw: unknown): PhoneExtraContact | null {
   const phone = pick(raw, ['phone', 'number', 'mobile', 'tel', 'telephone', '号码', '电话']);
   if (!name && !nickname && !phone) return null;
   const id = pick(raw, ['id', 'contactId']) || `extra:${hashOf(`${name}|${nickname}|${phone}`).toString(16)}`;
+  const sourceRef = normalizeSourceRef(raw.sourceRef);
   return {
     id,
     name: name || nickname || phone,
@@ -248,6 +267,7 @@ function normalizeExtraContact(raw: unknown): PhoneExtraContact | null {
     email: pick(raw, ['email', 'mail', '邮箱']),
     phone,
     source: raw.source === 'user' ? 'user' : 'ai',
+    ...(sourceRef ? { sourceRef } : {}),
     createdAt: finiteOr(raw.createdAt, 0),
   };
 }
@@ -266,6 +286,7 @@ function normalizeCallRecord(raw: unknown, fallbackStamp = 0): CallRecord | null
   const duration = Math.max(0, Math.round(finiteOr(raw.duration, 0)));
   const endedAt = finiteOr(raw.endedAt, startedAt + duration * 1000);
   const id = pick(raw, ['id']) || `call-rec-${hashOf(`${contactName}|${startedAt}|${duration}|${status}`).toString(16)}`;
+  const sourceRef = normalizeSourceRef(raw.sourceRef);
   return {
     id,
     contactId: pick(raw, ['contactId', 'contact_id']),
@@ -279,6 +300,7 @@ function normalizeCallRecord(raw: unknown, fallbackStamp = 0): CallRecord | null
     note: text(raw.note ?? raw.summary ?? raw.content).slice(0, 240),
     emotion: pick(raw, ['emotion', 'mood', 'feeling', '情绪']).slice(0, 40),
     source: raw.source === 'ai' ? 'ai' : 'local',
+    ...(sourceRef ? { sourceRef } : {}),
     createdAt: finiteOr(raw.createdAt, fallbackStamp),
   };
 }
@@ -291,7 +313,15 @@ function normalizeDialogue(raw: unknown, fallbackStamp = 0): CallDialogue | null
   if (!name && !content && !thought) return null;
   const timestamp = finiteOr(raw.timestamp ?? raw.startedAt ?? raw.time, fallbackStamp);
   const id = pick(raw, ['id']) || `dialogue-${hashOf(`${name}|${thought}|${content}|${timestamp}`).toString(16)}`;
-  return { id, name: name || '未知联系人', thought: thought.slice(0, 800), content: content.slice(0, 800), timestamp };
+  const sourceRef = normalizeSourceRef(raw.sourceRef);
+  return {
+    id,
+    name: name || '未知联系人',
+    thought: thought.slice(0, 800),
+    content: content.slice(0, 800),
+    timestamp,
+    ...(sourceRef ? { sourceRef } : {}),
+  };
 }
 
 const ACTIVE_PHASES = new Set(['dialing', 'connected']);

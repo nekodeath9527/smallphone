@@ -4,18 +4,44 @@
  * 在 AI 楼层到达 / 重新生成 / 切聊天回扫时，把 <phone_module> / <phone_app> 块
  * 解析后交给对应模块的 ingest 入口。与消息捕获相互独立；不解析 user 楼层。
  * 去重指纹持久化在 `state.modules['app-content']`，刷新后不会重复导入。
+ *
+ * 0.2.1 起增加「楼层账本」`floors`：记录每个 chatId+floor 上一次消费的块类型与 blockHash。
+ * 同一聊天同一楼层的完整正文发生变化（重新生成 / 编辑，含改成纯文本或换掉块类型）时：
+ *   1. 调用各模块的 resetSource 清除上一版本写入的 AI 数据（只清带同来源标记的 AI 项）；
+ *   2. 从各模块 appliedHashes 移除旧块哈希（仍属于其它楼层的哈希除外），并清掉该层 processed 指纹；
+ *   3. 再把当前正文里的全部有效块重新 ingest。
+ * 这样重新生成后的 App 数据只对应最新版本，不会残留旧版本帖子 / 邮件 / 曲目等。
  */
 import { phoneStore, scheduleSave } from './store';
 import { parsePhoneAppBlocks, stableContentHash } from '../core/app-content';
 import { getActiveCharacter, getContext, isTavernAvailable, onTavernEvent, type TavernUnsubscribe } from '../platform/tavern';
 import { setModuleState } from '../core/card-state';
 import { phoneModules } from '../modules/registry';
+import type { PhoneAppSourceScope } from '../modules/types';
 
 type UnknownRecord = Record<string, unknown>;
+
+/** 楼层账本里记录的一个已消费内容块。 */
+export interface AppContentBlockRef {
+  type: string;
+  hash: string;
+}
+
+/** 同一 chatId+floor 上一次被消费的完整内容块集合。 */
+export interface AppContentFloorRecord {
+  chatId: string;
+  floor: number;
+  /** 上一次完整助手正文的稳定指纹；从旧 processed 推导出的历史记录为空字符串。 */
+  messageHash: string;
+  blocks: AppContentBlockRef[];
+  updatedAt: number;
+}
 
 interface AppContentCaptureState {
   /** 已消费的块指纹（最多保留最近 800 条）。 */
   processed: string[];
+  /** chatId+floor -> 上一次消费的块集合（最多保留最近 FLOOR_LIMIT 个楼层）。 */
+  floors: Record<string, AppContentFloorRecord>;
   lastAppliedAt?: number;
   lastTypes?: string[];
 }
@@ -26,6 +52,8 @@ export interface AppContentIngestResult {
   skipped: number;
   invalid: number;
   unhandled: number;
+  /** 本轮因同楼层重新生成/编辑而撤销的旧版本块数量。 */
+  reset: number;
   /** 本轮实际消费的块类型。 */
   appliedTypes: string[];
   errors: string[];
@@ -34,18 +62,63 @@ export interface AppContentIngestResult {
 const APP_CONTENT_STATE_KEY = 'app-content';
 const PROCESSED_LIMIT = 800;
 export const APP_CONTENT_RESCAN_LIMIT = 30;
+/** 最多保留多少个楼层的账本记录（按最近更新时间淘汰）。 */
+export const APP_CONTENT_FLOOR_LIMIT = 120;
+const FLOOR_KEY_SEPARATOR = '\u0001';
 
 function freshResult(): AppContentIngestResult {
-  return { blocks: 0, applied: 0, skipped: 0, invalid: 0, unhandled: 0, appliedTypes: [], errors: [] };
+  return { blocks: 0, applied: 0, skipped: 0, invalid: 0, unhandled: 0, reset: 0, appliedTypes: [], errors: [] };
+}
+
+export function appContentFloorKey(chatId: string, floor: number): string {
+  return `${chatId}${FLOOR_KEY_SEPARATOR}${floor}`;
+}
+
+/** 与 processed 指纹保持一致的格式：chatId|floor|type|hash（floor 未知时用 x）。 */
+function blockFingerprint(chatId: string, floor: number | null, type: string, hash: string): string {
+  return `${chatId}|${floor ?? 'x'}|${type}|${hash}`;
+}
+
+function floorFingerprintPrefix(chatId: string, floor: number): string {
+  return `${chatId}|${floor}|`;
+}
+
+function isBlockRef(value: unknown): value is AppContentBlockRef {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as UnknownRecord;
+  return typeof record.type === 'string' && typeof record.hash === 'string';
+}
+
+function normalizeFloorRecord(raw: unknown): AppContentFloorRecord | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const record = raw as UnknownRecord;
+  if (typeof record.chatId !== 'string' || typeof record.floor !== 'number' || !Number.isFinite(record.floor)) return null;
+  if (typeof record.messageHash !== 'string') return null;
+  const blocks = Array.isArray(record.blocks) ? record.blocks.filter(isBlockRef).map(block => ({ type: block.type, hash: block.hash })) : [];
+  return {
+    chatId: record.chatId,
+    floor: Math.floor(record.floor),
+    messageHash: record.messageHash,
+    blocks,
+    updatedAt: typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt) ? record.updatedAt : 0,
+  };
 }
 
 function readCaptureState(): AppContentCaptureState {
   const modules = phoneStore.state?.modules;
   const raw = modules && typeof modules === 'object' ? (modules as UnknownRecord)[APP_CONTENT_STATE_KEY] : undefined;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { processed: [] };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { processed: [], floors: {} };
   const source = raw as UnknownRecord;
+  const floors: Record<string, AppContentFloorRecord> = {};
+  if (source.floors && typeof source.floors === 'object' && !Array.isArray(source.floors)) {
+    for (const [key, value] of Object.entries(source.floors as UnknownRecord)) {
+      const record = normalizeFloorRecord(value);
+      if (record) floors[key] = record;
+    }
+  }
   return {
     processed: Array.isArray(source.processed) ? source.processed.filter((item): item is string => typeof item === 'string') : [],
+    floors,
     lastAppliedAt: typeof source.lastAppliedAt === 'number' ? source.lastAppliedAt : undefined,
     lastTypes: Array.isArray(source.lastTypes) ? source.lastTypes.filter((item): item is string => typeof item === 'string') : undefined,
   };
@@ -54,6 +127,13 @@ function readCaptureState(): AppContentCaptureState {
 function writeCaptureState(next: AppContentCaptureState): void {
   if (!phoneStore.state) return;
   setModuleState(phoneStore.state, APP_CONTENT_STATE_KEY, next);
+}
+
+function trimFloors(floors: Record<string, AppContentFloorRecord>): Record<string, AppContentFloorRecord> {
+  const entries = Object.entries(floors);
+  if (entries.length <= APP_CONTENT_FLOOR_LIMIT) return floors;
+  entries.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+  return Object.fromEntries(entries.slice(0, APP_CONTENT_FLOOR_LIMIT));
 }
 
 function contextChatId(): string {
@@ -92,6 +172,93 @@ function readChat(): unknown[] {
   }
 }
 
+/** 从旧版 processed 指纹（没有 floors 账本时）推导某层上一次消费的块。 */
+function deriveLegacyFloorBlocks(processed: Set<string>, chatId: string, floor: number): AppContentBlockRef[] {
+  const prefix = floorFingerprintPrefix(chatId, floor);
+  const blocks: AppContentBlockRef[] = [];
+  for (const fingerprint of processed) {
+    if (!fingerprint.startsWith(prefix)) continue;
+    const rest = fingerprint.slice(prefix.length);
+    const separator = rest.lastIndexOf('|');
+    if (separator <= 0) continue;
+    blocks.push({ type: rest.slice(0, separator), hash: rest.slice(separator + 1) });
+  }
+  return blocks;
+}
+
+/** 旧块哈希是否仍属于其它聊天/其它楼层（这些哈希不能从模块 appliedHashes 里移除）。 */
+function hashesOwnedElsewhere(
+  floors: Record<string, AppContentFloorRecord>,
+  processed: Set<string>,
+  currentKey: string,
+  currentPrefix: string,
+): Set<string> {
+  const owned = new Set<string>();
+  for (const [key, record] of Object.entries(floors)) {
+    if (key === currentKey) continue;
+    for (const block of record.blocks) owned.add(block.hash);
+  }
+  for (const fingerprint of processed) {
+    if (fingerprint.startsWith(currentPrefix)) continue;
+    const separator = fingerprint.lastIndexOf('|');
+    if (separator >= 0 && separator < fingerprint.length - 1) owned.add(fingerprint.slice(separator + 1));
+  }
+  return owned;
+}
+
+/** 从各模块状态顶层的 appliedHashes 移除指定旧块哈希（不影响其它楼层的哈希）。 */
+function stripModuleAppliedHashes(hashes: string[]): void {
+  const want = new Set(hashes);
+  if (want.size === 0) return;
+  const modules = phoneStore.state?.modules;
+  if (!modules || typeof modules !== 'object') return;
+  for (const [moduleId, value] of Object.entries(modules as UnknownRecord)) {
+    if (moduleId === APP_CONTENT_STATE_KEY) continue;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const record = value as UnknownRecord;
+    if (!Array.isArray(record.appliedHashes)) continue;
+    const filtered = record.appliedHashes.filter(item => typeof item !== 'string' || !want.has(item));
+    if (filtered.length !== record.appliedHashes.length) {
+      setModuleState(phoneStore.state!, moduleId, { ...record, appliedHashes: filtered });
+    }
+  }
+}
+
+/** 撤销上一版本该楼层写入的 AI 数据：先调模块钩子，再清理旧的 appliedHashes 与 processed 指纹。 */
+function rollbackFloorSource(
+  chatId: string,
+  floor: number,
+  prior: AppContentFloorRecord,
+  processed: Set<string>,
+  floors: Record<string, AppContentFloorRecord>,
+  result: AppContentIngestResult,
+): void {
+  const state = phoneStore.state!;
+  const key = appContentFloorKey(chatId, floor);
+  const scope: PhoneAppSourceScope = {
+    chatId,
+    floor,
+    blockHashes: prior.blocks.map(block => block.hash),
+  };
+  for (const module of phoneModules) {
+    if (typeof module.resetSource !== 'function') continue;
+    try {
+      module.resetSource(state, scope);
+    } catch (error) {
+      result.errors.push(`reset:${module.id}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  const prefix = floorFingerprintPrefix(chatId, floor);
+  const elsewhere = hashesOwnedElsewhere(floors, processed, key, prefix);
+  const strip = [...new Set(scope.blockHashes)].filter(hash => !elsewhere.has(hash));
+  stripModuleAppliedHashes(strip);
+  for (const fingerprint of [...processed]) {
+    if (fingerprint.startsWith(prefix)) processed.delete(fingerprint);
+  }
+  delete floors[key];
+  result.reset += prior.blocks.length;
+}
+
 /** 消费一段 AI 正文中的所有手机 App 块（纯函数式地接收文本，便于单测与手动补发）。 */
 export function ingestPhoneAppContentFromText(
   text: string,
@@ -101,23 +268,71 @@ export function ingestPhoneAppContentFromText(
   if (!phoneStore.state) return result;
   const blocks = parsePhoneAppBlocks(text);
   result.blocks = blocks.length;
-  if (blocks.length === 0) return result;
 
   const chatId = options.chatId ?? contextChatId();
   const floor = typeof options.floor === 'number' && Number.isFinite(options.floor) ? Math.floor(options.floor) : null;
   const messageHash = stableContentHash(text);
   const capture = readCaptureState();
   const processed = new Set(capture.processed);
+  const floors = capture.floors;
+  const validBlocks = blocks.filter(block => block.data !== null);
   const appliedTypes: string[] = [];
+  const appliedBlocks: AppContentBlockRef[] = [];
   let changed = false;
+  let ledgerChanged = false;
+  const floorKey = floor === null ? null : appContentFloorKey(chatId, floor);
 
+  // 1) 同聊天同楼层重新生成/编辑：撤销上一版本的 AI 贡献，再重新消费当前正文。
+  let prior: AppContentFloorRecord | undefined;
+  let rolledBack = false;
+  if (floor !== null && floorKey !== null) {
+    prior = floors[floorKey];
+    if (!prior) {
+      const legacyBlocks = deriveLegacyFloorBlocks(processed, chatId, floor);
+      if (legacyBlocks.length > 0) {
+        prior = { chatId, floor, messageHash: '', blocks: legacyBlocks, updatedAt: 0 };
+      }
+    }
+    if (prior) {
+      let changedFromPrior: boolean;
+      if (prior.messageHash !== '') {
+        changedFromPrior = prior.messageHash !== messageHash;
+      } else {
+        // 旧版只有 processed 指纹：只要上一版还有块在当前正文里找不到，就按变更处理。
+        const currentKeys = new Set(validBlocks.map(block => `${block.type}|${block.hash}`));
+        changedFromPrior = prior.blocks.some(block => !currentKeys.has(`${block.type}|${block.hash}`));
+      }
+      if (changedFromPrior) {
+        rollbackFloorSource(chatId, floor, prior, processed, floors, result);
+        rolledBack = true;
+        prior = undefined;
+        changed = true;
+        ledgerChanged = true;
+      }
+    }
+  }
+
+  if (blocks.length === 0) {
+    if (changed) {
+      writeCaptureState({
+        processed: [...processed].slice(-PROCESSED_LIMIT),
+        floors: trimFloors(floors),
+        lastAppliedAt: capture.lastAppliedAt,
+        lastTypes: capture.lastTypes,
+      });
+      scheduleSave();
+    }
+    return result;
+  }
+
+  let lastType: string | undefined;
   for (const block of blocks) {
     if (!block.data) {
       result.invalid += 1;
       if (block.error) result.errors.push(`${block.type || '?'}: ${block.error}`);
       continue;
     }
-    const fingerprint = `${chatId}|${floor ?? 'x'}|${block.type}|${block.hash}`;
+    const fingerprint = blockFingerprint(chatId, floor, block.type, block.hash);
     if (processed.has(fingerprint)) {
       result.skipped += 1;
       continue;
@@ -149,15 +364,48 @@ export function ingestPhoneAppContentFromText(
     }
     result.applied += 1;
     appliedTypes.push(block.type);
+    appliedBlocks.push({ type: block.type, hash: block.hash });
     processed.add(fingerprint);
     changed = true;
+    ledgerChanged = true;
+    lastType = block.type;
   }
 
-  if (changed) {
+  // 2) 更新楼层账本：记录当前完整正文里被接受的块（同层同类型多块全部记录）。
+  if (floor !== null && floorKey !== null) {
+    if (appliedBlocks.length > 0) {
+      floors[floorKey] = {
+        chatId,
+        floor,
+        messageHash,
+        blocks: appliedBlocks,
+        updatedAt: Date.now(),
+      };
+      ledgerChanged = true;
+    } else if (prior && prior.messageHash === '' && !rolledBack) {
+      // 旧版 processed 推导出的楼层：当前块都已处理过，补一份显式账本，后续编辑才能精确对账。
+      // 以当前正文里 valid 的块为准（processed 命中但被模块 appliedHashes 挡住时也算已消费）。
+      const currentBlocks = validBlocks.map(block => ({ type: block.type, hash: block.hash }));
+      if (currentBlocks.length > 0) {
+        floors[floorKey] = {
+          chatId,
+          floor,
+          messageHash,
+          blocks: currentBlocks,
+          updatedAt: Date.now(),
+        };
+        ledgerChanged = true;
+      }
+    }
+    // 重新生成后当前正文没有任何有效块：旧账本已在 rollbackFloorSource 里删除，不需要保留条目。
+  }
+
+  if (changed || ledgerChanged) {
     writeCaptureState({
       processed: [...processed].slice(-PROCESSED_LIMIT),
-      lastAppliedAt: Date.now(),
-      lastTypes: appliedTypes,
+      floors: trimFloors(floors),
+      lastAppliedAt: lastType !== undefined ? Date.now() : capture.lastAppliedAt,
+      lastTypes: appliedTypes.length > 0 ? appliedTypes : capture.lastTypes,
     });
     result.appliedTypes = appliedTypes;
     scheduleSave();
@@ -193,7 +441,7 @@ function ingestFromEventArgs(args: unknown[]): AppContentIngestResult {
   return freshResult();
 }
 
-/** 回扫最近 N 条助手消息（启动 / 切换聊天时调用）；已处理指纹自动跳过。 */
+/** 回扫最近 N 条助手消息（启动 / 切换聊天时调用）；已处理指纹自动跳过，同层变更会自动对账。 */
 export function rescanRecentPhoneApps(maxMessages: number = APP_CONTENT_RESCAN_LIMIT): AppContentIngestResult {
   const total = freshResult();
   if (!phoneStore.state) return total;
@@ -210,6 +458,7 @@ export function rescanRecentPhoneApps(maxMessages: number = APP_CONTENT_RESCAN_L
     total.skipped += one.skipped;
     total.invalid += one.invalid;
     total.unhandled += one.unhandled;
+    total.reset += one.reset;
     total.appliedTypes.push(...one.appliedTypes);
     total.errors.push(...one.errors);
   }
@@ -260,7 +509,7 @@ export function teardownAppContentCapture(): void {
   }
 }
 
-/** 测试隔离用：清掉去重指纹，不影响任何模块内容。 */
+/** 测试隔离用：清掉去重指纹与楼层账本，不影响任何模块内容。 */
 export function resetAppContentCaptureState(): void {
-  if (phoneStore.state) writeCaptureState({ processed: [] });
+  if (phoneStore.state) writeCaptureState({ processed: [], floors: {} });
 }

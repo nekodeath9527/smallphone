@@ -9,7 +9,7 @@
  * - 幂等：同一 blockHash 只应用一次；重复调用不重复追加。
  */
 import { getModuleState, setModuleState, type CardState } from '../../core/card-state';
-import type { PhoneAppIngestContext } from '../types';
+import type { AiContentSource, PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   musicTrackKey,
   normalizeMusicState,
@@ -29,6 +29,11 @@ const NESTED_KEYS = ['data', 'result', 'payload', 'phone_module', 'phoneModule',
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 来源是否属于本次被重生成的 chatId + floor（blockHash 不参与，同层多个块一起对账）。 */
+function sourceMatches(source: AiContentSource | undefined, scope: PhoneAppSourceScope): boolean {
+  return Boolean(source) && source!.chatId === scope.chatId && source!.floor === scope.floor;
 }
 
 function tryParseJson(value: unknown): unknown {
@@ -148,6 +153,12 @@ export function ingestMusic(
   const current: MusicState = normalizeMusicState(rawExisting, now);
   const hash = typeof context.blockHash === 'string' ? context.blockHash : '';
   if (hash && current.appliedHashes.includes(hash)) return true;
+  // 来源只信 ingest 上下文（chatId / floor / blockHash），不采信 AI payload 自带的 sourceRef / origin。
+  const sourceRef: AiContentSource = {
+    chatId: typeof context.chatId === 'string' ? context.chatId : '',
+    floor: typeof context.floor === 'number' && Number.isFinite(context.floor) ? Math.trunc(context.floor) : null,
+    blockHash: hash,
+  };
 
   let extras: MusicTrack[] = current.tracks.map(track => ({ ...track }));
 
@@ -197,6 +208,17 @@ export function ingestMusic(
             next.cover = candidate.cover;
             changed = true;
           }
+          // 同一首 AI 曲目再次出现在新块里（同层 / 新楼层命中旧层曲目）：来源跟随当前块，
+          // 旧层重生成时才能准确对账到它；卡内 / 自建曲目不被 AI 来源接管。
+          if (existing.source === 'ai' && (
+            !existing.sourceRef
+            || existing.sourceRef.chatId !== sourceRef.chatId
+            || existing.sourceRef.floor !== sourceRef.floor
+            || existing.sourceRef.blockHash !== sourceRef.blockHash
+          )) {
+            next.sourceRef = sourceRef;
+            changed = true;
+          }
           if (changed) extras[existingIndex] = next;
           continue;
         }
@@ -216,7 +238,7 @@ export function ingestMusic(
         if (extras.length >= TRACK_LIMIT) continue;
         const used = new Set<string>([...cardTracks.map(track => track.id), ...extras.map(track => track.id)]);
         const id = uniqueTrackId(candidate.id, used);
-        extras.push({ ...candidate, id });
+        extras.push({ ...candidate, id, sourceRef });
       }
     }
   } catch {
@@ -232,4 +254,71 @@ export function ingestMusic(
   };
   setModuleState(cardState, 'music', next);
   return true;
+}
+
+/**
+ * 同楼层重新生成 / 编辑时撤销上一版本写入的 AI 曲目（由 app-content-capture 统一调用）。
+ * - 只处理 `source === 'ai'` 且 `sourceRef.chatId + floor` 匹配的曲目；卡内 / 自建 / 无 sourceRef 旧曲目保留；
+ * - 被 favorites（喜欢）包含或 currentTrackId 指向的曲目 → pin：只清除 sourceRef 保留曲目；
+ * - 其余删除并修剪 favorites / currentTrackId（若当前曲被删则改选下一首或空）；
+ * - progress / playMode / volume / listenTogether / appliedHashes 不被重置。
+ */
+export function resetMusicSource(cardState: CardState, scope: PhoneAppSourceScope): void {
+  if (!cardState || typeof cardState !== 'object' || !scope || typeof scope.chatId !== 'string') return;
+  if (typeof scope.floor !== 'number' || !Number.isFinite(scope.floor)) return;
+  const raw = getModuleState<unknown>(cardState, 'music', undefined);
+  if (!isRecord(raw)) return;
+  const current = normalizeMusicState(raw);
+  const favorites = new Set(current.favorites);
+  const removedIds = new Set<string>();
+  let changed = false;
+  const tracks: MusicTrack[] = [];
+  for (const track of current.tracks) {
+    const owned = track.source === 'ai' && sourceMatches(track.sourceRef, scope);
+    if (!owned) {
+      tracks.push(track);
+      continue;
+    }
+    const pinned = favorites.has(track.id) || current.currentTrackId === track.id;
+    changed = true;
+    if (pinned) {
+      const { sourceRef: _dropSourceRef, ...rest } = track;
+      tracks.push(rest);
+      continue;
+    }
+    removedIds.add(track.id);
+  }
+  if (!changed) return;
+  let currentTrackId = current.currentTrackId;
+  let progress = current.progress;
+  if (currentTrackId && removedIds.has(currentTrackId)) {
+    // 当前曲目被删除：优先顺延到原位置之后的下一首，其次回退到前一首，没有则置空。
+    const index = current.tracks.findIndex(track => track.id === currentTrackId);
+    let nextId = '';
+    for (let cursor = index + 1; cursor < current.tracks.length; cursor += 1) {
+      if (tracks.some(track => track.id === current.tracks[cursor]!.id)) {
+        nextId = current.tracks[cursor]!.id;
+        break;
+      }
+    }
+    if (!nextId) {
+      for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+        if (tracks.some(track => track.id === current.tracks[cursor]!.id)) {
+          nextId = current.tracks[cursor]!.id;
+          break;
+        }
+      }
+    }
+    currentTrackId = nextId;
+    progress = 0;
+  }
+  const next: MusicState = {
+    ...current,
+    tracks,
+    currentTrackId,
+    progress,
+    favorites: current.favorites.filter(id => !removedIds.has(id)),
+    updatedAt: Date.now(),
+  };
+  setModuleState(cardState, 'music', next);
 }

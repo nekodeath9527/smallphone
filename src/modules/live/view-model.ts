@@ -1,3 +1,5 @@
+import type { AiContentSource, PhoneAppSourceScope } from '../types';
+
 /**
  * 直播视图模型（纯函数，无 Vue / DOM / 酒馆依赖）。
  *
@@ -33,6 +35,8 @@ export interface LiveBarrageEntry {
   at: number;
   /** 用户在本机发送的条目；AI 重新写入直播间时保留。 */
   mine: boolean;
+  /** AI 详情块写入的条目来源（同楼层重生成对账用）；本地 mine 条目没有。 */
+  source?: AiContentSource;
 }
 
 export interface LiveSuperchatEntry {
@@ -42,6 +46,8 @@ export interface LiveSuperchatEntry {
   text: string;
   at: number;
   mine: boolean;
+  /** AI 详情块写入的条目来源（同楼层重生成对账用）；本地 mine 条目没有。 */
+  source?: AiContentSource;
 }
 
 export interface LiveRoom {
@@ -70,6 +76,12 @@ export interface LiveRoom {
   superchat: LiveSuperchatEntry[];
   createdAt: number;
   updatedAt: number;
+  /** 最后一次写入该房间（列表元数据）的 AI 内容块来源；本地 / 演示 / 旧数据可没有。 */
+  aiSource?: AiContentSource;
+  /** 最后一次写入 thought / contents / ranking / barrage / superchat 的 AI 详情块来源。 */
+  aiDetailSource?: AiContentSource;
+  /** 是否由 AI 列表 / 详情新建（演示房间或旧 AI 房间被就地更新时不为 true，重生成对账时不删除）。 */
+  aiCreated?: boolean;
 }
 
 export interface LiveState {
@@ -210,6 +222,22 @@ type UnknownRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 读取已持久化的 AI 来源标记；坏值丢弃（AI payload 自带字段不会被采信，来源只由 ingest 写入）。 */
+function normalizeAiSource(raw: unknown): AiContentSource | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (typeof raw.chatId !== 'string' || typeof raw.blockHash !== 'string') return undefined;
+  let floor: number | null;
+  if (raw.floor === null) floor = null;
+  else if (typeof raw.floor === 'number' && Number.isFinite(raw.floor)) floor = Math.trunc(raw.floor);
+  else return undefined;
+  return { chatId: raw.chatId, floor, blockHash: raw.blockHash };
+}
+
+/** 来源是否属于本次被重生成的 chatId + floor（blockHash 不参与，同层多个块一起对账）。 */
+function sourceMatches(source: AiContentSource | undefined, scope: Pick<PhoneAppSourceScope, 'chatId' | 'floor'>): boolean {
+  return Boolean(source) && source!.chatId === scope.chatId && source!.floor === scope.floor;
 }
 
 function clampInt(value: number, min: number, max: number): number {
@@ -460,6 +488,7 @@ interface RawBarrage {
   text: string;
   at: number;
   mine: boolean;
+  source?: AiContentSource;
 }
 
 function readBarrageItem(item: unknown, fallbackName: string): RawBarrage | null {
@@ -478,6 +507,7 @@ function readBarrageItem(item: unknown, fallbackName: string): RawBarrage | null
     text,
     at: finiteNumber(item.at) ?? 0,
     mine: item.mine === true,
+    source: normalizeAiSource(item.source),
   };
 }
 
@@ -491,18 +521,32 @@ function normalizeStoredBarrage(raw: unknown): LiveBarrageEntry[] {
     const id = parsed.id || makeLiveId('live-barrage');
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, name: parsed.name, text: parsed.text, at: parsed.at, mine: parsed.mine });
+    out.push({
+      id,
+      name: parsed.name,
+      text: parsed.text,
+      at: parsed.at,
+      mine: parsed.mine,
+      ...(parsed.source ? { source: parsed.source } : {}),
+    });
   }
   return out.slice(-LIVE_BARRAGE_LIMIT);
 }
 
-function normalizeIncomingBarrage(raw: unknown, now: number): LiveBarrageEntry[] {
+function normalizeIncomingBarrage(raw: unknown, now: number, source?: AiContentSource): LiveBarrageEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: LiveBarrageEntry[] = [];
   for (const item of raw) {
     const parsed = readBarrageItem(item, '匿名观众');
     if (!parsed) continue;
-    out.push({ id: makeLiveId('live-barrage'), name: parsed.name, text: parsed.text, at: now, mine: false });
+    out.push({
+      id: makeLiveId('live-barrage'),
+      name: parsed.name,
+      text: parsed.text,
+      at: now,
+      mine: false,
+      ...(source ? { source } : {}),
+    });
     if (out.length >= LIVE_BARRAGE_LIMIT) break;
   }
   return out;
@@ -515,6 +559,7 @@ interface RawSuperchat {
   text: string;
   at: number;
   mine: boolean;
+  source?: AiContentSource;
 }
 
 function readSuperchatItem(item: unknown, fallbackName: string): RawSuperchat | null {
@@ -531,6 +576,7 @@ function readSuperchatItem(item: unknown, fallbackName: string): RawSuperchat | 
     text: truncateChars(text, LIVE_SUPERCHAT_MAX),
     at: finiteNumber(item.at) ?? 0,
     mine: item.mine === true,
+    source: normalizeAiSource(item.source),
   };
 }
 
@@ -544,12 +590,20 @@ function normalizeStoredSuperchat(raw: unknown): LiveSuperchatEntry[] {
     const id = parsed.id || makeLiveId('live-superchat');
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, name: parsed.name, amount: parsed.amount, text: parsed.text, at: parsed.at, mine: parsed.mine });
+    out.push({
+      id,
+      name: parsed.name,
+      amount: parsed.amount,
+      text: parsed.text,
+      at: parsed.at,
+      mine: parsed.mine,
+      ...(parsed.source ? { source: parsed.source } : {}),
+    });
   }
   return out.slice(-LIVE_SUPERCHAT_LIMIT);
 }
 
-function normalizeIncomingSuperchat(raw: unknown, now: number): LiveSuperchatEntry[] {
+function normalizeIncomingSuperchat(raw: unknown, now: number, source?: AiContentSource): LiveSuperchatEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: LiveSuperchatEntry[] = [];
   for (const item of raw) {
@@ -562,6 +616,7 @@ function normalizeIncomingSuperchat(raw: unknown, now: number): LiveSuperchatEnt
       text: parsed.text,
       at: now,
       mine: false,
+      ...(source ? { source } : {}),
     });
     if (out.length >= LIVE_SUPERCHAT_LIMIT) break;
   }
@@ -849,6 +904,8 @@ function normalizeRoom(raw: unknown, now: number): LiveRoom | null {
   const createdAt = finiteNumber(raw.createdAt) ?? now;
   const updatedAt = finiteNumber(raw.updatedAt) ?? createdAt;
   const coverEmoji = pickString(raw, ['coverEmoji']) || resolveLiveCoverEmoji(category, finalTitle);
+  const aiSource = normalizeAiSource(raw.aiSource);
+  const aiDetailSource = normalizeAiSource(raw.aiDetailSource);
   return {
     id,
     streamer: finalStreamer,
@@ -870,6 +927,9 @@ function normalizeRoom(raw: unknown, now: number): LiveRoom | null {
     superchat: normalizeStoredSuperchat(raw.superchat),
     createdAt,
     updatedAt,
+    ...(aiSource ? { aiSource } : {}),
+    ...(aiDetailSource ? { aiDetailSource } : {}),
+    ...(raw.aiCreated === true ? { aiCreated: true } : {}),
   };
 }
 
@@ -1327,15 +1387,15 @@ function readIncomingRoomFields(raw: unknown): IncomingRoomFields | null {
   };
 }
 
-function readIncomingDetail(raw: unknown, now: number): IncomingDetailFields | null {
+function readIncomingDetail(raw: unknown, now: number, source?: AiContentSource): IncomingDetailFields | null {
   if (!isRecord(raw)) return null;
   const base = readIncomingRoomFields(raw);
   if (!base) return null;
   const contents = normalizeContents(firstValue(raw, ['contents', 'dialogue', 'dialogues', 'content']));
   const thought = pickText(raw, ['thought', 'innerThought', 'inner_thought', 'monologue']);
   const ranking = normalizeRanking(firstValue(raw, ['ranking', 'rankings', 'rank', 'contributionRanking', 'contribution_ranking']));
-  const barrage = normalizeIncomingBarrage(firstValue(raw, ['barrage', 'barrages', 'danmaku']), now);
-  const superchat = normalizeIncomingSuperchat(firstValue(raw, ['superchat', 'superchats', 'superChat', 'super_chat', 'sc']), now);
+  const barrage = normalizeIncomingBarrage(firstValue(raw, ['barrage', 'barrages', 'danmaku']), now, source);
+  const superchat = normalizeIncomingSuperchat(firstValue(raw, ['superchat', 'superchats', 'superChat', 'super_chat', 'sc']), now, source);
   const hasSignal = Boolean(base.desc)
     || contents.length > 0
     || Boolean(thought)
@@ -1402,7 +1462,7 @@ function pruneRefs(state: LiveState, rooms: LiveRoom[], now: number): LiveState 
   };
 }
 
-function createRoomFromListFields(input: IncomingRoomFields, now: number): LiveRoom {
+function createRoomFromListFields(input: IncomingRoomFields, now: number, source?: AiContentSource): LiveRoom {
   const streamer = input.streamer || '神秘主播';
   const title = input.title || '未命名直播间';
   const category = input.category ?? inferLiveCategory(title, input.desc);
@@ -1427,10 +1487,11 @@ function createRoomFromListFields(input: IncomingRoomFields, now: number): LiveR
     superchat: [],
     createdAt: now,
     updatedAt: now,
+    ...(source ? { aiSource: source, aiCreated: true } : {}),
   };
 }
 
-function applyListFieldsToRoom(room: LiveRoom, input: IncomingRoomFields, now: number): LiveRoom {
+function applyListFieldsToRoom(room: LiveRoom, input: IncomingRoomFields, now: number, source?: AiContentSource): LiveRoom {
   // 匹配时标题已按忽略空白 / 大小写比较过；保留原房间标题，避免仅空白差异让标题跳变。
   const title = room.title;
   const streamer = input.streamer || room.streamer;
@@ -1449,10 +1510,12 @@ function applyListFieldsToRoom(room: LiveRoom, input: IncomingRoomFields, now: n
     coverEmoji: resolveLiveCoverEmoji(category, title),
     origin: 'ai',
     updatedAt: now,
+    // 只记录来源，不改变 aiCreated：演示房间 / 无来源旧 AI 房间被就地更新时仍不算 AI 新建。
+    ...(source ? { aiSource: source } : {}),
   };
 }
 
-function buildDetailRoom(input: IncomingDetailFields, now: number): LiveRoom {
+function buildDetailRoom(input: IncomingDetailFields, now: number, source?: AiContentSource): LiveRoom {
   const streamer = input.streamer || '神秘主播';
   const title = input.title || '未命名直播间';
   const category = input.category ?? inferLiveCategory(title, input.desc);
@@ -1477,6 +1540,8 @@ function buildDetailRoom(input: IncomingDetailFields, now: number): LiveRoom {
     superchat: input.superchat,
     createdAt: now,
     updatedAt: now,
+    // 详情独立新建的房间：房间与详情都归该来源，重生成时无本地互动则整间撤掉。
+    ...(source ? { aiSource: source, aiDetailSource: source, aiCreated: true } : {}),
   };
 }
 
@@ -1488,7 +1553,12 @@ function buildDetailRoom(input: IncomingDetailFields, now: number): LiveRoom {
  * - 只更新广场元数据，不清空已有直播内容 / 弹幕 / 醒目留言；
  * - 空列表 / 全是坏项时保持原状态不变。
  */
-export function mergeLiveListData(state: LiveState, data: Record<string, unknown>, now: number = Date.now()): LiveState {
+export function mergeLiveListData(
+  state: LiveState,
+  data: Record<string, unknown>,
+  now: number = Date.now(),
+  source?: AiContentSource,
+): LiveState {
   const at = Number.isFinite(now) ? now : Date.now();
   const inputs: IncomingRoomFields[] = [];
   for (const raw of extractLiveRoomList(data)) {
@@ -1502,11 +1572,11 @@ export function mergeLiveListData(state: LiveState, data: Record<string, unknown
   for (const input of inputs) {
     const match = findMatchingLiveRoom(working, input.streamer, input.title);
     if (match) {
-      const updated = applyListFieldsToRoom(match, input, at);
+      const updated = applyListFieldsToRoom(match, input, at, source);
       working = working.map(room => room.id === match.id ? updated : room);
       sequence.push(match.id);
     } else {
-      const created = createRoomFromListFields(input, at);
+      const created = createRoomFromListFields(input, at, source);
       working = [...working, created];
       sequence.push(created.id);
     }
@@ -1531,7 +1601,7 @@ export function mergeLiveListData(state: LiveState, data: Record<string, unknown
   return pruneRefs(state, rooms, at);
 }
 
-function buildDetailRoomFromMatch(room: LiveRoom, input: IncomingDetailFields, now: number): LiveRoom {
+function buildDetailRoomFromMatch(room: LiveRoom, input: IncomingDetailFields, now: number, source?: AiContentSource): LiveRoom {
   // 同 applyListFieldsToRoom：匹配成功后保留原房间标题；主播名允许被 AI 更新。
   const title = room.title;
   const streamer = input.streamer || room.streamer;
@@ -1562,6 +1632,7 @@ function buildDetailRoomFromMatch(room: LiveRoom, input: IncomingDetailFields, n
     barrage: incomingBarrage.slice(-LIVE_BARRAGE_LIMIT),
     superchat: incomingSuperchat.slice(-LIVE_SUPERCHAT_LIMIT),
     updatedAt: now,
+    ...(source ? { aiDetailSource: source } : {}),
   };
 }
 
@@ -1573,18 +1644,69 @@ function buildDetailRoomFromMatch(room: LiveRoom, input: IncomingDetailFields, n
  * - 匹配不到时新建 AI 房间并放到列表最前；
  * - 既没有可识别身份、也没有任何有效内容字段的坏数据保持原状态不变。
  */
-export function mergeLiveDetailData(state: LiveState, data: Record<string, unknown>, now: number = Date.now()): LiveState {
+export function mergeLiveDetailData(
+  state: LiveState,
+  data: Record<string, unknown>,
+  now: number = Date.now(),
+  source?: AiContentSource,
+): LiveState {
   const at = Number.isFinite(now) ? now : Date.now();
-  const source = unwrapDetailRecord(isRecord(data) ? data : {});
-  const input = readIncomingDetail(source, at);
+  const detail = unwrapDetailRecord(isRecord(data) ? data : {});
+  const input = readIncomingDetail(detail, at, source);
   if (!input) return state;
   const match = findMatchingLiveRoom(state.rooms, input.streamer, input.title);
   if (match) {
-    const updated = buildDetailRoomFromMatch(match, input, at);
+    const updated = buildDetailRoomFromMatch(match, input, at, source);
     const rooms = state.rooms.map(room => room.id === match.id ? updated : room);
     return pruneRefs(state, rooms, at);
   }
-  const created = buildDetailRoom(input, at);
+  const created = buildDetailRoom(input, at, source);
   const rooms = [created, ...state.rooms].slice(0, LIVE_ROOM_LIMIT);
   return pruneRefs(state, rooms, at);
+}
+
+/**
+ * 同楼层重新生成 / 编辑时的直播数据对账（纯函数）：
+ * 1. 详情来源匹配的房间：清空 AI 详情字段（thought / contents / ranking / barrage / superchat），
+ *    barrage / superchat 只保留本地 mine 条目与来源不匹配的 AI 条目（其它楼层 / 无来源旧数据），并清掉 aiDetailSource；
+ * 2. 列表 / 房间来源匹配的房间：AI 新建且没有任何本地互动（liked / followed / 自己的弹幕或 SC）→ 删除整间；
+ *    有本地互动 → pin：只清来源标记保留房间；演示房间 / 无来源旧 AI 房间（无 aiCreated）只清来源不删除；
+ * 3. 清理失效引用（selectedRoomId / followed / liked / contentIndex）。
+ * 没有命中任何来源时原样返回同一个 state（调用方据此决定是否写回）；不改 appliedHashes；
+ * 若所有房间都被删除，rooms 保持空数组（不在这里恢复演示房间）。
+ */
+export function resetLiveSource(state: LiveState, scope: PhoneAppSourceScope): LiveState {
+  if (!state || typeof state !== 'object' || !scope || typeof scope.chatId !== 'string' || typeof scope.floor !== 'number') return state;
+  const at = Date.now();
+  let changed = false;
+  const kept: LiveRoom[] = [];
+  for (const room of state.rooms) {
+    let next = room;
+    if (sourceMatches(next.aiDetailSource, scope)) {
+      const { aiDetailSource: _dropDetail, ...rest } = next;
+      next = {
+        ...rest,
+        thought: '',
+        contents: [],
+        ranking: [],
+        barrage: next.barrage.filter(item => item.mine || !sourceMatches(item.source, scope)),
+        superchat: next.superchat.filter(item => item.mine || !sourceMatches(item.source, scope)),
+      };
+      changed = true;
+    }
+    if (sourceMatches(next.aiSource, scope)) {
+      const hasLocalInteraction = state.likedRoomIds.includes(next.id)
+        || state.followedRoomIds.includes(next.id)
+        || next.barrage.some(item => item.mine)
+        || next.superchat.some(item => item.mine);
+      const { aiSource: _dropSource, ...rest } = next;
+      changed = true;
+      // AI 新建且无本地互动 → 删除；有本地互动 / 演示房间 / 无来源旧 AI 房间 → 清除来源标记保留房间。
+      if (next.aiCreated === true && !hasLocalInteraction) continue;
+      next = rest;
+    }
+    kept.push(next);
+  }
+  if (!changed) return state;
+  return pruneRefs(state, kept, at);
 }

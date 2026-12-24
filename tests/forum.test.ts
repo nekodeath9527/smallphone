@@ -589,26 +589,33 @@ describe('forum · AI ingest', () => {
 
   it('用户帖不被 AI 覆盖；未知 type 返回 false；坏数据不抛错；forumPost 带 board 时进入对应板块', () => {
     const card = makeCard(createForumStateEmpty(NOW));
-    ingestText(card, '<phone_module type="forumPost">' + JSON.stringify({
-      title: '我的本地帖子', author: '月月', content: '这是我自己写的正文。', board: 'trending', comments: [],
-    }) + '</phone_module>');
-    let state = forumOf(card);
-    const id = state.boards.trending[0]!;
-    expect(state.posts[id]!.isOwn).toBe(false); // AI 没有 isMyPost：不是本地用户帖
-
-    // 手动把这条标成自己的帖子 + 加本地评论，再喂 AI 同名详情
-    state.posts[id] = { ...state.posts[id]!, isOwn: true, author: '月月' };
-    const own = addForumComment(state, id, { content: '我的本地评论', name: '月月', time: '18:00' }, { now: NOW });
+    // 本地发帖（isOwn 且无 source）→ AI 同名详情不能覆盖正文，只能并集评论。
+    const published = publishForumPost(createForumStateEmpty(NOW), { title: '我的本地帖子', content: '这是我自己写的正文。', board: 'trending', author: '月月' }, NOW);
+    if (!published.ok) throw new Error(published.error);
+    const id = published.post!.id;
+    const own = addForumComment(published.state, id, { content: '我的本地评论', name: '月月', time: '18:00' }, { now: NOW });
     if (!own.ok) throw new Error('own comment failed');
-    state = own.state;
-    const set = makeCard(state);
+    const set = makeCard(own.state);
     ingestForum(set, {
       title: '我的本地帖子', author: '月月', content: 'AI 想覆盖的正文', comments: [{ name: '青', time: '18:10', c: 'AI 评论' }],
     }, ctx('forumpost', 'hash-overwrite'));
     const after = forumOf(set);
     expect(after.posts[id]!.content).toBe('这是我自己写的正文。');
     expect(after.posts[id]!.isOwn).toBe(true);
+    expect(after.posts[id]!.source).toBeUndefined();
     expect(after.posts[id]!.comments.map(c => c.c)).toEqual(['我的本地评论', 'AI 评论']);
+    expect(after.posts[id]!.comments.find(c => c.c === 'AI 评论')!.source).toMatchObject({ chatId: 'chat-1', floor: 1, blockHash: 'hash-overwrite' });
+    expect(after.posts[id]!.comments.find(c => c.c === '我的本地评论')!.source).toBeUndefined();
+
+    // AI payload 自己写 isOwn/isMyPost 不可信：仍按 AI 帖写入真实 source。
+    const aiOwnCard = makeCard(createForumStateEmpty(NOW));
+    ingestText(aiOwnCard, '<phone_module type="forumPost">' + JSON.stringify({
+      title: 'AI 假装是我的帖子', author: '月月', content: 'AI 正文', isOwn: true, isMyPost: true, board: 'trending', comments: [],
+    }) + '</phone_module>');
+    const aiOwnState = forumOf(aiOwnCard);
+    const aiOwnId = aiOwnState.boards.trending[0]!;
+    expect(aiOwnState.posts[aiOwnId]!.isOwn).toBe(false);
+    expect(aiOwnState.posts[aiOwnId]!.source).toMatchObject({ chatId: 'chat-1', floor: 1 });
 
     // 未知 type → false，且不改 state
     const unknownCard = makeCard(createForumStateEmpty(NOW));

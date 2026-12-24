@@ -554,8 +554,8 @@ describe('email · ingest', () => {
     expect(next.emails.find(item => item.id === 'arc-1')?.archived).toBe(true);
     expect(next.emails.find(item => item.id === 'arc-2')?.archived).toBe(false);
     expect(next.contacts).toEqual([
-      { name: '新朋友', email: 'newfriend@example.test' },
-      { name: '张鹏', email: 'zp2@example.test' },
+      { name: '新朋友', email: 'newfriend@example.test', source: { chatId: 'chat-1', floor: 3, blockHash: 'bh-meta' } },
+      { name: '张鹏', email: 'zp2@example.test', source: { chatId: 'chat-1', floor: 3, blockHash: 'bh-meta' } },
     ]);
     expect(next.settings).toEqual({ signature: '张鹏的签名', autoRead: false, pageSize: 5 });
     // 非法 pageSize 不覆盖旧值

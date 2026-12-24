@@ -1,17 +1,18 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`0.2.0`（旧版应用完整迁移 + 语音/图片消息 + 日历 AI 日程 + 旧美化兼容增强）
+版本：`0.2.1`（同楼层重生成对账 + `onlineStyle` 线上聊天风格提示词；0.2.0 的旧应用完整迁移、语音/图片消息、日历 AI 日程与旧美化兼容全部保留）
 
 > 0.1.1 基线的多聊预发送、未读红点、18 位编号、消息删除/搜索/去聊天、聊天日历、设置详情、重新生成清理、拖动记忆与 Esc 均保留；
 > 本版把论坛、动态、直播、相机、日记、辅助功能、邮箱、浏览器、地图、电话、音乐从占位/简化页升级为可实际使用的模块。
+> **0.2.1 重点**：AI 回复在同一楼层重新生成/编辑（包括改成纯文本、换块、删块）后，旧版本写入各 App 的帖子、评论、直播、照片、日程、日记、邮件、搜索结果、地图、通话、音乐、草稿会按来源对账清除，不再和新版本叠在一起；用户本地内容与本地互动（点赞/自己的评论/已读星标/收藏/mine 弹幕等）优先保留。旧卡联系人的 `onlineStyle` 重新进入提示词。
 
 ## 开发
 
 ```bash
 npm install --registry=https://registry.npmmirror.com
 npm run typecheck
-npm test            # 35 files / 589 passed（0.2.0）
-npm run build       # dist/index.js ≈ 1.42 MB（gzip ≈ 359 kB）、dist/index.css ≈ 305 kB（gzip ≈ 49 kB）
+npm test            # 40 files / 670 passed（0.2.1）
+npm run build       # dist/index.js ≈ 1.45 MB（gzip ≈ 367 kB）、dist/index.css ≈ 305 kB（gzip ≈ 49 kB）
 ```
 
 构建产物在 `dist/index.js`、`dist/index.css`，由根目录的 `manifest.json` 加载。
@@ -39,7 +40,7 @@ npm run build       # dist/index.js ≈ 1.42 MB（gzip ≈ 359 kB）、dist/inde
 - 主文档挂载（非 Shadow DOM），所有自带样式限定 `.phone-wrapper` / `.sp-`。
 - 外壳按旧 V6.19：`.phone-container` 360×600、8px `#363636` 边框、36 圆角、旧阴影、整机 `phoneBg`；旧 `.status-bar` 24px 半透明深色状态栏别名、`.status-bar-left/right`、`.status-time`、旧灰半透明关闭/拖动按钮、`.phone-charm`（仅外侧装饰、`pointer-events:none`）；非首页手势条 `.home-indicator-area/.home-indicator`。
 - 首页旧类名同时存在：`.app-home-screen`、`.widget-container`、`.widget.widget-clock/.widget-weather`、`.app-grid`、`.app-block > .icon-container`、`.bottom-bar > .app`、`.time/.date/.temp/.condition`；自绘图标保留并带旧 `fa-*` 钩子；点击首页时钟可开日期/星期弹层。
-- 旧美化字段：`phoneBg`（整机）、`chatListBg`、联系人与群 `chatBg`、头像/表情包、`user.font`（`--phone-user-font`，新增别名 `--phone-font-family`）、`user.avatar`；`onlineStyle` 仅作聊天风格文本，不当作 CSS；原卡无 `user.theme/phone_bg`，不虚构。
+- 旧美化字段：`phoneBg`（整机）、`chatListBg`、联系人与群 `chatBg`、头像/表情包、`user.font`（`--phone-user-font`，新增别名 `--phone-font-family`）、`user.avatar`；`onlineStyle` 是「线上聊天风格」文字，0.2.1 起写进 `smallphone` 提示词（不当作 CSS/在线状态点）；原卡无 `user.theme/phone_bg`，不虚构。
 - 旧 `phone_chat_custom_css`：`localStorage` 键 `{enabled,cssText}`，启用时才注入 `style#smallphone-legacy-chat-css`；已带 `.phone-wrapper/.phone-container/.chat-detail/#smallphone-root` 的规则原样保留，裸规则自动作用域到 `.phone-wrapper .phone-container .chat-detail.chat-custom-css-enabled`，`@keyframes/@font-face` 等不动。
 - 旧聊天 DOM 双 class：`.message.received/.message.sent`、`.message-wrapper`、`.message-content`、`.message-time`、`.message-sender-name`、`.quote-card`、`.avatar-wrapper/.avatar`、`.chat-detail .header-left/.header-info/.header-avatar/.header-text/.header-status/.status-dot/.header-icons/.header-icon`、`.input-field/.send-btn/.more-btn/.function-bar/.function-item/.sticker-picker/.emoji-picker-container` 等；保留原 `.msg-*`/`.chat-*` 与 data-sp-test。
 - 会话列表旧类名：`.app-chat-container/.chat-list-view/.nav-bar/.chat-list/.chat-list-item/.chat-avatar/.chat-info/.chat-right/.unread-badge/.bottom-tabs/.bottom-tab(.active)/...`。
@@ -71,6 +72,9 @@ npm run build       # dist/index.js ≈ 1.42 MB（gzip ≈ 359 kB）、dist/inde
 - 提示词注入分两个 key：`smallphone`（聊天消息写法/可引用编号，仍受 1200 字预算限制）与 `smallphone_apps`（应用内容块写法，独立约 1.6k 字；关闭提示词模块时一起清空）。
 - `src/core/app-content.ts` 用 `yaml` 解析旧 YAML/新 JSON，输出 `{type,attrs,data,hash}`；支持 `phone_module` 与别名 `phone_app`，先 JSON 后 YAML，坏块只计数不抛错。
 - `src/app/app-content-capture.ts` 在 `MESSAGE_RECEIVED` / `GENERATION_ENDED` / `CHARACTER_MESSAGE_RENDERED` / `CHAT_CHANGED` 回扫最近 30 条助手消息；去重指纹（chatId+floor+type+blockHash）存 `modules['app-content']`，刷新不重复；每个模块的 `ingest` 幂等标记在 `appliedHashes`。
+- **0.2.1 楼层账本与重生成对账**：`modules['app-content'].floors` 记录每个 chatId+floor 上一次消费的 `{type,hash}`。同一楼层正文发生变化（重新生成、编辑、swipe，或改成纯文本/换类型/删块）时：捕获器先调用各模块 `resetSource(state,{chatId,floor,blockHashes})` 撤销上一版本写入的 AI 数据，再把旧块哈希从各模块 `appliedHashes` 中移除（仍被其它楼层占用的哈希保留）、清掉该层 `processed` 指纹，最后按顺序重新 ingest 当前正文里的全部块；同一楼层同类多块也可全部保留。`floor` 未知（null）或 0.2.0 旧数据没有来源标记时保守不清，只做原有幂等合并。
+- 各模块 AI 新建/更新的条目带**由 ingest 写入**的来源凭证（`AiContentSource{chatId,floor,blockHash}`，不采信 AI payload 里自带的 origin/source/isOwn）：forum/dynamic 的 `source`、live 的 `aiSource/aiDetailSource` 与 AI 条目 `source`、camera 既有 `sourceMeta`、email `source`+`localTouched`、browser `sourceMeta`/`sourceRef`、map `sourceMeta`、phone `sourceRef`、music `sourceRef`、calendar/diary/utility 既有 `source`。用户本地创建内容（手建帖/评论/日程/日记/草稿/本地邮件/快门照片/自定义曲目等）无 AI 来源，不会被清理。
+- 本地互动保护（pin）：被本地点赞或有本人评论的 AI 帖、已读/星标/归档过的 AI 邮件、有 liked/followed/mine 互动的 AI 直播间、改过配文的 AI 照片、被收藏或正在播放的 AI 曲目、被收藏/备注/本地通话引用的 AI 联系人等会转为本地保留（清来源标记，不再受该层对账删除）；只清理其中来自旧版本的 AI 子项（如 AI 评论）。详见 `tests/regeneration-*.test.ts` 与 `tests/app-content-reconcile.test.ts` 的 5 个新测试文件。
 - 支持类型与模块：`forum`/`forumPost`/`forumComment`/`forumReply` → 论坛；`dynamic`/`dyn`/`dynamicHome`/`dynamicReply`/`dcm` → 动态；`liveList`/`live` → 直播；`camera` → 相机；`calendar` → 日历 AI 日程；`diary` → 日记；`plot_characters`/`utility` → 辅助功能（只进草稿历史，**不自动加联系人**）；`email` → 邮箱；`browser` → 浏览器；`map` → 地图（全量快照）；`call` → 电话（记录/联系人/对白）；`music` → 音乐。
 - 公开推荐格式见 `src/app/app-prompt.ts`；旧 `phone_module`（含旧 YAML 四数组 calendar/旧 sender 对象 email 等）兼容，但旧聊天里已有的 `phone_module` 不在迁移承诺内（按新卡最好；0.2.0 回扫只消费当前最近 30 条并落本机 state）。
 
@@ -91,6 +95,11 @@ npm run build       # dist/index.js ≈ 1.42 MB（gzip ≈ 359 kB）、dist/inde
 | 电话 | 联系人合并/搜索/详情/收藏/备注/新建；拨号盘；本地模拟通话（拨号中 2s→接通→计时→挂断，免提/静音/备注/情绪），明确“不真实拨出”；通话记录历史/删除/清空确认； ingest call 记录/联系人/对白两种形状。 |
 | 音乐 | 深色全屏黑胶播放器：进度/时间/上一首/播放暂停/下一首/列表循环-单曲-随机/音量/喜欢/搜索/队列/一起听；卡内 25 首；音频不可达自动“模拟播放”并标注；刷新保留曲目/进度/模式/喜欢/一起听；ingest music 无 URL 按曲名+歌手匹配内置曲库。 |
 
+## 0.2.1 的提示词：onlineStyle 线上聊天风格
+
+- 旧卡 `profile.contacts[].onlineStyle`（如「常用表情包」「较文艺，高好感才逐渐开始使用表情包」）是旧版交给 AI 的网聊语气提示，不是 UI 样式。0.2.1 在 `smallphone` 提示词里加入「角色线上聊天风格」段：`- 网名：风格`，每条最多 80 字；与联系人/群列表的压缩同步（联系人列表被截断时风格只保留已展示联系人）。
+- 实机原卡注入值已验证：`extensionPrompts.smallphone.value` 中出现 5 位联系人的风格原文；`onlineStyle` 仍不映射到状态点或 CSS。
+
 ## 0.1.1 基线能力（保留）
 
 - 未读角标（FAB/首页/会话/未读标签，打开清除、全部已读）；AI 重新生成/编辑清理旧消息（`sourceChatId+sourceFloor`）；消息管理两步删除+墓碑、搜索/筛选、去聊天；设置子项展开；日历聊天层；拖动位置记忆+Esc；提示词可预览/复制/关闭注入。
@@ -98,8 +107,9 @@ npm run build       # dist/index.js ≈ 1.42 MB（gzip ≈ 359 kB）、dist/inde
 ## 测试
 
 - `npm run typecheck`（vue-tsc）通过。
-- `npm test -- --run`：**35 files / 589 passed**（0.2.0 最终；含新增 `app-content*`、`app-prompt`、`user-name`、`legacy-ui-compat`、`legacy-chat-dom`、`message-media*`、`forum`、`dynamic`、`live`、`camera`、`calendar-ai`、`diary`、`utility`、`email`、`browser`、`map`、`music`、`phone` 等；旧 15 文件 239 条全部继续通过）。
+- `npm test -- --run`：**40 files / 670 passed**（0.2.1 最终；0.2.0 的 35 文件 589 条全部继续通过，新增 `app-content-reconcile` 15 条、`regeneration-forum-dynamic` 19 条、`regeneration-live-camera-music` 7 条、`regeneration-email-browser-map` 16 条、`regeneration-phone-calendar-diary-utility` 11 条，以及 prompt onlineStyle 等回归）。
 - 0.2.0 真酒馆 QA（隔离 SillyTavern 18769 + 无头 Edge 19269 + 原卡 `1-20.png`）：首页/论坛/动态/直播/相机/日历/日记/辅助功能/消息语音图片/邮箱/浏览器/地图/电话/音乐/设置+旧自定义 CSS 实际点击与模拟 AI 内容块入库，截图在 `交付文件夹/V0.1-重构首版/测试截图_0.2.0/`，结果与限制见《验收记录.md》《模拟试玩与痛点记录.md》。
+- 0.2.1 真酒馆 QA（同隔离环境，0.2.1 成品装入 QA 扩展）：干净态 → 注入第一版 13 个 App 块回复 → 同楼层重新生成第二版（11 块，去掉 email/live 详情）→ 各 App 只剩第二版；再把同楼层改成纯文本 → 全部 AI 数据清空、`processed=0/floors=0`；本地保护场景（点赞 AI 帖 + 打开 AI 邮件）重生成后旧帖/已读邮件保留、旧 AI 评论被清、未互动的旧动态被替换。截图 21 张在 `测试截图_0.2.1/`（01–04 为 0.2.0 修复前复现，05–15 修复后，16–21 本地保护）。
 - 无外部 API 的模拟 AI：按新格式自写助手楼层，经 `TavernHelper.createChatMessages` 走真实事件/捕获链路；一次回复含语音/图片+13 个应用内容块全部生效并落角色卡（状态与 UI 已核验）。
 
 ## 安装与发布
@@ -110,7 +120,7 @@ npm run build       # dist/index.js ≈ 1.42 MB（gzip ≈ 359 kB）、dist/inde
 https://github.com/nekodeath9527/smallphone
 ```
 
-- GitHub `main` = 可安装成品：`manifest.json`（`0.2.0`）、`README.md`、`dist/index.js`、`dist/index.css`。
+- GitHub `main` = 可安装成品：`manifest.json`（`0.2.1`）、`README.md`、`dist/index.js`、`dist/index.css`。
 - GitHub `source` = 完整源码（src/tests/tools/配置/package-lock/dist/manifest/README）；不包含令牌、`.smallphone-qa`、`node_modules`。
 - 本地发布流程：
 
@@ -122,10 +132,18 @@ node tools/build-delivery.mjs        # 更新交付插件目录、发布仓库�
 手动安装 zip 与交付文档在 `交付文件夹/V0.1-重构首版/`。发布仓库源 `发布仓库源` 的 origin 指向 GitHub；本机 `github.com` DNS 异常时，可用 Git 的 `-c http.curloptResolve=github.com:443:<可达IP>`（仅命令行，不改 hosts/配置）。
 本地只读仓库服务：`node tools/serve-plugin-repo.mjs --port 11551`（旧隧道非必需）。
 
-## 已知边界（0.2.0）
+## 已知边界（0.2.1）
 
 - 所有应用均本地离线；没有外部发帖/邮件/直播/地图/音乐/API 调用，演示数据与 AI 内容只在本机角色卡；不迁移旧消息/旧运行数据。
 - 相机是本地模拟拍照/视频（SVG 场景+元数据，无真实相机/视频文件）；电话是模拟通话；直播无真实音视频流/打赏扣款；音乐依赖卡内外链 URL，不可达时明确模拟播放；邮箱发送只写本机已发送；浏览器不联网；人物生成不调 AI、不写世界书；日历/日记的手动新建与 AI ingest 都保留，AI 不会自动刷新生成。
 - “生成最新日记/生成草稿”按本地真实能力实现，UI 明示不调 AI，并提供复制主 AI 提示词入口；没有假 API 调用或空按钮。
 - 旧版边界同 0.1.1：`onlineStyle` 是提示词聊天风格，不是 CSS 状态栏；原卡 12 条正则不属于手机 UI，未复制；旧 `phone_drag_position` 键未迁移（新键 `smallphone_phone_drag_position`）。
 - 极旧 `phone_module` 块里的某些无结构纯文本字段可能只展示为占位/忽略；未逐条覆盖的旧字段以 `ingest.ts` 容错为准。
+- **重生成对账边界**：
+  - 来源按「最后一层」归属：跨楼层再次合并同一帖子/同一房间/同一封邮件/同一首曲目/同一份地图快照时，来源更新为最新块所属楼层；之后重新生成较早楼层不会恢复较早版本，重生成较新楼层会处理该合并后的实体（不按字段拆回）。
+  - 本地互动过（pin）的 AI 条目会转为本地保留；旧 AI 帖被 pin 后其中旧 AI 评论仍会被清、本地评论保留。pin 后如果后续同标题/同 id 的 AI 块再次来，会重新挂上来源。
+  - 动态主页被 AI 覆写的 profile 字段（签名、粉丝数等）与 AI 覆盖的邮箱 settings 不回退；论坛/动态的本地互动判定基于点赞 `likedPostIds` 与本地评论 `isOwn`；手机收藏/备注/本地记录 pin 联系人、live 的 mine 条目与 likes/follows、camera 改过配文、music 收藏/正在播放、email 已读/星标/归档等按各自单测为准。
+  - 0.2.0 旧数据：camera（`sourceMeta`）、calendar/diary/utility（已有 `source`）可被新对账清理；其它模块只有 `origin/source:'ai'` 但没有 `chatId+floor+blockHash` 的旧 AI 项不会自动删除（宁可保留也不误删用户内容）；之后被同层新块合并/重写时才会获得来源。
+  - `floor` 未知（`null`）时不触发撤销，只做幂等合并；同一楼层改成纯文本时只清该层旧块；普通纯文本楼层不会触发任何模块清理。
+  - browser 的本地搜索若与 AI 查询同词，既有 ingest 会覆盖该条搜索历史，撤销时只能删 AI 搜索、不能恢复被覆盖的本地历史；AI 结果被删时 bookmark 快照仍保留。map 为单一快照实体，跨层局部更新归属最新块。live 详情块被撤销时清空该房间 AI 内容字段、保留 mine 条目与列表元数据；若撤销后无任何房间，存储态为空，UI 既有 normalize 会回落 4 间演示房。camera 改配文 pin 后若同层再次用完全相同的原始内容重生成，可能并存一条新原始 AI 图；music 被收藏/正在播放的曲目 pin 后较新的同 key 内容不会覆盖它。
+- **onlineStyle**：仅在 `smallphone` 提示词里作为风格文字（每条 80 字上限），不会改变已有聊天记录，也不影响 UI；`smallphone` 仍受 1200 字预算限制，风格段会随联系人列表一起被压缩。

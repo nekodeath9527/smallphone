@@ -14,6 +14,7 @@
  *
  * 数据来源（只读）：
  * - 联系人 / 群：`profile.contacts[].nickname|name`、`profile.groups[].name`
+ * - 线上聊天风格：`profile.contacts[].onlineStyle`（旧卡「网聊风格」文字，仅提示词语义，不用于 UI 样式）
  * - 可引用编号：`modules.messages.records`（StoredMessage 形状，容错读取，不 import 消息模块内部）
  */
 import type { CardState } from '../../core/card-state';
@@ -25,6 +26,8 @@ export const DEFAULT_PROMPT_MAX_CHARS = 1200;
 export const DEFAULT_REFERENCE_LIMIT = 20;
 /** 单条摘要默认最多字符数。 */
 export const DEFAULT_SUMMARY_CHARS = 40;
+/** 单个联系人的「线上聊天风格」最多写进提示词的字符数。 */
+export const MAX_ONLINE_STYLE_CHARS = 80;
 
 /** 摘要截断后追加的省略号。 */
 export const SUMMARY_ELLIPSIS = '…';
@@ -112,6 +115,37 @@ export function contactDisplayNames(state: CardState | null | undefined): string
     names.push(name);
   }
   return names;
+}
+
+/**
+ * 每个联系人的「线上聊天风格」文字（旧角色卡 `onlineStyle`，例如「短句为主，偶尔发冷幽默」）。
+ * 旧版把这段文字作为提示词语义交给 AI；它不是 UI 样式 / 在线状态点（不要映射到 CSS）。
+ * 只读取前 maxCount 个联系人（与 shownContacts 压缩同步），每个风格截断到 MAX_ONLINE_STYLE_CHARS。
+ */
+export function contactOnlineStyles(
+  state: CardState | null | undefined,
+  maxCount: number = Number.POSITIVE_INFINITY,
+): Array<{ name: string; style: string }> {
+  const contacts: unknown = state?.profile?.contacts;
+  if (!Array.isArray(contacts)) return [];
+  const out: Array<{ name: string; style: string }> = [];
+  const seen = new Set<string>();
+  let index = 0;
+  for (const raw of contacts) {
+    if (!isRecord(raw)) continue;
+    const name = nonEmptyString(raw.nickname) ?? nonEmptyString(raw.name);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    if (index >= maxCount) break;
+    index += 1;
+    const style = nonEmptyString(raw.onlineStyle);
+    if (!style) continue;
+    const trimmed = style.length > MAX_ONLINE_STYLE_CHARS
+      ? `${style.slice(0, MAX_ONLINE_STYLE_CHARS)}${SUMMARY_ELLIPSIS}`
+      : style;
+    out.push({ name, style: trimmed });
+  }
+  return out;
 }
 
 /** 群名列表，去重并保持角色卡顺序。 */
@@ -276,6 +310,12 @@ function composePrompt(
   const parts: string[] = [FORMAT_GUIDE, ''];
   parts.push(renderNameList('可用私聊对象（网名）', contacts, shownContacts));
   parts.push(renderNameList('可用群聊', groups, shownGroups));
+  const styles = contactOnlineStyles(state, shownContacts);
+  if (styles.length > 0) {
+    parts.push('');
+    parts.push('角色线上聊天风格（写该角色发出的手机消息时参考，不要照抄原文）：');
+    for (const item of styles) parts.push(`- ${item.name}：${item.style}`);
+  }
   parts.push('');
 
   if (referenceLines.length === 0) {

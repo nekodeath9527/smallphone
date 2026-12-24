@@ -1,6 +1,6 @@
 import type { PhoneModule } from '../types';
 import DiaryView from './View.vue';
-import { ingestDiaryContent } from './ingest';
+import { ingestDiaryContent, resetDiarySource } from './ingest';
 
 const diaryModule: PhoneModule = {
   id: 'diary',
@@ -9,8 +9,9 @@ const diaryModule: PhoneModule = {
   order: 90,
   component: DiaryView,
   ingest: ingestDiaryContent,
+  resetSource: resetDiarySource,
 };
 
 export default diaryModule;
-export { ingestDiaryContent };
+export { ingestDiaryContent, resetDiarySource };
 export * from './view-model';

@@ -6,6 +6,7 @@
  * 这里同时提供不依赖 Vue 的纯函数，方便单测与 UI 薄封装。
  */
 import { stableContentHash } from '../../core/app-content';
+import type { AiContentSource } from '../types';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -55,6 +56,10 @@ export interface EmailRecord {
   archived: boolean;
   attachment: EmailAttachment | null;
   origin: EmailOrigin;
+  /** AI 来源凭证：只由 ingest 根据捕获上下文写入；本地/演示邮件没有。 */
+  source?: AiContentSource;
+  /** 用户在本地做过已读/星标/归档等互动；同楼层重生成时 pin 保留。 */
+  localTouched?: boolean;
   /** 回复哪封邮件（本地回复时记录原邮件 id）。 */
   inReplyTo: string;
 }
@@ -69,6 +74,8 @@ export interface EmailSettings {
 export interface EmailContactSeed {
   name: string;
   email: string;
+  /** AI 来源凭证（仅 AI 写入的联系人种子带）；同楼层重生成时清理。 */
+  source?: AiContentSource;
 }
 
 export interface EmailState {
@@ -328,6 +335,16 @@ function normalizeHashes(raw: unknown): string[] {
   return out.slice(-EMAIL_APPLIED_HASH_LIMIT);
 }
 
+/** 归一化持久化的 AI 来源凭证；无效/空的旧数据返回 undefined（不推断）。 */
+function normalizeEmailSource(raw: unknown): AiContentSource | undefined {
+  if (!isRecord(raw)) return undefined;
+  const chatId = typeof raw.chatId === 'string' ? raw.chatId : '';
+  const blockHash = typeof raw.blockHash === 'string' ? raw.blockHash : '';
+  const floor = typeof raw.floor === 'number' && Number.isFinite(raw.floor) ? Math.trunc(raw.floor) : null;
+  if (chatId === '' && blockHash === '' && floor === null) return undefined;
+  return { chatId, floor, blockHash };
+}
+
 // ---------------------------------------------------------------------------
 // normalize
 // ---------------------------------------------------------------------------
@@ -369,7 +386,8 @@ export function normalizeContactSeeds(raw: unknown): EmailContactSeed[] {
     const key = email ? normalizeEmailKey(email) : `name:${normalizeNameKey(name)}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ name: name || email, email });
+    const source = isRecord(item) ? normalizeEmailSource(item.source) : undefined;
+    out.push({ name: name || email, email, ...(source ? { source } : {}) });
   }
   return out.slice(0, 120);
 }
@@ -502,6 +520,8 @@ export function normalizeEmailRecord(raw: unknown, options: NormalizeEmailRecord
   const explicitId = firstText(raw.id, raw.mailId, raw.mail_id, raw.uid);
   const id = explicitId || `mail-${stableContentHash(idSeed)}`;
   const inReplyTo = firstText(raw.inReplyTo, raw.in_reply_to, raw.replyTo, raw.reply_to);
+  const source = normalizeEmailSource(raw.source);
+  const localTouched = raw.localTouched === true;
 
   return {
     id,
@@ -521,6 +541,8 @@ export function normalizeEmailRecord(raw: unknown, options: NormalizeEmailRecord
     archived,
     attachment,
     origin,
+    ...(source ? { source } : {}),
+    ...(localTouched ? { localTouched: true } : {}),
     inReplyTo,
   };
 }
@@ -963,7 +985,7 @@ export function setEmailRead(state: EmailState, id: string, read: boolean, now: 
   const emails = state.emails.map(email => {
     if (email.id !== id || email.read === read) return email;
     changed = true;
-    return { ...email, read };
+    return { ...email, read, localTouched: true };
   });
   return changed ? commitEmails(state, emails, now) : state;
 }
@@ -973,7 +995,7 @@ export function toggleEmailStar(state: EmailState, id: string, now: number = Dat
   const emails = state.emails.map(email => {
     if (email.id !== id) return email;
     changed = true;
-    return { ...email, starred: !email.starred };
+    return { ...email, starred: !email.starred, localTouched: true };
   });
   return changed ? commitEmails(state, emails, now) : state;
 }
@@ -983,7 +1005,7 @@ export function archiveEmail(state: EmailState, id: string, now: number = Date.n
   const emails = state.emails.map(email => {
     if (email.id !== id || email.archived) return email;
     changed = true;
-    return { ...email, archived: true };
+    return { ...email, archived: true, localTouched: true };
   });
   return changed ? commitEmails(state, emails, now) : state;
 }
@@ -993,7 +1015,7 @@ export function unarchiveEmail(state: EmailState, id: string, now: number = Date
   const emails = state.emails.map(email => {
     if (email.id !== id || !email.archived) return email;
     changed = true;
-    return { ...email, archived: false };
+    return { ...email, archived: false, localTouched: true };
   });
   return changed ? commitEmails(state, emails, now) : state;
 }
@@ -1009,7 +1031,7 @@ export function markAllEmailsRead(state: EmailState, now: number = Date.now()): 
   const emails = state.emails.map(email => {
     if (email.direction !== 'incoming' || email.archived || email.read) return email;
     changed += 1;
-    return { ...email, read: true };
+    return { ...email, read: true, localTouched: true };
   });
   return { state: changed > 0 ? commitEmails(state, emails, now) : state, changed };
 }

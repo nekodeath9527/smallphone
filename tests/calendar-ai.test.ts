@@ -715,13 +715,13 @@ describe('calendar AI ingest · legacy YAML / new JSON / idempotency', () => {
     // 其余三条 AI 日程正常入库。
     expect(state.events.filter(event => event.origin === 'ai').map(event => event.type).sort()).toEqual(['character', 'major', 'world']);
 
-    // 同一聊天同一楼层重新生成（新 blockHash）：只替换该楼层的 AI 事件，手动日程原样保留。
+    // 同一聊天同一楼层重新生成（新消息指纹 + 新 blockHash）：只替换该楼层的 AI 事件，手动日程原样保留。
     const regenerated = {
       date: '2026年12月23日',
       worldEvents: [{ date: '2026-12-26', title: '新世界事件' }],
       userEvents: [{ date: '2026-12-25', title: '圣诞购物' }],
     };
-    expect(ingestCalendarContent(card, regenerated, ctx({ blockHash: 'hash-2' }))).toBe(true);
+    expect(ingestCalendarContent(card, regenerated, ctx({ blockHash: 'hash-2', messageHash: 'msg-2' }))).toBe(true);
     state = calendarOf(card);
     expect(state.events).toHaveLength(3);
     expect(state.events.map(event => event.title).sort()).toEqual(['新世界事件', '图书馆复习', '圣诞购物'].sort());

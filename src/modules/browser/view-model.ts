@@ -8,6 +8,7 @@
  * 所有历史 / 收藏 / AI 页面存 `state.modules.browser`，不请求外部网页、不加载 iframe。
  */
 import { stableContentHash } from '../../core/app-content';
+import type { AiContentSource } from '../types';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -37,6 +38,10 @@ export interface BrowserResultRecord {
   query: string;
   origin: BrowserResultOrigin;
   savedAt: number;
+  /** AI 来源凭证：`source` 是站点名（展示），这里另存 provenance。 */
+  sourceMeta?: AiContentSource;
+  /** sourceMeta 的同步兼容别名（部分模块/旧数据用 aiSource 命名）。 */
+  aiSource?: AiContentSource;
 }
 
 export interface BrowserSearchRecord {
@@ -48,6 +53,8 @@ export interface BrowserSearchRecord {
   date: string;
   time: string;
   source: BrowserSearchSource;
+  /** AI 搜索记录的来源凭证；本地搜索没有。 */
+  sourceRef?: AiContentSource;
 }
 
 export interface BrowserState {
@@ -126,6 +133,16 @@ function longText(value: unknown): string {
     return firstText(value.text, value.c, value.content, value.body, value.markdown, value.value);
   }
   return '';
+}
+
+/** 归一化持久化的 AI 来源凭证；无效/空值返回 undefined（不推断）。 */
+function normalizeAiSource(raw: unknown): AiContentSource | undefined {
+  if (!isRecord(raw)) return undefined;
+  const chatId = typeof raw.chatId === 'string' ? raw.chatId : '';
+  const blockHash = typeof raw.blockHash === 'string' ? raw.blockHash : '';
+  const floor = typeof raw.floor === 'number' && Number.isFinite(raw.floor) ? Math.trunc(raw.floor) : null;
+  if (chatId === '' && blockHash === '' && floor === null) return undefined;
+  return { chatId, floor, blockHash };
 }
 
 function pad2(value: number): string {
@@ -370,6 +387,11 @@ export function normalizeBrowserResult(raw: unknown, options: NormalizeBrowserRe
   const key = browserResultKey({ url, title: titleKey });
   const id = explicitId || (origin === 'demo' ? `demo-${stableContentHash(key)}` : `web-${stableContentHash(key)}`);
   const savedAt = options.savedAt ?? (typeof source.savedAt === 'number' && Number.isFinite(source.savedAt) ? source.savedAt : options.now ?? 0);
+  // source 是站点名；只有极少数手写/迁移状态可能把来源凭证对象塞进 source，这里仅在它是对象时兜底识别。
+  const sourceMeta = normalizeAiSource(source.sourceMeta)
+    ?? normalizeAiSource(source.aiSource)
+    ?? normalizeAiSource(source.source);
+  const aiSource = normalizeAiSource(source.aiSource) ?? sourceMeta;
 
   return {
     id,
@@ -384,6 +406,7 @@ export function normalizeBrowserResult(raw: unknown, options: NormalizeBrowserRe
     query,
     origin,
     savedAt,
+    ...(sourceMeta ? { sourceMeta, aiSource: aiSource ?? sourceMeta } : {}),
   };
 }
 
@@ -414,6 +437,7 @@ function normalizeBrowserSearchRecord(raw: unknown, now: number): BrowserSearchR
     : [];
   const date = firstText(raw.date) || stamp.date;
   const time = firstText(raw.time) || stamp.time;
+  const sourceRef = normalizeAiSource(raw.sourceRef);
   return {
     id: firstText(raw.id) || `bsearch-${stableContentHash(normalizedQuery)}`,
     query,
@@ -423,6 +447,7 @@ function normalizeBrowserSearchRecord(raw: unknown, now: number): BrowserSearchR
     date,
     time,
     source,
+    ...(sourceRef ? { sourceRef } : {}),
   };
 }
 

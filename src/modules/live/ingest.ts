@@ -10,7 +10,7 @@
 import type { CardState } from '../../core/card-state';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import { stableContentHash } from '../../core/app-content';
-import type { PhoneAppIngestContext } from '../types';
+import type { AiContentSource, PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   LIVE_APPLIED_HASH_LIMIT,
   looksLikeLiveDetailData,
@@ -18,6 +18,7 @@ import {
   mergeLiveDetailData,
   mergeLiveListData,
   normalizeLiveState,
+  resetLiveSource as resetLiveSourceInState,
   type LiveState,
 } from './view-model';
 
@@ -76,16 +77,35 @@ export function ingestLive(
   if (hash && current.appliedHashes.includes(hash)) return true;
 
   const now = resolveTimestamp(context);
+  // 来源只信 ingest 上下文（chatId / floor / blockHash），不采信 AI payload 自带的 origin / source。
+  const source: AiContentSource = {
+    chatId: typeof context.chatId === 'string' ? context.chatId : '',
+    floor: typeof context.floor === 'number' && Number.isFinite(context.floor) ? Math.trunc(context.floor) : null,
+    blockHash: hash,
+  };
   // `type="live"` 但数据其实是 `{rooms:[...]}` 的旧格式：按直播广场列表处理，尽量不让旧数据落空。
   const asList = isList || (looksLikeLiveListData(payload) && !looksLikeLiveDetailData(payload));
   const merged = asList
-    ? mergeLiveListData(current, payload, now)
-    : mergeLiveDetailData(current, payload, now);
+    ? mergeLiveListData(current, payload, now, source)
+    : mergeLiveDetailData(current, payload, now, source);
 
   const appliedHashes = [...merged.appliedHashes.filter(item => item !== hash), hash].slice(-LIVE_APPLIED_HASH_LIMIT);
   const next: LiveState = { ...merged, appliedHashes, updatedAt: merged.updatedAt };
   setModuleState(state, 'live', next);
   return true;
+}
+
+/**
+ * 同楼层重新生成 / 编辑时撤销上一版本写入的 AI 直播数据（由 app-content-capture 统一调用）。
+ * 只处理带同来源标记的数据；appliedHashes 由捕获器统一清理，这里不碰。
+ */
+export function resetLiveSource(state: CardState, scope: PhoneAppSourceScope): void {
+  if (!state || typeof state !== 'object' || !scope || typeof scope.chatId !== 'string' || typeof scope.floor !== 'number') return;
+  const raw = getModuleState<unknown>(state, 'live', undefined);
+  if (!isRecord(raw)) return;
+  const current = normalizeLiveState(raw);
+  const next = resetLiveSourceInState(current, scope);
+  if (next !== current) setModuleState(state, 'live', next);
 }
 
 export default ingestLive;

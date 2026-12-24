@@ -1,6 +1,6 @@
 import type { PhoneModule } from '../types';
 import UtilityView from './View.vue';
-import { ingestUtilityContent } from './ingest';
+import { ingestUtilityContent, resetUtilitySource } from './ingest';
 
 const utilityModule: PhoneModule = {
   id: 'utility',
@@ -9,8 +9,9 @@ const utilityModule: PhoneModule = {
   order: 100,
   component: UtilityView,
   ingest: ingestUtilityContent,
+  resetSource: resetUtilitySource,
 };
 
 export default utilityModule;
-export { ingestUtilityContent };
+export { ingestUtilityContent, resetUtilitySource };
 export * from './view-model';

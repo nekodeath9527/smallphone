@@ -6,6 +6,7 @@
  * 用户动作函数都是“接收旧 state → 返回新 state”的纯函数；UI 只负责写回并 scheduleSave。
  */
 import { stableContentHash } from '../../core/app-content';
+import type { AiContentSource, PhoneAppSourceScope } from '../types';
 
 export type ForumBoard = 'pinned' | 'nearby' | 'discover' | 'trending';
 export type ForumUserBoard = 'nearby' | 'discover' | 'trending';
@@ -37,6 +38,8 @@ export interface ForumComment {
   c: string;
   reply?: ForumReplyRef | null;
   isOwn?: boolean;
+  /** AI 来源凭证（只由 ingest 依据上下文写入）；本地评论没有 source。 */
+  source?: AiContentSource;
   createdAt: number;
 }
 
@@ -56,6 +59,8 @@ export interface ForumPost {
   commentCount: number;
   comments: ForumComment[];
   isOwn?: boolean;
+  /** AI 来源凭证（只由 ingest 依据上下文写入）；本地帖 / 已 pin 的帖子没有 source。 */
+  source?: AiContentSource;
   createdAt: number;
   updatedAt: number;
 }
@@ -144,6 +149,26 @@ function text(value: unknown): string {
 function toInt(value: unknown): number {
   const n = typeof value === 'number' ? value : Number(String(value ?? '').trim());
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/**
+ * 读取持久状态里的 AI 来源凭证。AI payload 自带的 source 由 ingest 覆盖，不会直接采信。
+ * 形状不合法时忽略（旧数据 / 被污染的 source 都当作无来源数据，保守保留）。
+ */
+export function readAiContentSource(value: unknown): AiContentSource | undefined {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.chatId !== 'string' || typeof value.blockHash !== 'string') return undefined;
+  const floor = value.floor;
+  if (floor !== null && (typeof floor !== 'number' || !Number.isFinite(floor))) return undefined;
+  return { chatId: value.chatId, floor: floor === null ? null : Math.floor(floor), blockHash: value.blockHash };
+}
+
+/** source 是否属于同一聊天 + 同一楼层（忽略 blockHash）。 */
+export function isForumSourceInScope(
+  source: AiContentSource | undefined,
+  scope: Pick<PhoneAppSourceScope, 'chatId' | 'floor'>,
+): boolean {
+  return Boolean(source) && source!.chatId === scope.chatId && source!.floor === scope.floor;
 }
 
 export function formatForumClock(ms: number = Date.now()): string {
@@ -246,6 +271,7 @@ interface CommentFields {
   time: string;
   c: string;
   reply?: ForumReplyRef;
+  source?: AiContentSource;
 }
 
 function readCommentFields(raw: unknown): CommentFields | null {
@@ -271,7 +297,8 @@ function readCommentFields(raw: unknown): CommentFields | null {
       }
     }
   }
-  return { name, time, c, reply };
+  const source = readAiContentSource(raw.source);
+  return { name, time, c, reply, ...(source ? { source } : {}) };
 }
 
 function commentFromFields(fields: CommentFields, options: { id: string; createdAt: number; isOwn?: boolean }): ForumComment {
@@ -284,6 +311,7 @@ function commentFromFields(fields: CommentFields, options: { id: string; created
   };
   if (fields.reply) comment.reply = fields.reply;
   if (options.isOwn) comment.isOwn = true;
+  if (fields.source) comment.source = fields.source;
   return comment;
 }
 
@@ -384,6 +412,7 @@ export function normalizeForumPost(raw: unknown, options: NormalizeForumPostOpti
   const id = validId(rawId) ? rawId : forumPostIdForTitle(title);
   const createdAtRaw = raw.createdAt;
   const createdAt = typeof createdAtRaw === 'number' && Number.isFinite(createdAtRaw) ? createdAtRaw : now;
+  const source = readAiContentSource(raw.source);
   return {
     id,
     title,
@@ -399,6 +428,7 @@ export function normalizeForumPost(raw: unknown, options: NormalizeForumPostOpti
     commentCount,
     comments,
     isOwn: raw.isOwn === true || raw.isMyPost === true,
+    ...(source ? { source } : {}),
     createdAt,
     updatedAt: now,
   };
@@ -406,7 +436,8 @@ export function normalizeForumPost(raw: unknown, options: NormalizeForumPostOpti
 
 /**
  * 合并一条新的帖子数据到已有帖子（列表摘要 / 详情 / 重复 ingest）。
- * - 用户自己的帖子（isOwn）内容不被 AI 覆盖，只合并评论和计数；
+ * - 本地帖子（isOwn 且无 source）内容不被 AI 覆盖，只合并评论和计数；
+ * - 带 source 的 AI 帖子即使 isOwn 为 true，也按 AI 帖合并（来源凭证优先于 isOwn）；
  * - 普通帖子：详情（preferContent=true）优先覆盖正文，列表摘要则保留较长正文；
  * - 评论按内容指纹并集，保留本地评论；commentCount 单调递增。
  */
@@ -416,7 +447,8 @@ export function mergeForumPostData(
   now: number,
   options: { preferContent?: boolean } = {},
 ): ForumPost {
-  if (existing.isOwn) {
+  const existingIsLocal = existing.isOwn === true && !existing.source;
+  if (existingIsLocal) {
     const comments = mergeForumComments(existing.comments, incoming.comments);
     return {
       ...existing,
@@ -429,6 +461,7 @@ export function mergeForumPostData(
   }
   const comments = mergeForumComments(existing.comments, incoming.comments);
   const preferIncomingContent = options.preferContent || incoming.content.length >= existing.content.length;
+  const source = incoming.source ?? existing.source;
   return {
     ...existing,
     author: incoming.author && incoming.author !== '匿名' ? incoming.author : existing.author,
@@ -442,6 +475,7 @@ export function mergeForumPostData(
     comments,
     commentCount: Math.max(existing.commentCount, incoming.commentCount, comments.length),
     isOwn: Boolean(existing.isOwn) || incoming.isOwn === true,
+    ...(source ? { source } : {}),
     updatedAt: now,
   };
 }
@@ -455,6 +489,84 @@ export function createForumStateEmpty(now: number = Date.now()): ForumState {
     appliedHashes: [],
     createdAt: now,
     updatedAt: now,
+  };
+}
+
+export interface ForumSourceResetResult {
+  state: ForumState;
+  changed: boolean;
+  /** 被整帖删除的 AI 帖子 id。 */
+  removedPostIds: string[];
+  /** 带 source 但被本地点赞/本地评论 pin 保留（只清除 source）的帖子 id。 */
+  pinnedPostIds: string[];
+}
+
+/**
+ * 0.2.1 同层重生成对账（纯函数）：
+ * - 带 source 且 chatId+floor 匹配的 AI 帖子：无本地互动则整帖删除；被本地点赞（likedPostIds）
+ *   或有本地评论（isOwn）则 pin：清除 source 保留帖子；
+ * - 所有帖子中 source 匹配的 AI 评论删除（保留 isOwn 本地评论），并修正 commentCount；
+ * - 无 source 的旧数据、本地帖 / 本地评论 / 本地点赞永久保留；
+ * - 被删除帖子的 id 从 boards 与 likedPostIds 清理（pin 的帖子保留）。
+ * 不处理 appliedHashes / processed（由共享捕获器统一处理）。
+ */
+export function resetForumSourceState(
+  state: ForumState,
+  scope: Pick<PhoneAppSourceScope, 'chatId' | 'floor'>,
+  now: number = Date.now(),
+): ForumSourceResetResult {
+  const posts: Record<string, ForumPost> = {};
+  const removedPostIds: string[] = [];
+  const pinnedPostIds: string[] = [];
+  let changed = false;
+
+  for (const [id, post] of Object.entries(state.posts)) {
+    const postInScope = isForumSourceInScope(post.source, scope);
+    if (postInScope) {
+      const gotLocalInteraction = state.likedPostIds.includes(id) || post.comments.some(comment => comment.isOwn === true);
+      if (!gotLocalInteraction) {
+        removedPostIds.push(id);
+        changed = true;
+        continue;
+      }
+      pinnedPostIds.push(id);
+    }
+    const comments = post.comments.filter(comment => comment.isOwn === true || !isForumSourceInScope(comment.source, scope));
+    const commentsChanged = comments.length !== post.comments.length;
+    if (!postInScope && !commentsChanged) {
+      posts[id] = post;
+      continue;
+    }
+    const nextPost: ForumPost = { ...post };
+    if (postInScope) delete nextPost.source;
+    // pin 的帖子 / 有评论被移除的帖子都按剩余评论数修正计数（AI 的 commentCount 可能已过期）。
+    nextPost.comments = comments;
+    nextPost.commentCount = comments.length;
+    nextPost.updatedAt = now;
+    posts[id] = nextPost;
+    changed = true;
+  }
+
+  if (!changed) return { state, changed: false, removedPostIds: [], pinnedPostIds: [] };
+
+  const removed = new Set(removedPostIds);
+  const boards: Record<ForumBoard, string[]> = {
+    pinned: state.boards.pinned.filter(id => !removed.has(id)),
+    nearby: state.boards.nearby.filter(id => !removed.has(id)),
+    discover: state.boards.discover.filter(id => !removed.has(id)),
+    trending: state.boards.trending.filter(id => !removed.has(id)),
+  };
+  return {
+    state: {
+      ...state,
+      boards,
+      posts,
+      likedPostIds: state.likedPostIds.filter(id => !removed.has(id)),
+      updatedAt: now,
+    },
+    changed: true,
+    removedPostIds,
+    pinnedPostIds,
   };
 }
 

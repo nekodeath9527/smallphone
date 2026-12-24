@@ -6,11 +6,16 @@
  * 幂等：模块自身记录 `appliedHashes`（与 capture 层的 processed 指纹互为兜底）。
  * 合并：同一聊天同一楼层的 AI 日程整组替换；跨楼层的同身份事件按 `type|date|title|character`
  * 合并更新；本地手动日程（origin=manual）永不被覆盖，同身份时 AI 副本被忽略。
+ *
+ * 0.2.1：共享捕获器在同一楼层重新生成/编辑时会先调用 `resetCalendarSource` 撤销旧版本 AI 数据，
+ * 再依次 re-ingest 当前正文的全部块。为了不让同层后面的块把前面块当成「上一版本」删掉，
+ * 同层整组替换只针对 `source.messageHash` 与当前消息不同的旧版事件；同一条消息里的多个
+ * calendar 块（messageHash 相同）按身份合并、各自保留。
  */
 import type { CardState } from '../../core/card-state';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import { stableContentHash } from '../../core/app-content';
-import type { PhoneAppIngestContext } from '../types';
+import type { PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   APPLIED_HASH_LIMIT,
   CALENDAR_EVENT_TYPES,
@@ -51,6 +56,35 @@ function identityKey(event: Pick<CalendarEvent, 'type' | 'date' | 'title' | 'cha
 interface ExtractedCalendarPayload {
   root: UnknownRecord;
   events: CalendarEvent[];
+}
+
+/** 是否属于同一聊天同一楼层的 AI 日程（本地手建 origin=manual 永不命中）。 */
+function isSameCalendarSource(event: CalendarEvent, chatId: string, floor: number): boolean {
+  return event.origin === 'ai'
+    && event.source?.chatId === chatId
+    && event.source?.floor === floor;
+}
+
+/**
+ * 撤销同一聊天同一楼层上一版本 AI calendar 块写入的日程（只删 origin==='ai' 且 source 匹配的事件）。
+ * 本地手动日程、其它楼层/聊天的 AI 日程、无来源的旧数据都保留；appliedHashes 由共享捕获器统一清理。
+ */
+export function resetCalendarSource(state: CardState, scope: PhoneAppSourceScope): void {
+  if (!isRecord(state) || !isRecord(scope)) return;
+  if (typeof scope.chatId !== 'string' || typeof scope.floor !== 'number' || !Number.isFinite(scope.floor)) return;
+  const raw = getModuleState<unknown>(state, 'calendar', undefined);
+  if (raw === undefined || raw === null) return;
+  const base = normalizeCalendarState(raw);
+  const events = base.events.filter(event => !isSameCalendarSource(event, scope.chatId, scope.floor));
+  if (events.length === base.events.length) return;
+  const now = Date.now();
+  setModuleState(state, 'calendar', {
+    schemaVersion: 1,
+    events,
+    appliedHashes: base.appliedHashes,
+    createdAt: base.createdAt || now,
+    updatedAt: now,
+  });
 }
 
 function unwrapRoot(data: UnknownRecord): UnknownRecord {
@@ -160,16 +194,16 @@ export function ingestCalendarContent(
   let updated = 0;
   let removed = 0;
 
-  // 先剔除同一聊天同一楼层上一次 AI 块留下的事件（重新生成时替换旧组）；
+  // 先剔除同一聊天同一楼层上一版本消息（messageHash 不同）的 AI 事件（重新生成时替换旧组）；
   // floor 未知（null）时不整组替换，避免误删其它历史层的日程。
+  // 同一条消息里的多个 calendar 块 messageHash 相同，彼此不替换、各自保留（身份相同的会合并）。
   let kept = base.events;
   if (ctx.floor !== null && ctx.floor !== undefined) {
     kept = base.events.filter(event => {
-      const sameSource = event.origin === 'ai'
-        && event.source?.chatId === ctx.chatId
-        && event.source?.floor === ctx.floor;
-      if (sameSource) removed += 1;
-      return !sameSource;
+      const sameSource = isSameCalendarSource(event, ctx.chatId, ctx.floor as number);
+      const fromEarlierMessage = sameSource && event.source?.messageHash !== ctx.messageHash;
+      if (fromEarlierMessage) removed += 1;
+      return !fromEarlierMessage;
     });
   }
 

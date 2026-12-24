@@ -1,6 +1,6 @@
 import type { PhoneModule } from '../types';
 import CameraView from './View.vue';
-import { ingestCamera } from './ingest';
+import { ingestCamera, resetCameraSource } from './ingest';
 
 const cameraModule: PhoneModule = {
   id: 'camera',
@@ -12,6 +12,9 @@ const cameraModule: PhoneModule = {
   component: CameraView,
   // 消费 AI 回复里的 <phone_module type="camera">（旧 date/time/image/prompt 或 photos/items 数组）。
   ingest: ingestCamera,
+  resetSource: resetCameraSource,
 };
 
 export default cameraModule;
+
+export { resetCameraSource };

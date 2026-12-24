@@ -7,7 +7,7 @@
  * 用户收藏 / 已探索 / 笔记 / 我的位置始终保留。
  */
 import { getModuleState, setModuleState, type CardState } from '../../core/card-state';
-import type { PhoneAppIngestContext } from '../types';
+import type { AiContentSource, PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   applyMapSnapshot,
   createInitialMapState,
@@ -146,6 +146,22 @@ function appendHash(hashes: string[], hash: string): string[] {
   return next.slice(-HASH_LIMIT);
 }
 
+/** 真实来源只取自捕获上下文；payload 不可信。 */
+function sourceFromContext(context: PhoneAppIngestContext): AiContentSource {
+  return {
+    chatId: typeof context.chatId === 'string' ? context.chatId : '',
+    floor: typeof context.floor === 'number' && Number.isFinite(context.floor) ? Math.trunc(context.floor) : null,
+    blockHash: typeof context.blockHash === 'string' ? context.blockHash : '',
+  };
+}
+
+function sourceMatchesScope(source: AiContentSource | undefined, scope: PhoneAppSourceScope): boolean {
+  return !!source
+    && source.chatId === scope.chatId
+    && source.floor !== null
+    && source.floor === scope.floor;
+}
+
 export function ingestMap(
   cardState: CardState,
   data: Record<string, unknown>,
@@ -161,6 +177,7 @@ export function ingestMap(
 
   const current: MapState = normalizeMapState(getModuleState<unknown>(cardState, 'map', undefined), now);
   const hash = typeof context.blockHash === 'string' ? context.blockHash : '';
+  const source = sourceFromContext(context);
   // 同一块重复回扫：已应用则直接返回，不重复追加/覆盖。
   if (hash && current.appliedHashes.includes(hash)) return true;
 
@@ -199,6 +216,17 @@ export function ingestMap(
           },
           now,
         );
+        // 只在真正应用了快照后写来源；展示用的 source:'ai' 保持不变。
+        if (next.snapshot) {
+          next = {
+            ...next,
+            snapshot: {
+              ...next.snapshot,
+              sourceMeta: { ...source },
+              aiSource: { ...source },
+            },
+          };
+        }
         // 保留用户数据（applyMapSnapshot 基于 normalized current，已保留；这里显式兜底）。
         next = {
           ...next,
@@ -224,6 +252,28 @@ export function ingestMap(
   };
   setModuleState(cardState, 'map', next);
   return true;
+}
+
+/**
+ * 同一聊天同一楼层重新生成/编辑时，撤销上一版本 AI 写入的地图快照。
+ * - 只有 snapshot 来源（sourceMeta / aiSource）匹配 chatId+floor 才清空 snapshot；
+ * - 无来源的旧快照、角色卡地图保留；
+ * - favorites / explored / notes / myLocation / appliedHashes 一律不动（appliedHashes 由捕获器统一处理）。
+ */
+export function resetMapSource(cardState: CardState, scope: PhoneAppSourceScope): void {
+  if (!isRecord(cardState)) return;
+  const rawState = getModuleState<unknown>(cardState, 'map', undefined);
+  if (!isRecord(rawState)) return;
+  const current = normalizeMapState(rawState);
+  const snapshot = current.snapshot;
+  if (!snapshot) return;
+  const source = snapshot.sourceMeta ?? snapshot.aiSource;
+  if (!sourceMatchesScope(source, scope)) return;
+  setModuleState(cardState, 'map', {
+    ...current,
+    snapshot: null,
+    updatedAt: Math.max(current.updatedAt, Date.now()),
+  });
 }
 
 /** 测试/调试用：没有持久状态时返回初始值。 */

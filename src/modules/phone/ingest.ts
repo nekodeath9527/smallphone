@@ -8,9 +8,13 @@
  * 并在联系人详情、通话界面、通话记录页里展示（不作为已拨出的本地通话记录）。
  *
  * 幂等：同一 blockHash 只应用一次；重复调用不会重复追加联系人 / 记录 / 对白。
+ *
+ * 来源：每次 ingest 都把真实上下文 { chatId, floor, blockHash } 写到新建/更新的
+ * 联系人、通话记录、对白上（`sourceRef`），不信任 AI payload 里的来源字段；
+ * 同一聊天同一楼层重新生成时由 `resetPhoneSource` 按 `sourceRef` 清除上一版 AI 数据。
  */
 import { getModuleState, setModuleState, type CardState } from '../../core/card-state';
-import type { PhoneAppIngestContext } from '../types';
+import type { AiContentSource, PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   createInitialPhoneState,
   normalizePhoneState,
@@ -216,7 +220,12 @@ function payloadHasStructuredLists(payload: UnknownRecord): boolean {
     .some(key => key in payload);
 }
 
-function contactFromRaw(raw: unknown, now: number): PhoneExtraContact | null {
+/** 真实来源只由 ingest 上下文构造，绝不复用 AI payload 自带的 sourceRef。 */
+function sourceRefOf(context: PhoneAppIngestContext): AiContentSource {
+  return { chatId: context.chatId, floor: context.floor ?? null, blockHash: context.blockHash };
+}
+
+function contactFromRaw(raw: unknown, now: number, sourceRef: AiContentSource): PhoneExtraContact | null {
   if (typeof raw === 'string') {
     const value = raw.trim();
     if (!value) return null;
@@ -229,6 +238,7 @@ function contactFromRaw(raw: unknown, now: number): PhoneExtraContact | null {
       email: '',
       phone: isPhone ? value : '',
       source: 'ai',
+      sourceRef: { ...sourceRef },
       createdAt: now,
     };
   }
@@ -247,11 +257,12 @@ function contactFromRaw(raw: unknown, now: number): PhoneExtraContact | null {
     email,
     phone,
     source: 'ai',
+    sourceRef: { ...sourceRef },
     createdAt: now,
   };
 }
 
-function dialogueFromRaw(raw: unknown, fallbackTimestamp: number, canName = true): CallDialogue | null {
+function dialogueFromRaw(raw: unknown, fallbackTimestamp: number, sourceRef: AiContentSource, canName = true): CallDialogue | null {
   if (typeof raw === 'string') {
     const content = raw.trim();
     if (!content) return null;
@@ -261,6 +272,7 @@ function dialogueFromRaw(raw: unknown, fallbackTimestamp: number, canName = true
       thought: '',
       content,
       timestamp: fallbackTimestamp,
+      sourceRef: { ...sourceRef },
     };
   }
   if (!isRecord(raw)) return null;
@@ -275,6 +287,7 @@ function dialogueFromRaw(raw: unknown, fallbackTimestamp: number, canName = true
     thought: thought.slice(0, 800),
     content: content.slice(0, 800),
     timestamp,
+    sourceRef: { ...sourceRef },
   };
 }
 
@@ -331,6 +344,7 @@ function recordFromRaw(
     note,
     emotion,
     source: 'ai',
+    sourceRef: sourceRefOf(context),
     createdAt: fallbackTimestamp,
   };
 }
@@ -381,6 +395,7 @@ export function ingestPhoneCall(
   if (hash && current.appliedHashes.includes(hash)) return true;
 
   let next: PhoneState = { ...current };
+  const sourceRef = sourceRefOf(context);
   try {
     const payload = extractCallPayload(data);
     if (payload) {
@@ -391,7 +406,7 @@ export function ingestPhoneCall(
       const existingPhones = new Set<string>([...baseCard.phones, ...extras.filter(contact => contact.phone).map(contact => contact.phone)]);
 
       const addContact = (rawContact: unknown): void => {
-        const contact = contactFromRaw(rawContact, now);
+        const contact = contactFromRaw(rawContact, now, sourceRef);
         if (!contact || extras.length >= 80) return;
         if (existingIds.has(contact.id)) return;
         if (contact.name && existingNames.has(contact.name.toLowerCase())) return;
@@ -418,7 +433,7 @@ export function ingestPhoneCall(
       const dialogueIds = new Set(dialogues.map(dialogue => dialogue.id));
 
       const addDialogue = (rawDialogue: unknown, canName = true): void => {
-        const dialogue = dialogueFromRaw(rawDialogue, now, canName);
+        const dialogue = dialogueFromRaw(rawDialogue, now, sourceRef, canName);
         if (!dialogue || dialogueIds.has(dialogue.id)) return;
         dialogues.push(dialogue);
         dialogueIds.add(dialogue.id);
@@ -491,6 +506,82 @@ export function ingestPhoneCall(
   };
   setModuleState(cardState, 'phone', next);
   return true;
+}
+
+function hasValidScope(scope: unknown): scope is PhoneAppSourceScope {
+  if (!isRecord(scope)) return false;
+  return typeof scope.chatId === 'string' && typeof scope.floor === 'number' && Number.isFinite(scope.floor);
+}
+
+/** 该来源凭证是否属于被撤销的聊天+楼层（blockHash 不参与整层对账）。 */
+function matchesScope(sourceRef: AiContentSource | undefined, scope: PhoneAppSourceScope): boolean {
+  return !!sourceRef && sourceRef.chatId === scope.chatId && sourceRef.floor === scope.floor;
+}
+
+/** 联系人是否被本地互动保护：收藏、备注、或本地拨出的通话记录引用。 */
+function isLocallyPinnedContact(current: PhoneState, contact: PhoneExtraContact): boolean {
+  if (current.favorites.includes(contact.id)) return true;
+  const note = current.notes[contact.id];
+  if (typeof note === 'string' && note.trim() !== '') return true;
+  return current.history.some(record => {
+    if (record.source !== 'local') return false;
+    if (record.contactId && record.contactId === contact.id) return true;
+    if (contact.name && record.contactName === contact.name) return true;
+    return false;
+  });
+}
+
+/**
+ * 撤销同一聊天同一楼层上一版本 AI 内容块写入的数据（捕获器在 ingest 前调用）。
+ *
+ * - 联系人（source==='ai' 且 sourceRef 匹配）：被本地互动保护时 pin（只去掉 sourceRef 保留）；
+ *   否则删除。旧数据缺 sourceRef 一律保留。
+ * - 通话记录（source==='ai' 且 sourceRef 匹配）：删除；本地记录 / 无 sourceRef 的旧记录保留。
+ * - 对白（sourceRef 匹配）：删除；无 sourceRef 的旧对白保留。
+ * 不处理 appliedHashes（由共享捕获器统一清理），不动 favorites/notes/activeCall。
+ */
+export function resetPhoneSource(cardState: CardState, scope: PhoneAppSourceScope): void {
+  if (!isRecord(cardState) || !hasValidScope(scope)) return;
+  const raw = getModuleState<unknown>(cardState, 'phone', undefined);
+  if (raw === undefined || raw === null) return;
+  const current = normalizePhoneState(raw);
+  let changed = false;
+  const contacts: PhoneExtraContact[] = [];
+  for (const contact of current.contacts) {
+    const owned = contact.source === 'ai' && matchesScope(contact.sourceRef, scope);
+    if (!owned) {
+      contacts.push(contact);
+      continue;
+    }
+    changed = true;
+    if (isLocallyPinnedContact(current, contact)) {
+      // pin：只移除 AI 来源凭证，联系人本身转为本地保留。
+      const { sourceRef: _pinnedSourceRef, ...pinned } = contact;
+      contacts.push(pinned);
+    }
+  }
+  const history = current.history.filter(record => {
+    if (record.source === 'ai' && matchesScope(record.sourceRef, scope)) {
+      changed = true;
+      return false;
+    }
+    return true;
+  });
+  const dialogues = current.dialogues.filter(dialogue => {
+    if (matchesScope(dialogue.sourceRef, scope)) {
+      changed = true;
+      return false;
+    }
+    return true;
+  });
+  if (!changed) return;
+  setModuleState(cardState, 'phone', {
+    ...current,
+    contacts,
+    history,
+    dialogues,
+    updatedAt: Date.now(),
+  });
 }
 
 /** 初始空状态快捷导出（便于测试 / 外部显式初始化）。 */

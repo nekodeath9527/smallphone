@@ -1,3 +1,5 @@
+import type { AiContentSource } from '../types';
+
 /**
  * 音乐模块视图模型（纯 TS）。
  *
@@ -21,6 +23,8 @@ export interface MusicTrack {
   cover: string;
   source: MusicTrackSource;
   addedAt?: number;
+  /** 写入该曲目的 AI 内容块来源（同楼层重生成对账用）；卡内 / 自建 / 无来源旧 AI 曲目可没有。 */
+  sourceRef?: AiContentSource;
 }
 
 export interface MusicListenTogether {
@@ -80,6 +84,17 @@ export const FALLBACK_DURATION_SECONDS = 180;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 读取已持久化的 AI 来源标记；坏值丢弃（AI payload 自带字段不会被采信，来源只由 ingest 写入）。 */
+function normalizeAiSource(raw: unknown): AiContentSource | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (typeof raw.chatId !== 'string' || typeof raw.blockHash !== 'string') return undefined;
+  let floor: number | null;
+  if (raw.floor === null) floor = null;
+  else if (typeof raw.floor === 'number' && Number.isFinite(raw.floor)) floor = Math.trunc(raw.floor);
+  else return undefined;
+  return { chatId: raw.chatId, floor, blockHash: raw.blockHash };
 }
 
 function text(value: unknown): string {
@@ -243,7 +258,15 @@ function normalizeStateTrack(raw: unknown): MusicTrack | null {
   const stored = parseTrack(raw, { source: raw.source === 'custom' ? 'custom' : 'ai', addedAt: finiteOr(raw.addedAt, 0) || undefined });
   if (!stored) return null;
   const id = pick(raw, ['id']) || stored.id;
-  return { ...stored, id, title: title || '未命名曲目', artist: artist || '未知歌手', url };
+  const sourceRef = stored.source === 'ai' ? normalizeAiSource(raw.sourceRef) : undefined;
+  return {
+    ...stored,
+    id,
+    title: title || '未命名曲目',
+    artist: artist || '未知歌手',
+    url,
+    ...(sourceRef ? { sourceRef } : {}),
+  };
 }
 
 export function createInitialMusicState(now: number = Date.now()): MusicState {

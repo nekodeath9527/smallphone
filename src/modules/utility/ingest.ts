@@ -5,11 +5,15 @@
  * 与 `<phone_module type="utility">`（`phase` 字段 / `characters` / `results` 等旧包装）。
  * 只把结果写入 `state.modules.utility.drafts`（生成历史）；**绝不直接改 profile.contacts**。
  * 幂等：模块 appliedHashes + 同楼层替换 + 同身份 AI 草稿合并更新。
+ *
+ * 0.2.1：共享捕获器在同一楼层重新生成/编辑时会先调用 `resetUtilitySource` 撤销旧版本 AI 草稿，
+ * 再依次 re-ingest 当前正文的全部块。同层整组替换只针对 `source.messageHash` 与当前消息不同的
+ * 旧版草稿；同一条消息里的多个 utility 块（messageHash 相同）各自保留、同身份草稿按身份合并。
  */
 import type { CardState } from '../../core/card-state';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import { stableContentHash } from '../../core/app-content';
-import type { PhoneAppIngestContext } from '../types';
+import type { PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   UTILITY_APPLIED_HASH_LIMIT,
   UTILITY_DRAFTS_LIMIT,
@@ -29,6 +33,42 @@ function textOf(value: unknown): string {
   if (typeof value === 'string') return value.trim();
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   return '';
+}
+
+/** 是否属于同一聊天同一楼层的 AI 草稿（origin==='local' 的本地草稿永不命中）。 */
+function isSameUtilitySource(draft: CharacterDraft, chatId: string, floor: number): boolean {
+  return draft.origin === 'ai'
+    && draft.source?.chatId === chatId
+    && draft.source?.floor === floor;
+}
+
+/**
+ * 撤销同一聊天同一楼层上一版本 AI utility/plot_characters 块写入的草稿。
+ * 只删 origin==='ai' 且 source 匹配的 drafts；本地草稿、其它楼层的 AI 草稿、无来源旧数据保留。
+ * 绝不触碰 `profile.contacts`（已加入通讯录的联系人即使对应草稿被撤销也保留）。
+ * appliedHashes 由共享捕获器统一清理。
+ */
+export function resetUtilitySource(state: CardState, scope: PhoneAppSourceScope): void {
+  if (!isRecord(state) || !isRecord(scope)) return;
+  if (typeof scope.chatId !== 'string' || typeof scope.floor !== 'number' || !Number.isFinite(scope.floor)) return;
+  const raw = getModuleState<unknown>(state, 'utility', undefined);
+  if (raw === undefined || raw === null) return;
+  const base = normalizeUtilityState(raw);
+  const drafts = base.drafts.filter(draft => !isSameUtilitySource(draft, scope.chatId, scope.floor));
+  if (drafts.length === base.drafts.length) return;
+  const nextSelected = base.selectedDraftId && drafts.some(draft => draft.id === base.selectedDraftId)
+    ? base.selectedDraftId
+    : drafts[0]?.id;
+  const now = Date.now();
+  const nextState: UtilityState = {
+    schemaVersion: 1,
+    drafts,
+    appliedHashes: base.appliedHashes,
+    createdAt: base.createdAt || now,
+    updatedAt: now,
+  };
+  if (nextSelected) nextState.selectedDraftId = nextSelected;
+  setModuleState(state, 'utility', nextState);
 }
 
 const PLOT_KEYS = ['plot_characters', 'plotCharacters', 'plot_characters_list', 'plotCharactersList', 'plot'];
@@ -215,15 +255,16 @@ export function ingestUtilityContent(
   const payload = extractPlotCharactersPayload(data);
   const incoming = mapPayloadToDrafts(payload, ctx);
 
+  // 同层整组替换只针对上一版本消息（messageHash 不同）的 AI 草稿；同一条消息里的多个
+  // utility 块 messageHash 相同，彼此不替换、各自保留（同身份草稿按身份合并）。
   let kept = base.drafts;
   let removed = 0;
   if (incoming.length > 0 && ctx.floor !== null && ctx.floor !== undefined) {
     kept = base.drafts.filter(draft => {
-      const sameSource = draft.origin === 'ai'
-        && draft.source?.chatId === ctx.chatId
-        && draft.source?.floor === ctx.floor;
-      if (sameSource) removed += 1;
-      return !sameSource;
+      const sameSource = isSameUtilitySource(draft, ctx.chatId, ctx.floor as number);
+      const fromEarlierMessage = sameSource && draft.source?.messageHash !== ctx.messageHash;
+      if (fromEarlierMessage) removed += 1;
+      return !fromEarlierMessage;
     });
   }
 

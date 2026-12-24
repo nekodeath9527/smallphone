@@ -9,6 +9,7 @@
  * 用户操作（收藏 / 已探索 / 笔记 / 我的位置）保存在 `state.modules.map`，
  * AI 快照只替换动态内容（地点、人物、事件、标题），不会覆盖用户数据。
  */
+import type { AiContentSource } from '../types';
 
 export type MapSource = 'card' | 'ai' | 'empty';
 
@@ -56,6 +57,10 @@ export interface MapSnapshot {
   characters: MapCharacter[];
   events: MapEventItem[];
   source: 'ai';
+  /** AI 来源凭证；`source` 仍是展示用的 'ai' 类型，不混用。 */
+  sourceMeta?: AiContentSource;
+  /** sourceMeta 的同步兼容别名。 */
+  aiSource?: AiContentSource;
   updatedAt: number;
 }
 
@@ -127,6 +132,16 @@ const HAS_CHINESE_OR_WORD = /[\u4e00-\u9fffA-Za-z0-9]/;
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 归一化持久化的 AI 来源凭证；无效/空值返回 undefined（不推断）。 */
+function normalizeAiSource(raw: unknown): AiContentSource | undefined {
+  if (!isRecord(raw)) return undefined;
+  const chatId = typeof raw.chatId === 'string' ? raw.chatId : '';
+  const blockHash = typeof raw.blockHash === 'string' ? raw.blockHash : '';
+  const floor = typeof raw.floor === 'number' && Number.isFinite(raw.floor) ? Math.trunc(raw.floor) : null;
+  if (chatId === '' && blockHash === '' && floor === null) return undefined;
+  return { chatId, floor, blockHash };
 }
 
 function text(value: unknown): string {
@@ -500,7 +515,21 @@ function normalizeSnapshot(raw: unknown, fallbackNow: number): MapSnapshot | nul
   const time = text(raw.time);
   const updatedAt = typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : fallbackNow;
   if (!mapName && places.length === 0 && characters.length === 0 && events.length === 0) return null;
-  return { mapName, date, time, places, characters, events, source: 'ai', updatedAt };
+  const sourceMeta = normalizeAiSource(raw.sourceMeta)
+    ?? normalizeAiSource(raw.aiSource)
+    ?? (isRecord(raw.source) ? normalizeAiSource(raw.source) : undefined);
+  const aiSource = normalizeAiSource(raw.aiSource) ?? sourceMeta;
+  return {
+    mapName,
+    date,
+    time,
+    places,
+    characters,
+    events,
+    source: 'ai',
+    ...(sourceMeta ? { sourceMeta, aiSource: aiSource ?? sourceMeta } : {}),
+    updatedAt,
+  };
 }
 
 function readStringList(raw: unknown, limit = 300): string[] {
@@ -946,6 +975,12 @@ export function applyMapSnapshot(
   const stamp = stampOf(now ?? snapshotInput.updatedAt, current.updatedAt);
   // ingest 已经决定好本次快照是全量替换还是局部合并；这里按传入内容原样落盘。
   const places = snapshotInput.places.length > 0 ? snapshotInput.places : current.snapshot?.places ?? card.places;
+  // 来源凭证：显式传入优先，否则沿用旧快照的来源（ingest 会在 applyMapSnapshot 后用本次上下文覆盖）。
+  const sourceMeta = normalizeAiSource(snapshotInput.sourceMeta)
+    ?? normalizeAiSource(snapshotInput.aiSource)
+    ?? current.snapshot?.sourceMeta
+    ?? current.snapshot?.aiSource;
+  const aiSource = normalizeAiSource(snapshotInput.aiSource) ?? sourceMeta;
   const snapshot: MapSnapshot = {
     mapName: snapshotInput.mapName || current.snapshot?.mapName || '',
     date: snapshotInput.date || current.snapshot?.date || '',
@@ -954,6 +989,7 @@ export function applyMapSnapshot(
     characters: snapshotInput.characters.map(char => ({ ...char })),
     events: snapshotInput.events.map(event => ({ ...event })),
     source: 'ai',
+    ...(sourceMeta ? { sourceMeta, aiSource: aiSource ?? sourceMeta } : {}),
     updatedAt: stamp,
   };
   return { ...current, snapshot, updatedAt: stamp };

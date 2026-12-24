@@ -1,6 +1,6 @@
 import type { PhoneModule } from '../types';
 import ForumView from './View.vue';
-import { ingestForum } from './ingest';
+import { ingestForum, resetForumSource } from './ingest';
 
 const forumModule: PhoneModule = {
   id: 'forum',
@@ -11,6 +11,7 @@ const forumModule: PhoneModule = {
   chrome: 'none',
   component: ForumView,
   ingest: ingestForum,
+  resetSource: resetForumSource,
 };
 
 export default forumModule;

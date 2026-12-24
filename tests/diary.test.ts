@@ -634,9 +634,9 @@ describe('diary · ingest (legacy YAML / JSON / idempotency / bad data)', () => 
     expect(state.entries.find(entry => entry.id === manualId)).toMatchObject({ origin: 'local', title: '我写的', content: '<p>手写日记</p>' });
     expect(state.entries.find(entry => entry.id !== manualId)).toMatchObject({ origin: 'ai', date: '2026-12-23' });
 
-    // 同聊天、同楼层、新 blockHash（重新生成）：旧的 AI 日记被新块替换，本地日记保留。
+    // 同聊天、同楼层、新消息指纹 + 新 blockHash（重新生成）：旧的 AI 日记被新块替换，本地日记保留。
     const regenerated = { date: '2026年12月24日', weather: '☁️ 多云', content: '<p>新的 AI 日记</p>' };
-    expect(ingestDiaryContent(card, regenerated, ctx({ blockHash: 'diary-hash-2' }))).toBe(true);
+    expect(ingestDiaryContent(card, regenerated, ctx({ blockHash: 'diary-hash-2', messageHash: 'msg-2' }))).toBe(true);
     state = diaryOf(card);
     expect(state.entries).toHaveLength(2);
     expect(state.entries.find(entry => entry.id === manualId)).toMatchObject({ origin: 'local', content: '<p>手写日记</p>' });

@@ -1,6 +1,6 @@
 import type { PhoneModule } from '../types';
 import LiveView from './View.vue';
-import { ingestLive } from './ingest';
+import { ingestLive, resetLiveSource } from './ingest';
 
 const liveModule: PhoneModule = {
   id: 'live',
@@ -10,8 +10,9 @@ const liveModule: PhoneModule = {
   component: LiveView,
   chrome: 'none',
   ingest: ingestLive,
+  resetSource: resetLiveSource,
 };
 
 export default liveModule;
 
-export { ingestLive };
+export { ingestLive, resetLiveSource };

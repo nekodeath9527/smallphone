@@ -10,7 +10,7 @@
  */
 import type { CardState } from '../../core/card-state';
 import { getModuleState, setModuleState } from '../../core/card-state';
-import type { PhoneAppIngestContext } from '../types';
+import type { AiContentSource, PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import { resolvePhoneUserDisplayName } from '../../shared/user-name';
 import {
   DYNAMIC_HASH_LIMIT,
@@ -28,6 +28,7 @@ import {
   normalizeDynamicState,
   postMatchContentKey,
   postMatchContentKey as normalizeContentKey,
+  resetDynamicSourceState,
   validDynamicImageUrl,
 } from './view-model';
 import type { DynamicComment, DynamicNotificationKind, DynamicPost, DynamicState } from './view-model';
@@ -83,7 +84,7 @@ function userNameOf(state: CardState): string {
 
 function addNotification(
   next: DynamicState,
-  input: { kind: DynamicNotificationKind; from: string; postId?: string; text: string },
+  input: { kind: DynamicNotificationKind; from: string; postId?: string; text: string; source?: AiContentSource },
   now: number,
 ): void {
   const notification = {
@@ -94,6 +95,7 @@ function addNotification(
     createdAt: now,
     read: false,
     ...(input.postId ? { postId: input.postId } : {}),
+    ...(input.source ? { source: input.source } : {}),
   };
   next.notifications = [notification, ...next.notifications].slice(0, 100);
 }
@@ -137,14 +139,18 @@ function applyPostRecord(
   raw: UnknownRecord,
   mode: 'feed' | 'home' | 'dyn',
   now: number,
+  source: AiContentSource,
   options: { fallbackName?: string; userName?: string } = {},
 ): boolean {
   if (!isRecord(raw)) return false;
   const fallbackName = cleanName(options.fallbackName) || '匿名';
   const incoming = normalizeDynamicPost(raw, { now, nameFallback: fallbackName });
   if (!incoming) return false;
-  // 发布者就是当前用户本人 → 视为本人动态（用于保留内容 + 生成评论/点赞通知）。
-  if (nameKey(incoming.name) === nameKey(options.userName)) incoming.isOwn = true;
+  // AI payload 的 isOwn/isMyPost/source 都不可信：isOwn 只由「作者是当前用户本人」决定；
+  // 来源凭证只由 ingest 按上下文写入（带 source 的作者本人动态仍按 AI 帖对账）。
+  incoming.isOwn = Boolean(options.userName) && nameKey(incoming.name) === nameKey(options.userName);
+  incoming.source = source;
+  for (const comment of incoming.comments) comment.source = source;
 
   const existing = (incoming.id && next.posts[incoming.id])
     || findPostByKeyInState(next, incoming.name, incoming.content);
@@ -176,6 +182,7 @@ function applyPostRecord(
           from: comment.name,
           postId: merged.id,
           text: `评论了你的动态：${comment.c.slice(0, 32)}`,
+          source,
         }, now);
       }
     }
@@ -205,6 +212,7 @@ function applyPostRecord(
           from: comment.name,
           postId: id,
           text: `评论了你的动态：${comment.c.slice(0, 32)}`,
+          source,
         }, now);
       }
     }
@@ -213,18 +221,31 @@ function applyPostRecord(
   return changed;
 }
 
-function applyDynamicList(next: DynamicState, data: UnknownRecord, now: number, userName: string): boolean {
+function applyDynamicList(
+  next: DynamicState,
+  data: UnknownRecord,
+  now: number,
+  userName: string,
+  contentSource: AiContentSource,
+): boolean {
   const source = isRecord(data.dynamic) ? data.dynamic : data;
   const posts = Array.isArray(source.posts) ? source.posts.filter(isRecord) : [];
   let changed = false;
   // 反向处理 + 新帖 unshift：最终顺序与 AI 的 posts 顺序一致，且整体位于旧 feed 之上。
   for (let i = posts.length - 1; i >= 0; i -= 1) {
-    if (applyPostRecord(next, posts[i]!, 'feed', now, { userName })) changed = true;
+    if (applyPostRecord(next, posts[i]!, 'feed', now, contentSource, { userName })) changed = true;
   }
   return changed;
 }
 
-function applyDynamicHome(next: DynamicState, data: UnknownRecord, ctx: PhoneAppIngestContext, now: number, userName: string): boolean {
+function applyDynamicHome(
+  next: DynamicState,
+  data: UnknownRecord,
+  ctx: PhoneAppIngestContext,
+  now: number,
+  userName: string,
+  source: AiContentSource,
+): boolean {
   const wrapper = isRecord(data.dynamicHome)
     ? data.dynamicHome
     : isRecord(data.dynamic_home)
@@ -242,12 +263,19 @@ function applyDynamicHome(next: DynamicState, data: UnknownRecord, ctx: PhoneApp
   const postsRaw = Array.isArray(wrapper.posts) ? wrapper.posts.filter(isRecord) : [];
   for (let i = postsRaw.length - 1; i >= 0; i -= 1) {
     const raw = postsRaw[i]!;
-    if (applyPostRecord(next, raw, 'home', now, { fallbackName: name, userName })) changed = true;
+    if (applyPostRecord(next, raw, 'home', now, source, { fallbackName: name, userName })) changed = true;
   }
   return changed;
 }
 
-function applyDyn(next: DynamicState, data: UnknownRecord, ctx: PhoneAppIngestContext, now: number, userName: string): boolean {
+function applyDyn(
+  next: DynamicState,
+  data: UnknownRecord,
+  ctx: PhoneAppIngestContext,
+  now: number,
+  userName: string,
+  source: AiContentSource,
+): boolean {
   const wrapper = isRecord(data.dyn)
     ? data.dyn
     : isRecord(data.dynamic_post)
@@ -257,7 +285,7 @@ function applyDyn(next: DynamicState, data: UnknownRecord, ctx: PhoneAppIngestCo
         : isRecord(data.post) && (text(data.post.content) || text(data.post.c))
           ? data.post
           : data;
-  return applyPostRecord(next, wrapper, 'dyn', now, {
+  return applyPostRecord(next, wrapper, 'dyn', now, source, {
     fallbackName: cleanName(ctx?.attrs?.character) || '匿名',
     userName,
   });
@@ -296,6 +324,7 @@ function applyReplyBlock(
   ctx: PhoneAppIngestContext,
   now: number,
   userName: string,
+  source: AiContentSource,
 ): boolean {
   const wrapper = isRecord(data.dynamic_reply)
     ? data.dynamic_reply
@@ -330,6 +359,8 @@ function applyReplyBlock(
     incoming = extractDynamicComments(wrapper, { createdAt: now });
   }
   if (incoming.length === 0) return false;
+  // AI payload 自带的 source 不采信：新评论一律写入本次 ingest 的真实来源。
+  for (const comment of incoming) comment.source = source;
 
   const existingKeys = new Set(post.comments.map(comment => dynamicCommentMergeKey(comment.name, comment.time, comment.c, comment.reply)));
   const added = incoming.filter(comment => !existingKeys.has(dynamicCommentMergeKey(comment.name, comment.time, comment.c, comment.reply)));
@@ -351,6 +382,7 @@ function applyReplyBlock(
         from: comment.name,
         postId: post.id,
         text: `评论了你的动态：${comment.c.slice(0, 32)}`,
+        source,
       }, now);
     }
   }
@@ -380,21 +412,26 @@ export function ingestDynamic(
   const next = normalizeDynamicState(raw, { now, fallback: 'empty' });
   const hash = text(context?.blockHash);
   if (hash && next.appliedHashes.includes(hash)) return true;
+  const source: AiContentSource = {
+    chatId: typeof context?.chatId === 'string' ? context.chatId : '',
+    floor: typeof context?.floor === 'number' && Number.isFinite(context.floor) ? Math.floor(context.floor) : null,
+    blockHash: hash,
+  };
 
   let changed = false;
   let shouldCreateEmpty = false;
   try {
     if (key === 'dynamic') {
       shouldCreateEmpty = raw === undefined;
-      changed = applyDynamicList(next, data, now, userName);
+      changed = applyDynamicList(next, data, now, userName, source);
     } else if (key === 'dyn') {
       shouldCreateEmpty = raw === undefined;
-      changed = applyDyn(next, data, context, now, userName);
+      changed = applyDyn(next, data, context, now, userName, source);
     } else if (key === 'dynamichome' || key === 'homepage') {
-      changed = applyDynamicHome(next, data, context, now, userName);
+      changed = applyDynamicHome(next, data, context, now, userName, source);
     } else {
       // dynamicReply / dcm / dynamiccomment
-      changed = applyReplyBlock(next, data, context, now, userName);
+      changed = applyReplyBlock(next, data, context, now, userName, source);
     }
   } catch (error) {
     console.warn('[小手机][dynamic] ingest 数据解析失败，已忽略该块：', error);
@@ -406,6 +443,23 @@ export function ingestDynamic(
     setModuleState(state, DYNAMIC_MODULE_KEY, next);
   }
   return true;
+}
+
+/**
+ * 0.2.1 同层重生成/编辑对账：按 chatId+floor 撤销该层上一版本写入的 AI 数据。
+ * 只清理带同来源 source 的 AI 动态 / AI 评论 / AI 通知；本地帖、本地评论、本地点赞（pin）、
+ * followedNames、主页资料与无 source 旧数据保留。主页里被 AI 覆写过的字段本次不回退（已知边界）。
+ * appliedHashes / processed 由共享捕获器统一处理，这里不碰。
+ */
+export function resetDynamicSource(state: CardState, scope: PhoneAppSourceScope): void {
+  if (!state || !scope) return;
+  if (typeof scope.chatId !== 'string' || typeof scope.floor !== 'number' || !Number.isFinite(scope.floor)) return;
+  const raw = readRawDynamicState(state);
+  if (raw === undefined) return;
+  const now = Date.now();
+  const current = normalizeDynamicState(raw, { now, fallback: 'empty' });
+  const result = resetDynamicSourceState(current, { chatId: scope.chatId, floor: Math.floor(scope.floor) }, now);
+  if (result.changed) setModuleState(state, DYNAMIC_MODULE_KEY, result.state);
 }
 
 // 仅测试/工具：带空 dynamic 模块的最小 CardState。

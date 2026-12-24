@@ -1001,11 +1001,16 @@ export function setMediaCaption(moduleState: unknown, id: string, caption: strin
   if (nextCaption === current.caption) return base;
   if (found.kind === 'photo') {
     const photos = base.photos.slice();
-    photos[found.index] = { ...current, caption: nextCaption } as CameraPhoto;
+    const edited = { ...current, caption: nextCaption } as CameraPhoto;
+    // 用户本地改过配文 → pin：删掉 AI 来源标记，之后同楼层重新生成不再撤销 / 覆盖这张照片。
+    if (edited.source === 'ai' && edited.sourceMeta) delete edited.sourceMeta;
+    photos[found.index] = edited;
     return withUpdate(base, now, { photos });
   }
   const videos = base.videos.slice();
-  videos[found.index] = { ...(current as CameraVideo), caption: nextCaption };
+  const editedVideo = { ...(current as CameraVideo), caption: nextCaption };
+  if (editedVideo.source === 'ai' && editedVideo.sourceMeta) delete editedVideo.sourceMeta;
+  videos[found.index] = editedVideo;
   return withUpdate(base, now, { videos });
 }
 

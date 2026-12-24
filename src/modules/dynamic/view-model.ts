@@ -6,6 +6,7 @@
  * 用户动作函数均为「旧 state → 新 state」纯函数，UI 写回并 scheduleSave。
  */
 import { stableContentHash } from '../../core/app-content';
+import type { AiContentSource, PhoneAppSourceScope } from '../types';
 
 export type DynamicViewName = 'home' | 'discover' | 'notifications' | 'profile' | 'detail';
 export type DynamicMainView = 'home' | 'discover' | 'notifications' | 'profile';
@@ -52,6 +53,8 @@ export interface DynamicComment {
   c: string;
   reply?: DynamicReplyRef | null;
   isOwn?: boolean;
+  /** AI 来源凭证（只由 ingest 依据上下文写入）；本地评论没有 source。 */
+  source?: AiContentSource;
   createdAt: number;
 }
 
@@ -69,6 +72,8 @@ export interface DynamicPost {
   commentCount: number;
   comments: DynamicComment[];
   isOwn: boolean;
+  /** AI 来源凭证（只由 ingest 依据上下文写入）；本地帖 / 已 pin 的帖子没有 source。 */
+  source?: AiContentSource;
   isHistory?: boolean;
   time: string;
   date: string;
@@ -101,6 +106,8 @@ export interface DynamicNotification {
   text: string;
   createdAt: number;
   read: boolean;
+  /** 由 AI 评论产生的通知带来源凭证，楼层重生成对账时按来源清理。 */
+  source?: AiContentSource;
 }
 
 export interface DynamicState {
@@ -250,6 +257,26 @@ function toInt(value: unknown): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
+/**
+ * 读取持久状态里的 AI 来源凭证。AI payload 自带的 source 由 ingest 覆盖，不会直接采信。
+ * 形状不合法时忽略（旧数据 / 被污染的 source 都当作无来源数据，保守保留）。
+ */
+export function readAiContentSource(value: unknown): AiContentSource | undefined {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.chatId !== 'string' || typeof value.blockHash !== 'string') return undefined;
+  const floor = value.floor;
+  if (floor !== null && (typeof floor !== 'number' || !Number.isFinite(floor))) return undefined;
+  return { chatId: value.chatId, floor: floor === null ? null : Math.floor(floor), blockHash: value.blockHash };
+}
+
+/** source 是否属于同一聊天 + 同一楼层（忽略 blockHash）。 */
+export function isDynamicSourceInScope(
+  source: AiContentSource | undefined,
+  scope: Pick<PhoneAppSourceScope, 'chatId' | 'floor'>,
+): boolean {
+  return Boolean(source) && source!.chatId === scope.chatId && source!.floor === scope.floor;
+}
+
 function cleanName(value: unknown): string {
   return text(value).replace(/^@+/, '').trim().slice(0, 24);
 }
@@ -391,6 +418,7 @@ interface CommentFields {
   time: string;
   c: string;
   reply?: DynamicReplyRef;
+  source?: AiContentSource;
 }
 
 function readDynamicCommentFields(raw: unknown): CommentFields | null {
@@ -415,7 +443,8 @@ function readDynamicCommentFields(raw: unknown): CommentFields | null {
       }
     }
   }
-  return { name, time, c, reply };
+  const source = readAiContentSource(raw.source);
+  return { name, time, c, reply, ...(source ? { source } : {}) };
 }
 
 export interface ExtractDynamicCommentsOptions {
@@ -462,6 +491,7 @@ export function extractDynamicComments(value: unknown, options: ExtractDynamicCo
     };
     if (fields.reply) comment.reply = fields.reply;
     if (own) comment.isOwn = true;
+    if (fields.source) comment.source = fields.source;
     out.push(comment);
     const nested = rawRecord ? (Array.isArray(rawRecord.replies) ? rawRecord.replies : Array.isArray(rawRecord.children) ? rawRecord.children : null) : null;
     if (nested) {
@@ -552,6 +582,7 @@ export function normalizeDynamicPost(raw: unknown, options: NormalizeDynamicPost
   const id = validKeyId(rawId) ? rawId : `dyn-ai-${stableContentHash(seed).slice(0, 12)}`;
   const createdAtRaw = raw.createdAt;
   const createdAt = typeof createdAtRaw === 'number' && Number.isFinite(createdAtRaw) ? createdAtRaw : now;
+  const source = readAiContentSource(raw.source);
   return {
     id,
     name,
@@ -566,6 +597,7 @@ export function normalizeDynamicPost(raw: unknown, options: NormalizeDynamicPost
     commentCount,
     comments,
     isOwn: raw.isOwn === true || raw.isMyPost === true || options.isOwn === true,
+    ...(source ? { source } : {}),
     isHistory: raw.isHistory === true,
     time: normalizeDynamicTime(raw.time ?? raw.t),
     date: text(raw.date ?? raw.publishedAt).slice(0, 24),
@@ -584,7 +616,8 @@ export function dynamicPostKey(name: string, content: string): string {
 
 /**
  * 合并帖子数据：
- * - 用户自己的动态（isOwn）：正文/配图不被 AI 覆盖，只合并评论与计数；
+ * - 本地动态（isOwn 且无 source）：正文/配图不被 AI 覆盖，只合并评论与计数；
+ * - 带 source 的 AI 动态即使 isOwn 为 true（作者就是当前用户），也按 AI 帖合并（来源凭证优先于 isOwn）；
  * - 普通动态：同 key 时保留较长正文，配图优先有 URL/描述的一方；评论并集、计数单调递增。
  */
 export function mergeDynamicPostData(
@@ -594,7 +627,8 @@ export function mergeDynamicPostData(
   options: { preferContent?: boolean } = {},
 ): DynamicPost {
   const comments = mergeDynamicComments(existing.comments, incoming.comments);
-  if (existing.isOwn) {
+  const existingIsLocal = existing.isOwn === true && !existing.source;
+  if (existingIsLocal) {
     return {
       ...existing,
       comments,
@@ -606,6 +640,7 @@ export function mergeDynamicPostData(
   }
   const useIncomingContent = options.preferContent || incoming.content.length >= existing.content.length;
   const useIncomingImage = Boolean(incoming.imageUrl || incoming.imageDesc || incoming.imagePrompt);
+  const source = incoming.source ?? existing.source;
   return {
     ...existing,
     content: incoming.content && useIncomingContent ? incoming.content : existing.content,
@@ -619,6 +654,7 @@ export function mergeDynamicPostData(
     comments,
     commentCount: Math.max(existing.commentCount, incoming.commentCount, comments.length),
     isOwn: existing.isOwn || incoming.isOwn,
+    ...(source ? { source } : {}),
     time: incoming.time || existing.time,
     date: incoming.date || existing.date,
     updatedAt: now,
@@ -638,6 +674,92 @@ export function createDynamicStateEmpty(now: number = Date.now()): DynamicState 
     appliedHashes: [],
     createdAt: now,
     updatedAt: now,
+  };
+}
+
+export interface DynamicSourceResetResult {
+  state: DynamicState;
+  changed: boolean;
+  /** 被整帖删除的 AI 帖子 id。 */
+  removedPostIds: string[];
+  /** 带 source 但被本地点赞/本地评论 pin 保留（只清除 source）的帖子 id。 */
+  pinnedPostIds: string[];
+}
+
+/**
+ * 0.2.1 同层重生成对账（纯函数）：
+ * - 带 source 且 chatId+floor 匹配的 AI 动态：无本地互动则整帖删除；被本地点赞（likedPostIds）
+ *   或有本地评论（isOwn）则 pin：清除 source 保留帖子；
+ * - 所有动态中 source 匹配的 AI 评论删除（保留 isOwn 本地评论），并修正 commentCount；
+ * - 清理 feedOrder、profiles[].postIds、likedPostIds 中属于被删帖的引用（pin 的保留）；
+ * - notifications：source 匹配的 AI 通知删除，postId 指向被删帖的通知也删除；
+ * - 无 source 的旧数据、本地帖 / 本地评论 / 本地点赞 / followedNames / 主页资料保留
+ *   （AI 曾覆写的 profile 字段本次不回退，属于已知边界）。
+ * 不处理 appliedHashes / processed（由共享捕获器统一处理）。
+ */
+export function resetDynamicSourceState(
+  state: DynamicState,
+  scope: Pick<PhoneAppSourceScope, 'chatId' | 'floor'>,
+  now: number = Date.now(),
+): DynamicSourceResetResult {
+  const posts: Record<string, DynamicPost> = {};
+  const removedPostIds: string[] = [];
+  const pinnedPostIds: string[] = [];
+  let changed = false;
+
+  for (const [id, post] of Object.entries(state.posts)) {
+    const postInScope = isDynamicSourceInScope(post.source, scope);
+    if (postInScope) {
+      const gotLocalInteraction = state.likedPostIds.includes(id) || post.comments.some(comment => comment.isOwn === true);
+      if (!gotLocalInteraction) {
+        removedPostIds.push(id);
+        changed = true;
+        continue;
+      }
+      pinnedPostIds.push(id);
+    }
+    const comments = post.comments.filter(comment => comment.isOwn === true || !isDynamicSourceInScope(comment.source, scope));
+    const commentsChanged = comments.length !== post.comments.length;
+    if (!postInScope && !commentsChanged) {
+      posts[id] = post;
+      continue;
+    }
+    const nextPost: DynamicPost = { ...post };
+    if (postInScope) delete nextPost.source;
+    nextPost.comments = comments;
+    nextPost.commentCount = comments.length;
+    nextPost.updatedAt = now;
+    posts[id] = nextPost;
+    changed = true;
+  }
+
+  if (!changed) return { state, changed: false, removedPostIds: [], pinnedPostIds: [] };
+
+  const removed = new Set(removedPostIds);
+  const feedOrder = state.feedOrder.filter(id => !removed.has(id));
+  const profiles: Record<string, DynamicProfile> = {};
+  for (const [key, profile] of Object.entries(state.profiles)) {
+    const postIds = profile.postIds.filter(id => !removed.has(id));
+    profiles[key] = postIds.length !== profile.postIds.length ? { ...profile, postIds } : profile;
+  }
+  const likedPostIds = state.likedPostIds.filter(id => !removed.has(id));
+  const notifications = state.notifications.filter(item =>
+    !isDynamicSourceInScope(item.source, scope)
+    && !(item.postId !== undefined && removed.has(item.postId)),
+  );
+  return {
+    state: {
+      ...state,
+      feedOrder,
+      posts,
+      profiles,
+      likedPostIds,
+      notifications,
+      updatedAt: now,
+    },
+    changed: true,
+    removedPostIds,
+    pinnedPostIds,
   };
 }
 
@@ -865,6 +987,8 @@ function normalizeNotification(raw: unknown, now: number): DynamicNotification |
   };
   const postId = text(raw.postId);
   if (postId) notification.postId = postId;
+  const source = readAiContentSource(raw.source);
+  if (source) notification.source = source;
   return notification;
 }
 

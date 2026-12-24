@@ -13,7 +13,7 @@
 import type { CardState } from '../../core/card-state';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import { stableContentHash } from '../../core/app-content';
-import type { PhoneAppIngestContext } from '../types';
+import type { PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   CAMERA_CAPTION_MAX,
   CAMERA_INGEST_ITEM_LIMIT,
@@ -273,4 +273,33 @@ export function ingestCamera(
   }, now);
   setModuleState(cardState, CAMERA_MODULE_KEY, next);
   return true;
+}
+
+/**
+ * 同楼层重新生成 / 编辑时撤销上一版本写入的 AI 照片 / 视频（由 app-content-capture 统一调用）。
+ * - 只删 `source === 'ai'` 且 `sourceMeta.chatId + floor` 匹配的条目；本地快门（shutter）保留；
+ * - 无 sourceMeta 的旧 AI 记录、用户改过配文被 pin（已删 sourceMeta）的记录保留；
+ * - 相册打开状态 / 视图 / 当前详情 / 设置 / appliedHashes 不被重置；若正在查看的条目被撤销则清 editingId。
+ */
+export function resetCameraSource(cardState: CardState, scope: PhoneAppSourceScope): void {
+  if (!cardState || typeof cardState !== 'object' || !scope || typeof scope.chatId !== 'string') return;
+  if (typeof scope.floor !== 'number' || !Number.isFinite(scope.floor)) return;
+  const raw = getModuleState<unknown>(cardState, CAMERA_MODULE_KEY, undefined);
+  if (!isRecord(raw)) return;
+  const current = normalizeCameraState(raw);
+  const scopeChatId = cleanCameraText(scope.chatId, 120);
+  const scopeFloor = Math.trunc(scope.floor);
+  const belongsToScope = (media: CameraMedia): boolean => media.source === 'ai'
+    && Boolean(media.sourceMeta)
+    && media.sourceMeta!.chatId === scopeChatId
+    && media.sourceMeta!.floor === scopeFloor;
+  const photos = current.photos.filter(media => !belongsToScope(media));
+  const videos = current.videos.filter(media => !belongsToScope(media));
+  if (photos.length === current.photos.length && videos.length === current.videos.length) return;
+  const removedIds = new Set<string>([
+    ...current.photos.filter(belongsToScope).map(item => item.id),
+    ...current.videos.filter(belongsToScope).map(item => item.id),
+  ]);
+  const editingId = current.editingId && removedIds.has(current.editingId) ? null : current.editingId;
+  setModuleState(cardState, CAMERA_MODULE_KEY, { ...current, photos, videos, editingId, updatedAt: Date.now() });
 }

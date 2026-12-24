@@ -1,6 +1,6 @@
 import type { PhoneModule } from '../types';
 import CalendarView from './View.vue';
-import { ingestCalendarContent } from './ingest';
+import { ingestCalendarContent, resetCalendarSource } from './ingest';
 
 const calendarModule: PhoneModule = {
   id: 'calendar',
@@ -9,10 +9,11 @@ const calendarModule: PhoneModule = {
   order: 80,
   component: CalendarView,
   ingest: ingestCalendarContent,
+  resetSource: resetCalendarSource,
 };
 
 export default calendarModule;
-export { ingestCalendarContent };
+export { ingestCalendarContent, resetCalendarSource };
 export { createInitialCalendarState } from './event-model';
 export * from './event-model';
 export * from './view-model';

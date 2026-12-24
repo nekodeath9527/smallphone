@@ -11,7 +11,7 @@
  */
 import type { CardState } from '../../core/card-state';
 import { getModuleState, setModuleState } from '../../core/card-state';
-import type { PhoneAppIngestContext } from '../types';
+import type { AiContentSource, PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   FORUM_HASH_LIMIT,
   createForumStateEmpty,
@@ -22,6 +22,7 @@ import {
   normalizeForumPost,
   normalizeForumState,
   normalizeForumTitleKey,
+  resetForumSourceState,
 } from './view-model';
 import type { ForumBoard, ForumComment, ForumPost, ForumState } from './view-model';
 
@@ -76,10 +77,15 @@ function applyPostRecord(
   containerBoard: ForumBoard | null,
   role: 'forum' | 'forumPost',
   now: number,
+  source: AiContentSource,
 ): boolean {
   const initialBoard = containerBoard ?? normalizeBoardValue(raw.board ?? raw.section) ?? (raw.pinned === true || raw.isPinned === true ? 'pinned' : 'nearby');
   const incoming = normalizeForumPost(raw, { board: initialBoard, now, authorFallback: '匿名' });
   if (!incoming) return false;
+  // AI payload 的 isOwn/isMyPost/source 都不可信：来源凭证只由 ingest 按上下文写入，AI 帖一律不当成本地帖。
+  incoming.source = source;
+  incoming.isOwn = false;
+  for (const comment of incoming.comments) comment.source = source;
   const existing = (incoming.id && next.posts[incoming.id]) || findForumPostByTitleKey(next, incoming.title);
   if (existing) {
     let targetBoard = existing.board;
@@ -111,13 +117,19 @@ function applyPostRecord(
   return true;
 }
 
-function applyForumList(next: ForumState, data: UnknownRecord, role: 'forum' | 'forumPost', now: number): boolean {
+function applyForumList(
+  next: ForumState,
+  data: UnknownRecord,
+  role: 'forum' | 'forumPost',
+  now: number,
+  contentSource: AiContentSource,
+): boolean {
   let changed = false;
   if (role === 'forum') {
     const source = isRecord(data.forum) ? data.forum : data;
     for (const board of ['pinned', 'nearby', 'discover', 'trending'] as ForumBoard[]) {
       for (const raw of listItems(source[board])) {
-        if (applyPostRecord(next, raw, board, role, now)) changed = true;
+        if (applyPostRecord(next, raw, board, role, now, contentSource)) changed = true;
       }
     }
     return changed;
@@ -130,7 +142,7 @@ function applyForumList(next: ForumState, data: UnknownRecord, role: 'forum' | '
       : isRecord(data.post) && (text(data.post.title) || text(data.post.content))
         ? data.post
         : data;
-  if (applyPostRecord(next, wrapper, null, role, now)) changed = true;
+  if (applyPostRecord(next, wrapper, null, role, now, contentSource)) changed = true;
   return changed;
 }
 
@@ -163,7 +175,7 @@ function findTargetPost(next: ForumState, wrapper: UnknownRecord, data: UnknownR
 }
 
 /** 追加（或合并）评论到目标帖子；返回是否有变化。 */
-function applyCommentBlock(next: ForumState, data: UnknownRecord, now: number): boolean {
+function applyCommentBlock(next: ForumState, data: UnknownRecord, now: number, source: AiContentSource): boolean {
   const wrapper = isRecord(data.forum_comment)
     ? data.forum_comment
     : isRecord(data.forumComment)
@@ -186,6 +198,8 @@ function applyCommentBlock(next: ForumState, data: UnknownRecord, now: number): 
     incoming = extractForumComments(single, { createdAt: now });
   }
   if (incoming.length === 0) return false;
+  // AI payload 自带的 source 不采信：新评论一律写入本次 ingest 的真实来源。
+  for (const comment of incoming) comment.source = source;
 
   const merged = mergeForumComments(post.comments, incoming);
   if (merged.length === post.comments.length) {
@@ -240,18 +254,23 @@ export function ingestForum(
   const next = normalizeForumState(raw, { now, fallback: 'empty' });
   const hash = text(context?.blockHash);
   if (hash && next.appliedHashes.includes(hash)) return true;
+  const source: AiContentSource = {
+    chatId: typeof context?.chatId === 'string' ? context.chatId : '',
+    floor: typeof context?.floor === 'number' && Number.isFinite(context.floor) ? Math.floor(context.floor) : null,
+    blockHash: hash,
+  };
 
   let changed = false;
   let recognisedData = false;
   try {
     if (key === 'forum') {
       recognisedData = true;
-      changed = applyForumList(next, data, 'forum', now);
+      changed = applyForumList(next, data, 'forum', now, source);
     } else if (key === 'forumpost') {
       recognisedData = true;
-      changed = applyForumList(next, data, 'forumPost', now);
+      changed = applyForumList(next, data, 'forumPost', now, source);
     } else {
-      changed = applyCommentBlock(next, data, now);
+      changed = applyCommentBlock(next, data, now, source);
     }
   } catch (error) {
     console.warn('[小手机][forum] ingest 数据解析失败，已忽略该块：', error);
@@ -265,6 +284,22 @@ export function ingestForum(
     setModuleState(state, FORUM_MODULE_KEY, next);
   }
   return true;
+}
+
+/**
+ * 0.2.1 同层重生成/编辑对账：按 chatId+floor 撤销该层上一版本写入的 AI 数据。
+ * 只清理带同来源 source 的 AI 帖子 / AI 评论；本地帖、本地评论、本地点赞（pin）与无 source 旧数据保留。
+ * appliedHashes / processed 由共享捕获器统一处理，这里不碰。
+ */
+export function resetForumSource(state: CardState, scope: PhoneAppSourceScope): void {
+  if (!state || !scope) return;
+  if (typeof scope.chatId !== 'string' || typeof scope.floor !== 'number' || !Number.isFinite(scope.floor)) return;
+  const raw = readRawForumState(state);
+  if (raw === undefined) return;
+  const now = Date.now();
+  const current = normalizeForumState(raw, { now, fallback: 'empty' });
+  const result = resetForumSourceState(current, { chatId: scope.chatId, floor: Math.floor(scope.floor) }, now);
+  if (result.changed) setModuleState(state, FORUM_MODULE_KEY, result.state);
 }
 
 /** 仅测试/工具用：创建一个带空论坛模块的最小 CardState 壳。 */

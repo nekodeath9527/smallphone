@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardState } from '../src/core/card-state';
-import { ingestMusic } from '../src/modules/music/ingest';
+import { ingestMusic, resetMusicSource } from '../src/modules/music/ingest';
 import {
   FALLBACK_DURATION_SECONDS,
   buildInviteCandidates,
@@ -559,5 +559,156 @@ describe('music ingest · 歌曲合并 / 旧数据匹配卡库 / 去重 / 幂等
     expect(state.appliedHashes).toHaveLength(120);
     expect(state.appliedHashes[0]).toBe('h-5');
     expect(state.appliedHashes.at(-1)).toBe('h-124');
+  });
+
+  it('ingest 写入 sourceRef（只信上下文，不信 AI payload）；normalizeMusicState 保留合法来源、丢弃坏来源', () => {
+    const card = makeCard(undefined, []);
+    ingestMusic(card, {
+      sourceRef: { chatId: 'evil', floor: 99, blockHash: 'evil' },
+      songs: [{
+        title: '来源标记曲',
+        artist: '歌手',
+        url: 'https://example.com/src.mp3',
+        sourceRef: { chatId: 'evil', floor: 99, blockHash: 'evil' },
+      }],
+    }, ctx({ blockHash: 'src-1', floor: 4 }));
+    const state = musicState(card);
+    expect(state.tracks).toHaveLength(1);
+    expect(state.tracks[0]!.sourceRef).toEqual({ chatId: 'chat-1', floor: 4, blockHash: 'src-1' });
+
+    // 刷新（JSON 往返 + normalize）后来源标记仍在
+    const reloaded = normalizeMusicState(JSON.parse(JSON.stringify(state)), 1000);
+    expect(reloaded.tracks[0]!.sourceRef).toEqual({ chatId: 'chat-1', floor: 4, blockHash: 'src-1' });
+
+    // 坏 sourceRef 被丢弃；无 sourceRef 的旧 AI 曲目照常保留
+    const legacy = normalizeMusicState({
+      tracks: [
+        { id: 't-bad', title: '坏来源', artist: 'A', url: '', source: 'ai', sourceRef: { chatId: 7, floor: 'x' } },
+        { id: 't-old', title: '旧曲目', artist: 'A', url: '', source: 'ai' },
+      ],
+    }, 1000);
+    expect(legacy.tracks).toHaveLength(2);
+    expect(legacy.tracks[0]!.sourceRef).toBeUndefined();
+    expect(legacy.tracks[1]!.sourceRef).toBeUndefined();
+  });
+
+  it('resetMusicSource：删除同 chat+floor 的未 pin AI 曲目；favorites / currentTrackId 指向的曲目清 sourceRef 保留；卡内 / 自建 / 旧 AI / 其它楼层保留；播放状态不动', () => {
+    const card = makeCard({
+      currentTrackId: '',
+      progress: 0,
+      playMode: 'sequence',
+      volume: 0.7,
+      favorites: [],
+      listenTogether: null,
+    });
+    ingestMusic(card, {
+      songs: [
+        { title: '待撤销歌', artist: 'A', url: 'https://example.com/drop.mp3' },
+        { title: '收藏歌', artist: 'B', url: 'https://example.com/fav.mp3' },
+        { title: '当前歌', artist: 'C', url: 'https://example.com/cur.mp3' },
+      ],
+    }, ctx({ blockHash: 'reset-music', floor: 4 }));
+    let state = musicState(card);
+    const drop = state.tracks.find(track => track.title === '待撤销歌')!;
+    const fav = state.tracks.find(track => track.title === '收藏歌')!;
+    const cur = state.tracks.find(track => track.title === '当前歌')!;
+    // 无 sourceRef 的旧 AI 曲目 + 本地自建曲目（模拟旧数据 / 本地添加）
+    state.tracks.push(
+      { id: 'legacy-ai-track', title: '旧AI曲目', artist: '旧歌手', url: '', duration: 0, cover: '', source: 'ai' },
+      { id: 'custom-track', title: '自建曲目', artist: '我', url: '', duration: 0, cover: '', source: 'custom' },
+    );
+    state = toggleMusicFavorite(state, fav.id);
+    state = setMusicCurrentTrack(state, cur.id, 42);
+    state = {
+      ...state,
+      playMode: 'shuffle',
+      volume: 0.25,
+      favorites: [...state.favorites, 'card-keep-id'],
+      listenTogether: { partnerId: 'myl', partnerName: '沐遇露', avatar: '', startedAt: 50 },
+    };
+    card.modules.music = state;
+    // 其它楼层的 AI 歌
+    ingestMusic(card, { songs: [{ title: '五层歌', artist: 'E', url: 'https://example.com/f5.mp3' }] }, ctx({ blockHash: 'floor-5-music', floor: 5 }));
+    const before = musicState(card);
+    const beforeHashes = [...before.appliedHashes];
+
+    resetMusicSource(card, { chatId: 'chat-1', floor: 4, blockHashes: ['reset-music'] });
+    const after = musicState(card);
+    expect(after.tracks.map(track => track.title)).toEqual(['收藏歌', '当前歌', '旧AI曲目', '自建曲目', '五层歌']);
+    expect(after.tracks.some(track => track.id === drop.id)).toBe(false);
+    expect(after.tracks.find(track => track.id === fav.id)!.sourceRef).toBeUndefined();
+    expect(after.tracks.find(track => track.id === cur.id)!.sourceRef).toBeUndefined();
+    expect(after.tracks.find(track => track.id === cur.id)!.url).toBe('https://example.com/cur.mp3');
+    expect(after.favorites).toEqual([fav.id, 'card-keep-id']);
+    expect(after.currentTrackId).toBe(cur.id);
+    expect(after.progress).toBe(42);
+    expect(after.playMode).toBe('shuffle');
+    expect(after.volume).toBe(0.25);
+    expect(after.listenTogether).toEqual({ partnerId: 'myl', partnerName: '沐遇露', avatar: '', startedAt: 50 });
+    expect(after.appliedHashes).toEqual(beforeHashes); // appliedHashes 由捕获器统一处理
+    // 其它楼层曲目的来源未被清；无来源旧曲目 / 自建曲目照常保留
+    expect(after.tracks.find(track => track.title === '五层歌')!.sourceRef).toEqual({ chatId: 'chat-1', floor: 5, blockHash: 'floor-5-music' });
+    expect(after.tracks.find(track => track.id === 'legacy-ai-track')!.sourceRef).toBeUndefined();
+    expect(after.tracks.find(track => track.id === 'custom-track')!.sourceRef).toBeUndefined();
+
+    // 幂等：再次 reset 同层不改变数据；不匹配的 chat / floor 不删任何曲目
+    const snapshot = JSON.stringify(card.modules.music);
+    resetMusicSource(card, { chatId: 'chat-1', floor: 4, blockHashes: ['reset-music'] });
+    expect(JSON.stringify(card.modules.music)).toBe(snapshot);
+    resetMusicSource(card, { chatId: 'chat-1', floor: 9, blockHashes: ['reset-music'] });
+    resetMusicSource(card, { chatId: 'chat-2', floor: 4, blockHashes: ['reset-music'] });
+    expect(JSON.stringify(card.modules.music)).toBe(snapshot);
+
+    // 再 reset 五层：五层歌无本地互动 → 删除；其余保留。
+    resetMusicSource(card, { chatId: 'chat-1', floor: 5, blockHashes: ['floor-5-music'] });
+    const after2 = musicState(card);
+    expect(after2.tracks.some(track => track.title === '五层歌')).toBe(false);
+    expect(after2.tracks.map(track => track.title)).toEqual(['收藏歌', '当前歌', '旧AI曲目', '自建曲目']);
+
+    // 模块从未初始化时 reset 是 no-op（不创建 music 模块状态）
+    const empty = makeCard();
+    resetMusicSource(empty, { chatId: 'chat-1', floor: 4, blockHashes: [] });
+    expect(empty.modules.music).toBeUndefined();
+  });
+
+  it('同 title+artist 命中已有 AI 曲目：保留补全逻辑并把 sourceRef 更新到当前块；收藏 pin 后再次出现会重新归属', () => {
+    const card = makeCard(undefined, []);
+    // 五层旧歌：无 url
+    ingestMusic(card, { songs: [{ title: '反复出现的歌', artist: '歌手A' }] }, ctx({ blockHash: 'hit-1', floor: 5 }));
+    let state = musicState(card);
+    expect(state.tracks[0]!.sourceRef).toEqual({ chatId: 'chat-1', floor: 5, blockHash: 'hit-1' });
+    // 六层同名同歌手带 url / 时长 → 不重复添加，补全缺失字段，sourceRef 更新到六层
+    ingestMusic(card, { songs: [{ title: '反复出现的歌', artist: '歌手A', url: 'https://example.com/repeat.mp3', duration: 200 }] }, ctx({ blockHash: 'hit-2', floor: 6 }));
+    state = musicState(card);
+    expect(state.tracks).toHaveLength(1);
+    expect(state.tracks[0]).toMatchObject({ url: 'https://example.com/repeat.mp3', duration: 200, source: 'ai' });
+    expect(state.tracks[0]!.sourceRef).toEqual({ chatId: 'chat-1', floor: 6, blockHash: 'hit-2' });
+    // 重置五层：曲目已归属六层，不受影响
+    resetMusicSource(card, { chatId: 'chat-1', floor: 5, blockHashes: ['hit-1'] });
+    expect(musicState(card).tracks).toHaveLength(1);
+    // 重置六层：无 pin → 删除
+    resetMusicSource(card, { chatId: 'chat-1', floor: 6, blockHashes: ['hit-2'] });
+    expect(musicState(card).tracks).toHaveLength(0);
+
+    // 收藏 pin 过的曲目再次被新块命中 → 重新归属；重置新楼层时因仍在收藏里而保留（只清 sourceRef）。
+    const card2 = makeCard(undefined, []);
+    ingestMusic(card2, { songs: [{ title: '收藏老歌', artist: '歌手B' }] }, ctx({ blockHash: 'pin-1', floor: 3 }));
+    let pinState = musicState(card2);
+    pinState = toggleMusicFavorite(pinState, pinState.tracks[0]!.id);
+    card2.modules.music = pinState;
+    resetMusicSource(card2, { chatId: 'chat-1', floor: 3, blockHashes: ['pin-1'] });
+    pinState = musicState(card2);
+    expect(pinState.tracks).toHaveLength(1);
+    expect(pinState.tracks[0]!.sourceRef).toBeUndefined();
+    ingestMusic(card2, { songs: [{ title: '收藏老歌', artist: '歌手B', url: 'https://example.com/pin.mp3' }] }, ctx({ blockHash: 'pin-2', floor: 4 }));
+    pinState = musicState(card2);
+    expect(pinState.tracks).toHaveLength(1);
+    expect(pinState.tracks[0]!.sourceRef).toEqual({ chatId: 'chat-1', floor: 4, blockHash: 'pin-2' });
+    expect(pinState.tracks[0]!.url).toBe('https://example.com/pin.mp3');
+    resetMusicSource(card2, { chatId: 'chat-1', floor: 4, blockHashes: ['pin-2'] });
+    pinState = musicState(card2);
+    expect(pinState.tracks).toHaveLength(1);
+    expect(pinState.tracks[0]!.sourceRef).toBeUndefined();
+    expect(pinState.favorites).toEqual([pinState.tracks[0]!.id]);
   });
 });

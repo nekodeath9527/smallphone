@@ -11,7 +11,7 @@
 import type { CardState } from '../../core/card-state';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import { stableContentHash } from '../../core/app-content';
-import type { PhoneAppIngestContext } from '../types';
+import type { AiContentSource, PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   EMAIL_APPLIED_HASH_LIMIT,
   EMAIL_SIGNATURE_MAX_LENGTH,
@@ -161,9 +161,34 @@ function emailIdentityKey(record: EmailRecord): string {
   ].join('|');
 }
 
+/** 真实来源只取自捕获上下文；AI payload 自带的 origin/source 字段一律不可信。 */
+function sourceFromContext(ctx: PhoneAppIngestContext): AiContentSource {
+  return {
+    chatId: typeof ctx.chatId === 'string' ? ctx.chatId : '',
+    floor: typeof ctx.floor === 'number' && Number.isFinite(ctx.floor) ? Math.trunc(ctx.floor) : null,
+    blockHash: typeof ctx.blockHash === 'string' ? ctx.blockHash : '',
+  };
+}
+
+function sourceMatchesScope(source: AiContentSource | undefined, scope: PhoneAppSourceScope): boolean {
+  return !!source
+    && source.chatId === scope.chatId
+    && source.floor !== null
+    && source.floor === scope.floor;
+}
+
+/** AI 记录强制归为 origin:'ai' 并写入真实来源；payload 里的 localTouched 也不能伪造 pin。 */
+function stampAiRecord(record: EmailRecord, source: AiContentSource): EmailRecord {
+  const next: EmailRecord = { ...record, origin: 'ai', source: { ...source } };
+  delete next.localTouched;
+  return next;
+}
+
 /** 旧记录 + 新来的同一封邮件：内容用新的，用户本地状态（已读/星标/归档）保留。 */
 function mergeEmailRecord(old: EmailRecord, incoming: EmailRecord): EmailRecord {
-  return {
+  const keepLocalOrigin = old.origin === 'local';
+  const localTouched = old.localTouched === true || incoming.localTouched === true;
+  const merged: EmailRecord = {
     ...old,
     ...incoming,
     id: old.id,
@@ -172,7 +197,7 @@ function mergeEmailRecord(old: EmailRecord, incoming: EmailRecord): EmailRecord 
     starred: old.starred,
     archived: old.archived,
     // 本地手动发出的邮件保留 local 标记；其它继承 incoming.origin。
-    origin: old.origin === 'local' ? 'local' : incoming.origin,
+    origin: keepLocalOrigin ? 'local' : incoming.origin,
     sender: incoming.sender || old.sender,
     senderEmail: incoming.senderEmail || old.senderEmail,
     toName: incoming.toName || old.toName,
@@ -186,16 +211,28 @@ function mergeEmailRecord(old: EmailRecord, incoming: EmailRecord): EmailRecord 
     attachment: incoming.attachment ?? old.attachment,
     inReplyTo: incoming.inReplyTo || old.inReplyTo,
   };
+  if (keepLocalOrigin) {
+    if (old.source) merged.source = old.source;
+    else delete merged.source;
+  } else if (incoming.source) {
+    merged.source = incoming.source;
+  } else {
+    delete merged.source;
+  }
+  if (localTouched) merged.localTouched = true;
+  else delete merged.localTouched;
+  return merged;
 }
 
-function mergeContactSeeds(existing: EmailContactSeed[], incoming: EmailContactSeed[]): EmailContactSeed[] {
+function mergeContactSeeds(existing: EmailContactSeed[], incoming: EmailContactSeed[], source: AiContentSource): EmailContactSeed[] {
   const out = existing.slice();
   const seen = new Set(existing.map(item => (item.email ? normalizeEmailKey(item.email) : `name:${item.name.trim().toLowerCase()}`)));
   for (const seed of incoming) {
     const key = seed.email ? normalizeEmailKey(seed.email) : `name:${seed.name.trim().toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(seed);
+    // 忽略 payload 伪造的来源，统一盖当前上下文来源。
+    out.push({ ...seed, source: { ...source } });
   }
   return out.slice(0, 120);
 }
@@ -225,6 +262,7 @@ export function ingestEmailContent(
   if (!isRecord(data)) return true;
 
   const now = Date.now();
+  const source = sourceFromContext(ctx);
   const root = extractEmailPayload(data) ?? data;
   const fallbackDate = firstText(root.date, data.date, ctx.attrs.date);
   const fallbackTime = firstText(root.time, data.time, ctx.attrs.time);
@@ -239,7 +277,7 @@ export function ingestEmailContent(
       defaultOrigin: 'ai',
       now,
     });
-    if (record) incoming.push(record);
+    if (record) incoming.push(stampAiRecord(record, source));
   }
 
   // 合并已有邮件（按 id 或身份键），新邮件去重后放前面。
@@ -286,14 +324,15 @@ export function ingestEmailContent(
         now,
       });
       if (!record) continue;
-      record.archived = true;
-      const idx = emails.findIndex(item => item.id === record.id || emailIdentityKey(item) === emailIdentityKey(record));
+      const aiRecord = stampAiRecord(record, source);
+      aiRecord.archived = true;
+      const idx = emails.findIndex(item => item.id === aiRecord.id || emailIdentityKey(item) === emailIdentityKey(aiRecord));
       if (idx >= 0) {
-        emails[idx] = mergeEmailRecord(emails[idx]!, record);
+        emails[idx] = mergeEmailRecord(emails[idx]!, aiRecord);
         emails[idx]!.archived = true;
         archivedCount += 1;
       } else {
-        emails = [record, ...emails];
+        emails = [aiRecord, ...emails];
         added += 1;
         archivedCount += 1;
       }
@@ -319,6 +358,7 @@ export function ingestEmailContent(
   const contacts = mergeContactSeeds(
     base.contacts,
     normalizeContactSeeds(root.contacts ?? data.contacts ?? root.emailContacts ?? root.email_contacts),
+    source,
   );
   const settings = mergeIncomingSettings(
     base.settings,
@@ -337,4 +377,39 @@ export function ingestEmailContent(
   };
   setModuleState(state, 'email', nextState);
   return true;
+}
+
+/**
+ * 同一聊天同一楼层重新生成/编辑时，撤销上一版本 AI 写入的邮件。
+ * - 只删除 origin==='ai' 且 source 匹配 chatId+floor 的邮件；
+ * - 用户已本地读过/星标/归档（localTouched）的 AI 邮件 pin：清 source 保留实体；
+ * - origin local/demo、无 source 的旧邮件、本地已读/星标/归档状态、settings 全部保留；
+ * - 带 source 的 AI contacts 种子按来源清理；appliedHashes 由共享捕获器统一处理。
+ */
+export function resetEmailSource(state: CardState, scope: PhoneAppSourceScope): void {
+  if (!isRecord(state)) return;
+  const rawState = getModuleState<unknown>(state, 'email', undefined);
+  if (!isValidEmailState(rawState)) return;
+  const current = normalizeEmailState(rawState);
+  let changed = false;
+  const emails: EmailRecord[] = [];
+  for (const email of current.emails) {
+    if (email.origin === 'ai' && sourceMatchesScope(email.source, scope)) {
+      changed = true;
+      if (email.localTouched === true) {
+        const pinned: EmailRecord = { ...email };
+        delete pinned.source;
+        emails.push(pinned);
+      }
+      continue;
+    }
+    emails.push(email);
+  }
+  const contacts = current.contacts.filter(contact => {
+    if (!sourceMatchesScope(contact.source, scope)) return true;
+    changed = true;
+    return false;
+  });
+  if (!changed) return;
+  setModuleState(state, 'email', { ...current, emails, contacts, updatedAt: Date.now() });
 }

@@ -7,9 +7,11 @@ import {
   DEFAULT_PROMPT_MAX_CHARS,
   buildPhonePrompt,
   contactDisplayNames,
+  contactOnlineStyles,
   groupDisplayNames,
   listReferencableMessages,
   summarizeMessageText,
+  MAX_ONLINE_STYLE_CHARS,
 } from '../src/modules/prompts/prompt-builder';
 import {
   PHONE_PROMPT_DEPTH,
@@ -56,7 +58,7 @@ function makeRecord(raw: RecordFixture) {
 }
 
 function makeState(options: {
-  contacts?: Array<{ nickname?: string; name?: string }>;
+  contacts?: Array<{ nickname?: string; name?: string; onlineStyle?: string }>;
   groups?: Array<{ name: string }>;
   records?: RecordFixture[];
   promptsEnabled?: boolean;
@@ -74,6 +76,7 @@ function makeState(options: {
         nickname: contact.nickname ?? contact.name ?? '',
         avatar: '',
         roleCode: index + 1,
+        ...(contact.onlineStyle !== undefined ? { onlineStyle: contact.onlineStyle } : {}),
       })),
       groups: groups.map((group, index) => ({
         id: `g${index + 1}`,
@@ -168,6 +171,57 @@ describe('buildPhonePrompt · 手机消息写法', () => {
     const prompt = buildPhonePrompt(makeState({ contacts: [], groups: [] }));
     expect(prompt).toContain('可用私聊对象（网名）：暂无');
     expect(prompt).toContain('可用群聊：暂无');
+  });
+});
+
+describe('buildPhonePrompt · 线上聊天风格 onlineStyle（旧卡提示词语义）', () => {
+  it('把联系人的 onlineStyle 写进提示词，并标明这是线上聊天风格而不是 CSS 样式', () => {
+    const prompt = buildPhonePrompt(makeState({
+      contacts: [
+        { nickname: '奈奈', onlineStyle: '短句为主，少用感叹号；认真时句子突然变长。' },
+        { nickname: '月月', onlineStyle: '爱用波浪号和颜文字，偶尔发冷幽默。' },
+      ],
+    }));
+    expect(prompt).toContain('角色线上聊天风格');
+    expect(prompt).toContain('- 奈奈：短句为主，少用感叹号；认真时句子突然变长。');
+    expect(prompt).toContain('- 月月：爱用波浪号和颜文字，偶尔发冷幽默。');
+    expect(prompt).not.toContain('<style');
+    expect(prompt).not.toContain('status-dot');
+  });
+
+  it('联系人没有 onlineStyle 时不输出该段，默认夹具提示词不受影响', () => {
+    const prompt = buildPhonePrompt(makeState());
+    expect(prompt).not.toContain('角色线上聊天风格');
+  });
+
+  it('contactOnlineStyles 只取有风格的联系人、保持顺序、按名字去重，并限制数量', () => {
+    const state = makeState({
+      contacts: [
+        { nickname: '奈奈', onlineStyle: '风格A' },
+        { nickname: '无风格的人' },
+        { nickname: '奈奈', onlineStyle: '重复的名字不重复输出' },
+        { nickname: '月月', onlineStyle: '风格B' },
+      ],
+    });
+    expect(contactOnlineStyles(state)).toEqual([
+      { name: '奈奈', style: '风格A' },
+      { name: '月月', style: '风格B' },
+    ]);
+    expect(contactOnlineStyles(state, 1)).toEqual([{ name: '奈奈', style: '风格A' }]);
+    expect(contactOnlineStyles(state, 0)).toEqual([]);
+    expect(contactOnlineStyles(null)).toEqual([]);
+  });
+
+  it('超长 onlineStyle 会截断并保持单条上限，整段提示词仍不超过 maxChars', () => {
+    const longStyle = '句'.repeat(200);
+    const state = makeState({
+      contacts: [{ nickname: '奈奈', onlineStyle: longStyle }],
+      records: makeRecordFixtures(20),
+    });
+    const prompt = buildPhonePrompt(state);
+    expect(prompt.length).toBeLessThanOrEqual(DEFAULT_PROMPT_MAX_CHARS);
+    expect(prompt).toContain(`${'句'.repeat(MAX_ONLINE_STYLE_CHARS)}…`);
+    expect(prompt).not.toContain('句'.repeat(MAX_ONLINE_STYLE_CHARS + 1));
   });
 });
 

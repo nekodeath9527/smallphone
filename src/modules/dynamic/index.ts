@@ -1,6 +1,6 @@
 import type { PhoneModule } from '../types';
 import DynamicView from './View.vue';
-import { ingestDynamic } from './ingest';
+import { ingestDynamic, resetDynamicSource } from './ingest';
 
 const dynamicModule: PhoneModule = {
   id: 'dynamic',
@@ -11,6 +11,7 @@ const dynamicModule: PhoneModule = {
   chrome: 'none',
   component: DynamicView,
   ingest: ingestDynamic,
+  resetSource: resetDynamicSource,
 };
 
 export default dynamicModule;

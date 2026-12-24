@@ -10,7 +10,7 @@
 import type { CardState } from '../../core/card-state';
 import { getModuleState, setModuleState } from '../../core/card-state';
 import { stableContentHash } from '../../core/app-content';
-import type { PhoneAppIngestContext } from '../types';
+import type { AiContentSource, PhoneAppIngestContext, PhoneAppSourceScope } from '../types';
 import {
   BROWSER_APPLIED_HASH_LIMIT,
   BROWSER_HISTORY_LIMIT,
@@ -109,6 +109,22 @@ function extractBrowserItems(root: UnknownRecord): unknown[] {
   return [];
 }
 
+/** 真实来源只取自捕获上下文；AI payload 自带的 origin/sourceMeta 等字段一律不可信。 */
+function sourceFromContext(ctx: PhoneAppIngestContext): AiContentSource {
+  return {
+    chatId: typeof ctx.chatId === 'string' ? ctx.chatId : '',
+    floor: typeof ctx.floor === 'number' && Number.isFinite(ctx.floor) ? Math.trunc(ctx.floor) : null,
+    blockHash: typeof ctx.blockHash === 'string' ? ctx.blockHash : '',
+  };
+}
+
+function sourceMatchesScope(source: AiContentSource | undefined, scope: PhoneAppSourceScope): boolean {
+  return !!source
+    && source.chatId === scope.chatId
+    && source.floor !== null
+    && source.floor === scope.floor;
+}
+
 /**
  * 合并一次 AI browser 块进 `state.modules.browser`。
  * 返回 true 表示已消费；同一 blockHash 重复调用不会二次改 state。
@@ -125,6 +141,7 @@ export function ingestBrowserContent(
   if (!isRecord(data)) return true;
 
   const now = Date.now();
+  const source = sourceFromContext(ctx);
   const root = extractBrowserPayload(data) ?? data;
   const query = firstText(root.query, root.keyword, root.q, root.searchQuery, root.search_query, data.query, ctx.attrs.query).trim();
   const fallbackDate = firstText(root.date, data.date, ctx.attrs.date);
@@ -140,7 +157,13 @@ export function ingestBrowserContent(
       savedAt: ctx.timestamp || now,
       now,
     });
-    if (record) incoming.push(record);
+    if (record) {
+      // 强制 AI 来源 + 写入真实 provenance（覆盖 payload 伪造的 sourceMeta / aiSource / origin）。
+      record.origin = 'ai';
+      record.sourceMeta = { ...source };
+      record.aiSource = { ...source };
+      incoming.push(record);
+    }
   }
 
   // 按 URL/标题键合并：已存在的结果原地更新（保留稳定 id / 收藏快照），新结果放前面。
@@ -162,6 +185,8 @@ export function ingestBrowserContent(
         id: old.id,
         savedAt: old.savedAt || record.savedAt,
         query: record.query || old.query || query,
+        sourceMeta: { ...source },
+        aiSource: { ...source },
       };
       nextResults[index] = merged;
       incomingIds.push(merged.id);
@@ -190,6 +215,7 @@ export function ingestBrowserContent(
       date: fallbackDate || stamp.date,
       time: fallbackTime || stamp.time,
       source: 'ai',
+      sourceRef: { ...source },
     };
     searches = [record, ...base.searches.filter(item => item.normalizedQuery !== normalizedQuery)].slice(0, BROWSER_HISTORY_LIMIT);
   }
@@ -206,4 +232,45 @@ export function ingestBrowserContent(
   };
   setModuleState(state, 'browser', nextState);
   return true;
+}
+
+/**
+ * 同一聊天同一楼层重新生成/编辑时，撤销上一版本 AI 写入的浏览器数据。
+ * - 删除 origin==='ai' 且 sourceMeta/aiSource 匹配 chatId+floor 的 results；
+ * - 删除 source==='ai' 且 sourceRef 匹配的 searches；
+ * - 从其它保留下来的 searches.resultIds 里剔除被删 result 的 id；
+ * - bookmarks 快照、本地搜索（source==='local'，无 sourceRef）、demo 结果、无来源的旧数据全部保留；
+ * - appliedHashes 由共享捕获器统一处理，这里不动。
+ */
+export function resetBrowserSource(state: CardState, scope: PhoneAppSourceScope): void {
+  if (!isRecord(state)) return;
+  const rawState = getModuleState<unknown>(state, 'browser', undefined);
+  if (!isValidBrowserState(rawState)) return;
+  const current = normalizeBrowserState(rawState);
+  const removedResultIds = new Set<string>();
+  const results: BrowserResultRecord[] = [];
+  for (const item of current.results) {
+    const provenance = item.sourceMeta ?? item.aiSource;
+    if (item.origin === 'ai' && sourceMatchesScope(provenance, scope)) {
+      removedResultIds.add(item.id);
+      continue;
+    }
+    results.push(item);
+  }
+  let searchesChanged = false;
+  const searches: BrowserSearchRecord[] = [];
+  for (const item of current.searches) {
+    if (item.source === 'ai' && sourceMatchesScope(item.sourceRef, scope)) {
+      searchesChanged = true;
+      continue;
+    }
+    if (removedResultIds.size > 0 && item.resultIds.some(id => removedResultIds.has(id))) {
+      searchesChanged = true;
+      searches.push({ ...item, resultIds: item.resultIds.filter(id => !removedResultIds.has(id)) });
+      continue;
+    }
+    searches.push(item);
+  }
+  if (results.length === current.results.length && !searchesChanged) return;
+  setModuleState(state, 'browser', { ...current, results, searches, updatedAt: Date.now() });
 }
