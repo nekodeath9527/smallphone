@@ -1,9 +1,10 @@
 /**
- * 邮箱模块 · 纯数据层（normalize / 初始演示 / 选择器 / 动作 / UI 状态）。
+ * 邮箱模块 · 纯数据层（normalize / 空初始状态 / 选择器 / 动作 / UI 状态）。
  *
  * 本地数据全部存在角色卡 `state.modules.email`，不联网、不调用外部 API。
  * AI 内容块（`<phone_module type="email">`）由 ingest.ts 归一化后合并进来；
  * 这里同时提供不依赖 Vue 的纯函数，方便单测与 UI 薄封装。
+ * 演示邮件只在测试显式调用 `createDemoEmailState` 时出现，运行时不再默认播种。
  */
 import { stableContentHash } from '../../core/app-content';
 import type { AiContentSource } from '../types';
@@ -566,14 +567,18 @@ export function createEmptyEmailState(now: number = Date.now()): EmailState {
   };
 }
 
-/** 初始 4 封本地演示邮件（1 未读、1 星标；参考旧截图 98/104 与联系人截图 21）。 */
-export function createInitialEmailState(now: number = Date.now()): EmailState {
+/**
+ * 测试用演示夹具（仅供测试显式调用；1 未读、1 星标；参考旧截图 98/104 与联系人截图 21）。
+ * 使用 `mail-fixture-*` id、origin 为 ai，因此不会被“旧演示清理”剔除；
+ * 旧版 `mail-demo-*` / origin demo 的持久化邮件会被 normalize 清掉。运行时默认不再播种这些内容。
+ */
+export function createDemoEmailState(now: number = Date.now()): EmailState {
   const base = createEmptyEmailState(now);
   const date = EMAIL_DEMO_DATE;
   const stamp = (time: string): number => parseEmailDateTime(date, time) || now;
   const emails: EmailRecord[] = [
     {
-      id: 'mail-demo-bookstore',
+      id: 'mail-fixture-bookstore',
       direction: 'incoming',
       sender: '沐遇露',
       senderEmail: 'mylu@example.test',
@@ -590,11 +595,11 @@ export function createInitialEmailState(now: number = Date.now()): EmailState {
       starred: true,
       archived: false,
       attachment: { name: '想买的书单.txt', size: '2 KB', desc: '周末想买的书单，一共六本。' },
-      origin: 'demo',
+      origin: 'ai',
       inReplyTo: '',
     },
     {
-      id: 'mail-demo-photo',
+      id: 'mail-fixture-photo',
       direction: 'incoming',
       sender: '胡月月',
       senderEmail: 'yueyue@example.test',
@@ -611,11 +616,11 @@ export function createInitialEmailState(now: number = Date.now()): EmailState {
       starred: false,
       archived: false,
       attachment: null,
-      origin: 'demo',
+      origin: 'ai',
       inReplyTo: '',
     },
     {
-      id: 'mail-demo-notice',
+      id: 'mail-fixture-notice',
       direction: 'incoming',
       sender: '海临二中教务处',
       senderEmail: 'notice@school.example.test',
@@ -632,11 +637,11 @@ export function createInitialEmailState(now: number = Date.now()): EmailState {
       starred: false,
       archived: false,
       attachment: null,
-      origin: 'demo',
+      origin: 'ai',
       inReplyTo: '',
     },
     {
-      id: 'mail-demo-basketball',
+      id: 'mail-fixture-basketball',
       direction: 'incoming',
       sender: '张鹏',
       senderEmail: 'zhangpeng@example.test',
@@ -653,20 +658,33 @@ export function createInitialEmailState(now: number = Date.now()): EmailState {
       starred: false,
       archived: false,
       attachment: null,
-      origin: 'demo',
+      origin: 'ai',
       inReplyTo: '',
     },
   ];
   return { ...base, emails };
 }
 
-/** 任意原始值 -> 安全 EmailState：缺字段/坏结构时回退到本地演示初始状态；不抛错。 */
+/** 首次打开邮箱的初始状态：空邮箱（无演示邮件），默认设置照常。 */
+export function createInitialEmailState(now: number = Date.now()): EmailState {
+  return createEmptyEmailState(now);
+}
+
+/** 任意原始值 -> 安全 EmailState：缺字段/坏结构时回退到空邮箱状态；不抛错，不再播种演示邮件。 */
 export function normalizeEmailState(raw: unknown, now: number = Date.now()): EmailState {
-  if (!isValidEmailState(raw)) return createInitialEmailState(now);
+  if (!isValidEmailState(raw)) return createEmptyEmailState(now);
   const emails: EmailRecord[] = [];
   for (const item of raw.emails as unknown[]) {
+    // 0.2.5：旧版持久化的演示邮件（origin demo 或 mail-demo-* id）安全剔除；
+    // 联系人列表 / 未读计数等由剩余真实邮件动态计算，不会留下 demo 残留。
+    if (isRecord(item)) {
+      const rawOrigin = firstText(item.origin).toLowerCase();
+      const rawId = firstText(item.id, item.mailId, item.mail_id, item.uid);
+      if (rawOrigin === 'demo' || rawId.startsWith('mail-demo-')) continue;
+    }
     const record = normalizeEmailRecord(item, { defaultOrigin: 'ai', now });
-    if (record) emails.push(record);
+    if (!record || record.origin === 'demo' || record.id.startsWith('mail-demo-')) continue;
+    emails.push(record);
   }
   const settings = normalizeEmailSettings(raw.settings);
   const contacts = normalizeContactSeeds(raw.contacts);

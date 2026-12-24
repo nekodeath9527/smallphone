@@ -644,7 +644,7 @@ onBeforeUnmount(() => {
 
           <div class="calv-field">
             <label class="calv-label" for="cal-form-participants">参与人 / 备注</label>
-            <input id="cal-form-participants" v-model="eventForm.participants" type="text" class="calv-input" data-sp-test="cal-form-participants" placeholder="例如：全校师生、沐遇露（可选）" />
+            <input id="cal-form-participants" v-model="eventForm.participants" type="text" class="calv-input" data-sp-test="cal-form-participants" placeholder="例如：全校师生、某位角色（可选）" />
           </div>
           <div class="calv-form-row">
             <div class="calv-field">
@@ -653,7 +653,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="calv-field">
               <label class="calv-label" for="cal-form-character">关联角色（可选）</label>
-              <input id="cal-form-character" v-model="eventForm.character" type="text" class="calv-input" data-sp-test="cal-form-character" placeholder="角色事件可填，如：沐遇露" />
+              <input id="cal-form-character" v-model="eventForm.character" type="text" class="calv-input" data-sp-test="cal-form-character" placeholder="角色事件可填角色名" />
             </div>
           </div>
           <div class="calv-field">

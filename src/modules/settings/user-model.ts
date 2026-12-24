@@ -8,6 +8,9 @@
  *
  * 字段名全部沿用既有 `PhoneUser` 声明，不新增/不改名；字体只存字体名（name），
  * 与 `app/beautify.ts` 的 `profile.user.font` 消费方式一致。
+ *
+ * 除了「用户字段」的草稿读写，这里还提供字体库的增删与 CSS 解析（纯函数）：
+ * 添加/删除字体写 `assets.fonts`，删除当前字体时同时清空 `profile.user.font`。
  */
 import type { CardState } from '../../core/card-state';
 import { asRecord, nonEmpty, readAssets, str } from './state-read';
@@ -32,7 +35,7 @@ export const USER_BG_FIELDS = [
 export type UserBgFieldKey = (typeof USER_BG_FIELDS)[number]['key'];
 
 /** 本页可写的全部字段（都是 `PhoneUser` 已经声明过的字段）。 */
-export type UserEditableKey = UserTextFieldKey | 'bio' | UserBgFieldKey | 'font';
+export type UserEditableKey = UserTextFieldKey | 'bio' | UserBgFieldKey | 'font' | 'avatar';
 
 export interface UserDraft {
   values: Record<UserEditableKey, string>;
@@ -62,6 +65,7 @@ export function buildUserDraft(state: unknown): UserDraft {
       phoneBg: str(user.phoneBg),
       chatListBg: str(user.chatListBg),
       font: str(user.font),
+      avatar: str(user.avatar),
     },
     fonts: fonts.map(item => ({ name: item.name || '未命名字体', url: item.url })),
     fontsEmpty: fonts.length === 0,
@@ -102,7 +106,7 @@ export function applyUserPatch(
   result.ok = true;
 
   const keys: UserEditableKey[] = [
-    'name', 'nickname', 'id', 'email', 'state', 'bio', 'phoneBg', 'chatListBg', 'font',
+    'name', 'nickname', 'id', 'email', 'state', 'bio', 'phoneBg', 'chatListBg', 'font', 'avatar',
   ];
   for (const key of keys) {
     if (!(key in patch)) continue;
@@ -126,4 +130,170 @@ export function applyUserPatch(
 export function hasFont(draft: UserDraft, name: string): boolean {
   if (name === '') return false;
   return draft.fonts.some(font => font.name === name);
+}
+
+/* --------------------------------------------------------------------------
+ * 字体库管理（写 `assets.fonts`，必要时清 `profile.user.font`）
+ * ------------------------------------------------------------------------ */
+
+export interface ParsedFontCss {
+  name: string;
+  url: string;
+}
+
+function ensureAssetsRecord(state: unknown): Record<string, unknown> {
+  const root = state as Record<string, unknown>;
+  const existing = root.assets;
+  if (!existing || typeof existing !== 'object' || Array.isArray(existing)) {
+    const created: Record<string, unknown> = {};
+    root.assets = created;
+    return created;
+  }
+  return existing as Record<string, unknown>;
+}
+
+/** 一段 CSS 里取第一个 font-family 名（去掉引号与 !important）。 */
+function firstFontFamily(value: string): string {
+  const first = value.split(',')[0] ?? '';
+  return first
+    .replace(/!important/gi, '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
+}
+
+/**
+ * 从粘贴的 CSS 中尽量解析出字体名与样式表链接。
+ * - 链接：`@import url(...)` / `@import "..."`，退而求其次取 `@font-face` 的 `src: url(...)`；
+ * - 名称：第一个 `font-family: ...` 声明的首个字体。
+ * 解析不到的部分返回空串，由调用方继续校验；不抛错。
+ */
+export function parseFontCss(input: unknown): ParsedFontCss {
+  const text = typeof input === 'string' ? input : '';
+  if (text.trim() === '') return { name: '', url: '' };
+  let url = '';
+  const importMatch = /@import\s+(?:url\(\s*(?:["']([^"']+)["']|([^)'"\s]+))\s*\)|["']([^"']+)["']|([^'"\s;]+))/i.exec(text);
+  if (importMatch) {
+    url = importMatch[1] || importMatch[2] || importMatch[3] || importMatch[4] || '';
+  }
+  if (url === '') {
+    const srcMatch = /src\s*:\s*[^;{}]*?url\(\s*(?:["']([^"']+)["']|([^)'"\s]+))\s*\)/i.exec(text);
+    if (srcMatch) url = srcMatch[1] || srcMatch[2] || '';
+  }
+  let name = '';
+  const familyMatch = /font-family\s*:\s*([^;}{]+)/i.exec(text);
+  if (familyMatch) name = firstFontFamily(familyMatch[1] ?? '');
+  return { name: name.trim(), url: url.trim() };
+}
+
+/** 用户输入的内容更像一段 CSS 而不是一个链接（用于「粘贴到链接框」的兜底）。 */
+function looksLikeFontCss(text: string): boolean {
+  return /@import|@font-face|font-family\s*:|[{}]/i.test(text);
+}
+
+/** 字体样式表链接：允许 http(s) / data: / blob: / 相对路径；拒绝 javascript: 等危险协议。 */
+export function isSafeFontUrl(url: unknown): boolean {
+  const text = typeof url === 'string' ? url.trim() : '';
+  if (text === '' || /\s/.test(text)) return false;
+  if (/^(?:https?:\/\/|data:|blob:|\/\/)/i.test(text)) return true;
+  // 其他带协议头的（javascript: / vbscript: / file: / ftp: ...）一律拒绝。
+  if (/^[a-z][a-z0-9+.-]*:/i.test(text)) return false;
+  return true;
+}
+
+export interface FontAddInput {
+  name?: unknown;
+  url?: unknown;
+  /** 可选：直接粘贴的 CSS（@import / @font-face / font-family）。 */
+  css?: unknown;
+}
+
+export interface FontAddResult {
+  ok: boolean;
+  error?: string;
+  entry?: { name: string; url: string };
+  /** 同名字体已存在、本次更新了链接。 */
+  updated?: boolean;
+  /** 同名字体、同一链接，什么都没变。 */
+  unchanged?: boolean;
+}
+
+/**
+ * 添加（或更新同名）字体到 `state.assets.fonts`，就地修改。
+ * 名称 / 链接 / CSS 三种输入可任意组合：显式输入优先，缺失的部分由 CSS 解析补齐。
+ */
+export function addUserFont(state: CardState | null | undefined, input: FontAddInput): FontAddResult {
+  if (!state || typeof state !== 'object') {
+    return { ok: false, error: '还没有读取到角色卡状态，稍后再试。' };
+  }
+  let name = typeof input.name === 'string' ? input.name.trim() : '';
+  let url = typeof input.url === 'string' ? input.url.trim() : '';
+  let css = typeof input.css === 'string' ? input.css.trim() : '';
+  if (css === '' && looksLikeFontCss(url)) {
+    css = url;
+    url = '';
+  }
+  const parsed: ParsedFontCss = css !== '' ? parseFontCss(css) : { name: '', url: '' };
+  if (name === '') name = parsed.name;
+  if (url === '') url = parsed.url;
+  if (name === '') {
+    return { ok: false, error: '请填写字体名称（font-family），或粘贴包含 font-family 的 CSS。' };
+  }
+  if (url === '') {
+    return { ok: false, error: '请填写字体 CSS 链接，或粘贴包含 @import / @font-face 的 CSS。' };
+  }
+  if (!isSafeFontUrl(url)) {
+    return { ok: false, error: '字体链接格式不正确（仅支持 http/https、data:、blob: 或相对路径）。' };
+  }
+
+  const assets = ensureAssetsRecord(state);
+  if (!Array.isArray(assets.fonts)) assets.fonts = [];
+  const fonts = assets.fonts as unknown[];
+  const index = fonts.findIndex(item => asRecord(item).name === name);
+  if (index >= 0) {
+    const existing = asRecord(fonts[index]);
+    if (str(existing.url) === url) {
+      return { ok: true, entry: { name, url }, unchanged: true };
+    }
+    fonts[index] = { ...existing, name, url };
+    return { ok: true, entry: { name, url }, updated: true };
+  }
+  fonts.push({ name, url });
+  return { ok: true, entry: { name, url } };
+}
+
+export interface FontRemoveResult {
+  ok: boolean;
+  error?: string;
+  name?: string;
+  removed?: { name: string; url: string };
+  /** 删除的正是当前 `profile.user.font`，已一并清空。 */
+  wasCurrent?: boolean;
+}
+
+/**
+ * 按名称从 `state.assets.fonts` 删除字体（就地）。若它是当前使用的字体，
+ * 同时清空 `profile.user.font`，由调用方 `scheduleSave()` + `applyLegacyBeautify()`。
+ */
+export function removeUserFont(state: CardState | null | undefined, fontName: unknown): FontRemoveResult {
+  if (!state || typeof state !== 'object') {
+    return { ok: false, error: '还没有读取到角色卡状态，稍后再试。' };
+  }
+  const name = typeof fontName === 'string' ? fontName.trim() : '';
+  if (name === '') return { ok: false, error: '缺少要删除的字体名称。' };
+  const assets = ensureAssetsRecord(state);
+  const fonts = Array.isArray(assets.fonts) ? assets.fonts : [];
+  const index = fonts.findIndex(item => asRecord(item).name === name);
+  if (index < 0) return { ok: false, error: `字体库中没有「${name}」。` };
+  const [raw] = fonts.splice(index, 1);
+  const record = asRecord(raw);
+  const removed = { name: str(record.name), url: str(record.url) };
+
+  let wasCurrent = false;
+  const user = asRecord(asRecord((state as unknown as Record<string, unknown>).profile).user);
+  if (str(user.font).trim() === name) {
+    user.font = '';
+    wasCurrent = true;
+  }
+  return { ok: true, name, removed, wasCurrent };
 }

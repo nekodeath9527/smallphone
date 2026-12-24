@@ -1,10 +1,10 @@
 /**
- * 浏览器模块 · 纯数据层（normalize / 内置演示索引 / 本地搜索 / 收藏 / UI 状态机）。
+ * 浏览器模块 · 纯数据层（normalize / 本地搜索 / 收藏 / UI 状态机）。
  *
  * 说明：新版没有外部网络。搜索顺序：
  * 1) 同一 query 已保存的搜索结果（AI 写入的 `<phone_module type="browser">` 或历史本地搜索）优先；
- * 2) 已保存的 AI 页面（按关键词命中，AI 结果优先于演示索引）；
- * 3) 内置演示索引（7 条，本地内容）。
+ * 2) 已保存的页面（按关键词命中）。
+ * 运行时不再内置演示索引 / 演示页面；全新卡打开为空浏览器，内容由 AI 内容块写入。
  * 所有历史 / 收藏 / AI 页面存 `state.modules.browser`，不请求外部网页、不加载 iframe。
  */
 import { stableContentHash } from '../../core/app-content';
@@ -59,9 +59,9 @@ export interface BrowserSearchRecord {
 
 export interface BrowserState {
   schemaVersion: typeof BROWSER_SCHEMA_VERSION;
-  /** 仅 AI 写入的页面；内置演示索引是常量，不落库。 */
+  /** 已保存的页面（AI 内容块写入 / 旧数据迁移）；不再有内置演示索引常量。 */
   results: BrowserResultRecord[];
-  /** 搜索历史（新→旧，去重，最多 20 条），结果按 id 指向 results 或演示索引。 */
+  /** 搜索历史（新→旧，去重，最多 20 条），结果按 id 指向 results 中已保存的页面。 */
   searches: BrowserSearchRecord[];
   /** 收藏快照（新→旧），独立于搜索历史。 */
   bookmarks: BrowserResultRecord[];
@@ -204,127 +204,13 @@ export function browserOriginLabel(origin: BrowserResultOrigin): string {
 }
 
 /**
- * 内置演示索引 7 条（校园生活 / 二手 / 文娱 / 天气等）。
- * 注意：内容为本地演示文本，不联网、不加载任何外部资源；`url` 仅作为文字展示与应用内详情标识。
- * 关键演示查询「海临二中 秋日祭」正好命中前 3 条（与旧截图 109 的三条结果对应）。
+ * 0.2.5：运行时不再内置任何演示页面。
+ * 这两个导出保留为空数组只为兼容旧引用；搜索 / 浏览只使用 `state.results` 中已保存的内容。
  */
-export const DEMO_BROWSER_RESULTS: readonly BrowserResultRecord[] = [
-  {
-    id: 'browser-demo-1',
-    url: 'https://school.example.test/autumn-festival',
-    title: '海临二中 2026 秋日祭活动指南',
-    source: '海临二中官网',
-    author: '学生会',
-    publishedAt: '2026-12-22',
-    preview: '本周五放学后开始，操场摊位、社团演出和灯会时间表已公布。',
-    content:
-      '## 秋日祭活动指南\n\n本周五放学后，海临二中秋日祭将在操场和体育馆举行。\n\n- 17:30 各班布置摊位\n- 18:30 体育馆音乐会\n- 20:00 操场灯会\n\n摄影社的晚霞投稿点设在图书馆门口，欢迎带作品来交换明信片。',
-    imageAlt: '操场灯会与社团摊位示意图',
-    query: '',
-    origin: 'demo',
-    savedAt: 0,
-  },
-  {
-    id: 'browser-demo-2',
-    url: 'https://local.example.test/cat-cafe',
-    title: '后门猫咖探店：三花猫的营业时间',
-    source: '海临生活志',
-    author: '探店小分队',
-    publishedAt: '2026-12-20',
-    preview: '下午四点到晚上九点营业，学生证可享八折。',
-    content:
-      '## 营业时间\n\n海临二中东门旁的「后门猫咖」下午四点到晚上九点营业，秋日祭当周延长到 22:00。\n\n- 16:00–21:00（秋日祭当周至 22:00）\n- 凭海临二中学生证可享八折\n- 三花猫「年糕」通常趴在窗边\n\n注意：店内不允许外带食物。',
-    imageAlt: '窗边趴着的三花猫年糕',
-    query: '',
-    origin: 'demo',
-    savedAt: 0,
-  },
-  {
-    id: 'browser-demo-3',
-    url: 'https://weather.example.test/seaside',
-    title: '海临市今日天气：晴，8℃',
-    source: '海临气象台',
-    author: '海临气象台',
-    publishedAt: '2026-12-23',
-    preview: '傍晚有分散性晚霞，适合散步。',
-    content:
-      '## 今天\n\n海临市今天晴，最高 8℃，微风。\n\n秋日祭当天傍晚有分散性晚霞，海临二中操场一带视野开阔，适合散步和拍照，夜间降温请注意添衣。',
-    imageAlt: '海边晚霞与城市天际线',
-    query: '',
-    origin: 'demo',
-    savedAt: 0,
-  },
-  {
-    id: 'browser-demo-4',
-    url: 'https://campus.example.test/flea-market',
-    title: '校园二手市集本周六开张',
-    source: '校园生活社',
-    author: '校园生活社',
-    publishedAt: '2026-12-21',
-    preview: '周六 14:00 在体育馆前广场，摊位招募中。',
-    content:
-      '## 二手市集\n\n本周六 14:00–18:00，体育馆前广场将举办校园二手市集。\n\n- 摊位报名截止周五 18:00\n- 可交易旧书、手作、闲置文具\n- 现场提供热可可\n\n雨天顺延至下周一。',
-    imageAlt: '体育馆前的市集摊位棚',
-    query: '',
-    origin: 'demo',
-    savedAt: 0,
-  },
-  {
-    id: 'browser-demo-5',
-    url: 'https://library.example.test/new-books',
-    title: '图书馆新书角上架：本月书单',
-    source: '海临二中图书馆',
-    author: '图书管理员',
-    publishedAt: '2026-12-19',
-    preview: '新书角刚上架一批文学与摄影类新书，可凭校园卡借阅。',
-    content:
-      '## 新书角\n\n图书馆一楼新书角刚上架，开放至 21:30。\n\n- 《海边的旧书店》\n- 《晚霞摄影入门》\n- 《城市漫步地图》\n\n可凭校园卡借阅，每人每次两册。',
-    imageAlt: '图书馆木桌上的新书与借阅卡',
-    query: '',
-    origin: 'demo',
-    savedAt: 0,
-  },
-  {
-    id: 'browser-demo-6',
-    url: 'https://sports.example.test/badminton',
-    title: '体育馆周末羽毛球开放时段',
-    source: '海临二中体育组',
-    author: '体育组',
-    publishedAt: '2026-12-18',
-    preview: '周六周日 9:00–17:00 开放，需提前在体育组登记。',
-    content:
-      '## 开放时段\n\n周末体育馆羽毛球场地开放：\n\n- 周六、周日 9:00–17:00\n- 每场 1 小时，需提前到体育组登记\n- 请自备球拍与运动鞋\n\n雨天照常开放。',
-    imageAlt: '体育馆里空着的羽毛球场',
-    query: '',
-    origin: 'demo',
-    savedAt: 0,
-  },
-  {
-    id: 'browser-demo-7',
-    url: 'https://clubs.example.test/recruit',
-    title: '社团招新：摄影社与广播站',
-    source: '海临二中社团联合会',
-    author: '社团联合会',
-    publishedAt: '2026-12-17',
-    preview: '本周五午休在连廊设摊，欢迎高一高二同学来玩。',
-    content:
-      '## 招新安排\n\n社团招新将在本周五午休于教学楼连廊举行。\n\n- 摄影社：带一张自己拍的照片即可报名\n- 广播站：现场朗读一段文字\n- 动漫社、篮球社、文学社同步招新\n\n现场可领取社团徽章。',
-    imageAlt: '连廊下摆着社团招新海报的桌子',
-    query: '',
-    origin: 'demo',
-    savedAt: 0,
-  },
-];
+export const DEMO_BROWSER_RESULTS: readonly BrowserResultRecord[] = [];
 
-/** 新标签页 / 首页的快速入口。 */
-export const BROWSER_QUICK_LINKS: readonly BrowserQuickLink[] = [
-  { label: '秋日祭', icon: '🎪', query: '海临二中 秋日祭' },
-  { label: '图书馆新书', icon: '📚', query: '图书馆 新书' },
-  { label: '后门猫咖', icon: '🐱', query: '后门猫咖' },
-  { label: '二手市集', icon: '🧺', query: '二手 市集' },
-  { label: '周末羽毛球', icon: '🏸', query: '羽毛球' },
-  { label: '社团招新', icon: '🎨', query: '社团 招新' },
-];
+/** 新标签页 / 首页的快速入口（已清空，View 在为空时不渲染该区块）。 */
+export const BROWSER_QUICK_LINKS: readonly BrowserQuickLink[] = [];
 
 // ---------------------------------------------------------------------------
 // normalize
@@ -473,14 +359,37 @@ export function createInitialBrowserState(now: number = Date.now()): BrowserStat
   };
 }
 
-/** 任意原始值 -> 安全 BrowserState；坏结构回退到空初始状态（演示索引是常量，始终可用）。 */
+/** 任意原始值 -> 安全 BrowserState；坏结构回退到空初始状态（不再有内置演示索引）。 */
 export function normalizeBrowserState(raw: unknown, now: number = Date.now()): BrowserState {
   if (!isValidBrowserState(raw)) return createInitialBrowserState(now);
+  // 0.2.5：旧版持久化的演示页面（origin demo / browser-demo-* id）安全剔除；
+  // 搜索结果里指向这些页面（或 browser-demo-*）的 resultIds 一并清理，真实页面 / 收藏 / 搜索保留。
+  const legacyDemoIds = new Set<string>();
+  const isLegacyDemo = (value: unknown): boolean => {
+    if (!isRecord(value)) return false;
+    const rawId = text(value.id);
+    if (value.origin === 'demo' || rawId.startsWith('browser-demo-')) {
+      if (rawId) legacyDemoIds.add(rawId);
+      return true;
+    }
+    return false;
+  };
+  for (const list of [raw.results, raw.bookmarks]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (isRecord(item)) isLegacyDemo(item);
+    }
+  }
   const results: BrowserResultRecord[] = [];
   const resultKeys = new Set<string>();
   for (const item of raw.results as unknown[]) {
+    if (isLegacyDemo(item)) continue;
     const record = normalizeBrowserResult(item, { now });
     if (!record) continue;
+    if (record.origin === 'demo' || record.id.startsWith('browser-demo-')) {
+      legacyDemoIds.add(record.id);
+      continue;
+    }
     const key = browserResultKey(record);
     if (resultKeys.has(key)) continue;
     resultKeys.add(key);
@@ -491,14 +400,20 @@ export function normalizeBrowserState(raw: unknown, now: number = Date.now()): B
   for (const item of Array.isArray(raw.searches) ? (raw.searches as unknown[]) : []) {
     const record = normalizeBrowserSearchRecord(item, now);
     if (!record || seenQueries.has(record.normalizedQuery)) continue;
+    record.resultIds = record.resultIds.filter(id => !id.startsWith('browser-demo-') && !legacyDemoIds.has(id));
     seenQueries.add(record.normalizedQuery);
     searches.push(record);
   }
   const bookmarks: BrowserResultRecord[] = [];
   const bookmarkKeys = new Set<string>();
   for (const item of Array.isArray(raw.bookmarks) ? (raw.bookmarks as unknown[]) : []) {
+    if (isLegacyDemo(item)) continue;
     const record = normalizeBrowserResult(item, { now });
     if (!record) continue;
+    if (record.origin === 'demo' || record.id.startsWith('browser-demo-')) {
+      legacyDemoIds.add(record.id);
+      continue;
+    }
     const key = browserResultKey(record);
     if (bookmarkKeys.has(key)) continue;
     bookmarkKeys.add(key);
@@ -521,10 +436,9 @@ export function normalizeBrowserState(raw: unknown, now: number = Date.now()): B
 // 结果查找 / 本地搜索
 // ---------------------------------------------------------------------------
 
-/** 已保存 AI 页面 + 内置演示索引（同键去重，AI 覆盖演示）。 */
+/** 已保存的页面（只返回 state.results，同键去重，AI 结果优先）。 */
 export function getAllBrowserResults(state: BrowserState): BrowserResultRecord[] {
   const byKey = new Map<string, BrowserResultRecord>();
-  for (const item of DEMO_BROWSER_RESULTS) byKey.set(browserResultKey(item), item);
   for (const item of state.results) byKey.set(browserResultKey(item), item);
   return [...byKey.values()];
 }
@@ -570,7 +484,7 @@ function resultScore(result: BrowserResultRecord, tokens: readonly string[]): nu
 /**
  * 应用内本地搜索（无网络）：
  * 1) 同 query 的已保存搜索（AI 或历史本地搜索）的结果按原顺序优先；
- * 2) 其余页面按关键词匹配：AI 页面优先于内置演示索引，同来源内按匹配得分排序；
+ * 2) 其余已保存页面按关键词匹配：同来源内按匹配得分排序；
  * 3) 没有任何匹配 → 返回 []（UI 显示无结果空态）。
  */
 export function localSearchBrowser(state: BrowserState, query: string): BrowserResultRecord[] {

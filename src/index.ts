@@ -37,6 +37,7 @@ import {
 } from './modules/messages/service';
 import { disposePhonePrompt, installPhonePrompt } from './modules/prompts';
 import { applyLegacyBeautify, installLegacyBeautify, uninstallLegacyBeautify } from './app/beautify';
+import { readHistoryReadCount } from './app/display-settings';
 import { setupAppContentCapture, teardownAppContentCapture } from './app/app-content-capture';
 import { disposePhoneAppsPrompt, installPhoneAppsPrompt } from './app/app-prompt';
 
@@ -157,7 +158,7 @@ async function bootstrap(): Promise<void> {
       if (activeAvatar === currentAvatar) return;
       void reloadForCharacter(active)
         .then(() => {
-          if (!disposed) rescanRecentAssistantMessages();
+          if (!disposed) rescanRecentAssistantMessages(readHistoryReadCount());
         })
         .catch((error: unknown) => {
           console.warn('[小手机] 缺少角色卡状态时重新加载失败：', error);
@@ -171,7 +172,7 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    rescanRecentAssistantMessages();
+    rescanRecentAssistantMessages(readHistoryReadCount());
     stopCapture = setupMessageCapture();
     // 手机 App 内容块（论坛/动态/日历/…）走独立捕获；与消息捕获互不影响。
     stopAppContent = setupAppContentCapture();

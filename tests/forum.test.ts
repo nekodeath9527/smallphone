@@ -8,6 +8,7 @@ import {
   buildForumCommentTree,
   buildForumDetailView,
   buildForumListViewModel,
+  createDemoForumState,
   createForumStateEmpty,
   createInitialForumState,
   deleteForumComment,
@@ -72,10 +73,24 @@ function forumOf(card: CardState): ForumState {
   return normalizeForumState(getModuleState<unknown>(card, 'forum', undefined), { now: NOW, fallback: 'empty' });
 }
 
-const initial = createInitialForumState(NOW);
+// 旧示例内容只作为显式测试夹具使用；运行时初始状态为空论坛。
+const initial = createDemoForumState(NOW);
 
 describe('forum · 初始状态与归一化', () => {
-  it('播种旧版四区演示内容，板块引用与帖子一一对应，含楼中楼示例', () => {
+  it('运行时初始状态为空论坛：createInitialForumState / normalize(undefined) 都不再播种演示内容', () => {
+    const fresh = createInitialForumState(NOW);
+    expect(fresh).toEqual(createForumStateEmpty(NOW));
+    expect(fresh.posts).toEqual({});
+    expect(fresh.boards).toEqual({ pinned: [], nearby: [], discover: [], trending: [] });
+    expect(fresh.boards.nearby).toHaveLength(0);
+
+    const fallback = normalizeForumState(undefined, { now: NOW });
+    expect(fallback).toEqual(createForumStateEmpty(NOW));
+    expect(fallback.posts).toEqual({});
+    expect(JSON.stringify(fallback)).not.toMatch(/二中|秋日祭|月月|张鹏|小满/);
+  });
+
+  it('显式演示夹具提供旧版四区内容，板块引用与帖子一一对应，含楼中楼示例', () => {
     expect(initial.schemaVersion).toBe(1);
     expect(initial.boards.pinned).toHaveLength(1);
     expect(initial.boards.nearby.length).toBeGreaterThanOrEqual(2);
@@ -99,9 +114,10 @@ describe('forum · 初始状态与归一化', () => {
     expect(flattened.some(node => node.replyToName === '小满')).toBe(true);
   });
 
-  it('缺少 state 时回退到演示数据；结构损坏时安全返回空 state，不抛错', () => {
-    const seeded = normalizeForumState(undefined, { now: NOW });
-    expect(seeded.boards.nearby.length).toBeGreaterThan(0);
+  it('缺少 state 时回退空论坛（即使传 fallback: demo）；结构损坏时安全返回空 state，不抛错', () => {
+    const seeded = normalizeForumState(undefined, { now: NOW, fallback: 'demo' });
+    expect(seeded.posts).toEqual({});
+    expect(seeded.boards.nearby).toEqual([]);
 
     const corrupt = normalizeForumState(
       { schemaVersion: 1, boards: { nearby: 'oops', discover: [null, 1, 'ghost'], pinned: {} }, posts: { bad: 'x', worse: 42 } },

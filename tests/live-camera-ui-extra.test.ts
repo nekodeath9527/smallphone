@@ -16,7 +16,7 @@ import LiveView from '../src/modules/live/View.vue';
 import CameraView from '../src/modules/camera/View.vue';
 import {
   LIVE_ANONYMOUS_NAME,
-  createInitialLiveState,
+  createLiveFixtureState,
   enterLiveRoom,
   normalizeLiveState,
   type LiveState,
@@ -28,7 +28,7 @@ import {
 } from '../src/modules/camera/view-model';
 
 const T0 = new Date(2026, 11, 24, 20, 15, 0, 0).getTime();
-const HERO_ID = 'live-demo-huyueyue';
+const HERO_ID = 'live-fixture-huyueyue';
 
 function makeCard(withLive?: LiveState, withCamera?: CameraState): CardState {
   const card = {
@@ -58,7 +58,7 @@ describe('UI · 直播礼物面板 / 匿名 / 贡献榜', () => {
   });
 
   async function mountLive(initial?: LiveState): Promise<void> {
-    const seed = initial ?? enterLiveRoom(createInitialLiveState(T0), HERO_ID, T0);
+    const seed = initial ?? enterLiveRoom(createLiveFixtureState(T0), HERO_ID, T0);
     phoneStore.state = makeCard(seed);
     host = document.createElement('div');
     document.body.appendChild(host);
@@ -131,7 +131,7 @@ describe('UI · 直播礼物面板 / 匿名 / 贡献榜', () => {
   });
 
   it('礼物记录区渲染已送礼物；贡献榜显示「我的贡献」', async () => {
-    let seed = enterLiveRoom(createInitialLiveState(T0), HERO_ID, T0);
+    let seed = enterLiveRoom(createLiveFixtureState(T0), HERO_ID, T0);
     // 预置一件礼物，验证刷新后仍渲染。
     seed = {
       ...seed,

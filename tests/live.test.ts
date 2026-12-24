@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildLiveHallViewModel,
   buildLiveRoomViewModel,
+  createDemoLiveState,
   createInitialLiveState,
+  createLiveFixtureState,
   enterLiveRoom,
   formatLiveAmount,
   formatLiveCount,
@@ -30,7 +32,7 @@ import type { CardState } from '../src/core/card-state';
 import type { PhoneAppIngestContext } from '../src/modules/types';
 
 const NOW = 1_800_000_000_000;
-const HERO_ID = 'live-demo-huyueyue';
+const HERO_ID = 'live-fixture-huyueyue';
 
 function makeCardState(moduleState?: unknown): CardState {
   return {
@@ -56,12 +58,34 @@ function readLive(cs: CardState): LiveState {
 }
 
 describe('live · 初始演示数据与坏数据归一化', () => {
-  it('createInitialLiveState 提供 4 个本地演示房间，含可进入的「胡月月 / 晚自习后的闲聊电台」', () => {
-    const state = createInitialLiveState(NOW);
+  it('运行时初始状态为空直播：createInitialLiveState / normalize(undefined) 都不播种演示房间', () => {
+    const fresh = createInitialLiveState(NOW);
+    expect(fresh.schemaVersion).toBe(1);
+    expect(fresh.rooms).toEqual([]);
+    expect(fresh.selectedRoomId).toBeNull();
+    expect(fresh.followedRoomIds).toEqual([]);
+    expect(fresh.likedRoomIds).toEqual([]);
+    expect(fresh.contentIndex).toEqual({});
+    expect(fresh.appliedHashes).toEqual([]);
+    expect(JSON.stringify(fresh)).not.toMatch(/胡月月|林深见露|苏晚|阿屿|晚自习/);
+
+    expect(normalizeLiveState(undefined, NOW)).toEqual(fresh);
+
+    const hall = buildLiveHallViewModel(fresh);
+    expect(hall.isEmpty).toBe(true);
+    expect(hall.totalRooms).toBe(0);
+    expect(hall.demoRoomCount).toBe(0);
+    expect(hall.rooms).toEqual([]);
+    expect(hall.sourceNote).not.toContain('本地演示');
+  });
+
+  it('测试夹具 createLiveFixtureState 提供 4 个直播示例房间（origin ai / live-fixture-*，可正常通过 normalize）', () => {
+    const state = createLiveFixtureState(NOW);
     expect(state.schemaVersion).toBe(1);
     expect(state.rooms).toHaveLength(4);
     expect(state.rooms.map(room => room.streamer)).toEqual(['胡月月', '林深见露', '苏晚', '阿屿']);
-    expect(state.rooms.every(room => room.origin === 'demo')).toBe(true);
+    expect(state.rooms.every(room => room.origin === 'ai')).toBe(true);
+    expect(state.rooms.every(room => room.id.startsWith('live-fixture-'))).toBe(true);
     expect(state.rooms.every(room => room.cover === '')).toBe(true);
     expect(state.selectedRoomId).toBeNull();
     expect(state.followedRoomIds).toEqual([]);
@@ -89,7 +113,7 @@ describe('live · 初始演示数据与坏数据归一化', () => {
     expect(hero.superchat.length).toBeGreaterThanOrEqual(1);
     expect(hero.thought.length).toBeGreaterThan(0);
 
-    // 每个演示房间都必须真的能进入并看到内容，而不是只有第一间可用。
+    // 每个示例房间都必须真的能进入并看到内容，而不是只有第一间可用。
     for (const room of state.rooms) {
       expect(room.contents.length).toBeGreaterThan(0);
       expect(room.ranking.length).toBeGreaterThan(0);
@@ -97,17 +121,18 @@ describe('live · 初始演示数据与坏数据归一化', () => {
     }
 
     const hall = buildLiveHallViewModel(state);
-    expect(hall.sourceNote).toContain('本地演示');
+    expect(hall.rooms).toHaveLength(4);
+    expect(hall.sourceNote).not.toContain('本地演示');
+    expect(hall.sourceNote).toContain('AI');
     expect(hall.sourceNote).toContain('非真实');
-    expect(hall.rooms.every(room => room.isDemo)).toBe(true);
+    expect(hall.rooms.every(room => !room.isDemo)).toBe(true);
   });
 
-  it('normalizeLiveState 对 null / 非对象 / 空房间 / 全坏条目回落演示数据；对混合数据逐字段容错', () => {
+  it('normalizeLiveState 对 null / 非对象 / 空房间 / 全坏条目回落空状态；对混合数据逐字段容错', () => {
     for (const bad of [null, undefined, 42, 'oops', [], { rooms: 'oops' }, { rooms: [] }, { rooms: [null, 'x', 42, {}, { title: '' }, { streamer: '' }] }]) {
       const state = normalizeLiveState(bad, NOW);
       expect(state.schemaVersion).toBe(1);
-      expect(state.rooms).toHaveLength(4);
-      expect(state.rooms.every(room => room.origin === 'demo')).toBe(true);
+      expect(state.rooms).toEqual([]);
       expect(state.selectedRoomId).toBeNull();
       expect(state.contentIndex).toEqual({});
     }
@@ -180,13 +205,13 @@ describe('live · 初始演示数据与坏数据归一化', () => {
     expect(mixed.contentIndex).toEqual({ r1: 0 });
     expect(mixed.appliedHashes).toEqual(['h1', 'h2']);
     // 原始演示状态不应被 normalize 修改。
-    expect(createInitialLiveState(NOW).rooms).toHaveLength(4);
+    expect(createLiveFixtureState(NOW).rooms).toHaveLength(4);
   });
 });
 
 describe('live · 直播广场筛选与卡片视图', () => {
   it('分类 chips 使用真实筛选：推荐 4 / 直播中 3 / 游戏 2 / 音乐 1 / 聊天 1', () => {
-    const initial = createInitialLiveState(NOW);
+    const initial = createLiveFixtureState(NOW);
     const all = buildLiveHallViewModel(initial, 'all');
     expect(all.filters.map(chip => chip.key)).toEqual(['all', 'live', 'game', 'music', 'chat']);
     expect(all.filters.map(chip => chip.label)).toEqual(['推荐', '直播中', '游戏', '音乐', '聊天']);
@@ -240,7 +265,7 @@ describe('live · 直播广场筛选与卡片视图', () => {
 
 describe('live · 进入 / 退出、关注、点赞', () => {
   it('进入直播间写入 selectedRoomId 并持久化；关闭返回列表后状态保留', () => {
-    let state = createInitialLiveState(NOW);
+    let state = createLiveFixtureState(NOW);
     expect(buildLiveRoomViewModel(state)).toBeNull();
 
     state = enterLiveRoom(state, HERO_ID, NOW + 1);
@@ -268,7 +293,7 @@ describe('live · 进入 / 退出、关注、点赞', () => {
   });
 
   it('关注 / 已关注切换：本地关注列表持久化，展示粉丝数在基准值上 +1 / -1', () => {
-    const state = createInitialLiveState(NOW);
+    const state = createLiveFixtureState(NOW);
     const before = buildLiveRoomViewModel(state, HERO_ID)!;
     expect(before.followed).toBe(false);
     expect(before.followers).toBe(2000);
@@ -295,7 +320,7 @@ describe('live · 进入 / 退出、关注、点赞', () => {
   });
 
   it('点赞 / 取消点赞：计数递增、心形状态、刷新保留；不影响其他房间', () => {
-    const state = createInitialLiveState(NOW);
+    const state = createLiveFixtureState(NOW);
     const hero = getLiveRoom(state, HERO_ID)!;
     expect(hero.likes).toBe(356);
     expect(buildLiveRoomViewModel(state, HERO_ID)!.liked).toBe(false);
@@ -325,7 +350,7 @@ describe('live · 进入 / 退出、关注、点赞', () => {
 
 describe('live · 内容轮播、弹幕与醒目留言', () => {
   it('内容轮播：点 / 下一条切换并显示 1/N，循环、持久化，索引越界自动夹紧', () => {
-    let state = enterLiveRoom(createInitialLiveState(NOW), HERO_ID, NOW);
+    let state = enterLiveRoom(createLiveFixtureState(NOW), HERO_ID, NOW);
     const first = buildLiveRoomViewModel(state)!;
     expect(first.contentTotal).toBe(5);
     expect(first.contentIndex).toBe(0);
@@ -363,7 +388,7 @@ describe('live · 内容轮播、弹幕与醒目留言', () => {
   });
 
   it('发送弹幕：空内容忽略，本地追加在末尾并标 mine，持久化，超长截断', () => {
-    let state = enterLiveRoom(createInitialLiveState(NOW), HERO_ID, NOW);
+    let state = enterLiveRoom(createLiveFixtureState(NOW), HERO_ID, NOW);
     const before = getLiveRoom(state, HERO_ID)!.barrage.length;
     expect(before).toBe(6);
 
@@ -416,7 +441,7 @@ describe('live · 内容轮播、弹幕与醒目留言', () => {
     const okNumber = validateLiveSuperchat(30.5, '晚安');
     expect(okNumber).toMatchObject({ ok: true, amount: 30.5, text: '晚安', error: '' });
 
-    let state = enterLiveRoom(createInitialLiveState(NOW), HERO_ID, NOW);
+    let state = enterLiveRoom(createLiveFixtureState(NOW), HERO_ID, NOW);
     const before = getLiveRoom(state, HERO_ID)!.superchat.length;
     expect(before).toBe(2);
 
@@ -447,7 +472,7 @@ describe('live · 内容轮播、弹幕与醒目留言', () => {
   });
 
   it('完整刷新流程：进入→关注→点赞→切内容→发弹幕→发醒目留言，JSON 往返后全部保留，退出列表卡片同步', () => {
-    let state = createInitialLiveState(NOW);
+    let state = createLiveFixtureState(NOW);
     state = enterLiveRoom(state, HERO_ID, NOW + 1);
     state = toggleLiveFollow(state, HERO_ID, NOW + 2);
     state = toggleLiveLike(state, HERO_ID, NOW + 3);
@@ -499,8 +524,10 @@ describe('live · 内容轮播、弹幕与醒目留言', () => {
 });
 
 describe('live · AI ingest 直播广场列表', () => {
-  it('liveList：按 name+title 匹配并更新元数据、保留已有内容；新房间补全；移除未命中的演示房间；坏项忽略', () => {
-    const cs = makeCardState();
+  it('liveList：按 name+title 匹配并更新元数据、保留已有内容；新房间补全；坏项忽略', () => {
+    // 显式播种「胡月月」示例房间（AI 来源、live-fixture-*），模拟已有直播内容。
+    const fixture = createLiveFixtureState(NOW);
+    const cs = makeCardState({ ...fixture, rooms: fixture.rooms.filter(room => room.id === HERO_ID) });
     const ok = ingestLive(cs, {
       rooms: [
         {
@@ -532,7 +559,7 @@ describe('live · AI ingest 直播广场列表', () => {
     expect(huyue.viewers).toBe(1500);
     expect(huyue.likes).toBe(400);
     expect(huyue.followers).toBe(2100);
-    expect(huyue.origin).toBe('ai'); // 已被 AI 内容覆盖，不再是纯演示房间
+    expect(huyue.origin).toBe('ai');
     expect(huyue.cover).toBe(''); // 图片库名称不是 URL，保留渐变封面兜底
     // 只更新广场元数据，不清空已有直播内容 / 弹幕 / 醒目留言。
     expect(huyue.contents).toHaveLength(5);
@@ -559,7 +586,7 @@ describe('live · AI ingest 直播广场列表', () => {
     expect(xia.status).toBe('ended');
     expect(xia.category).toBe('chat');
 
-    // 未命中的演示房间被移除；命中与新房间按列表顺序排在前面；坏项不产生房间。
+    // 命中与新房间按列表顺序排在前面；坏项不产生房间。
     expect(live.rooms.map(room => room.streamer)).toEqual(['胡月月', '江迟', '夏禾']);
     expect(live.rooms).toHaveLength(3);
     expect(live.appliedHashes).toEqual(['list-1']);
@@ -573,15 +600,17 @@ describe('live · AI ingest 直播广场列表', () => {
   });
 
   it('liveList 只带标题 / 只带主播时也能按 title 或 streamer 回退匹配，未匹配的新房间会保留', () => {
-    let state = createInitialLiveState(NOW);
-    state = enterLiveRoom(state, 'live-demo-huyueyue', NOW + 1);
-    state = toggleLiveFollow(state, 'live-demo-huyueyue', NOW + 2);
-    state = toggleLiveLike(state, 'live-demo-suwan', NOW + 3);
-    state = nextLiveContent(state, 'live-demo-suwan', NOW + 4);
+    // 只保留要匹配的两间示例房（origin ai），避免无关房间影响顺序断言。
+    const fixture = createLiveFixtureState(NOW);
+    let state = { ...fixture, rooms: fixture.rooms.filter(room => room.streamer === '胡月月' || room.streamer === '苏晚') };
+    state = enterLiveRoom(state, 'live-fixture-huyueyue', NOW + 1);
+    state = toggleLiveFollow(state, 'live-fixture-huyueyue', NOW + 2);
+    state = toggleLiveLike(state, 'live-fixture-suwan', NOW + 3);
+    state = nextLiveContent(state, 'live-fixture-suwan', NOW + 4);
 
     const merged = mergeLiveListData(state, {
       rooms: [
-        { title: '晚自习后的闲聊电台', viewers: 500 }, // 只有 title → 匹配演示房间，保留主播
+        { title: '晚自习后的闲聊电台', viewers: 500 }, // 只有 title → 匹配已有房间，保留主播
         { name: '苏晚', viewers: 200 }, // 只有主播 → 匹配唯一的苏晚房间
         { name: '新人', title: '全新的直播', status: '直播中' },
       ],
@@ -596,33 +625,35 @@ describe('live · AI ingest 直播广场列表', () => {
     expect(suwan.streamer).toBe('苏晚');
     expect(suwan.viewers).toBe(200);
     expect(suwan.contents).toHaveLength(4);
-    // 被移除的演示房间（林深见露 / 阿屿）对应的本地引用会被清理，保留的引用不受影响。
-    expect(merged.selectedRoomId).toBe('live-demo-huyueyue');
-    expect(merged.followedRoomIds).toEqual(['live-demo-huyueyue']);
-    expect(merged.likedRoomIds).toEqual(['live-demo-suwan']);
-    expect(merged.contentIndex['live-demo-suwan']).toBe(1);
+    // 命中已有房间：选中 / 关注 / 点赞 / 内容索引都保留。
+    expect(merged.selectedRoomId).toBe('live-fixture-huyueyue');
+    expect(merged.followedRoomIds).toEqual(['live-fixture-huyueyue']);
+    expect(merged.likedRoomIds).toEqual(['live-fixture-suwan']);
+    expect(merged.contentIndex['live-fixture-suwan']).toBe(1);
     // 选中 / 点赞 / 关注、内容索引所在房间都还在。
     expect(buildLiveRoomViewModel(merged)!.streamer).toBe('胡月月');
 
-    // 被选中的演示房间被移除时，选中态 / 本地引用一并清空（用全新的演示状态验证）。
-    let fresh = createInitialLiveState(NOW);
-    fresh = enterLiveRoom(fresh, 'live-demo-huyueyue', NOW + 1);
-    fresh = toggleLiveFollow(fresh, 'live-demo-huyueyue', NOW + 2);
-    fresh = toggleLiveLike(fresh, 'live-demo-suwan', NOW + 3);
-    fresh = nextLiveContent(fresh, 'live-demo-suwan', NOW + 4);
+    // 未命中的 AI 房间保留（旧演示房间才会被清理；这里都是 live-fixture-* 真实房间）。
+    let fresh = { ...fixture, rooms: fixture.rooms.filter(room => room.streamer === '胡月月' || room.streamer === '苏晚') };
+    fresh = enterLiveRoom(fresh, 'live-fixture-huyueyue', NOW + 1);
+    fresh = toggleLiveFollow(fresh, 'live-fixture-huyueyue', NOW + 2);
+    fresh = toggleLiveLike(fresh, 'live-fixture-suwan', NOW + 3);
+    fresh = nextLiveContent(fresh, 'live-fixture-suwan', NOW + 4);
     const removed = mergeLiveListData(fresh, { rooms: [{ name: '新人', title: '全新的直播' }] }, NOW + 20);
-    expect(removed.rooms.map(room => room.streamer)).toEqual(['新人']);
-    expect(removed.selectedRoomId).toBeNull();
-    expect(removed.likedRoomIds).toEqual([]);
-    expect(removed.followedRoomIds).toEqual([]);
-    expect(removed.contentIndex).toEqual({});
-    expect(buildLiveRoomViewModel(removed)).toBeNull();
+    expect(removed.rooms.map(room => room.streamer)).toEqual(['新人', '胡月月', '苏晚']);
+    expect(removed.selectedRoomId).toBe('live-fixture-huyueyue');
+    expect(removed.likedRoomIds).toEqual(['live-fixture-suwan']);
+    expect(removed.followedRoomIds).toEqual(['live-fixture-huyueyue']);
+    expect(removed.contentIndex['live-fixture-suwan']).toBe(1);
+    expect(buildLiveRoomViewModel(removed)!.streamer).toBe('胡月月');
   });
 });
 
 describe('live · AI ingest 直播间详情', () => {
   it('live：按 streamer+roomTitle 合并内容、取代旧 AI 条目但保留本地 mine 弹幕 / 醒目留言，内容索引自动夹紧', () => {
-    const cs = makeCardState();
+    // 显式播种「胡月月」示例房间（5 条内容），验证后续内容索引 4 能被夹紧。
+    const fixture = createLiveFixtureState(NOW);
+    const cs = makeCardState({ ...fixture, rooms: fixture.rooms.filter(room => room.id === HERO_ID) });
     const listCtx = makeCtx({ type: 'liveList', blockHash: 'detail-list', timestamp: NOW });
     ingestLive(cs, {
       rooms: [
@@ -849,7 +880,8 @@ describe('live · AI ingest 直播间详情', () => {
 
 describe('live · ingest 坏数据、类型分派与解析管线', () => {
   it('坏 liveList / live 数据不崩溃、不制造垃圾房间；非直播类型一律返回 false 且不改状态', () => {
-    const cs = makeCardState();
+    // 显式播种旧演示房间：验证坏块不会清掉 / 污染已有直播状态。
+    const cs = makeCardState(createLiveFixtureState(NOW));
     const initial = readLive(cs);
     expect(initial.rooms).toHaveLength(4);
 
@@ -867,7 +899,7 @@ describe('live · ingest 坏数据、类型分派与解析管线', () => {
     const after = readLive(cs);
     expect(after.rooms).toHaveLength(4);
     expect(after.rooms.map(room => room.streamer)).toEqual(['胡月月', '林深见露', '苏晚', '阿屿']);
-    expect(after.rooms.every(room => room.origin === 'demo')).toBe(true);
+    expect(after.rooms.every(room => room.origin === 'ai')).toBe(true);
     expect(after.rooms[0]!.contents).toHaveLength(5);
     // 坏块仍记入 appliedHashes，避免同一坏块反复重扫。
     expect(after.appliedHashes).toEqual(badContexts.map(item => item.hash));
@@ -910,7 +942,9 @@ describe('live · ingest 坏数据、类型分派与解析管线', () => {
     expect(blocks[1]!.data).not.toBeNull();
     expect(blocks.every(block => block.data !== null && block.hash.length > 0)).toBe(true);
 
-    const cs = makeCardState();
+    // 显式播种「胡月月」示例房间：列表命中时保留其已有 5 条内容。
+    const fixture = createLiveFixtureState(NOW);
+    const cs = makeCardState({ ...fixture, rooms: fixture.rooms.filter(room => room.id === HERO_ID) });
     for (const block of blocks) {
       const accepted = ingestLive(cs, block.data!, makeCtx({ type: block.type, blockHash: block.hash, timestamp: NOW }));
       expect(accepted).toBe(true);
@@ -985,7 +1019,7 @@ describe('live · 同楼层重生成 resetSource 对账', () => {
   it('resetSource：有本地互动 → pin 并清空详情只留 mine；演示 / 无来源旧 AI 保留；其它楼层不动；引用 prune', () => {
     const cs = makeCardState();
     // 4 个演示房间 + 一个无来源标记的旧 AI 房间（带本地弹幕），模拟 0.2.0 旧数据
-    let base = createInitialLiveState(NOW);
+    let base = createLiveFixtureState(NOW);
     const demo = base.rooms[0]!;
     base = {
       ...base,
@@ -1008,7 +1042,7 @@ describe('live · 同楼层重生成 resetSource 对账', () => {
     base = sendLiveBarrage(base, 'legacy-room', '旧房间里的本地弹幕', { name: '我', now: NOW + 1 });
     cs.modules.live = base;
 
-    // floor 2：列表命中演示房间「胡月月」并新建甲 / 乙 / 丁；随后甲、乙、丁各有详情（同层 3 个 live 同类型块）
+    // floor 2：列表命中示例房间「胡月月」并新建甲 / 乙 / 丁；随后甲、乙、丁各有详情（同层 3 个 live 同类型块）
     ingestLive(cs, { rooms: [
       { name: '胡月月', title: '晚自习后的闲聊电台', roomDesc: '二层列表的新简介' },
       { name: '甲', title: '甲直播间' },
@@ -1046,7 +1080,7 @@ describe('live · 同楼层重生成 resetSource 对账', () => {
     }, makeCtx({ type: 'live', floor: 3, blockHash: 'f3-detail-bing' }));
 
     let live = readLive(cs);
-    expect(live.rooms.map(room => room.streamer)).toEqual(['丙', '胡月月', '甲', '乙', '丁', '旧AI主播']);
+    expect(live.rooms.map(room => room.streamer)).toEqual(['丙', '胡月月', '甲', '乙', '丁', '林深见露', '苏晚', '阿屿', '旧AI主播']);
     const jia = live.rooms.find(room => room.streamer === '甲')!;
     const yi = live.rooms.find(room => room.streamer === '乙')!;
     const ding = live.rooms.find(room => room.streamer === '丁')!;
@@ -1066,8 +1100,8 @@ describe('live · 同楼层重生成 resetSource 对账', () => {
 
     resetLiveSource(cs, { chatId: 'chat-live-test', floor: 2, blockHashes: ['f2-list', 'f2-detail-jia', 'f2-detail-yi', 'f2-detail-ding'] });
     live = readLive(cs);
-    // 未互动的 AI 新建「丁」被删除；甲 / 乙 各有本地互动被 pin，演示房间 / 旧 AI 房间 / 其它楼层房间都保留。
-    expect(live.rooms.map(room => room.streamer)).toEqual(['丙', '胡月月', '甲', '乙', '旧AI主播']);
+    // 未互动的 AI 新建「丁」被删除；甲 / 乙 各有本地互动被 pin，示例房间 / 旧 AI 房间 / 其它楼层房间都保留。
+    expect(live.rooms.map(room => room.streamer)).toEqual(['丙', '胡月月', '甲', '乙', '林深见露', '苏晚', '阿屿', '旧AI主播']);
 
     // 甲：mine 互动 → pin；详情内容清空，只保留 mine 弹幕 / SC，来源标记清掉
     const jiaAfter = live.rooms.find(room => room.streamer === '甲')!;
@@ -1090,7 +1124,7 @@ describe('live · 同楼层重生成 resetSource 对账', () => {
     expect(yiAfter.barrage).toEqual([]);
     expect(yiAfter.superchat).toEqual([]);
 
-    // 演示房间被列表就地更新：aiCreated 不成立 → 只清来源，不删；原有演示详情不被 aiDetailSource 误清
+    // 示例房间被列表就地更新：aiCreated 不成立 → 只清来源，不删；原有详情不被 aiDetailSource 误清
     const huyue = live.rooms.find(room => room.streamer === '胡月月')!;
     expect(huyue.aiSource).toBeUndefined();
     expect(huyue.aiDetailSource).toBeUndefined();
@@ -1125,9 +1159,10 @@ describe('live · 同楼层重生成 resetSource 对账', () => {
     expect(live.appliedHashes).toEqual(['f2-list', 'f2-detail-jia', 'f2-detail-yi', 'f2-detail-ding', 'f3-detail-bing']);
   });
 
-  it('resetSource：未互动的 AI 新建房间删除；被列表命中的演示房间保留；详情 / 条目按来源精确清理', () => {
-    const cs = makeCardState();
-    // 演示房间 + floor 2 列表：命中胡月月、新建「待删除」房间；再给「待删除」补一条详情
+  it('resetSource：未互动的 AI 新建房间删除；被列表命中的示例房间保留；详情 / 条目按来源精确清理', () => {
+    const fixture = createLiveFixtureState(NOW);
+    const cs = makeCardState({ ...fixture, rooms: fixture.rooms.filter(room => room.id === HERO_ID) });
+    // 示例房间 + floor 2 列表：命中胡月月、新建「待删除」房间；再给「待删除」补一条详情
     ingestLive(cs, { rooms: [
       { name: '胡月月', title: '晚自习后的闲聊电台' },
       { name: '待删除', title: '即将被撤销的直播间' },
@@ -1154,7 +1189,7 @@ describe('live · 同楼层重生成 resetSource 对账', () => {
     expect(after.rooms[0]!.aiCreated).toBeUndefined();
   });
 
-  it('详情来源匹配：清空 thought / contents / ranking；弹幕与 SC 只删来源匹配的 AI 条目，保留 mine / 其它来源 / 无来源条目；旧 AI / 演示房间不删', () => {
+  it('详情来源匹配：清空 thought / contents / ranking；弹幕与 SC 只删来源匹配的 AI 条目，保留 mine / 其它来源 / 无来源条目；旧 AI 房间不删', () => {
     const cs = makeCardState();
     // 先创建一个无来源标记的旧 AI 房间（无 aiCreated / 无 aiSource），再写入 floor 4 详情（不改变 aiCreated）
     const base = mergeLiveListData(createInitialLiveState(NOW), { rooms: [{ name: '旧AI主播', title: '旧AI房间' }] }, NOW);
@@ -1211,22 +1246,24 @@ describe('live · 同楼层重生成 resetSource 对账', () => {
     expect(JSON.stringify(cs.modules.live)).toBe(snapshot);
   });
 
-  it('resetSource 幂等；模块未初始化 / 无匹配来源是 no-op；无来源旧 AI 与演示房间不被误删；删除后为空不恢复演示', () => {
+  it('resetSource 幂等；模块未初始化 / 无匹配来源是 no-op；无来源旧 AI 不被误删；旧演示被 normalize 清理；删除后为空不恢复演示', () => {
     // 模块未初始化时不写入默认状态
     const empty = makeCardState();
     resetLiveSource(empty, { chatId: 'chat-live-test', floor: 1, blockHashes: [] });
     expect(empty.modules.live).toBeUndefined();
 
-    // 无匹配来源：状态逐字节不变（旧 AI 房间 / 演示房间都不动）
+    // 无匹配来源：状态逐字节不变（旧 AI 房间不动）
     const legacyCs = makeCardState(mergeLiveListData(createInitialLiveState(NOW), { rooms: [{ name: '旧AI主播', title: '旧AI房间' }] }, NOW));
     const legacySnapshot = JSON.stringify(legacyCs.modules.live);
     resetLiveSource(legacyCs, { chatId: 'chat-live-test', floor: 2, blockHashes: ['x'] });
     expect(JSON.stringify(legacyCs.modules.live)).toBe(legacySnapshot);
 
-    const demoCs = makeCardState(createInitialLiveState(NOW));
-    const demoSnapshot = JSON.stringify(demoCs.modules.live);
-    resetLiveSource(demoCs, { chatId: 'chat-live-test', floor: 2, blockHashes: [] });
-    expect(JSON.stringify(demoCs.modules.live)).toBe(demoSnapshot);
+    // 旧版演示房间（origin demo / live-demo-*）在 normalize 时被安全剔除，不会恢复。
+    const demoCs = makeCardState(createDemoLiveState(NOW));
+    expect((demoCs.modules.live as LiveState).rooms).toHaveLength(4);
+    const demoNormalized = normalizeLiveState(demoCs.modules.live, NOW);
+    expect(demoNormalized.rooms).toEqual([]);
+    expect(demoNormalized.selectedRoomId).toBeNull();
 
     // 整层被撤销后没有剩余房间：存储态的 rooms 保持 []（不在 resetSource 里强行恢复演示数据）
     const onlyCs = makeCardState();
@@ -1236,8 +1273,9 @@ describe('live · 同楼层重生成 resetSource 对账', () => {
     resetLiveSource(onlyCs, { chatId: 'chat-live-test', floor: 2, blockHashes: ['only-list', 'only-detail'] });
     expect((onlyCs.modules.live as LiveState).rooms).toEqual([]);
     expect((onlyCs.modules.live as LiveState).selectedRoomId).toBeNull();
-    // 既有 normalize 规则：存储态 rooms 为空时视图层仍会回落内置演示房间（边界，不在本次改动范围）。
-    expect(readLive(onlyCs).rooms).toHaveLength(4);
+    // 0.2.5：normalize 对 rooms 为空也不再回落演示房间，保持空态。
+    expect(readLive(onlyCs).rooms).toEqual([]);
+    expect(buildLiveHallViewModel(onlyCs.modules.live).isEmpty).toBe(true);
   });
 });
 

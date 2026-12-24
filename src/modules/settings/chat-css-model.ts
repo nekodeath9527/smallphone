@@ -136,9 +136,9 @@ export interface ChatCssPreviewRow {
 
 export function buildChatCssPreview(): ChatCssPreviewRow[] {
   return [
-    { id: 'in-1', text: '（对方）今晚有空吗？', out: false, sender: '奈奈' },
+    { id: 'in-1', text: '（对方）今晚有空吗？', out: false, sender: '好友' },
     { id: 'out-1', text: '（我方）有，怎么了？', out: true },
-    { id: 'in-2', text: '（对方）想去看那部新上映的电影。', out: false, sender: '奈奈' },
+    { id: 'in-2', text: '（对方）想去看那部新上映的电影。', out: false, sender: '好友' },
     { id: 'out-2', text: '（我方）好呀，几点？', out: true },
   ];
 }

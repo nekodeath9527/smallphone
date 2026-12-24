@@ -1,5 +1,15 @@
 export type ConversationKind = 'private' | 'group';
 
+/** 旧版「绘图配置 → 人物提示词」按人物保存的覆盖项（可选字段，旧卡可能没有）。 */
+export interface PhoneImageGenOverride {
+  traitsOverrideEnabled?: boolean;
+  traitsTags?: string;
+  traitsNatural?: string;
+  referenceImageEnabled?: boolean;
+  referenceImage?: string;
+  updatedAt?: number;
+}
+
 export interface PhoneUser {
   id: string;
   name: string;
@@ -11,6 +21,7 @@ export interface PhoneUser {
   phoneBg?: string;
   chatListBg?: string;
   font?: string;
+  imageGen?: PhoneImageGenOverride;
 }
 
 export interface PhoneContact {
@@ -23,6 +34,7 @@ export interface PhoneContact {
   dynamicBg?: string;
   onlineStyle?: string;
   roleCode: number;
+  imageGen?: PhoneImageGenOverride;
 }
 
 export interface PhoneGroup {

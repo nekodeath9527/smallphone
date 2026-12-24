@@ -13,6 +13,7 @@ import {
   buildDynamicNotificationsViewModel,
   buildDynamicPostDetailViewModel,
   buildDynamicProfileViewModel,
+  createDemoDynamicState,
   createDynamicStateEmpty,
   createInitialDynamicState,
   deleteDynamicComment,
@@ -36,7 +37,8 @@ import {
 const NOW = new Date(2026, 11, 24, 18, 30, 0).getTime();
 const ME = '小铃';
 const CLOCK = formatDynamicClock(NOW);
-const initial = createInitialDynamicState(ME, NOW);
+// 旧示例内容只作为显式测试夹具使用；运行时初始状态为空动态。
+const initial = createDemoDynamicState(ME, NOW);
 const ownPostId = initial.feedOrder.find(id => initial.posts[id]?.isOwn)!;
 const moonPostId = initial.feedOrder[0]!;
 const moonPost = initial.posts[moonPostId]!;
@@ -71,7 +73,21 @@ function dynamicOf(card: CardState): DynamicState {
 }
 
 describe('dynamic · 初始状态与归一化', () => {
-  it('播种 5 条演示动态、6 个主页、本人动态与 2 条未读通知；feedOrder 与 posts 一致', () => {
+  it('运行时初始状态为空动态：createInitialDynamicState / normalize(undefined) 不含演示动态、主页、评论或通知', () => {
+    const fresh = createInitialDynamicState(ME, NOW);
+    expect(fresh).toEqual(createDynamicStateEmpty(NOW));
+    expect(fresh.feedOrder).toEqual([]);
+    expect(fresh.posts).toEqual({});
+    expect(fresh.profiles).toEqual({});
+    expect(fresh.notifications).toEqual([]);
+    expect(JSON.stringify(fresh)).not.toMatch(/月月|张鹏|林青|小满|晚霞/);
+
+    const fallback = normalizeDynamicState(undefined, { now: NOW, userName: ME });
+    expect(fallback).toEqual(createDynamicStateEmpty(NOW));
+    expect(fallback.feedOrder).toEqual([]);
+  });
+
+  it('显式演示夹具播种 5 条演示动态、6 个主页、本人动态与 2 条未读通知；feedOrder 与 posts 一致', () => {
     expect(initial.schemaVersion).toBe(1);
     expect(initial.feedOrder).toHaveLength(5);
     expect(Object.keys(initial.posts)).toHaveLength(5);
@@ -100,10 +116,10 @@ describe('dynamic · 初始状态与归一化', () => {
     expect(feed.posts[0]!.previewComments[1]!.replyToName).toBe('张鹏');
   });
 
-  it('缺 state 回退演示；坏 state 返回空且不抛错；持久化后评论 isOwn/id 与点赞保留', () => {
-    const seeded = normalizeDynamicState(undefined, { now: NOW, userName: ME });
-    expect(seeded.feedOrder.length).toBe(5);
-    expect(Object.keys(seeded.posts).length).toBe(5);
+  it('缺 state 回退空动态（即使传 fallback: demo）；坏 state 返回空且不抛错；持久化后评论 isOwn/id 与点赞保留', () => {
+    const seeded = normalizeDynamicState(undefined, { now: NOW, userName: ME, fallback: 'demo' });
+    expect(seeded.feedOrder).toEqual([]);
+    expect(seeded.posts).toEqual({});
 
     const corrupt = normalizeDynamicState(
       { schemaVersion: 1, feedOrder: [null, 3, 'ghost', 'ghost2'], posts: { bad: 1, worse: 'x' }, profiles: {}, likedPostIds: 'x' },

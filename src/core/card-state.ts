@@ -20,6 +20,7 @@ import type {
   PhoneContact,
   PhoneFont,
   PhoneGroup,
+  PhoneImageGenOverride,
   PhoneMap,
   PhoneMusic,
   PhoneProfile,
@@ -81,6 +82,20 @@ export interface CardState extends Omit<SmallPhoneCardState, 'profile'> {
   modules: Record<string, unknown>;
   settings: {
     enabledModules: Record<string, boolean>;
+    /** 0.2.5 表情包库的可选扩展（旧版独立存的表情包角色库/开关）。 */
+    stickerLibrary?: {
+      injectEnabled?: boolean;
+      charOnly?: Record<string, boolean>;
+      byCharacter?: Record<string, PhoneSticker[]>;
+    };
+    /** 0.2.5 角色图片库的注入开关（旧版角色变量）。 */
+    characterImages?: { injectEnabled?: boolean };
+    /** 0.2.5 自动回复开关（旧版聊天变量/世界书条目的本地镜像）。 */
+    autoReply?: {
+      enabledApps?: Record<string, boolean>;
+      insertApps?: Record<string, boolean>;
+    };
+    [key: string]: unknown;
   };
   updatedAt: number;
 }
@@ -213,7 +228,7 @@ export function isSmallPhoneState(value: unknown): value is CardState {
 
 function mapUser(raw: unknown): CardUser {
   const record = toRecord(raw);
-  return {
+  const user: CardUser = {
     id: nonEmptyString(record.id) ?? 'user',
     // 默认姓名保留 {{user}} 模板，由酒馆/上层按当前用户名替换；不把它当固定文字。
     name: asString(record.name, '{{user}}'),
@@ -227,6 +242,22 @@ function mapUser(raw: unknown): CardUser {
     font: asString(record.font),
     roleCode: USER_ROLE_CODE,
   };
+  const imageGen = mapImageGen(record.imageGen);
+  if (imageGen) user.imageGen = imageGen;
+  return user;
+}
+
+/** 旧版人物绘图提示词覆盖：只保留已知的 5 个可编辑字段 + updatedAt，其余忽略。 */
+function mapImageGen(raw: unknown): PhoneImageGenOverride | null {
+  if (!isRecord(raw)) return null;
+  const out: PhoneImageGenOverride = {};
+  if (typeof raw.traitsOverrideEnabled === 'boolean') out.traitsOverrideEnabled = raw.traitsOverrideEnabled;
+  if (typeof raw.traitsTags === 'string') out.traitsTags = raw.traitsTags;
+  if (typeof raw.traitsNatural === 'string') out.traitsNatural = raw.traitsNatural;
+  if (typeof raw.referenceImageEnabled === 'boolean') out.referenceImageEnabled = raw.referenceImageEnabled;
+  if (typeof raw.referenceImage === 'string') out.referenceImage = raw.referenceImage;
+  if (typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)) out.updatedAt = raw.updatedAt;
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 function mapContacts(raw: unknown): CardContact[] {
@@ -235,7 +266,7 @@ function mapContacts(raw: unknown): CardContact[] {
     if (!isRecord(item)) continue;
     // roleCode 以“原数组顺序”为准；旧数据没有该字段，不写入旧对象，只写入新副本。
     const index = contacts.length;
-    contacts.push({
+    const contact: CardContact = {
       id: nonEmptyString(item.id) ?? `legacy-contact-${index + 1}`,
       name: asString(item.name),
       nickname: asString(item.nickname),
@@ -245,7 +276,10 @@ function mapContacts(raw: unknown): CardContact[] {
       dynamicBg: asString(item.dynamicBg),
       onlineStyle: asString(item.onlineStyle),
       roleCode: FIRST_CONTACT_ROLE_CODE + index,
-    });
+    };
+    const imageGen = mapImageGen(item.imageGen);
+    if (imageGen) contact.imageGen = imageGen;
+    contacts.push(contact);
   }
   return contacts;
 }

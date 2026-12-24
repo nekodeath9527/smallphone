@@ -8,8 +8,8 @@ import type { CardState } from '../src/core/card-state';
 import { phoneModules } from '../src/modules/registry';
 import {
   archiveEmail,
+  createDemoEmailState,
   createEmptyEmailState,
-  createInitialEmailState,
   markAllEmailsRead,
   normalizeEmailRecord,
   sendEmail,
@@ -21,7 +21,6 @@ import {
 import {
   DEMO_BROWSER_RESULTS,
   applyLocalSearch,
-  createInitialBrowserState,
   localSearchBrowser,
   normalizeBrowserResult,
   toggleBrowserBookmark,
@@ -34,6 +33,7 @@ import {
   type MapSnapshot,
   type MapState,
 } from '../src/modules/map/view-model';
+import { createDemoBrowserState } from './fixtures/browser-demo';
 
 const PLAIN_TEXT = '这一段是重新生成后的纯剧情正文，不再包含任何手机应用内容块。';
 
@@ -151,7 +151,7 @@ describe('email · 同层重生成对账', () => {
   });
 
   it('本地已读/星标/归档 pin、本地发件、demo 与无来源旧数据在块删除后保留；AI 联系人种子被清理', () => {
-    const initial = createInitialEmailState(1000);
+    const initial = createDemoEmailState(1000);
     const legacy = normalizeEmailRecord({
       id: 'legacy-ai',
       sender: { name: '旧来源', email: 'legacy@example.test' },
@@ -177,7 +177,7 @@ describe('email · 同层重生成对账', () => {
     );
     ingestPhoneAppContentFromText(v1, { chatId: 'chat-e', floor: 2 });
     let es = readEmail();
-    expect(es.emails).toHaveLength(7); // 4 demo + 1 legacy + 2 AI
+    expect(es.emails).toHaveLength(7); // 4 fixture + 1 legacy + 2 AI
     expect(es.contacts.find(item => item.email === 'temp-ai@example.test')?.source).toMatchObject({ chatId: 'chat-e', floor: 2 });
 
     // 本地互动：已读 → 星标 → 归档 → 取消归档，全部标记 localTouched。
@@ -213,7 +213,7 @@ describe('email · 同层重生成对账', () => {
     expect(ids).toContain('e-touch');
     expect(ids).toContain('legacy-ai');
     expect(ids).toContain(sentId);
-    expect(es.emails.filter(item => item.origin === 'demo')).toHaveLength(4);
+    expect(es.emails.filter(item => item.id.startsWith('mail-fixture-'))).toHaveLength(4);
     expect(es.emails).toHaveLength(8); // 4 demo + legacy + pinned + sent + new
     const pinned = es.emails.find(item => item.id === 'e-touch')!;
     expect(pinned).toMatchObject({ origin: 'ai', read: true, starred: true, archived: false, localTouched: true });
@@ -230,7 +230,7 @@ describe('email · 同层重生成对账', () => {
     expect(idsAfter).toContain('e-touch');
     expect(idsAfter).toContain('legacy-ai');
     expect(idsAfter).toContain(sentId);
-    expect(es.emails.filter(item => item.origin === 'demo')).toHaveLength(4);
+    expect(es.emails.filter(item => item.id.startsWith('mail-fixture-'))).toHaveLength(4);
     expect(es.emails.find(item => item.id === 'e-touch')).toMatchObject({ read: true, starred: true, localTouched: true });
     expect(es.emails.find(item => item.id === sentId)?.origin).toBe('local');
     expect(es.emails).toHaveLength(7); // 4 demo + legacy + pinned + sent
@@ -373,10 +373,10 @@ describe('browser · 同层重生成对账', () => {
     )!;
     expect(legacyResult.origin).toBe('ai');
     expect(legacyResult.sourceMeta).toBeUndefined();
-    const initial = createInitialBrowserState(1000);
+    const initial = createDemoBrowserState(1000);
     phoneStore.state!.modules.browser = {
       ...initial,
-      results: [legacyResult],
+      results: [...initial.results, legacyResult],
       searches: [
         {
           id: 'legacy-search',
@@ -409,14 +409,14 @@ describe('browser · 同层重生成对账', () => {
     bs = toggleBrowserBookmark(bs, oldRecord, 5000);
     expect(bs.bookmarks.map(item => item.id)).toEqual([oldId]);
 
-    // 本地搜索（source local，无 sourceRef）：命中的结果包含待删除 AI 结果与 demo 结果。
+    // 本地搜索（source local，无 sourceRef）：命中的结果包含待删除 AI 结果与显式 seed 的夹具结果。
     const local = applyLocalSearch(bs, '猫咖', 5100);
     bs = local.state;
     const localSearch = bs.searches.find(item => item.normalizedQuery === '猫咖')!;
     expect(localSearch).toMatchObject({ source: 'local' });
     expect(localSearch.sourceRef).toBeUndefined();
     expect(localSearch.resultIds).toContain(oldId);
-    expect(localSearch.resultIds.some(id => id.startsWith('browser-demo'))).toBe(true);
+    expect(localSearch.resultIds.some(id => id.startsWith('browser-fixture'))).toBe(true);
     phoneStore.state!.modules.browser = bs;
 
     const v2 = withBlocks(
@@ -436,25 +436,26 @@ describe('browser · 同层重生成对账', () => {
     // 收藏快照不随原结果删除而消失。
     expect(bs.bookmarks).toHaveLength(1);
     expect(bs.bookmarks[0]).toMatchObject({ id: oldId, title: '古树猫咖旧页面' });
-    // 本地搜索保留，失效 resultId 被剔除，demo ids 保留。
+    // 本地搜索保留，失效 resultId 被剔除，夹具 ids 保留。
     const keptLocal = bs.searches.find(item => item.normalizedQuery === '猫咖')!;
     expect(keptLocal).toMatchObject({ source: 'local' });
     expect(keptLocal.sourceRef).toBeUndefined();
     expect(keptLocal.resultIds).not.toContain(oldId);
-    expect(keptLocal.resultIds.some(id => id.startsWith('browser-demo'))).toBe(true);
+    expect(keptLocal.resultIds.some(id => id.startsWith('browser-fixture'))).toBe(true);
     // 无来源旧搜索保留；被删的旧 AI 搜索消失；新 AI 搜索带 sourceRef。
     expect(bs.searches.find(item => item.id === 'legacy-search')).toMatchObject({ source: 'ai', resultIds: ['legacy-web'] });
     expect(bs.searches.some(item => item.query === '秋日祭')).toBe(false);
     expect(bs.searches.find(item => item.query === '新学园祭')).toMatchObject({ source: 'ai', sourceRef: { chatId: 'chat-b', floor: 3 } });
-    // demo 索引仍是常量，可被本地搜索命中。
-    expect(DEMO_BROWSER_RESULTS).toHaveLength(7);
-    expect(localSearchBrowser(bs, '后门猫咖').some(item => item.origin === 'demo')).toBe(true);
+    // 0.2.5：运行时不再内置演示索引；旧常量已清空，夹具结果只来自显式 seed 的 state.results。
+    expect(DEMO_BROWSER_RESULTS).toEqual([]);
+    expect(localSearchBrowser(bs, '后门猫咖').some(item => item.origin === 'demo')).toBe(false);
+    expect(localSearchBrowser(createDemoBrowserState(1000), '后门猫咖').some(item => item.origin === 'ai')).toBe(true);
 
     // 纯文本删除块：清掉当前层 AI，保留本地/无来源数据。
     const cleared = ingestPhoneAppContentFromText(PLAIN_TEXT, { chatId: 'chat-b', floor: 3 });
     expect(cleared.reset).toBe(1);
     bs = readBrowser();
-    expect(bs.results.map(item => item.id)).toEqual(['legacy-web']);
+    expect(bs.results.map(item => item.id)).toEqual([...initial.results.map(item => item.id), 'legacy-web']);
     expect(bs.searches).toHaveLength(2);
     expect(bs.searches.map(item => item.normalizedQuery)).toEqual(expect.arrayContaining(['猫咖', '旧查询']));
     expect(bs.searches.find(item => item.normalizedQuery === '猫咖')?.source).toBe('local');

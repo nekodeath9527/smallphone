@@ -123,8 +123,14 @@ function makeRecordFixtures(count: number): RecordFixture[] {
 describe('buildPhonePrompt · 手机消息写法', () => {
   it('包含私聊 / 群聊块首行格式与 <HH:mm> 时间写法', () => {
     const prompt = buildPhonePrompt(makeState());
-    expect(prompt).toContain('私聊：奈奈');
-    expect(prompt).toContain('群聊：高二(3)班');
+    // 示例只用中性占位，不能把任何具体角色名 / 群名 / QA 测试消息写进提示词。
+    expect(prompt).toContain('私聊：对方网名');
+    expect(prompt).toContain('群聊：群聊名称');
+    expect(prompt).not.toContain('私聊：奈奈');
+    expect(prompt).not.toContain('我也投浅蓝色一票');
+    expect(prompt).not.toContain('周末有人去书店吗');
+    expect(prompt).not.toContain('22:05 张鹏');
+    expect(prompt).not.toContain('22:07 月月');
     // 私聊行：`HH:mm 正文`（示例里没有 18 位编号）
     expect(prompt).toMatch(/^\d{2}:\d{2} /m);
     // 群聊行：`HH:mm 发言人 正文`

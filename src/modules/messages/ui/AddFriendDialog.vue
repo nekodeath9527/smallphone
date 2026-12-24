@@ -85,7 +85,7 @@ function submit(): void {
           type="text"
           maxlength="40"
           data-sp-test="add-friend-nickname"
-          placeholder="例如：转校生·阿澈"
+          placeholder="例如：新朋友"
           aria-label="网名（必填）"
         />
       </label>

@@ -166,7 +166,17 @@ function persist(next: EmailState): void {
 function ensureInitial(): void {
   const root = phoneStore.state;
   if (!root) return;
-  if (!isValidEmailState(root.modules?.email)) persist(createInitialEmailState());
+  if (!isValidEmailState(root.modules?.email)) {
+    persist(createInitialEmailState());
+    return;
+  }
+  // 0.2.5：旧卡已落盘的演示/测试残留（mail-demo-* / origin demo）在打开时经 normalize 剔除并写回。
+  const normalized = normalizeEmailState(root.modules.email);
+  try {
+    if (JSON.stringify(normalized) !== JSON.stringify(root.modules.email)) persist(normalized);
+  } catch {
+    persist(normalized);
+  }
 }
 
 function setTab(tab: EmailTab): void {
@@ -550,7 +560,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <p class="em-hint">提示：附件只展示 AI / 演示数据提供的文件名、大小与说明，不做下载；邮件内容保存在当前角色卡。</p>
+          <p class="em-hint">提示：附件只展示邮件提供的文件名、大小与说明，不做下载；邮件内容保存在当前角色卡。</p>
         </template>
         <div v-else class="em-empty" data-sp-test="email-detail-missing">
           <div class="em-empty-icon" aria-hidden="true">📭</div>
@@ -677,7 +687,7 @@ onBeforeUnmount(() => {
         </div>
 
         <p v-if="stats.total === 0 || state.emails.some(e => e.origin === 'demo')" class="em-hint em-demo-note" data-sp-test="email-demo-note">
-          本地演示邮件：数据只保存在当前角色卡，不连接外部邮箱；写邮件与回复也只保存在本机「已发送」。
+          {{ state.emails.some(e => e.origin === 'demo') ? '本地演示邮件：' : '本机邮箱：' }}数据只保存在当前角色卡，不连接外部邮箱；写邮件与回复也只保存在本机「已发送」。
         </p>
       </section>
 
@@ -872,7 +882,7 @@ onBeforeUnmount(() => {
             data-sp-test="email-setting-signature"
             rows="3"
             maxlength="200"
-            placeholder="例如：老猫 · 来自小手机"
+            placeholder="例如：好友昵称 · 来自小手机"
           ></textarea>
           <div class="em-setting-row">
             <span class="em-setting-hint">签名会附在写信 / 回复发出的正文末尾，并显示在写信框里。</span>
@@ -924,8 +934,8 @@ onBeforeUnmount(() => {
           <div class="em-stat"><div class="em-stat-num">{{ stats.sent }}</div><div class="em-stat-label">已发送</div></div>
         </article>
         <p class="em-hint">
-          初始 4 封为本地演示邮件（1 封未读、1 封星标）；其余邮件来自主 AI 写入的
-          &lt;phone_module type="email"&gt; 内容块。所有改动随角色卡保存，刷新/重开不会丢失。
+          邮件来自主 AI 写入的 &lt;phone_module type="email"&gt; 内容块，或你在本机写下的邮件。
+          所有改动随角色卡保存，刷新/重开不会丢失。
         </p>
       </section>
     </main>

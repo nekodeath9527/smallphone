@@ -1,6 +1,14 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`0.2.4`（旧脚本 V6.19 逐项对比补齐：14 种扩展消息类型 / 偷看·加好友 / 群聊重要成员 / 统一旧消息扫描与冲突排序 / 正文卡片 / 设置页 16 个子页 / 提示词可编辑 + 必须复述；12 个 App 逐项核对补齐）
+版本：`0.2.5`（旧版设置里所有可设置项全部可编辑；清理提示词/演示数据里的测试消息残留）
+
+> **0.2.5 重点**：用户要求「把旧小手机脚本设置里所有可设置的部分都做到小手机2扩展里」，并清掉酒馆测试时发现的测试消息残留。
+> - **设置页全部可编辑**：用户数据 / 角色数据 / 头像背景库 / 音乐库 / 表情包库 / 角色图片库 / 地图数据从只读改为真增删改+保存；API 配置 / 绘图配置 / 预设配置（含自动填充）/ 世界书管理 / 插入世界书提示词 / 自动回复从「说明页」改为真实表单/世界书读写；其他设置补全显示设置与时间变量绑定。
+> - **保留旧键兼容**：`phone_api_config`、`phone_novelai_config`、`phone_presets`、`phone_autofill_presets`、`phone_other_settings`、`phone_display_settings`、`phone_chat_custom_css`；数据写角色卡 `data.extensions.smallphone`。
+> - **清理测试残留**：提示词示例不再含 QA 测试消息/人名/编号；论坛/动态/直播/邮箱/浏览器不再默认播种演示内容（新卡空态）；旧 `*-demo-*` 持久化数据会安全剔除；脚本里其余 QA 人名占位改为中性文案。
+> - **质量门禁**：`npx vue-tsc --noEmit` exit 0；`npx vitest run` → **90 files / 1334 passed**；`npm run build` 通过（`dist/index.js` 2,048.77 kB / gzip 491.36 kB，`index.css` 387.10 kB / gzip 60.13 kB）。
+> - 真实酒馆 QA：设置 16 个子页、各页编辑+刷新持久化、世界书读写/清理、显示设置生效、新卡各 App 空态、提示词无测试示例；截图 42 张在 `交付文件夹\V0.1-重构首版\测试截图_0.2.5\`。
+> - 边界：API/绘图/预设/自动填充配置已真实保存，供后续本机生成动作读取；**主剧情仍由酒馆当前模型生成**，未接真实外部聊天/绘图调用。世界书/自动回复为兼容管理，不改新版主提示词注入方式。详见末尾「0.2.5 更新」。
 
 > **0.2.4 重点**：按用户要求「把小手机脚本的功能拆成十几个部分、一部分一部分对比完成」——
 > 旧版 V6.19 的每一项功能都在小手机 2 里有对应实现（对照清单见 `小手机2\对比清单-小手机脚本vs小手机2.md`）：
@@ -25,8 +33,8 @@
 ```bash
 npm install --registry=https://registry.npmmirror.com
 npm run typecheck
-npm test            # 42 files / 683 passed（0.2.2）
-npm run build       # dist/index.js ≈ 1.45 MB（gzip ≈ 368 kB）、dist/index.css ≈ 304.65 kB（gzip ≈ 49.4 kB）
+npm test            # 90 files / 1334 passed（0.2.5）
+npm run build       # dist/index.js ≈ 2.05 MB（gzip ≈ 491 kB）、dist/index.css ≈ 387 kB（gzip ≈ 60 kB）
 ```
 
 构建产物在 `dist/index.js`、`dist/index.css`，由根目录的 `manifest.json` 加载。
@@ -174,7 +182,7 @@ node tools/build-delivery.mjs        # 更新交付插件目录、发布仓库�
   - 动态主页被 AI 覆写的 profile 字段（签名、粉丝数等）与 AI 覆盖的邮箱 settings 不回退；论坛/动态的本地互动判定基于点赞 `likedPostIds` 与本地评论 `isOwn`；手机收藏/备注/本地记录 pin 联系人、live 的 mine 条目与 likes/follows、camera 改过配文、music 收藏/正在播放、email 已读/星标/归档等按各自单测为准。
   - 0.2.0 旧数据：camera（`sourceMeta`）、calendar/diary/utility（已有 `source`）可被新对账清理；其它模块只有 `origin/source:'ai'` 但没有 `chatId+floor+blockHash` 的旧 AI 项不会自动删除（宁可保留也不误删用户内容）；之后被同层新块合并/重写时才会获得来源。
   - `floor` 未知（`null`）时不触发撤销，只做幂等合并；同一楼层改成纯文本时只清该层旧块；普通纯文本楼层不会触发任何模块清理。
-  - browser 的本地搜索若与 AI 查询同词，既有 ingest 会覆盖该条搜索历史，撤销时只能删 AI 搜索、不能恢复被覆盖的本地历史；AI 结果被删时 bookmark 快照仍保留。map 为单一快照实体，跨层局部更新归属最新块。live 详情块被撤销时清空该房间 AI 内容字段、保留 mine 条目与列表元数据；若撤销后无任何房间，存储态为空，UI 既有 normalize 会回落 4 间演示房。camera 改配文 pin 后若同层再次用完全相同的原始内容重生成，可能并存一条新原始 AI 图；music 被收藏/正在播放的曲目 pin 后较新的同 key 内容不会覆盖它。
+  - browser 的本地搜索若与 AI 查询同词，既有 ingest 会覆盖该条搜索历史，撤销时只能删 AI 搜索、不能恢复被覆盖的本地历史；AI 结果被删时 bookmark 快照仍保留。map 为单一快照实体，跨层局部更新归属最新块。live 详情块被撤销时清空该房间 AI 内容字段、保留 mine 条目与列表元数据；若撤销后无任何房间，存储态为空，UI 保持空直播（0.2.5 起不再回落演示房）。camera 改配文 pin 后若同层再次用完全相同的原始内容重生成，可能并存一条新原始 AI 图；music 被收藏/正在播放的曲目 pin 后较新的同 key 内容不会覆盖它。
 - **onlineStyle**：仅在 `smallphone` 提示词里作为风格文字（每条 80 字上限），不会改变已有聊天记录，也不影响 UI；`smallphone` 仍受 1200 字预算限制，风格段会随联系人列表一起被压缩。
 - **消息管理**：0.2.3 起删除/批量删除后可以「撤销删除」，但只保留最近一次删除（≤100 条、30 分钟），更早的删除不可恢复，也没有独立的回收站/归档；「全选当前显示」只选当前已加载的可见行（最多每次 +50），不会隐式全选尚未加载的历史记录；筛选/搜索变化会清空选择。
 - **未登记会话**：会话列表里的「未登记」项只来自消息总账，不是新的联系人/群；它不会写进 `profile.contacts` / `profile.groups`，也不会获得头像/在线状态。要让 AI 下次仍能写这个人，需要把角色加进角色卡联系人；从会话列表里删除相关消息后，该会话项会自然消失（按最后一条消息）。
@@ -183,13 +191,53 @@ node tools/build-delivery.mjs        # 更新交付插件目录、发布仓库�
 
 ## 0.2.4 已知边界（本轮对比后的诚实说明）
 
+> 0.2.5 已更新以下 0.2.4 边界：设置页全部可编辑、世界书/自动回复可读写、演示种子已移除。本节保留作历史记录；以末尾「0.2.5 更新」为准。
+
 - **不调外部 API / 不写世界书**：旧版「设置 → API 配置 / 绘图配置 / 自动回复」与「提示词 → 保存并写入世界书」在新版没有对应能力，相关子页是说明页（展示当前实际生效的数据来源），没有假保存按钮。提示词改为角色卡本地持久化（`state.modules.prompts.mainText/noteText`，可编辑/恢复默认/超限截断）。
 - **设置页只读项**：角色数据、头像背景库、音乐库、表情包库、角色图片库、地图数据只是展示角色卡里的真实数据；旧版在这些页的「添加 / 删除 / 排序 / 保存 / 批量导入」未实现。角色图片库与地图数据读角色卡自身的命名空间。
 - **其他设置**：只做了「正文卡片 · 默认展开」18 项（写 localStorage `ab-phone-v4-expand`）；旧版「跳到指定时间 / 追加到最后楼层 / 历史楼层数量 / 绑定日期时间变量」在新版没有对应行为（改为事实说明）。旧版的「跳转时间」弹层新版没有（首页点时钟只显示当前时间/日期）。
-- **偷看**：不是独立数据表，而是从消息里会话名为 `A,B` 的私聊识别；标题必须写恰好两个人（`偷看：老猫,遇露`）。旧版基于 `<chat_history type="peek">` 的旧数据不会自动迁移。
+- **偷看**：不是独立数据表，而是从消息里会话名为 `A,B` 的私聊识别；标题必须写恰好两个人（如 `偷看：甲,乙`）。旧版基于 `<chat_history type="peek">` 的旧数据不会自动迁移。
 - **正文卡片**：新版在「消息管理 → 正文卡片」里看，不改写酒馆正文（旧版会往正文注入 `<details>` 折叠卡）；只读当前聊天最近 30 条 assistant 楼层里的 `<phone_module>` / `<phone_app>` 块；字段展示为摘要 + 前 6 个标量，嵌套内容不展开。
 - **消息类型**：旧版结构化 `type` 字段由 AI 直接写；新版是正文开头的方括号标记（`[转账 12.34] 备注` 等）。旧格式的历史消息不会迁移。链接/新闻不抓取网络内容；表情包只匹配角色卡内置表情。
-- **群聊可发言**：旧版 mainMembers 为空会把输入框锁死；新版对「未登记群」与「空 mainMembers」按可发言处理（避免 AI 新写的群只能看不能回）。重要成员编辑的纯函数已备好，设置页暂无独立的多选 UI。
+- **群聊可发言**：旧版 mainMembers 为空会把输入框锁死；新版对「未登记群」与「空 mainMembers」按可发言处理（避免 AI 新写的群只能看不能回）。重要成员编辑的纯函数已备好，0.2.5 已在设置 → 角色数据 → 群聊补上独立的多选 UI。
 - **消息冲突排序**：只改手机总账里的编号/时间，不写回酒馆正文（旧版会同步正文时间）；先按编号顺延避让，冲突组来自同会话+同楼层+同秒（编号相同）。
 - **12 App**：旧版依赖外部 AI / 绘图 / 联网曲库的「生成 / 刷新 / 重新生图 / 一起听对白」在新版没有对应实现，改为本地能力或诚实说明；「相机全屏预览 / 保存到图库 / 生图」不实现（相机成片是本地 SceneArt，无真实媒体文件）。
 - 其它既有边界沿用上文（语音纯计时模拟、拖动位置迁移、未登记会话等）。
+
+---
+
+## 0.2.5 更新（设置页全量可编辑 + 测试消息残留清理）
+
+### A. 设置页：旧版所有可设置项都做成可编辑
+
+- **用户数据**：头像 / 姓名 / 网名 / 用户ID / 邮箱 / 状态 / 个人简介 / 手机屏幕背景 / 聊天列表背景 / 手机字体；头像与背景可从素材库选；字体支持添加（名称+CSS 链接、粘贴 `@import`/`font-family` 自动解析）、删除、切换，保存后立即应用；写入 `profile.user`，并沿用旧 `fonts` 列表。
+- **角色数据**：角色（联系人）与群聊列表、添加/编辑/删除、头像与背景、姓名/网名/ID/邮箱/聊天背景/动态背景/线上风格；群聊可改群名、其他成员、简介、聊天背景与「重要人物」多选（用户固定第一）；新角色自动分配最小未用角色码 01–FF；改名同步群聊 `mainMembers`、删除角色会从 `mainMembers` 移除。
+- **头像背景库**：随机头像、背景两个库的添加（单个/批量 URL，仅 http/https/data:image）、删除（两步确认）、预览、去重；写 `assets.randomAvatars` / `assets.backgrounds`。
+- **音乐库**：曲目列表；添加（歌曲名/歌手/音频链接）、行内编辑、上移/下移、删除（两步）；写 `assets.music`。说明：新版不联网搜索曲库（旧版联网搜索是独立动作，未接外部 API）。
+- **表情包库**：通用表情包增删改、批量导入（每行 `URL 名称`）、重名提示、预览；角色表情包库（按联系人分组）增删改/批量/从通用库复制；每角色「仅使用该角色表情包」与「注入提示词」开关。通用写 `assets.stickers`，角色库/开关写 `settings.stickerLibrary`。
+- **角色图片库**：聊天图片库 / 直播图片库 / 通用库三页签；按角色添加/编辑/删除/批量导入、选择角色、注入提示词开关；写 `modules.characterImages`（`chat/live/common`，通用库 `__common__`，兼容 `buildCharacterImageLibrary()` 读取），开关写 `settings.characterImages`。
+- **地图数据**：地图名、地区（≤9）与每个地区的子地点（≤9）增删改；位置 1–9 唯一、自动最小未用、上移/下移、图标输入/常用图标快捷选；写 `assets.map`，保留未编辑字段。
+- **API 配置**：主/副 API（OpenAI/Gemini 格式、URL、Key、模型、temperature 0–2、流式）、启用副 API、20 个视图的主/副 API 映射、模型列表联网获取（可注入 fetch 测试）；保存到旧键 `phone_api_config` 与 `phone_api_models*`；旧 v1 顶层配置兼容。说明：配置只保存到本机，供后续本机 AI 生成动作读取；主剧情仍由酒馆当前模型生成，本页不发起聊天请求。
+- **绘图配置**：NovelAI / OpenAI（兼容）/ Gemini 三格式及全部字段（模型、前缀/后缀、负面词、宽高、步数、cfg、采样器/调度器、seed、UC、质量/高级开关、参考图、比例、分辨率）；提示词组成模式（非绘图/标签/自然语言）；模型列表刷新；恢复默认（保留 URL/Key）；人物提示词（用户+联系人，`traitsOverride`、`traitsTags/Natural`、参考图 URL/图库/上传）；保存到旧键 `phone_novelai_config`，人物覆盖写 `profile.user.imageGen` / `contacts[].imageGen`（0.2.5 迁移也保留旧 `phone_data.*.imageGen`）。未接真实绘图调用。
+- **预设配置 / 自动填充**：读写旧键 `phone_presets`（内置默认 + 新建/重命名/删除/导出导入/8 个 prompt blocks 编辑/上下移）与 `phone_autofill_presets` + `phone_other_settings`（20 项格式指导、historyConfig、内置默认、新建/重命名/删除/应用）。这些数据按旧键持久化，供后续本机生成动作读取；不冒充主剧情已使用。
+- **世界书管理**：用原生 `SillyTavern.getContext().loadWorldInfo/saveWorldInfo(..., true)` 真读真写当前角色主世界书（可选 `TavernHelper` 取主书/列表）；条目列表、启用、constant/selective、position/role/depth/order、标题/内容编辑、快捷标签/批量标签/批量启停；保存后重新读回确认；**默认只读主世界书，不会自动切到别的世界书**，下拉可手动切换（非主书会标出「只写这本」）；未绑定/无接口时清晰空态，不假装读写。
+- **插入世界书提示词**：两条旧条目（`[phone_insert:…]文中插入手机内容格式` / `[phone_insert_note]文中插入手机内容提示`）读取、编辑、保存（存在更新/不存在创建）、移除（两步）、恢复中性默认；保存调用 `saveWorldInfo(..., true)`；默认只针对主世界书。
+- **自动回复**：4 个应用开关（私聊/群聊/动态/直播列表）+ 4 个文中插入开关（msg/add/dyn/apps），保存到 `state.settings.autoReply`；「同步世界书」按旧条目名维护 `[auto_message:…]主动发消息指令` / `[phone_insert:…]文中插入手机内容格式`（关闭应用会移除 auto_message；保留原 phone_insert 内容）；默认只写主世界书；`basic_info/add_friend` 条目未做（如实说明）。
+- **聊天气泡**：沿用 `phone_chat_custom_css`（启用开关、代码、作用域预览、保存/清空即保存）。
+- **其他设置**：18 项正文卡片默认展开（`ab-phone-v4-expand`）；完整显示设置（`phone_display_settings`）：初始化显示手机、悬浮按钮、刘海按钮、历史楼层读取数量（0=全部，实际用于启动/切聊天回扫）、兼容旧版追加/事件开关、时间变量绑定；`showOnInit`、`showFloatingButton`（关闭后收成小圆点，避免失去唯一入口）、`controlsInNotchArea`、`historyReadCount` 已真实接线；旧版写楼层的三项只保存不生效（如实说明）；时间变量绑定保存/回读，但手机时钟仍跟随本机。
+- **迁移兼容**：`profile.user/contacts[].imageGen`、`settings.stickerLibrary/characterImages/autoReply` 为 0.2.5 可选扩展字段，旧卡没有时按默认/空处理，不影响既有数据。
+
+### B. 测试消息残留清理
+
+- **提示词**：`src/modules/prompts/prompt-builder.ts` 的 `FORMAT_GUIDE` 不再使用旧 QA 测试消息（`私聊：奈奈` / `我也投浅蓝色一票` / `群聊：高二(3)班` / `张鹏 周末有人去书店吗` / 示例编号等）；改为中性占位（`对方网名`、`群聊名称`、`发言人甲/乙`、`消息正文`、`@可引用编号`），并明确说明占位要替换、不是角色卡对象。`prompt.test.ts` 增加「不含旧测试示例」断言。
+- **演示数据播种**：`forum` / `dynamic` / `live` / `email` / `browser` 的 `createInitial*State` 与默认 `normalize*` 不再播种演示内容；新卡打开为空态（旧 `createDemo*` / fixture 只测试显式调用）。`DEMO_BROWSER_RESULTS` / `BROWSER_QUICK_LINKS` 置空，浏览器不再有内置演示索引。
+- **旧持久化演示清理**：`normalize*` 会剔除 `forum-demo-*`、`dyn-demo-*`、`dyn-c-demo-*`、`dyn-notif-demo-*`、`live-demo-*` / origin demo、`mail-demo-*` / origin demo、`browser-demo-*` / origin demo，并清理引用（boards/likes/feed/notifications/searches 等）；真实 AI / 本地 / 用户数据保留。打开各 App 时会回写清理后的状态。
+- **其他 QA 人名占位**：`AddFriendDialog`、`ChatDetail`、`Calendar`、`Map`、`Email`、聊天气泡预览等改为中性示例（好友、某位角色、学校名等）；`parser.ts` 的「偷看」错误示例改为「甲,乙」。
+- **QA 环境清理**：旧测试聊天 84 个 `.jsonl` 移到 `_work/qa-0.2.4-backup/chats/`；旧测试世界书 `小手机测试世界书` 移到 `_work/qa-0.2.4-backup/worlds/`；smallphone 旧运行态已清空。当前 QA 卡：`messages.records=0`、世界书主书「沐浴露」为空、各 App 空态、localStorage 无测试配置。
+
+### C. 质量/实测
+
+- `npx vue-tsc --noEmit` → exit 0；`npx vitest run` → **90 files / 1334 passed**（新增 10 个设置页测试文件、display settings、demo cleanup、imageGen migration 等；旧测试按新行为更新）。
+- `npm run build` → 294 modules；`dist/index.js` 2,048.77 kB（gzip 491.36 kB）、`dist/index.css` 387.10 kB（gzip 60.13 kB）。
+- 真酒馆 QA（Tavern 18769 + Edge 19269，0.2.5 成品替换 QA 扩展）：新卡各 App 空态、无 QA 人名；设置 16 页全部打开截图；用户/角色/头像/音乐/表情包/角色图片/地图/API/绘图/预设/世界书/插入提示词/自动回复/其他设置逐项编辑→保存→刷新后仍在；`showOnInit` 关闭后刷新不弹手机、`controlsInNotchArea` 生效、`showFloatingButton` 关闭后缩成小圆点、`historyReadCount=0` 持久化；世界书两条插入提示词创建/编辑/持久化/移除、自动回复同步/关闭移除 auto_message 后清理回空；提示词页无旧测试示例。截图 42 张在 `测试截图_0.2.5/`。
+- 已知边界：API/绘图/预设/自动填充是「配置可编辑并保存」，未接外部聊天/绘图调用；主剧情仍由酒馆当前模型；旧版「AI 生成数据」按钮、联网音乐搜索、世界书条目的变量/范围编辑、世界书新建/删除条目、自动回复的 basic_info/add_friend 条目未做；世界书/自动回复只管理主世界书（手动切换非主书才写所选）。旧版写楼层的显示开关、日期时间变量绑定仅保存；相机/直播/电话等仍按 0.2.3/0.2.4 的本地模拟边界。

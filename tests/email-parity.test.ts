@@ -17,8 +17,8 @@ import type { CardState } from '../src/core/card-state';
 import {
   EMAIL_ATTACHMENT_NOTICE,
   buildEmailAiRequest,
+  createDemoEmailState,
   createEmailUiState,
-  createInitialEmailState,
   findEmailContactAvatar,
   markAllEmailsRead,
   normalizeEmailRecord,
@@ -82,7 +82,7 @@ describe('email 补齐 · 附件不下载的如实口径', () => {
 
 describe('email 补齐 · 全部标为已读', () => {
   it('只标记未归档的未读来信，返回改动条数；已读/已发送/已归档不受影响', () => {
-    const base = createInitialEmailState(1000);
+    const base = createDemoEmailState(1000);
     const stats = selectEmailStats(base);
     expect(stats.unread).toBe(1);
 
@@ -98,8 +98,8 @@ describe('email 补齐 · 全部标为已读', () => {
     for (const email of result.state.emails) {
       if (email.direction === 'incoming') expect(email.read).toBe(true);
     }
-    expect(result.state.emails.find(item => item.id === 'mail-demo-bookstore')!.localTouched).toBe(true);
-    expect(result.state.emails.find(item => item.id === 'mail-demo-photo')!.localTouched).toBeUndefined();
+    expect(result.state.emails.find(item => item.id === 'mail-fixture-bookstore')!.localTouched).toBe(true);
+    expect(result.state.emails.find(item => item.id === 'mail-fixture-photo')!.localTouched).toBeUndefined();
 
     // 再跑一次：没有可改的，返回原 state 引用与 0。
     const again = markAllEmailsRead(result.state, 6000);
@@ -168,9 +168,9 @@ describe('email 补齐 · 归档页签搜索', () => {
 
 describe('email 补齐 · 详情头像按联系人匹配', () => {
   it('按邮箱优先、其次姓名/昵称匹配角色卡联系人头像；匹配不到返回空串（首字兜底）', () => {
-    const state = normalizeEmailState(createInitialEmailState(1000));
+    const state = normalizeEmailState(createDemoEmailState(1000));
     const rows = selectEmailContacts(state, makeCard(state).profile);
-    const bookstore = state.emails.find(item => item.id === 'mail-demo-bookstore')!;
+    const bookstore = state.emails.find(item => item.id === 'mail-fixture-bookstore')!;
     // 沐遇露 在角色卡里邮箱不同但姓名相同 → 用姓名匹配到 myl.png。
     expect(findEmailContactAvatar(rows, bookstore)).toBe('myl.png');
 
@@ -311,7 +311,7 @@ afterEach(() => {
 
 describe('email 补齐 · View 交互', () => {
   it('详情附件只展示信息并给出不下载文案；可复制附件信息', async () => {
-    const el = mountEmail(createInitialEmailState(1000));
+    const el = mountEmail(createDemoEmailState(1000));
     await nextTick();
     click(el, '[data-sp-test="email-item-0"]');
     await nextTick();
@@ -333,7 +333,7 @@ describe('email 补齐 · View 交互', () => {
   });
 
   it('收件箱「全部标为已读」把未读清零并持久化；没有未读时按钮禁用', async () => {
-    const el = mountEmail(createInitialEmailState(1000));
+    const el = mountEmail(createDemoEmailState(1000));
     await nextTick();
     expect(el.querySelector('[data-sp-test="email-unread-badge"]')?.textContent).toContain('1');
     const button = el.querySelector('[data-sp-test="email-mark-all-read"]') as HTMLButtonElement;
@@ -384,7 +384,7 @@ describe('email 补齐 · View 交互', () => {
   });
 
   it('四个页签全部可点开，各有真实内容（F7 回归）', async () => {
-    const el = mountEmail(createInitialEmailState(1000));
+    const el = mountEmail(createDemoEmailState(1000));
     await nextTick();
     expect(el.querySelector('[data-sp-test="email-page-inbox"]')).not.toBeNull();
 
@@ -411,7 +411,7 @@ describe('email 补齐 · View 交互', () => {
   });
 
   it('详情头像优先用联系人头像，匹配不到时用首字兜底', async () => {
-    const el = mountEmail(createInitialEmailState(1000));
+    const el = mountEmail(createDemoEmailState(1000));
     await nextTick();
     click(el, '[data-sp-test="email-item-0"]');
     await nextTick();
@@ -434,7 +434,7 @@ describe('email 补齐 · View 交互', () => {
   });
 
   it('收件箱「向主 AI 请求新邮件」复制请求文案，不改任何本地邮件数据', async () => {
-    const el = mountEmail(createInitialEmailState(1000));
+    const el = mountEmail(createDemoEmailState(1000));
     await nextTick();
     const before = JSON.stringify((phoneStore.state?.modules as Record<string, EmailState>).email.emails);
     click(el, '[data-sp-test="email-ai-refresh"]');
@@ -448,7 +448,7 @@ describe('email 补齐 · View 交互', () => {
   });
 
   it('写信框的「复制主 AI 请求」带上当前填写内容', async () => {
-    const el = mountEmail(createInitialEmailState(1000));
+    const el = mountEmail(createDemoEmailState(1000));
     await nextTick();
     click(el, '[data-sp-test="email-compose-open"]');
     await nextTick();

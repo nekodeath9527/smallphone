@@ -14,7 +14,7 @@ import { getModuleState, setModuleState } from '../src/core/card-state';
 import { phoneStore, stopStore } from '../src/app/store';
 import ForumView from '../src/modules/forum/View.vue';
 import {
-  createInitialForumState,
+  createDemoForumState,
   normalizeForumState,
   type ForumState,
 } from '../src/modules/forum/view-model';
@@ -48,7 +48,7 @@ describe('forum UI · 刷新 / 发帖进详情 / 跟评折叠', () => {
   });
 
   async function mountForum(initial?: ForumState): Promise<void> {
-    phoneStore.state = makeCard(initial ?? createInitialForumState(T0));
+    phoneStore.state = makeCard(initial ?? createDemoForumState(T0));
     host = document.createElement('div');
     document.body.appendChild(host);
     app = createApp(ForumView);
@@ -130,7 +130,7 @@ describe('forum UI · 刷新 / 发帖进详情 / 跟评折叠', () => {
   });
 
   it('跟评折叠：点「收起」后子评论行减少，再点「展开」恢复', async () => {
-    const initial = createInitialForumState(T0);
+    const initial = createDemoForumState(T0);
     const catId = initial.boards.nearby.find(id => initial.posts[id]!.title.includes('猫咖'))!;
     await mountForum(initial);
 

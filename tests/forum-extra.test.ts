@@ -17,8 +17,8 @@ import {
   buildForumCommentTree,
   buildForumDetailView,
   buildForumListViewModel,
+  createDemoForumState,
   createForumStateEmpty,
-  createInitialForumState,
   normalizeForumState,
   publishForumPost,
   type ForumCommentNode,
@@ -26,7 +26,7 @@ import {
 } from '../src/modules/forum/view-model';
 
 const NOW = new Date(2026, 11, 24, 18, 30, 0).getTime();
-const initial = createInitialForumState(NOW);
+const initial = createDemoForumState(NOW);
 
 function readView(): string {
   return readFileSync(resolve(process.cwd(), 'src/modules/forum/View.vue'), 'utf8');

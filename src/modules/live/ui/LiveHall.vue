@@ -20,11 +20,14 @@ function markCoverFailed(roomId: string, cover: string): void {
   failedCovers.value[coverKey(roomId, cover)] = true;
 }
 
-const footnote = computed(() => (
-  props.model.demoRoomCount > 0
+const footnote = computed(() => {
+  if (props.model.totalRooms === 0) {
+    return '还没有直播间。直播内容来自 AI 写入的本地内容块，不是真实联网直播；所有互动只保存在当前角色卡。';
+  }
+  return props.model.demoRoomCount > 0
     ? '演示房间的在线人数、点赞、弹幕均为本地样例，不是真实直播；所有互动只保存在当前角色卡。'
-    : '以上直播间来自 AI 写入的本地内容块，不是真实联网直播；所有互动只保存在当前角色卡。'
-));
+    : '以上直播间来自 AI 写入的本地内容块，不是真实联网直播；所有互动只保存在当前角色卡。';
+});
 </script>
 
 <template>

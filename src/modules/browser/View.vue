@@ -91,7 +91,17 @@ function persist(next: BrowserState): void {
 function ensureInitial(): void {
   const root = phoneStore.state;
   if (!root) return;
-  if (!isValidBrowserState(root.modules?.browser)) persist(createInitialBrowserState());
+  if (!isValidBrowserState(root.modules?.browser)) {
+    persist(createInitialBrowserState());
+    return;
+  }
+  // 0.2.5：旧卡已落盘的演示/测试残留（browser-demo-* / origin demo）在打开时经 normalize 剔除并写回。
+  const normalized = normalizeBrowserState(root.modules.browser);
+  try {
+    if (JSON.stringify(normalized) !== JSON.stringify(root.modules.browser)) persist(normalized);
+  } catch {
+    persist(normalized);
+  }
 }
 
 function scrollTop(): void {
@@ -119,7 +129,7 @@ function clearNewTabInput(): void {
   newTabError.value = '';
 }
 
-/** 应用内搜索：本地优先命中已保存 AI 结果 / 历史，其次内置演示索引；不发起任何网络请求。 */
+/** 应用内搜索：本地命中已保存的 AI 结果 / 历史；不发起任何网络请求。 */
 function performSearch(rawQuery: string): void {
   const cleaned = rawQuery.trim();
   if (!cleaned) {
@@ -483,20 +493,22 @@ onBeforeUnmount(() => {
         </form>
         <div v-if="newTabError" class="br-inline-error" data-sp-test="browser-newtab-error" role="alert">{{ newTabError }}</div>
 
-        <div class="br-section-title">快速入口 <span>本地演示</span></div>
-        <div class="br-quick-grid">
-          <button
-            v-for="(link, index) in BROWSER_QUICK_LINKS"
-            :key="link.query"
-            type="button"
-            class="br-quick-card"
-            :data-sp-test="`browser-newtab-quick-${index}`"
-            @click="quickSearch(link.query)"
-          >
-            <span class="br-quick-icon" aria-hidden="true">{{ link.icon }}</span>
-            <span class="br-quick-label">{{ link.label }}</span>
-          </button>
-        </div>
+        <template v-if="BROWSER_QUICK_LINKS.length > 0">
+          <div class="br-section-title">快速入口 <span>本地入口</span></div>
+          <div class="br-quick-grid">
+            <button
+              v-for="(link, index) in BROWSER_QUICK_LINKS"
+              :key="link.query"
+              type="button"
+              class="br-quick-card"
+              :data-sp-test="`browser-newtab-quick-${index}`"
+              @click="quickSearch(link.query)"
+            >
+              <span class="br-quick-icon" aria-hidden="true">{{ link.icon }}</span>
+              <span class="br-quick-label">{{ link.label }}</span>
+            </button>
+          </div>
+        </template>
 
         <div class="br-section-title">
           <span>最近搜索</span>
@@ -518,7 +530,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-else class="br-soft-empty" data-sp-test="browser-newtab-history-empty">还没有搜索记录。</div>
 
-        <p class="br-hint">本地浏览器：只搜索 AI 已保存的页面与内置演示索引，不请求外部网页。</p>
+        <p class="br-hint">本地浏览器：只搜索已保存的页面（AI 内容块写入），不请求外部网页。</p>
       </section>
 
       <!-- 首页 -->
@@ -555,19 +567,21 @@ onBeforeUnmount(() => {
         </form>
         <div v-if="homeError" class="br-inline-error" data-sp-test="browser-home-error" role="alert">{{ homeError }}</div>
 
-        <div class="br-section-title">快速搜索 <span>内置演示索引</span></div>
-        <div class="br-quick-chips">
-          <button
-            v-for="(link, index) in BROWSER_QUICK_LINKS"
-            :key="link.query"
-            type="button"
-            class="br-quick-chip"
-            :data-sp-test="`browser-quick-${index}`"
-            @click="quickSearch(link.query)"
-          >
-            <span aria-hidden="true">{{ link.icon }}</span> {{ link.label }}
-          </button>
-        </div>
+        <template v-if="BROWSER_QUICK_LINKS.length > 0">
+          <div class="br-section-title">快速搜索 <span>本地入口</span></div>
+          <div class="br-quick-chips">
+            <button
+              v-for="(link, index) in BROWSER_QUICK_LINKS"
+              :key="link.query"
+              type="button"
+              class="br-quick-chip"
+              :data-sp-test="`browser-quick-${index}`"
+              @click="quickSearch(link.query)"
+            >
+              <span aria-hidden="true">{{ link.icon }}</span> {{ link.label }}
+            </button>
+          </div>
+        </template>
 
         <div class="br-section-title">
           <span>最近搜索</span>
@@ -587,14 +601,14 @@ onBeforeUnmount(() => {
             <span class="br-history-time">{{ record.time }}</span>
           </button>
         </div>
-        <div v-else class="br-soft-empty" data-sp-test="browser-history-empty">还没有搜索记录，试试上面的快速搜索。</div>
+        <div v-else class="br-soft-empty" data-sp-test="browser-history-empty">还没有搜索记录，输入关键词开始搜索吧。</div>
 
         <div class="br-home-actions">
           <button type="button" class="br-ghost-btn" data-sp-test="browser-newtab-open" @click="openNewTab">＋ 新标签页</button>
         </div>
 
         <p class="br-hint">
-          结果来自 AI 已保存的页面与内置演示索引（7 条）；演示结果标注「演示」。所有搜索只在本机进行，不打开真实网页。
+          结果来自 AI 已保存的页面与历史搜索记录；所有搜索只在本机进行，不打开真实网页。
         </p>
       </section>
 
@@ -635,8 +649,8 @@ onBeforeUnmount(() => {
         <div v-else class="br-empty" data-sp-test="browser-empty">
           <div class="br-empty-icon" aria-hidden="true">🔍</div>
           <div class="br-empty-title">没有找到与「{{ ui.current.query }}」相关的本地结果</div>
-          <div class="br-empty-desc">试试更短的关键词，或点下面的快速搜索；也可以让主 AI 在剧情里写入新的网页内容。</div>
-          <div class="br-empty-quicks">
+          <div class="br-empty-desc">试试更短的关键词，或修改搜索词；也可以让主 AI 在剧情里写入新的网页内容。</div>
+          <div v-if="BROWSER_QUICK_LINKS.length > 0" class="br-empty-quicks">
             <button
               v-for="(link, index) in BROWSER_QUICK_LINKS.slice(0, 4)"
               :key="link.query"
@@ -731,7 +745,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <p class="br-hint">这是应用内「浏览器页面」视图：正文与配图均为本地演示或 AI 剧情内容，不代表真实网站；外部链接只显示文本，可复制，不会打开。</p>
+        <p class="br-hint">这是应用内「浏览器页面」视图：正文与配图为 AI 剧情写入的本地内容，不代表真实网站；外部链接只显示文本，可复制，不会打开。</p>
       </section>
 
       <!-- 收藏夹 -->

@@ -400,6 +400,13 @@
 .sp-fab:active {
   transform: scale(0.96);
 }
+.sp-fab--compact {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
 .sp-fab-icon {
   font-size: 18px;
   line-height: 1;

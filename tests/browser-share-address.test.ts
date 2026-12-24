@@ -21,6 +21,7 @@ import {
 } from '../src/modules/browser/view-model';
 import type { CardState } from '../src/core/card-state';
 import { phoneStore } from '../src/app/store';
+import { createDemoBrowserState } from './fixtures/browser-demo';
 
 function makeCard(contacts: unknown[] = [], browserState?: unknown): CardState {
   return {
@@ -50,7 +51,8 @@ let mountApp: App | null = null;
 let mountEl: HTMLElement | null = null;
 
 function mountBrowser(contacts: unknown[] = [CONTACT_A, CONTACT_B]): HTMLElement {
-  phoneStore.state = makeCard(contacts, createInitialBrowserState(1000));
+  // 显式播种浏览器夹具（运行时不再内置演示索引）。
+  phoneStore.state = makeCard(contacts, createDemoBrowserState(1000));
   phoneStore.activeModule = 'browser';
   phoneStore.activeConversation = null;
   phoneStore.ready = true;

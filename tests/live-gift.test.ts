@@ -5,7 +5,7 @@ import {
   LIVE_GIFTS,
   buildLiveContributionView,
   buildLiveRoomViewModel,
-  createInitialLiveState,
+  createLiveFixtureState,
   enterLiveRoom,
   findLiveGift,
   getLiveRoom,
@@ -19,10 +19,10 @@ import {
 } from '../src/modules/live/view-model';
 
 const NOW = 1_800_000_000_000;
-const HERO_ID = 'live-demo-huyueyue';
+const HERO_ID = 'live-fixture-huyueyue';
 
 function heroBase(): LiveState {
-  return createInitialLiveState(NOW);
+  return createLiveFixtureState(NOW);
 }
 
 describe('live · 礼物档位与查找', () => {
@@ -138,7 +138,7 @@ describe('live · 送礼物（本地流水，不联网不扣款）', () => {
   });
 
   it('listLiveGifts 按房间过滤并倒序（新 -> 旧）；roomId 缺省取全部', () => {
-    const second = 'live-demo-linshen';
+    const second = 'live-fixture-linshen';
     let state = heroBase();
     state = sendLiveGift(state, HERO_ID, { gift: '玫瑰' }, NOW + 1).state;
     state = sendLiveGift(state, second, { gift: '星星' }, NOW + 2).state;
@@ -153,8 +153,8 @@ describe('live · 送礼物（本地流水，不联网不扣款）', () => {
   it('礼物在不同房间互不影响；坏房间被清理时其礼物流水与贡献一起移除', () => {
     let state = heroBase();
     state = sendLiveGift(state, HERO_ID, { gift: '玫瑰' }, NOW + 1).state;
-    state = sendLiveGift(state, 'live-demo-suwan', { gift: '钻石' }, NOW + 2).state;
-    expect(state.contributions).toEqual({ [HERO_ID]: 1, 'live-demo-suwan': 200 });
+    state = sendLiveGift(state, 'live-fixture-suwan', { gift: '钻石' }, NOW + 2).state;
+    expect(state.contributions).toEqual({ [HERO_ID]: 1, 'live-fixture-suwan': 200 });
 
     // 只剩一间房时，另一间的礼物流水 / 贡献被 pruneRefs 清掉。
     const single: LiveState = {
@@ -243,7 +243,7 @@ describe('live · 贡献榜视图', () => {
     let state = enterLiveRoom(heroBase(), HERO_ID, NOW + 1);
     state = sendLiveGift(state, HERO_ID, { gift: '玫瑰' }, NOW + 2).state;
     state = sendLiveGift(state, HERO_ID, { gift: '糖果' }, NOW + 3).state;
-    state = sendLiveGift(state, 'live-demo-linshen', { gift: '钻石' }, NOW + 4).state;
+    state = sendLiveGift(state, 'live-fixture-linshen', { gift: '钻石' }, NOW + 4).state;
 
     const view = buildLiveRoomViewModel(state, HERO_ID)!;
     expect(view.giftCount).toBe(2);

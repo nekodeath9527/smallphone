@@ -1,8 +1,9 @@
 /**
  * 论坛视图模型（纯 TS，不依赖 Vue / DOM / 酒馆）。
  *
- * 数据来源：`state.modules.forum`（由本模块 `createInitialForumState` 播种，
+ * 数据来源：`state.modules.forum`（首次打开由本模块 `createInitialForumState` 初始化为空论坛，
  * 之后由用户动作与 `ingestForum` 合并 AI 的 `<phone_module type="forum">` 块）。
+ * 演示/测试内容只在测试显式调用 `createDemoForumState` 时出现，运行时不再默认播种。
  * 用户动作函数都是“接收旧 state → 返回新 state”的纯函数；UI 只负责写回并 scheduleSave。
  */
 import { stableContentHash } from '../../core/app-content';
@@ -570,15 +571,19 @@ export function resetForumSourceState(
   };
 }
 
-/** 本地演示内容（参考旧截图 90/91/92/93 自行改写；不依赖任何外网图片）。 */
-export function createInitialForumState(now: number = Date.now()): ForumState {
+/**
+ * 测试用演示夹具（仅供测试显式调用；运行时默认不再播种）。
+ * 使用 `forum-fixture-*` id，因此不会被“旧演示清理”剔除；旧版 `forum-demo-*` 持久化数据会被 normalize 清掉。
+ * 参考旧截图 90/91/92/93 自行改写；不依赖任何外网图片。
+ */
+export function createDemoForumState(now: number = Date.now()): ForumState {
   const state = createForumStateEmpty(now);
   const seeds: Array<{ board: ForumBoard; minutesAgo: number; raw: UnknownRecord }> = [
     {
       board: 'pinned',
       minutesAgo: 360,
       raw: {
-        id: 'forum-demo-pinned', title: '二中中秋日祭 · 摊位招募', author: '学生会', category: '官方公告',
+        id: 'forum-fixture-pinned', title: '二中中秋日祭 · 摊位招募', author: '学生会', category: '官方公告',
         content: '本周五放学后操场集合，各班可报名一个摊位，报名截止到明晚。有才艺的同学也可以来报名暖场节目。',
         views: 1280, likes: 46, time: '12:30',
         comments: [
@@ -592,7 +597,7 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
       board: 'nearby',
       minutesAgo: 40,
       raw: {
-        id: 'forum-demo-cat', title: '二中后门的猫咖开张了', author: '月月', category: '分享',
+        id: 'forum-fixture-cat', title: '二中后门的猫咖开张了', author: '月月', category: '分享',
         content: '三花猫特别亲人，穿校服可以打八折，放学后可以一起去坐坐。',
         views: 86, likes: 12, time: '17:20',
         comments: [
@@ -606,7 +611,7 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
       board: 'nearby',
       minutesAgo: 95,
       raw: {
-        id: 'forum-demo-shop', title: '校门口新开的文具店', author: '张鹏', category: '求助',
+        id: 'forum-fixture-shop', title: '校门口新开的文具店', author: '张鹏', category: '求助',
         content: '有很便宜的便利贴和晚自习小台灯，有人去过吗？想问问哪款台灯不伤眼。',
         views: 47, likes: 5, time: '16:05',
         comments: [
@@ -619,7 +624,7 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
       board: 'nearby',
       minutesAgo: 130,
       raw: {
-        id: 'forum-demo-snack', title: '食堂二楼多了夜宵窗口', author: '小满', category: '闲聊',
+        id: 'forum-fixture-snack', title: '食堂二楼多了夜宵窗口', author: '小满', category: '闲聊',
         content: '九点以后有热乎的馄饨和关东煮，晚自习下课终于不用饿着肚子回宿舍了。',
         views: 64, likes: 9, time: '15:40',
         comments: [
@@ -632,7 +637,7 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
       board: 'discover',
       minutesAgo: 160,
       raw: {
-        id: 'forum-demo-library', title: '图书馆三楼靠窗的座位热不热', author: '张鹏', category: '求助',
+        id: 'forum-fixture-library', title: '图书馆三楼靠窗的座位热不热', author: '张鹏', category: '求助',
         content: '自习的朋友反馈一下，空调最近有没有开。靠窗那边下午晒不晒？',
         views: 47, likes: 7, time: '14:20',
         comments: [
@@ -645,7 +650,7 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
       board: 'discover',
       minutesAgo: 210,
       raw: {
-        id: 'forum-demo-radio', title: '校园广播站征稿：写给你的秋天', author: '青', category: '分享',
+        id: 'forum-fixture-radio', title: '校园广播站征稿：写给你的秋天', author: '青', category: '分享',
         content: '晚霞、落叶、操场上的风……把你想说的话投进广播站门口的信箱，下周一晚读时间会选出几篇读出来。',
         views: 112, likes: 18, time: '13:10',
         comments: [
@@ -658,7 +663,7 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
       board: 'discover',
       minutesAgo: 240,
       raw: {
-        id: 'forum-demo-magazine', title: '旧书店里翻到一本十年前的校刊', author: '舟', category: '经验',
+        id: 'forum-fixture-magazine', title: '旧书店里翻到一本十年前的校刊', author: '舟', category: '经验',
         content: '上面居然有我们班主任年轻时的照片，店主说校刊可以单买。',
         views: 73, likes: 11, time: '11:50',
         comments: [
@@ -671,7 +676,7 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
       board: 'trending',
       minutesAgo: 12,
       raw: {
-        id: 'forum-demo-trend-program', title: '二中中秋日祭节目单疑似流出', author: '校园观察员', category: '爆料',
+        id: 'forum-fixture-trend-program', title: '二中中秋日祭节目单疑似流出', author: '校园观察员', category: '爆料',
         content: '有同学在打印室看到了一份节目单，压轴节目好像是教师合唱？具体以官方通知为准。',
         views: 8600, likes: 136, hot: '9.8万', time: '18:10',
         comments: [
@@ -685,7 +690,7 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
       board: 'trending',
       minutesAgo: 20,
       raw: {
-        id: 'forum-demo-trend-sunset', title: '晚自习后的橘粉色晚霞刷屏了', author: '月月', category: '分享',
+        id: 'forum-fixture-trend-sunset', title: '晚自习后的橘粉色晚霞刷屏了', author: '月月', category: '分享',
         content: '今天的天空像打翻的橘子汽水，走廊上全是举着手机拍照的人。',
         views: 7200, likes: 82, hot: '8.2万', time: '18:05',
         comments: [
@@ -698,7 +703,7 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
       board: 'trending',
       minutesAgo: 28,
       raw: {
-        id: 'forum-demo-trend-kittens', title: '教学楼后面的流浪猫生了三只小猫', author: '小满', category: '爆料',
+        id: 'forum-fixture-trend-kittens', title: '教学楼后面的流浪猫生了三只小猫', author: '小满', category: '爆料',
         content: '三只小奶猫都还很小，大家路过时不要围太近，也别随便喂东西。',
         views: 4800, likes: 41, hot: '6.4万', time: '17:50',
         comments: [
@@ -718,6 +723,11 @@ export function createInitialForumState(now: number = Date.now()): ForumState {
   return state;
 }
 
+/** 首次打开论坛的初始状态：空论坛（不再播种任何演示/测试内容）。 */
+export function createInitialForumState(now: number = Date.now()): ForumState {
+  return createForumStateEmpty(now);
+}
+
 function isStateLike(raw: unknown): raw is ForumState {
   if (!isRecord(raw)) return false;
   return raw.schemaVersion === 1 && isRecord(raw.boards) && isRecord(raw.posts);
@@ -725,14 +735,14 @@ function isStateLike(raw: unknown): raw is ForumState {
 
 export interface NormalizeForumStateOptions {
   now?: number;
-  /** 结构缺失/损坏时：demo = 本地演示内容；empty = 空论坛（ingest 用）。默认 demo。 */
+  /** 兼容旧调用；结构缺失/损坏时始终回落空论坛，不再播种演示内容。 */
   fallback?: 'demo' | 'empty';
 }
 
 export function normalizeForumState(raw: unknown, options: NormalizeForumStateOptions = {}): ForumState {
   const now = options.now ?? Date.now();
   if (!isStateLike(raw)) {
-    return options.fallback === 'empty' ? createForumStateEmpty(now) : createInitialForumState(now);
+    return createForumStateEmpty(now);
   }
   const state = createForumStateEmpty(now);
   state.createdAt = typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : now;
@@ -741,8 +751,11 @@ export function normalizeForumState(raw: unknown, options: NormalizeForumStateOp
   // 先按对象键收集有效帖子（正常化）；坏项直接丢弃。
   for (const [key, rawPost] of Object.entries(raw.posts)) {
     if (!isRecord(rawPost)) continue;
+    // 0.2.5：旧版持久化的演示种子（forum-demo-*）安全剔除；真实帖子 / 本地帖不受影响。
+    if (text(key).startsWith('forum-demo-') || text(rawPost.id).startsWith('forum-demo-')) continue;
     const normalized = normalizeForumPost(rawPost, { now, authorFallback: '匿名' });
     if (!normalized) continue;
+    if (normalized.id.startsWith('forum-demo-')) continue;
     const id = validId(key) && !text(rawPost.id) ? key : normalized.id;
     if (state.posts[id]) continue;
     normalized.id = id;

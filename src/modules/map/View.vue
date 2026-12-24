@@ -448,7 +448,7 @@ const allPlaceCount = computed(() => flattenMapPlaces(model.value.places).length
         <button v-if="query" type="button" class="search-clear" data-sp-test="map-search-clear" aria-label="清空搜索" @click="query = ''">✕</button>
       </div>
       <div v-if="!query.trim()" class="panel-hint" data-sp-test="map-search-hint">
-        输入关键词查找地点，例如「图书馆」「沐遇露」；人物、状态、事件和子地点也可以搜索。
+         输入关键词查找地点、人物、状态、事件和子地点。
       </div>
       <div v-else-if="searchResults.length === 0" class="panel-empty" data-sp-test="map-search-empty">
         <span aria-hidden="true">🔎</span>

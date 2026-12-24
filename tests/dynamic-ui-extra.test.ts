@@ -15,7 +15,7 @@ import { getModuleState, setModuleState } from '../src/core/card-state';
 import { phoneStore, stopStore } from '../src/app/store';
 import DynamicView from '../src/modules/dynamic/View.vue';
 import {
-  createInitialDynamicState,
+  createDemoDynamicState,
   normalizeDynamicState,
   type DynamicState,
 } from '../src/modules/dynamic/view-model';
@@ -54,7 +54,7 @@ describe('dynamic UI · F6 底栏 + 三页签 + 转发', () => {
   });
 
   async function mountDynamic(initial?: DynamicState): Promise<void> {
-    phoneStore.state = makeCard(initial ?? createInitialDynamicState(ME, T0));
+    phoneStore.state = makeCard(initial ?? createDemoDynamicState(ME, T0));
     phoneStore.activeModule = 'dynamic';
     host = document.createElement('div');
     document.body.appendChild(host);
@@ -179,7 +179,7 @@ describe('dynamic UI · F6 底栏 + 三页签 + 转发', () => {
     expect(followers.getAttribute('title')).toMatch(/^\d+$/);
 
     // 造一个大粉丝数，检查 w 格式
-    const big = createInitialDynamicState(ME, T0);
+    const big = createDemoDynamicState(ME, T0);
     const profile = big.profiles[ME]!;
     profile.followers = 12345;
     profile.likes = 1234;
@@ -211,7 +211,7 @@ describe('dynamic UI · F6 底栏 + 三页签 + 转发', () => {
   });
 
   it('历史动态详情只读：显示提示且没有评论输入框', async () => {
-    const state = createInitialDynamicState(ME, T0);
+    const state = createDemoDynamicState(ME, T0);
     const firstId = state.feedOrder[0]!;
     state.posts[firstId] = { ...state.posts[firstId]!, isHistory: true };
     await mountDynamic(state);

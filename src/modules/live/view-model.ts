@@ -5,7 +5,8 @@ import type { AiContentSource, PhoneAppSourceScope } from '../types';
  *
  * 设计要点：
  * - 本地状态只存“用户动作产生的数据 + 必要的房间展示数据”，不存 DOM / 临时 UI 状态；
- * - 角色卡首次没有 `modules.live` 时写入 4 个内置演示房间；任何字段损坏都回落到可用状态；
+ * - 角色卡首次没有 `modules.live` 时写入空直播状态（不再默认播种演示房间）；
+ *   任何字段损坏都回落到可用状态；演示房间只由测试显式调用 `createDemoLiveState` 构造；
  * - 点赞 / 关注用 `likedRoomIds` / `followedRoomIds` 记录本地动作，展示计数 = 数据基准值 + 本地动作，
  *   这样 AI 重新写入房间数据时不会覆盖用户自己的点赞与关注；
  * - 弹幕 / 醒目留言都带 `mine` 标记，AI 重写直播间时只替换非 `mine` 的条目，保留用户本地发送的内容；
@@ -752,10 +753,11 @@ function demoSuperchat(items: Array<[string, number, string]>, baseAt: number): 
 }
 
 /**
- * 内置演示房间：4 间全部可以进入，第一间（胡月月 / 晚自习后的闲聊电台）有完整多条内容；
+ * 内置演示房间（仅供测试显式调用；运行时默认不再播种）：
+ * 4 间全部可以进入，第一间（胡月月 / 晚自习后的闲聊电台）有完整多条内容；
  * 全部标记 origin: 'demo'，界面会明确标注“本地演示 · 非真实在线直播”。
  */
-function buildDemoRooms(now: number): LiveRoom[] {
+export function buildDemoRooms(now: number): LiveRoom[] {
   const base = {
     origin: 'demo' as const,
     updatedAt: now,
@@ -915,12 +917,12 @@ function buildDemoRooms(now: number): LiveRoom[] {
   ];
 }
 
-/** 首次打开直播模块时写入的初始状态：4 个内置本地演示房间，未选中任何房间。 */
+/** 首次打开直播模块时写入的初始状态：空房间列表，未选中任何房间（不再播种演示房间）。 */
 export function createInitialLiveState(now: number = Date.now()): LiveState {
   const at = Number.isFinite(now) ? now : Date.now();
   return {
     schemaVersion: 1,
-    rooms: buildDemoRooms(at),
+    rooms: [],
     selectedRoomId: null,
     followedRoomIds: [],
     likedRoomIds: [],
@@ -931,6 +933,29 @@ export function createInitialLiveState(now: number = Date.now()): LiveState {
     createdAt: at,
     updatedAt: at,
   };
+}
+
+/**
+ * 旧版本地演示状态（仅供旧数据清理测试 / 夹具使用）：4 个内置演示房间，id 为 live-demo-*、origin 为 demo。
+ * 运行时不再默认播种；normalizeLiveState 会把这些旧演示房间安全剔除。
+ */
+export function createDemoLiveState(now: number = Date.now()): LiveState {
+  const at = Number.isFinite(now) ? now : Date.now();
+  return { ...createInitialLiveState(at), rooms: buildDemoRooms(at) };
+}
+
+/**
+ * 测试用直播夹具（仅供测试显式调用）：示例内容与旧演示房间相同，但 id 改为 live-fixture-*、origin 为 ai，
+ * 因此可正常通过 normalize / ingest（不会被旧演示清理剔除）。
+ */
+export function createLiveFixtureState(now: number = Date.now()): LiveState {
+  const at = Number.isFinite(now) ? now : Date.now();
+  const rooms = buildDemoRooms(at).map(room => ({
+    ...room,
+    id: room.id.replace(/^live-demo-/, 'live-fixture-'),
+    origin: 'ai' as const,
+  }));
+  return { ...createInitialLiveState(at), rooms };
 }
 
 // ---------------------------------------------------------------------------
@@ -1073,7 +1098,7 @@ function rebuildContributions(raw: unknown, ids: Set<string>): Record<string, nu
 
 /**
  * 把任意原始 `modules.live` 数据归一化成可用状态。
- * - null / 非对象 / rooms 为空 / 全部是坏条目 → 回落内置演示房间（保留已记录的 appliedHashes）；
+ * - null / 非对象 / rooms 为空 / 全部是坏条目 → 回落空直播状态（保留 appliedHashes 与时间戳），不再播种演示房间；
  * - 过滤坏房间、坏条目、重复 id、失效引用（selected / follow / like / contentIndex）；
  * - 永远返回新对象，不修改入参。
  */
@@ -1084,8 +1109,14 @@ export function normalizeLiveState(raw: unknown, now: number = Date.now()): Live
   const rooms: LiveRoom[] = [];
   const seen = new Set<string>();
   for (const item of rawRooms) {
+    // 0.2.5：旧版持久化的演示房间（origin: 'demo' 或 live-demo-* id）安全剔除；
+    // 引用它们的 selected / followed / liked / contentIndex / giftLog / contributions 会在下方按剩余房间重建。
+    if (isRecord(item)) {
+      const rawId = typeof item.id === 'string' ? item.id.trim() : '';
+      if (item.origin === 'demo' || rawId.startsWith('live-demo-')) continue;
+    }
     const room = normalizeRoom(item, at);
-    if (!room || seen.has(room.id)) continue;
+    if (!room || room.origin === 'demo' || room.id.startsWith('live-demo-') || seen.has(room.id)) continue;
     seen.add(room.id);
     rooms.push(room);
   }
@@ -1093,6 +1124,10 @@ export function normalizeLiveState(raw: unknown, now: number = Date.now()): Live
   if (rooms.length === 0) {
     const seed = createInitialLiveState(at);
     seed.appliedHashes = appliedHashes;
+    const created = finiteNumber(raw.createdAt);
+    const updated = finiteNumber(raw.updatedAt);
+    if (created !== null) seed.createdAt = created;
+    if (updated !== null) seed.updatedAt = updated;
     return seed;
   }
   const ids = new Set(rooms.map(room => room.id));
@@ -1188,11 +1223,13 @@ export function buildLiveHallViewModel(rawState: unknown, filter: LiveFilterKey 
   const demoRoomCount = state.rooms.filter(room => room.origin === 'demo').length;
   const hasAiRooms = state.rooms.some(room => room.origin === 'ai');
   const totalRooms = state.rooms.length;
-  const sourceNote = demoRoomCount === totalRooms
-    ? '本地演示数据 · 非真实在线直播'
-    : demoRoomCount > 0
-      ? '本地演示 + AI 剧情数据 · 非真实联网直播'
-      : '本地数据 · 内容来自 AI 写入的内容块，非真实联网直播';
+  const sourceNote = totalRooms === 0
+    ? '本地数据 · 内容来自 AI 写入的内容块，非真实联网直播'
+    : demoRoomCount === totalRooms
+      ? '本地演示数据 · 非真实在线直播'
+      : demoRoomCount > 0
+        ? '本地演示 + AI 剧情数据 · 非真实联网直播'
+        : '本地数据 · 内容来自 AI 写入的内容块，非真实联网直播';
   const activeLabel = LIVE_FILTERS.find(chip => chip.key === activeFilter)?.label ?? '推荐';
   let emptyText = '还没有直播间，等待后续内容。';
   if (activeFilter === 'live') emptyText = '现在没有正在直播的房间，去「推荐」看看其他回放吧。';

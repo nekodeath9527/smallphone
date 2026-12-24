@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { closePhone, phoneStore } from '../store';
+import { displaySettings } from '../display-settings';
 import { phoneModules } from '../../modules/registry';
 import type { PhoneModule } from '../../modules/types';
 import HomeScreen from './HomeScreen.vue';
@@ -114,6 +115,7 @@ const wrapperStyle = computed<Record<string, string>>(() => ({
 <template>
   <div
     class="phone-wrapper sp-phone"
+    :class="{ 'controls-in-notch': displaySettings.controlsInNotchArea }"
     data-sp-test="phone"
     role="dialog"
     aria-label="小手机"

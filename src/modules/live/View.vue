@@ -38,7 +38,7 @@ const myName = computed(() => {
 });
 
 /**
- * 首次打开：没有 modules.live 时写入内置演示状态并保存。
+ * 首次打开：没有 modules.live 时写入空直播状态并保存（不再默认播种演示房间）。
  * 已有状态但结构较旧 / 缺字段时归一化后写回，保证刷新行为一致。
  */
 function ensureLiveModuleState(): void {

@@ -18,7 +18,7 @@ import {
   buildDynamicFeedViewModel,
   buildDynamicPostDetailViewModel,
   buildDynamicProfileViewModel,
-  createInitialDynamicState,
+  createDemoDynamicState,
   createDynamicStateEmpty,
   formatDynamicCount,
   isDynamicPostBookmarked,
@@ -34,7 +34,7 @@ import {
 
 const NOW = new Date(2026, 11, 24, 18, 30, 0).getTime();
 const ME = '小铃';
-const initial = createInitialDynamicState(ME, NOW);
+const initial = createDemoDynamicState(ME, NOW);
 const firstPostId = initial.feedOrder[0]!;
 
 function readView(): string {

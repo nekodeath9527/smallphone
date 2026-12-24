@@ -2,19 +2,29 @@
 /**
  * 小手机 2 · 设置页
  *
- * 旧版是「菜单（15 项）→ 子页」两层结构；这里照同样结构重做：
- * - 可编辑（本机）：用户数据、聊天气泡、其他设置、模块开关；
- * - 只读展示角色卡内置数据：角色数据、头像背景库、音乐库、表情包库、角色图片库、地图数据；
- * - 诚实说明页（新版不调外部 API / 不写世界书）：API 配置、绘图配置、预设配置、世界书管理、自动回复；
- * - 入口：插入世界书提示词（跳到「提示词」模块）。
+ * 旧版是「菜单（15 项）→ 子页」两层结构；这里照同样结构。
+ * 0.2.5 起旧版设置里所有可设置项都落到可编辑子页：
+ * - 数据：用户数据 / 角色数据 / 头像背景库 / 音乐库 / 表情包库 / 角色图片库 / 地图数据；
+ * - 提示词与生成：API 配置 / 绘图配置 / 预设配置（含自动填充）/ 世界书管理 /
+ *   插入世界书提示词 / 自动回复；
+ * - 外观：聊天气泡 / 其他设置（正文卡片 + 显示设置 + 时间变量绑定）；
+ * - 应用开关：模块开关。
+ *
+ * 子页拆成 `./<Name>Page.vue`；本文件只负责菜单、导航与几个本机设置页。
  */
-import { computed, ref } from 'vue';
-import { goHome, openModule, phoneStore, scheduleSave } from '../../../app/store';
+import { computed, ref, type Component } from 'vue';
+import { goHome, phoneStore, scheduleSave } from '../../../app/store';
 import { PHONE_MODULE_META } from '../../../app/shell/module-meta';
 import type { ModuleId } from '../../../shared/types';
 import { resolvePhoneUserDisplayName } from '../../../shared/user-name';
+import {
+  DISPLAY_SETTINGS_KEY,
+  displaySettings,
+  reloadDisplaySettings,
+  updateDisplaySetting,
+  type DisplayVariableType,
+} from '../../../app/display-settings';
 import { SMALLPHONE_VERSION } from '../version';
-import { buildContactRows, buildGroupRows, buildLibrary } from '../view-model';
 import {
   SETTINGS_PAGES,
   findSettingsPage,
@@ -23,16 +33,6 @@ import {
   type SettingsPageMeta,
 } from '../menu';
 import {
-  USER_BG_FIELDS,
-  USER_BIO_FIELD,
-  USER_TEXT_FIELDS,
-  applyUserPatch,
-  buildUserDraft,
-  hasFont,
-  type UserDraft,
-  type UserEditableKey,
-} from '../user-model';
-import {
   checkCssBalance,
   clearChatCss,
   previewScopedCss,
@@ -40,23 +40,36 @@ import {
   writeChatCss,
   type ChatCssSettings,
 } from '../chat-css-model';
-import {
-  CHARACTER_IMAGE_TABS,
-  buildCharacterImageLibrary,
-  countImages,
-  type CharacterImageTab,
-} from '../character-images';
-import { buildMapView, iconGlyph } from '../map-model';
-import {
-  NO_EXTERNAL_API_NOTE,
-  NO_WORLDBOOK_NOTE,
-  buildApiInfoView,
-  buildAutoReplyInfoView,
-  buildImageGenInfoView,
-  buildPresetInfoView,
-  buildWorldbookInfoView,
-  type InfoRow,
-} from '../info-model';
+import UserPage from './UserPage.vue';
+import CharactersPage from './CharactersPage.vue';
+import AvatarsPage from './AvatarsPage.vue';
+import MusicPage from './MusicPage.vue';
+import StickersPage from './StickersPage.vue';
+import CharacterImagesPage from './CharacterImagesPage.vue';
+import MapPage from './MapPage.vue';
+import ApiPage from './ApiPage.vue';
+import ImageGenPage from './ImageGenPage.vue';
+import PresetPage from './PresetPage.vue';
+import WorldbookPage from './WorldbookPage.vue';
+import PromptsInsertPage from './PromptsInsertPage.vue';
+import AutoReplyPage from './AutoReplyPage.vue';
+
+/** 已拆成独立组件的设置子页；chat-css / other / modules 仍在本文件里。 */
+const PAGE_COMPONENTS: Partial<Record<SettingsPageId, Component>> = {
+  user: UserPage,
+  characters: CharactersPage,
+  avatars: AvatarsPage,
+  music: MusicPage,
+  stickers: StickersPage,
+  'character-images': CharacterImagesPage,
+  map: MapPage,
+  api: ApiPage,
+  imagegen: ImageGenPage,
+  preset: PresetPage,
+  worldbook: WorldbookPage,
+  'prompts-insert': PromptsInsertPage,
+  'auto-reply': AutoReplyPage,
+};
 
 // ---------------------------------------------------------------------------
 // 菜单 / 子页导航
@@ -64,6 +77,7 @@ import {
 
 const page = ref<SettingsPageId | null>(null);
 const currentPage = computed<SettingsPageMeta | null>(() => (page.value ? findSettingsPage(page.value) : null));
+const pageComponent = computed<Component | null>(() => (page.value ? PAGE_COMPONENTS[page.value] ?? null : null));
 const menuGroups = computed(() => groupSettingsPages());
 const notice = ref<string | null>(null);
 
@@ -73,16 +87,12 @@ function clearNotice(): void {
 
 function openPage(id: SettingsPageId): void {
   clearNotice();
-  if (id === 'prompts-insert') {
-    // 真正的编辑在「提示词」模块（只读复制 + 自定义 / 恢复默认），这里不重复实现。
-    openModule('prompts');
-    return;
-  }
   page.value = id;
-  if (id === 'user') initUserDraft();
   if (id === 'chat-css') initCssDraft();
-  if (id === 'other') initCardPrefs();
-  if (id === 'character-images') flushCharacterImages();
+  if (id === 'other') {
+    initCardPrefs();
+    initDisplayDrafts();
+  }
 }
 
 function backToMenu(): void {
@@ -90,100 +100,12 @@ function backToMenu(): void {
   page.value = null;
 }
 
-// ---------------------------------------------------------------------------
-// 用户数据（可编辑，写 profile.user）
-// ---------------------------------------------------------------------------
-
-const userDraft = ref<UserDraft | null>(null);
-
-function initUserDraft(): void {
-  userDraft.value = buildUserDraft(phoneStore.state);
-}
-
-const userFonts = computed(() => userDraft.value?.fonts ?? []);
-
-function saveUser(): void {
-  const draft = userDraft.value;
-  if (!draft) return;
-  const result = applyUserPatch(phoneStore.state, draft.values);
-  if (!result.ok) {
-    notice.value = '还没有读取到角色卡状态，稍后再试。';
-    return;
-  }
-  if (result.changed.length === 0) {
-    notice.value = '没有改动，无需保存。';
-    return;
-  }
-  scheduleSave();
-  notice.value = `已保存 ${result.changed.length} 项（角色卡）。`;
-  initUserDraft();
-}
-
-function resetUserDraft(): void {
-  initUserDraft();
-  notice.value = null;
-}
-
-function isFont(name: string): boolean {
-  return hasFont(userDraft.value ?? { values: {} as UserDraft['values'], fonts: [], fontsEmpty: true }, name);
-}
-
-// ---------------------------------------------------------------------------
-// 角色数据 / 素材库（只读）
-// ---------------------------------------------------------------------------
-
-const contactRows = computed(() => buildContactRows(phoneStore.state));
-const groupRows = computed(() => buildGroupRows(phoneStore.state));
-const library = computed(() => buildLibrary(phoneStore.state));
-
-const AVATAR_TONES = ['#f78fa7', '#7da2f5', '#f6b56b', '#71cfa4', '#b39df5', '#66c2e6'];
-function avatarTone(name: string): string {
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
-  return AVATAR_TONES[hash % AVATAR_TONES.length]!;
-}
-function initialOf(name: string): string {
-  return Array.from(name.trim())[0] ?? '?';
-}
-
+/** 设置页底部/子页里的「当前用户」提示。 */
 const currentStateLabel = computed(() => {
   const user = phoneStore.state?.profile.user;
   if (!user) return '未读取到用户数据';
   return `当前用户：${resolvePhoneUserDisplayName(user)}${user.font ? ' · 字体 ' + user.font : ''}`;
 });
-
-// 角色图片库
-const imageTab = ref<CharacterImageTab>('chat');
-const characterImages = computed(() => buildCharacterImageLibrary(phoneStore.state));
-const imageEntries = computed(() => {
-  const view = characterImages.value;
-  if (imageTab.value === 'live') return view.live;
-  if (imageTab.value === 'common') return view.common;
-  return view.chat;
-});
-function flushCharacterImages(): void {
-  // 只是确保切换页签时有响应式依赖（无需操作）。
-  void characterImages.value.total;
-}
-
-// 地图数据
-const mapView = computed(() => buildMapView(phoneStore.state));
-
-// ---------------------------------------------------------------------------
-// 诚实说明页（不调外部 API / 不写世界书）
-// ---------------------------------------------------------------------------
-
-const infoRows = computed<InfoRow[]>(() => {
-  const state = phoneStore.state;
-  if (page.value === 'api') return buildApiInfoView(state).rows;
-  if (page.value === 'imagegen') return buildImageGenInfoView(state).rows;
-  if (page.value === 'preset') return buildPresetInfoView(state).rows;
-  if (page.value === 'worldbook') return buildWorldbookInfoView(state).rows;
-  if (page.value === 'auto-reply') return buildAutoReplyInfoView(state).rows;
-  return [];
-});
-
-const autoReplyRecent = computed(() => buildAutoReplyInfoView(phoneStore.state).recent);
 
 // ---------------------------------------------------------------------------
 // 聊天气泡（可编辑，写 localStorage `phone_chat_custom_css`）
@@ -215,6 +137,14 @@ function clearCssText(): void {
 
 function onCssEdit(): void {
   cssSaved.value = false;
+}
+
+/** 清空自定义 CSS 内容并立即保存（保留启用开关）。 */
+function resetCssToEmpty(): void {
+  clearCssText();
+  const saved = writeChatCss(cssDraft.value);
+  cssSaved.value = saved;
+  notice.value = saved ? '已清空自定义 CSS 并保存。' : '浏览器存储不可用，清空只在当前页面生效。';
 }
 
 // ---------------------------------------------------------------------------
@@ -286,15 +216,74 @@ function setCardPref(key: string, event: Event): void {
   }
 }
 
-/** 旧版「显示设置」里新版对应行为（如实展示，不做假开关）。 */
-const displayFacts: ReadonlyArray<{ label: string; value: string; hint: string }> = [
-  { label: '打开手机', value: '右下角悬浮按钮 / 酒馆里点开', hint: '旧版的「初始化时显示手机」与 7 个酒馆按钮在新版没有一一对应；新版只有一个悬浮按钮' },
-  { label: '显示方式', value: '悬浮按钮 + 手机壳', hint: '点手机右上角 × 或按 Esc 关闭；再点悬浮按钮打开' },
-  { label: '拖动位置', value: '记住最后位置', hint: '拖动按钮记忆保存在浏览器 localStorage（旧键 phone_drag_position 会自动迁移）' },
-  { label: '历史楼层读取', value: '最近 30 条 assistant 楼层', hint: '新版启动/切聊天时回扫最近 30 条；需要更多可在「消息管理 → 统一旧消息 → 不限范围」手动扫' },
-  { label: '追加到最后楼层', value: '不写酒馆楼层', hint: '新版从不修改酒馆正文；手机内容块由 AI 自己写，插件只读' },
-  { label: '日期/时间变量', value: '使用本机时间', hint: '新版不做旧版的「跳转时间」弹层（旧版那个会写 system 消息）' },
+// ---------------------------------------------------------------------------
+// 其他设置：旧版「显示设置 / 时间设置」（localStorage 旧键 phone_display_settings）
+// ---------------------------------------------------------------------------
+
+type DisplayBoolKey =
+  | 'showOnInit'
+  | 'showFloatingButton'
+  | 'controlsInNotchArea'
+  | 'appendToLastMessage'
+  | 'chatAppendToLastMessage'
+  | 'emitGenerationEnded'
+  | 'useDateTimeVariables';
+
+const DISPLAY_BOOL_OPTIONS: ReadonlyArray<{ key: DisplayBoolKey; label: string }> = [
+  { key: 'showOnInit', label: '初始化时显示手机' },
+  { key: 'showFloatingButton', label: '显示悬浮手机按钮（关闭后缩成小圆点）' },
+  { key: 'controlsInNotchArea', label: '移动 / 关闭按钮放到刘海上方' },
+  { key: 'appendToLastMessage', label: '追加到最后楼层（旧版权兼容）' },
+  { key: 'chatAppendToLastMessage', label: '聊天追加到最后楼层（旧版权兼容）' },
+  { key: 'emitGenerationEnded', label: '模拟生成开始 / 结束事件（旧版权兼容）' },
+  { key: 'useDateTimeVariables', label: '使用日期 / 时间变量' },
 ];
+
+const DISPLAY_VARIABLE_TYPES: ReadonlyArray<{ value: DisplayVariableType; label: string }> = [
+  { value: 'chat', label: '聊天变量 chat' },
+  { value: 'message', label: '楼层变量 message' },
+  { value: 'character', label: '角色变量 character' },
+  { value: 'global', label: '全局变量 global' },
+];
+
+const historyReadCountDraft = ref<number>(100);
+const dateVarType = ref<DisplayVariableType>('chat');
+const dateVarPath = ref('');
+const timeVarType = ref<DisplayVariableType>('chat');
+const timeVarPath = ref('');
+
+function initDisplayDrafts(): void {
+  reloadDisplaySettings();
+  historyReadCountDraft.value = displaySettings.historyReadCount;
+  dateVarType.value = displaySettings.dateVariableBinding?.type ?? 'chat';
+  dateVarPath.value = displaySettings.dateVariableBinding?.path ?? '';
+  timeVarType.value = displaySettings.timeVariableBinding?.type ?? 'chat';
+  timeVarPath.value = displaySettings.timeVariableBinding?.path ?? '';
+}
+
+function setDisplayBool(key: DisplayBoolKey, event: Event): void {
+  const checked = (event.target as HTMLInputElement | null)?.checked === true;
+  updateDisplaySetting(key, checked);
+  notice.value = '显示设置已保存（本机 localStorage，换浏览器需重新设置）。';
+}
+
+function saveHistoryReadCount(): void {
+  const parsed = Number(historyReadCountDraft.value);
+  const value = Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 100;
+  historyReadCountDraft.value = value;
+  updateDisplaySetting('historyReadCount', value);
+  notice.value = value === 0
+    ? '历史楼层读取数量已保存：0（全部，越大越慢）。下次启动 / 切换聊天生效。'
+    : `历史楼层读取数量已保存：${value} 层。下次启动 / 切换聊天生效。`;
+}
+
+function saveTimeVariableBindings(): void {
+  const datePath = dateVarPath.value.trim();
+  const timePath = timeVarPath.value.trim();
+  updateDisplaySetting('dateVariableBinding', datePath ? { type: dateVarType.value, path: datePath } : null);
+  updateDisplaySetting('timeVariableBinding', timePath ? { type: timeVarType.value, path: timePath } : null);
+  notice.value = '日期 / 时间变量绑定已保存（旧键 phone_display_settings）。新版手机时钟目前仍跟随本机时间。';
+}
 
 // ---------------------------------------------------------------------------
 // 模块开关（既有能力，保留）
@@ -373,7 +362,7 @@ function setEnabled(id: ModuleId, event: Event): void {
               </button>
             </div>
           </template>
-          <p class="settings-tip">点各项可进入子页。可编辑项会写回角色卡（或沿用旧版本地存储）；只读项展示角色卡里的真实数据。</p>
+          <p class="settings-tip">旧版设置里的可设置项都在这里：数据、素材、API / 绘图 / 预设 / 世界书 / 自动回复、聊天气泡与显示设置，均为真实可编辑并保存。</p>
         </section>
 
         <footer class="settings-footer">
@@ -388,235 +377,10 @@ function setEnabled(id: ModuleId, event: Event): void {
       <template v-else>
         <div v-if="notice" class="settings-notice" data-sp-test="settings-notice" role="status">✅ {{ notice }}</div>
 
-        <!-- 用户数据（可编辑） -->
-        <section v-if="page === 'user' && userDraft" class="settings-section" data-sp-test="settings-subpage" data-settings-page="user">
-          <div class="settings-card settings-form">
-            <label v-for="field in USER_TEXT_FIELDS" :key="field.key" class="settings-field">
-              <span class="settings-field-label">{{ field.label }}</span>
-              <input
-                v-model="userDraft.values[field.key as UserEditableKey]"
-                class="settings-input"
-                type="text"
-                :placeholder="field.placeholder"
-                :data-sp-test="'user-field-' + field.key"
-                :aria-label="field.label"
-              />
-              <span class="settings-field-hint">{{ field.hint }}</span>
-            </label>
-            <label class="settings-field">
-              <span class="settings-field-label">{{ USER_BIO_FIELD.label }}</span>
-              <textarea
-                v-model="userDraft.values.bio"
-                class="settings-input settings-textarea"
-                rows="2"
-                :placeholder="USER_BIO_FIELD.placeholder"
-                data-sp-test="user-field-bio"
-                aria-label="个人简介"
-              ></textarea>
-            </label>
-            <label v-for="field in USER_BG_FIELDS" :key="field.key" class="settings-field">
-              <span class="settings-field-label">{{ field.label }}</span>
-              <input
-                v-model="userDraft.values[field.key as UserEditableKey]"
-                class="settings-input"
-                type="text"
-                :placeholder="'图片链接（可留空）'"
-                :data-sp-test="'user-field-' + field.key"
-                :aria-label="field.label"
-              />
-              <span class="settings-field-hint">{{ field.hint }}</span>
-            </label>
-            <label class="settings-field">
-              <span class="settings-field-label">手机字体</span>
-              <select v-model="userDraft.values.font" class="settings-input" data-sp-test="user-field-font" aria-label="手机字体">
-                <option value="">默认字体</option>
-                <option v-for="font in userFonts" :key="font.name" :value="font.name">{{ font.name }}</option>
-              </select>
-              <span class="settings-field-hint">字体来自角色卡里的内置字体列表；当前：{{ isFont(userDraft.values.font) ? userDraft.values.font : '默认字体' }}</span>
-            </label>
-          </div>
-          <div class="settings-actions">
-            <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="user-reset" @click="resetUserDraft">重置</button>
-            <button type="button" class="settings-btn" data-sp-test="user-save" @click="saveUser">保存</button>
-          </div>
-          <p class="settings-tip">修改会写回当前角色卡的 <code>profile.user</code> 并保存；头像 / 角色码不在此页修改。</p>
-        </section>
+        <!-- 独立组件子页（数据 / 素材 / API / 绘图 / 预设 / 世界书 / 自动回复） -->
+        <component :is="pageComponent" v-if="pageComponent" />
 
-        <!-- 角色数据（只读） -->
-        <section v-else-if="page === 'characters'" class="settings-section" data-sp-test="settings-subpage" data-settings-page="characters">
-          <div class="settings-detail-subtitle">联系人（{{ contactRows.length }}）</div>
-          <p v-if="contactRows.length === 0" class="settings-empty-line">角色卡里没有联系人信息。</p>
-          <div v-for="contact in contactRows" :key="'c-' + contact.id + contact.nickname" class="settings-contact" data-sp-test="settings-contact">
-            <span class="settings-mini-avatar" :style="{ background: avatarTone(contact.nickname || contact.name) }">
-              <img v-if="contact.avatar" :src="contact.avatar" alt="" loading="lazy" draggable="false" />
-              <template v-else>{{ initialOf(contact.nickname || contact.name) }}</template>
-            </span>
-            <span class="settings-contact-main">
-              <span class="settings-contact-name">{{ contact.nickname || contact.name }}</span>
-              <span class="settings-contact-sub">{{ contact.name || '—' }}{{ contact.id ? ' · 内部ID ' + contact.id : '' }}</span>
-            </span>
-            <span class="settings-role" :title="'角色码 ' + contact.roleLabel">角色码 {{ contact.roleLabel }}</span>
-          </div>
-          <div class="settings-detail-subtitle">群聊（{{ groupRows.length }}）</div>
-          <p v-if="groupRows.length === 0" class="settings-empty-line">角色卡里没有群聊信息。</p>
-          <div v-for="group in groupRows" :key="'g-' + group.id + group.name" class="settings-contact" data-sp-test="settings-group">
-            <span class="settings-mini-avatar" :style="{ background: avatarTone(group.name) }">
-              <img v-if="group.avatar" :src="group.avatar" alt="" loading="lazy" draggable="false" />
-              <template v-else>{{ initialOf(group.name) }}</template>
-            </span>
-            <span class="settings-contact-main">
-              <span class="settings-contact-name">{{ group.name }}</span>
-              <span class="settings-contact-sub">{{ group.membersLabel }}</span>
-            </span>
-          </div>
-          <p class="settings-tip">只读：联系人 / 群聊来自角色卡。要添加新朋友，请到「消息 → 新朋友 → 加好友」。</p>
-        </section>
-
-        <!-- 头像背景库 / 音乐库 / 表情包库（只读） -->
-        <section v-else-if="page === 'avatars'" class="settings-section" data-sp-test="settings-subpage" data-settings-page="avatars">
-          <div class="settings-detail-subtitle">随机头像（{{ library.avatars.length }}）</div>
-          <p v-if="library.avatars.length === 0" class="settings-empty-line">暂无随机头像。</p>
-          <div v-else class="settings-thumb-grid">
-            <figure v-for="(item, index) in library.avatars" :key="'a-' + index + item.url" style="margin:0;min-width:0;">
-              <div class="settings-thumb"><img :src="item.url" :alt="item.label" :title="item.label" loading="lazy" draggable="false" /></div>
-            </figure>
-          </div>
-          <div class="settings-detail-subtitle">背景（{{ library.backgrounds.length }}）</div>
-          <p v-if="library.backgrounds.length === 0" class="settings-empty-line">暂无背景。</p>
-          <div v-else class="settings-thumb-grid">
-            <figure v-for="(item, index) in library.backgrounds" :key="'b-' + index + item.url" style="margin:0;min-width:0;">
-              <div class="settings-thumb"><img :src="item.url" :alt="item.label" :title="item.label" loading="lazy" draggable="false" /></div>
-            </figure>
-          </div>
-          <div class="settings-detail-subtitle">字体（{{ library.fonts.length }}）</div>
-          <p v-if="library.fonts.length === 0" class="settings-empty-line">暂无字体。</p>
-          <div v-for="(font, index) in library.fonts" :key="'f-' + index + font.name" class="settings-kv">
-            <span class="settings-kv-label">{{ index + 1 }}.</span>
-            <span class="settings-kv-value">{{ font.name }}<span v-if="phoneStore.state?.profile.user.font === font.name" style="margin-left:6px;color:#4f6ef0;font-size:10.5px;">（当前使用）</span></span>
-          </div>
-          <p class="settings-tip">只读：都来自角色卡内置素材。</p>
-        </section>
-
-        <section v-else-if="page === 'music'" class="settings-section" data-sp-test="settings-subpage" data-settings-page="music">
-          <p v-if="library.music.length === 0" class="settings-empty-line">音乐库是空的。</p>
-          <div v-for="(song, index) in library.music" :key="'m-' + index + song.title" class="settings-music-row" data-sp-test="settings-music-row">
-            <span class="settings-music-index">{{ index + 1 }}</span>
-            <span class="settings-contact-main">
-              <span class="settings-music-title">{{ song.title }}</span>
-              <span class="settings-music-artist">{{ song.artist || '未知歌手' }}</span>
-            </span>
-          </div>
-          <p class="settings-tip">只读：曲库来自角色卡（{{ library.music.length }} 首）。播放 / 搜索 / 一起听在「音乐」App 里。</p>
-        </section>
-
-        <section v-else-if="page === 'stickers'" class="settings-section" data-sp-test="settings-subpage" data-settings-page="stickers">
-          <p v-if="library.stickers.length === 0" class="settings-empty-line">表情包库是空的。</p>
-          <div v-else class="settings-sticker-grid">
-            <span v-for="(sticker, index) in library.stickers" :key="'s-' + index + sticker.name + sticker.url" class="settings-sticker" :title="sticker.name" data-sp-test="settings-sticker">
-              <img :src="sticker.url" :alt="sticker.name" loading="lazy" draggable="false" />
-              <span class="settings-thumb-name">{{ sticker.name }}</span>
-            </span>
-          </div>
-          <p class="settings-tip">只读：表情包来自角色卡（{{ library.stickers.length }} 个）。</p>
-        </section>
-
-        <!-- 角色图片库（只读） -->
-        <section v-else-if="page === 'character-images'" class="settings-section" data-sp-test="settings-subpage" data-settings-page="character-images">
-          <div class="settings-tabs" role="tablist" aria-label="角色图片库页签">
-            <button
-              v-for="tab in CHARACTER_IMAGE_TABS"
-              :key="tab.id"
-              type="button"
-              role="tab"
-              class="settings-tab"
-              :class="{ 'settings-tab--active': imageTab === tab.id }"
-              :aria-selected="imageTab === tab.id"
-              :data-sp-test="'image-tab-' + tab.id"
-              @click="imageTab = tab.id"
-            >{{ tab.title }}</button>
-          </div>
-          <p class="settings-kv-value" data-sp-test="image-total">共 {{ countImages(characterImages) }} 张</p>
-          <p v-if="imageEntries.length === 0" class="settings-empty-line">这个库里还没有图片。</p>
-          <div v-for="entry in imageEntries" :key="entry.character" class="settings-image-group">
-            <div class="settings-detail-subtitle">{{ entry.label }}（{{ entry.images.length }}）</div>
-            <div class="settings-thumb-grid">
-              <figure v-for="(image, index) in entry.images" :key="entry.character + index + image.url" style="margin:0;min-width:0;">
-                <div class="settings-thumb"><img :src="image.url" :alt="image.name" :title="image.name" loading="lazy" draggable="false" /></div>
-              </figure>
-            </div>
-          </div>
-          <p class="settings-tip">只读。新版图片库读角色卡自身的命名空间；旧版角色变量 phone_character_images 不会自动迁进来。</p>
-        </section>
-
-        <!-- 地图数据（只读） -->
-        <section v-else-if="page === 'map'" class="settings-section" data-sp-test="settings-subpage" data-settings-page="map">
-          <div class="settings-kv">
-            <span class="settings-kv-label">地图名称</span>
-            <span class="settings-kv-value">{{ mapView.name || '未命名地图' }}</span>
-          </div>
-          <div class="settings-kv">
-            <span class="settings-kv-label">地区</span>
-            <span class="settings-kv-value">{{ mapView.districtCount }} / {{ 9 }}（旧版上限 9）</span>
-          </div>
-          <div class="settings-kv">
-            <span class="settings-kv-label">子地点总数</span>
-            <span class="settings-kv-value">{{ mapView.subLocationCount }}</span>
-          </div>
-          <p v-if="!mapView.hasMap" class="settings-empty-line">角色卡里没有地图数据。</p>
-          <p v-if="mapView.overDistrictLimit" class="settings-warn">地区数量超过旧版上限 9 个，已全部列出。</p>
-          <div v-for="(district, index) in mapView.districts" :key="'d-' + index + district.name" class="settings-map-node" data-sp-test="settings-map-district">
-            <div class="settings-map-head">
-              <span class="settings-map-icon" aria-hidden="true">{{ iconGlyph(district.icon) || '📍' }}</span>
-              <span class="settings-map-name">{{ district.name }}</span>
-              <span class="settings-map-pos">{{ district.position ?? '—' }}</span>
-            </div>
-            <p v-if="district.description" class="settings-map-desc">{{ district.description }}</p>
-            <div v-for="(child, childIndex) in district.children" :key="'c-' + childIndex + child.name" class="settings-map-child">
-              <span>{{ child.name }}</span>
-              <span class="settings-map-pos">{{ child.position ?? '—' }}</span>
-            </div>
-          </div>
-          <p class="settings-tip">只读：地图来自角色卡内置数据（assets.map），AI 写出的内容块在「地图」App 里看。</p>
-        </section>
-
-        <!-- 诚实说明页（API / 绘图 / 预设 / 世界书 / 自动回复） -->
-        <section v-else-if="infoRows.length > 0 || page === 'auto-reply'" class="settings-section" data-sp-test="settings-subpage" :data-settings-page="page">
-          <div class="settings-info-note" data-sp-test="info-note">
-            {{ page === 'worldbook' || page === 'auto-reply' ? NO_WORLDBOOK_NOTE : NO_EXTERNAL_API_NOTE }}
-          </div>
-          <div class="settings-card" data-sp-test="info-rows">
-            <div v-for="row in infoRows" :key="row.key" class="settings-info-row" data-sp-test="info-row">
-              <span class="settings-info-label">{{ row.label }}</span>
-              <span class="settings-info-value">{{ row.value }}</span>
-              <span v-if="row.hint" class="settings-info-hint">{{ row.hint }}</span>
-            </div>
-          </div>
-          <div v-if="page === 'auto-reply'" class="settings-detail-subtitle">最近入库（按条数）</div>
-          <p v-if="page === 'auto-reply' && autoReplyRecent.length === 0" class="settings-empty-line">还没有入库消息。</p>
-          <div v-for="item in page === 'auto-reply' ? autoReplyRecent : []" :key="item.kind + item.name" class="settings-kv">
-            <span class="settings-kv-label">{{ item.kind }}</span>
-            <span class="settings-kv-value">{{ item.name }} · {{ item.count }} 条</span>
-          </div>
-          <div class="settings-actions">
-            <button
-              v-if="page === 'api' || page === 'preset' || page === 'worldbook'"
-              type="button"
-              class="settings-btn"
-              data-sp-test="info-goto-prompts"
-              @click="openModule('prompts')"
-            >去「提示词」模块</button>
-            <button
-              v-if="page === 'imagegen'"
-              type="button"
-              class="settings-btn"
-              data-sp-test="info-goto-camera"
-              @click="openModule('camera')"
-            >去「相机」App</button>
-          </div>
-          <p class="settings-tip">这一页如实说明旧版配置在新版的行为：新版没有对应的外部 API 设置，也不需要填。</p>
-        </section>
-
-        <!-- 聊天气泡（可编辑） -->
+        <!-- 聊天气泡（本机可编辑） -->
         <section v-else-if="page === 'chat-css'" class="settings-section" data-sp-test="settings-subpage" data-settings-page="chat-css">
           <label class="settings-toggle-line">
             <input
@@ -642,13 +406,13 @@ function setEnabled(id: ModuleId, event: Event): void {
           <p v-if="cssDraft.cssText.trim() !== ''" class="settings-field-hint">实际注入时会自动加作用域（下面就是补全后的样式）；<code>body/html</code> 规则会被忽略。</p>
           <pre v-if="cssDraft.cssText.trim() !== ''" class="settings-css-preview" data-sp-test="css-preview">{{ cssScopedPreview }}</pre>
           <div class="settings-actions">
-            <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="css-clear" @click="clearCssText">清空代码</button>
+            <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="css-clear" @click="resetCssToEmpty">清空并保存</button>
             <button type="button" class="settings-btn" data-sp-test="css-save" @click="saveCss">保存</button>
           </div>
           <p class="settings-tip">保存后立即生效；存在浏览器 localStorage（旧版同一个键 phone_chat_custom_css），换浏览器需重新设置。</p>
         </section>
 
-        <!-- 其他设置（可编辑：正文卡片默认展开；显示说明） -->
+        <!-- 其他设置（可编辑：正文卡片默认展开 + 显示设置 + 时间设置） -->
         <section v-else-if="page === 'other'" class="settings-section" data-sp-test="settings-subpage" data-settings-page="other">
           <div class="settings-detail-subtitle">正文卡片 · 默认展开</div>
           <p class="settings-field-hint">勾选后对应类型的卡片默认展开；未勾选时收起（与旧版同一份偏好，存 localStorage <code>ab-phone-v4-expand</code>）。</p>
@@ -665,14 +429,60 @@ function setEnabled(id: ModuleId, event: Event): void {
             </label>
           </div>
 
-          <div class="settings-detail-subtitle">显示设置（新版对应行为）</div>
-          <div class="settings-card">
-            <div v-for="fact in displayFacts" :key="fact.label" class="settings-info-row">
-              <span class="settings-info-label">{{ fact.label }}</span>
-              <span class="settings-info-value">{{ fact.value }}</span>
-              <span class="settings-info-hint">{{ fact.hint }}</span>
+          <div class="settings-detail-subtitle">显示设置</div>
+          <p class="settings-field-hint">与旧版共用 localStorage 键 <code>{{ DISPLAY_SETTINGS_KEY }}</code>；改动即时保存。</p>
+          <div class="settings-card settings-checks" data-sp-test="display-settings">
+            <label v-for="option in DISPLAY_BOOL_OPTIONS" :key="option.key" class="settings-check">
+              <input
+                type="checkbox"
+                :data-sp-test="'display-' + option.key"
+                :checked="displaySettings[option.key] === true"
+                :aria-label="option.label"
+                @change="setDisplayBool(option.key, $event)"
+              />
+              <span>{{ option.label }}</span>
+            </label>
+          </div>
+          <div class="settings-field">
+            <label class="settings-field-label" for="sp-display-history">历史楼层读取数量</label>
+            <input
+              id="sp-display-history"
+              v-model.number="historyReadCountDraft"
+              class="settings-input"
+              type="number"
+              min="0"
+              step="1"
+              data-sp-test="display-historyReadCount"
+              @change="saveHistoryReadCount"
+            />
+            <span class="settings-field-hint">启动 / 切换聊天时回扫最近 N 层（0 = 全部，默认 100，越大越慢）；改动后下次启动或切聊天生效。</span>
+          </div>
+          <div class="settings-detail-subtitle">时间设置</div>
+          <p class="settings-field-hint">旧版「使用日期 / 时间变量」会从聊天变量绑定剧情时钟；新版手机时钟目前仍跟随本机，绑定值按旧键保存、可回读，不会伪装已经生效。</p>
+          <div class="settings-card settings-form">
+            <div class="settings-field">
+              <span class="settings-field-label">绑定日期变量（可选）</span>
+              <div style="display:flex;gap:6px;">
+                <select v-model="dateVarType" class="settings-input" style="max-width:46%;" data-sp-test="display-date-binding-type" aria-label="日期变量类型">
+                  <option v-for="item in DISPLAY_VARIABLE_TYPES" :key="item.value" :value="item.value">{{ item.label }}</option>
+                </select>
+                <input v-model="dateVarPath" class="settings-input" type="text" placeholder="变量路径，如 date" data-sp-test="display-date-binding-path" aria-label="日期变量路径" />
+              </div>
+            </div>
+            <div class="settings-field">
+              <span class="settings-field-label">绑定时间变量（可选）</span>
+              <div style="display:flex;gap:6px;">
+                <select v-model="timeVarType" class="settings-input" style="max-width:46%;" data-sp-test="display-time-binding-type" aria-label="时间变量类型">
+                  <option v-for="item in DISPLAY_VARIABLE_TYPES" :key="item.value" :value="item.value">{{ item.label }}</option>
+                </select>
+                <input v-model="timeVarPath" class="settings-input" type="text" placeholder="变量路径，如 time" data-sp-test="display-time-binding-path" aria-label="时间变量路径" />
+              </div>
+            </div>
+            <div class="settings-actions">
+              <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="display-save-time" @click="saveTimeVariableBindings">保存变量绑定</button>
             </div>
           </div>
+          <p class="settings-tip">如实说明：新版从不写回酒馆楼层，因此「追加到最后楼层 / 聊天追加 / 模拟生成开始结束事件」三项只按旧键保存（旧配置可读可改），不会有对应写入行为；「显示悬浮手机按钮」关闭时新版会收缩成小圆点，避免关掉手机后失去唯一入口。</p>
         </section>
 
         <!-- 模块开关 -->
@@ -713,7 +523,12 @@ function setEnabled(id: ModuleId, event: Event): void {
   </div>
 </template>
 
-<style scoped>
+<!--
+  这些是设置页共用的表单/提示样式（不是页面私有）：子页面组件也使用
+  .settings-field / .settings-input / .settings-btn / .settings-notice 等类，
+  所以这里不加 scoped；类名带 settings- 前缀，只在本页生效。
+-->
+<style>
 .settings-menu-row { align-items: center; }
 .settings-badge {
   flex: 0 0 auto;
@@ -740,6 +555,7 @@ function setEnabled(id: ModuleId, event: Event): void {
   line-height: 1.55;
   color: #047857;
 }
+.settings-notice--error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
 .settings-form { display: flex; flex-direction: column; gap: 10px; }
 .settings-field { display: flex; flex-direction: column; gap: 3px; }
 .settings-field-label { font-size: 10.5px; font-weight: 700; color: #64748b; }

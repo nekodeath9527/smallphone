@@ -46,6 +46,18 @@ function ensureForumState(): void {
   if (raw === undefined || raw === null) {
     setModuleState(card, MODULE_ID, createInitialForumState());
     scheduleSave();
+    return;
+  }
+  // 0.2.5：旧卡已落盘的演示/测试残留（forum-demo-*）在打开时经 normalize 剔除并写回。
+  const normalized = normalizeForumState(raw);
+  try {
+    if (JSON.stringify(normalized) !== JSON.stringify(raw)) {
+      setModuleState(card, MODULE_ID, normalized);
+      scheduleSave();
+    }
+  } catch {
+    setModuleState(card, MODULE_ID, normalized);
+    scheduleSave();
   }
 }
 ensureForumState();

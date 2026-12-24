@@ -1815,7 +1815,7 @@ onBeforeUnmount(() => {
                 type="text"
                 maxlength="200"
                 data-sp-test="location-mine-input"
-                placeholder="例如：海临二中"
+                placeholder="例如：学校名"
                 aria-label="我的位置"
               />
             </label>
@@ -1866,7 +1866,7 @@ onBeforeUnmount(() => {
                 type="text"
                 maxlength="200"
                 data-sp-test="link-title-input"
-                placeholder="例如：海临二中官网"
+                placeholder="例如：学校官网"
                 aria-label="链接标题（必填）"
               />
             </label>

@@ -136,7 +136,7 @@ describe('设置页 · 菜单与子页导航', () => {
     app.unmount();
   });
 
-  it('每个只读 / 说明子页都能打开并渲染内容', async () => {
+  it('每个数据 / 配置 / 外观子页都能打开并渲染内容', async () => {
     const { host, app } = await mount();
     for (const id of ['characters', 'avatars', 'music', 'stickers', 'character-images', 'map', 'api', 'imagegen', 'preset', 'worldbook', 'auto-reply', 'chat-css', 'other', 'modules']) {
       q(host, `settings-row-${id}`)!.click();
@@ -150,11 +150,16 @@ describe('设置页 · 菜单与子页导航', () => {
     app.unmount();
   });
 
-  it('「插入世界书提示词」跳到提示词模块（不重复实现）', async () => {
+  it('「插入世界书提示词」打开独立可编辑页（不再只跳提示词模块）', async () => {
     const { host, app } = await mount();
     q(host, 'settings-row-prompts-insert')!.click();
     await nextTick();
-    expect(state.openedModules).toContain('prompts');
+    expect(q(host, 'settings-subpage')?.getAttribute('data-settings-page')).toBe('prompts-insert');
+    // 单测环境没有 SillyTavern 世界书 API：显示如实空态，不伪装已读写。
+    // 真酒馆里的读/写/保存由 settings-worldbook-0.2.5.test.ts 的注入假 API 覆盖。
+    expect(q(host, 'promptinsert-empty')).not.toBeNull();
+    expect(q(host, 'promptinsert-empty')?.textContent).toContain('无法连接酒馆世界书接口');
+    expect(q(host, 'promptinsert-read')).not.toBeNull();
     app.unmount();
   });
 });
@@ -233,7 +238,7 @@ describe('设置页 · 可编辑项', () => {
   });
 });
 
-describe('设置页 · 只读与诚实说明', () => {
+describe('设置页 · 数据与配置子页（可编辑）', () => {
   it('角色图片库：三页签 + 空态', async () => {
     const { host, app } = await mount();
     q(host, 'settings-row-character-images')!.click();
@@ -248,33 +253,50 @@ describe('设置页 · 只读与诚实说明', () => {
     app.unmount();
   });
 
-  it('地图数据：展示真实地图名 / 地区 / 子地点', async () => {
+  it('地图数据：真实地图名 / 地区 / 子地点进入可编辑输入框', async () => {
     const { host, app } = await mount();
     q(host, 'settings-row-map')!.click();
     await nextTick();
-    expect(q(host, 'settings-subpage')?.textContent).toContain('海临市');
-    expect(host.querySelectorAll('[data-sp-test="settings-map-district"]').length).toBe(1);
-    expect(q(host, 'settings-subpage')?.textContent).toContain('图书馆');
+    expect((q(host, 'map-name') as HTMLInputElement).value).toBe('海临市');
+    expect((q(host, 'map-district-name') as HTMLInputElement).value).toBe('海临二中');
+    expect((q(host, 'map-sublocation-name') as HTMLInputElement).value).toBe('图书馆');
     app.unmount();
   });
 
-  it('说明页：API 配置说明新版不调外部 API，并且没有假保存按钮', async () => {
+  it('API 配置：旧“说明页”改为真实表单，可直接填写 URL / Key 并保存', async () => {
     const { host, app } = await mount();
     q(host, 'settings-row-api')!.click();
     await nextTick();
-    expect(q(host, 'info-note')?.textContent).toContain('不调用任何外部');
-    expect(host.querySelectorAll('[data-sp-test="info-row"]').length).toBeGreaterThan(3);
-    // 不能有假保存按钮
-    expect(host.querySelector('button[data-sp-test="user-save"]')).toBeNull();
+    expect(q(host, 'info-note')).toBeNull();
+    expect(q(host, 'api-primary-url')).not.toBeNull();
+    expect(q(host, 'api-primary-key')).not.toBeNull();
+    expect(q(host, 'api-save')).not.toBeNull();
+
+    const url = q(host, 'api-primary-url') as HTMLInputElement;
+    url.value = 'https://api.example.test/v1';
+    url.dispatchEvent(new Event('input', { bubbles: true }));
+    await nextTick();
+    q(host, 'api-save')!.click();
+    await nextTick();
+    const saved = JSON.parse(localStorage.getItem('phone_api_config') ?? '{}');
+    expect(saved.primary.url).toBe('https://api.example.test/v1');
+    expect(q(host, 'settings-notice')?.textContent).toContain('保存');
     app.unmount();
   });
 
-  it('只读页没有可编辑输入框（角色数据）', async () => {
+  it('角色数据：列表可进编辑详情，所有关键字段都是可编辑输入框', async () => {
     const { host, app } = await mount();
     q(host, 'settings-row-characters')!.click();
     await nextTick();
-    expect(host.querySelectorAll('input, textarea').length).toBe(0);
     expect(q(host, 'settings-subpage')?.textContent).toContain('奈奈');
+    expect(q(host, 'characters-add-contact')).not.toBeNull();
+    expect(q(host, 'characters-add-group')).not.toBeNull();
+    q(host, 'characters-contact')!.click();
+    await nextTick();
+    expect((q(host, 'character-name') as HTMLInputElement).value).toBe('汐绵奈');
+    expect((q(host, 'character-nickname') as HTMLInputElement).value).toBe('奈奈');
+    expect(q(host, 'character-online-style')).not.toBeNull();
+    expect(q(host, 'character-save')).not.toBeNull();
     app.unmount();
   });
 });

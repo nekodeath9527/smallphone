@@ -23,6 +23,7 @@ import {
   createBrowserUiState,
   createInitialBrowserState,
   findBrowserBookmark,
+  getAllBrowserResults,
   getBrowserAddress,
   getBrowserTabTitle,
   getRelatedBrowserResults,
@@ -41,6 +42,7 @@ import {
 import type { CardState } from '../src/core/card-state';
 import type { PhoneAppIngestContext } from '../src/modules/types';
 import { phoneStore } from '../src/app/store';
+import { DEMO_BROWSER_FIXTURE, createDemoBrowserState } from './fixtures/browser-demo';
 
 function makeCard(browserState?: unknown): CardState {
   return {
@@ -73,31 +75,40 @@ function makeCtx(overrides: Partial<PhoneAppIngestContext> = {}): PhoneAppIngest
 const readState = (state: CardState): BrowserState => (state.modules as Record<string, BrowserState>).browser!;
 const idsOf = (items: BrowserResultRecord[]): string[] => items.map(item => item.id);
 
-describe('browser · normalize / 内置演示索引 / 本地搜索', () => {
-  it('内置演示索引 7 条；「海临二中 秋日祭」正好命中旧截图对应的 3 条演示结果', () => {
-    expect(DEMO_BROWSER_RESULTS).toHaveLength(7);
-    expect(BROWSER_QUICK_LINKS.length).toBeGreaterThanOrEqual(5);
-    expect(DEMO_BROWSER_RESULTS.every(item => item.origin === 'demo' && item.content.length > 20 && item.url.startsWith('https://'))).toBe(true);
+describe('browser · normalize / 搜索夹具 / 本地搜索', () => {
+  it('运行时不再内置演示索引 / 快速入口：初始 state 为空，搜索不返回任何演示结果', () => {
+    expect(DEMO_BROWSER_RESULTS).toEqual([]);
+    expect(BROWSER_QUICK_LINKS).toEqual([]);
     const state = createInitialBrowserState(1000);
+    expect(state.results).toEqual([]);
+    expect(getAllBrowserResults(state)).toEqual([]);
+    const results = localSearchBrowser(state, '海临二中 秋日祭');
+    expect(results).toEqual([]);
+  });
+
+  it('显式浏览器夹具（state.results）可被不同关键词命中；「海临二中 秋日祭」正好命中 3 条', () => {
+    expect(DEMO_BROWSER_FIXTURE).toHaveLength(7);
+    expect(DEMO_BROWSER_FIXTURE.every(item => item.origin === 'ai' && item.content.length > 20 && item.url.startsWith('https://'))).toBe(true);
+    const state = createDemoBrowserState(1000);
     const results = localSearchBrowser(state, '海临二中 秋日祭');
     expect(results).toHaveLength(3);
-    expect(idsOf(results)).toEqual(['browser-demo-1', 'browser-demo-2', 'browser-demo-3']);
+    expect(idsOf(results)).toEqual(['browser-fixture-1', 'browser-fixture-2', 'browser-fixture-3']);
     expect(results[0]?.title).toContain('秋日祭活动指南');
     expect(results[1]?.title).toContain('后门猫咖');
     expect(results[2]?.title).toContain('天气');
   });
 
-  it('本地演示索引可被不同关键词命中；无结果返回空数组；空搜索返回空', () => {
-    const state = createInitialBrowserState(1000);
-    expect(idsOf(localSearchBrowser(state, '图书馆 新书'))).toEqual(['browser-demo-5']);
-    expect(idsOf(localSearchBrowser(state, '后门猫咖'))).toEqual(['browser-demo-2']);
-    expect(idsOf(localSearchBrowser(state, '天气'))).toEqual(['browser-demo-3']);
-    expect(idsOf(localSearchBrowser(state, '羽毛球'))).toEqual(['browser-demo-6']);
-    expect(idsOf(localSearchBrowser(state, '二手 市集'))).toEqual(['browser-demo-4']);
-    expect(idsOf(localSearchBrowser(state, '社团 招新'))).toEqual(['browser-demo-7']);
+  it('显式夹具可被不同关键词命中；无结果返回空数组；空搜索返回空', () => {
+    const state = createDemoBrowserState(1000);
+    expect(idsOf(localSearchBrowser(state, '图书馆 新书'))).toEqual(['browser-fixture-5']);
+    expect(idsOf(localSearchBrowser(state, '后门猫咖'))).toEqual(['browser-fixture-2']);
+    expect(idsOf(localSearchBrowser(state, '天气'))).toEqual(['browser-fixture-3']);
+    expect(idsOf(localSearchBrowser(state, '羽毛球'))).toEqual(['browser-fixture-6']);
+    expect(idsOf(localSearchBrowser(state, '二手 市集'))).toEqual(['browser-fixture-4']);
+    expect(idsOf(localSearchBrowser(state, '社团 招新'))).toEqual(['browser-fixture-7']);
     expect(localSearchBrowser(state, '量子物理与弦论')).toEqual([]);
     expect(localSearchBrowser(state, '   ')).toEqual([]);
-    // 多词查询需要全部词元命中（AND），避免只命中一个泛词就给出一堆无关演示结果
+    // 多词查询需要全部词元命中（AND），避免只命中一个泛词就给出一堆无关结果
     expect(localSearchBrowser(state, '海临二中 量子物理')).toEqual([]);
   });
 
@@ -139,33 +150,33 @@ describe('browser · normalize / 内置演示索引 / 本地搜索', () => {
     expect(normalizeBrowserResult({ title: 'x', content: '只有正文' })?.preview).toBe('只有正文');
   });
 
-  it('AI 页面优先于演示索引；同 query 的已保存搜索结果顺序优先，之后才追加其它匹配', () => {
-    const base = createInitialBrowserState(1000);
+  it('同 query 的已保存搜索结果顺序优先，之后才追加其它匹配；AI 与夹具结果都在 state.results 内', () => {
+    const base = createDemoBrowserState(1000);
     const aiResult = normalizeBrowserResult(
       { title: '海临二中 秋日祭 隐藏彩蛋地图', url: 'https://ai.example.test/easter-egg', preview: 'AI 追加的彩蛋', content: '## 彩蛋\n- 图书馆门口', source: 'AI 校园报' },
       { origin: 'ai', query: '海临二中 秋日祭', savedAt: 2000, now: 2000 },
     )!;
-    const state: BrowserState = { ...base, results: [aiResult] };
-    // 未保存搜索：AI 结果按来源优先于演示
+    const state: BrowserState = { ...base, results: [aiResult, ...base.results] };
+    // 未保存搜索：AI 结果与夹具结果一起命中
     const result = localSearchBrowser(state, '海临二中 秋日祭');
-    expect(result[0]?.id).toBe(aiResult.id);
-    expect(result[0]?.origin).toBe('ai');
+    expect(result.map(item => item.id)).toContain(aiResult.id);
+    expect(result.every(item => item.origin === 'ai')).toBe(true);
     expect(result.length).toBe(4);
-    // 保存搜索且顺序是 [demo-3, ai]：已保存顺序优先
-    const saved = recordBrowserSearch(state, '海临二中 秋日祭', ['browser-demo-3', aiResult.id], 'ai', 3000);
-    expect(idsOf(localSearchBrowser(saved, '海临二中 秋日祭')).slice(0, 2)).toEqual(['browser-demo-3', aiResult.id]);
-    // 后续匹配（demo-1/2）追加在后
-    expect(idsOf(localSearchBrowser(saved, '海临二中 秋日祭')).slice(2).sort()).toEqual(['browser-demo-1', 'browser-demo-2']);
+    // 保存搜索且顺序是 [fixture-3, ai]：已保存顺序优先
+    const saved = recordBrowserSearch(state, '海临二中 秋日祭', ['browser-fixture-3', aiResult.id], 'ai', 3000);
+    expect(idsOf(localSearchBrowser(saved, '海临二中 秋日祭')).slice(0, 2)).toEqual(['browser-fixture-3', aiResult.id]);
+    // 后续匹配（fixture-1/2）追加在后
+    expect(idsOf(localSearchBrowser(saved, '海临二中 秋日祭')).slice(2).sort()).toEqual(['browser-fixture-1', 'browser-fixture-2']);
   });
 });
 
 describe('browser · 搜索历史 / 地址 / UI 状态机', () => {
   it('applyLocalSearch：记录历史并持久化 resultIds；相同 query 去重置顶；无结果也记 query；最多 20 条', () => {
-    let state = createInitialBrowserState(1000);
+    let state = createDemoBrowserState(1000);
     const first = applyLocalSearch(state, '海临二中 秋日祭', 1111);
     expect(first.results).toHaveLength(3);
     expect(first.search).toMatchObject({ query: '海临二中 秋日祭', normalizedQuery: '海临二中 秋日祭', source: 'local', at: 1111 });
-    expect(first.search?.resultIds).toEqual(['browser-demo-1', 'browser-demo-2', 'browser-demo-3']);
+    expect(first.search?.resultIds).toEqual(['browser-fixture-1', 'browser-fixture-2', 'browser-fixture-3']);
     expect(first.state.searches).toHaveLength(1);
     state = first.state;
 
@@ -209,14 +220,14 @@ describe('browser · 搜索历史 / 地址 / UI 状态机', () => {
     expect(getBrowserAddress(results)).toBe('search://results?q=海临二中 秋日祭');
     expect(getBrowserTabTitle(results)).toBe('海临二中 秋日祭 - 搜索结果');
 
-    const demo = DEMO_BROWSER_RESULTS[0]!;
+    const demo = DEMO_BROWSER_FIXTURE[0]!;
     const detail = browserOpenResult(results, demo);
     expect(detail.current).toMatchObject({ page: 'detail', query: '海临二中 秋日祭', result: demo, returnPage: 'results' });
     expect(getBrowserAddress(detail)).toBe(demo.url);
     expect(getBrowserTabTitle(detail)).toBe(demo.title);
 
     // 相关结果跳转：保留来源与 query，返回仍回结果页
-    const related = DEMO_BROWSER_RESULTS[1]!;
+    const related = DEMO_BROWSER_FIXTURE[1]!;
     const switched = browserOpenRelatedResult(detail, related);
     expect(switched.current).toMatchObject({ page: 'detail', result: related, query: '海临二中 秋日祭', returnPage: 'results' });
     const back = browserBackFromDetail(switched);
@@ -263,14 +274,14 @@ describe('browser · 搜索历史 / 地址 / UI 状态机', () => {
 
 describe('browser · 收藏夹', () => {
   it('收藏 / 取消收藏 / 去重 / 快照保留；清空历史不影响收藏；按 URL 或对象移除', () => {
-    let state = createInitialBrowserState(1000);
-    const a = DEMO_BROWSER_RESULTS[0]!;
-    const b = DEMO_BROWSER_RESULTS[1]!;
+    let state = createDemoBrowserState(1000);
+    const a = DEMO_BROWSER_FIXTURE[0]!;
+    const b = DEMO_BROWSER_FIXTURE[1]!;
     expect(isBrowserBookmarked(state, a)).toBe(false);
 
     state = toggleBrowserBookmark(state, a, 2000);
     expect(state.bookmarks).toHaveLength(1);
-    expect(state.bookmarks[0]).toMatchObject({ id: a.id, title: a.title, url: a.url, origin: 'demo', savedAt: 2000 });
+    expect(state.bookmarks[0]).toMatchObject({ id: a.id, title: a.title, url: a.url, origin: 'ai', savedAt: 2000 });
     expect(isBrowserBookmarked(state, a)).toBe(true);
     expect(findBrowserBookmark(state, a.url)?.title).toBe(a.title);
     // 同 URL 重复添加只留一条；新收藏置顶
@@ -283,8 +294,8 @@ describe('browser · 收藏夹', () => {
     state = toggleBrowserBookmark(addedAgain, b, 4000);
     expect(state.bookmarks.map(item => item.id)).toEqual([b.id, a.id]);
 
-    // 归一化 / 重载后收藏快照的演示来源标记仍保留
-    expect(normalizeBrowserState(state, 4500).bookmarks.find(item => item.id === a.id)?.origin).toBe('demo');
+    // 归一化 / 重载后收藏快照的来源标记仍保留
+    expect(normalizeBrowserState(state, 4500).bookmarks.find(item => item.id === a.id)?.origin).toBe('ai');
 
     // 清空 / 搜索历史不影响收藏
     const clearedHistory = clearBrowserHistory({ ...state, searches: [{ id: 's', query: '秋日祭', normalizedQuery: '秋日祭', resultIds: [], at: 1, date: '', time: '', source: 'local' }] }, 5000);
@@ -306,14 +317,14 @@ describe('browser · 收藏夹', () => {
   });
 
   it('相关结果：排除当前页、无重复、同 query 结果优先，最多 limit 条', () => {
-    let state = createInitialBrowserState(1000);
+    let state = createDemoBrowserState(1000);
     state = applyLocalSearch(state, '海临二中 秋日祭', 2000).state;
-    const current = DEMO_BROWSER_RESULTS[0]!;
+    const current = DEMO_BROWSER_FIXTURE[0]!;
     const related = getRelatedBrowserResults(state, current, '海临二中 秋日祭', 3);
     expect(related).toHaveLength(3);
     expect(related.map(item => item.id)).not.toContain(current.id);
     expect(new Set(related.map(item => item.id)).size).toBe(3);
-    expect(related.slice(0, 2).map(item => item.id)).toEqual(['browser-demo-2', 'browser-demo-3']);
+    expect(related.slice(0, 2).map(item => item.id)).toEqual(['browser-fixture-2', 'browser-fixture-3']);
     expect(getRelatedBrowserResults(state, current, '海临二中 秋日祭', 1)).toHaveLength(1);
     // 无 query 时也能给出「更多结果」
     expect(getRelatedBrowserResults(state, current, '', 2)).toHaveLength(2);
@@ -399,10 +410,10 @@ describe('browser · ingest', () => {
     expect(next.searches[0]?.resultIds).toEqual(next.results.map(item => item.id));
     expect(next.appliedHashes).toContain('bh-1');
 
-    // 同 query 本地搜索：已保存的 AI 结果排在演示索引之前，demo 结果仍补在后面
+    // 同 query 本地搜索：只命中 state.results 里已保存的两条 AI 结果（不再有内置演示索引补位）
     const hit = localSearchBrowser(next, '海临二中 秋日祭');
-    expect(hit.slice(0, 2).map(item => item.origin)).toEqual(['ai', 'ai']);
-    expect(hit.slice(2).map(item => item.id)).toEqual(['browser-demo-1', 'browser-demo-2', 'browser-demo-3']);
+    expect(hit.map(item => item.origin)).toEqual(['ai', 'ai']);
+    expect(hit.map(item => item.id)).toEqual(next.results.map(item => item.id));
     // 历史记录命中 query 时可取到同一批结果
     const applied = applyLocalSearch(next, '海临二中 秋日祭', 5000);
     expect(applied.results.map(item => item.id)).toEqual(hit.map(item => item.id));
@@ -531,7 +542,7 @@ describe('browser · ingest', () => {
     const hit = localSearchBrowser(draft, '海临二中 秋日祭');
     expect(hit[0]?.origin).toBe('ai');
     expect(hit[0]?.title).toBe('AI 秋日祭彩蛋');
-    expect(hit).toHaveLength(4);
+    expect(hit).toHaveLength(1);
 
     // 同 chat 同楼层重复回扫 → capture 指纹跳过，不重复合并
     const again = ingestPhoneAppContentFromText(text, { chatId: 'chat-b', floor: 2 });
@@ -592,7 +603,7 @@ afterEach(() => {
 
 describe('browser · View 组件（首页搜索 → 结果 → 详情 → 收藏 → 关闭）', () => {
   it('底栏三项 首页/收藏/关闭 全部真实可用；搜索、详情、收藏、收藏夹清空二次确认、返回与关闭', async () => {
-    const el = mountBrowser(createInitialBrowserState(1000));
+    const el = mountBrowser(createDemoBrowserState(1000));
     await nextTick();
     expect(el.querySelector('[data-sp-test="browser-page-home"]')).not.toBeNull();
     expect(textOf('[data-sp-test="browser-address"]')).toBe('search://homepage');
@@ -600,6 +611,9 @@ describe('browser · View 组件（首页搜索 → 结果 → 详情 → 收藏
     expect(el.querySelector('[data-sp-test="browser-tab-home"]')).not.toBeNull();
     expect(el.querySelector('[data-sp-test="browser-tab-bookmarks"]')).not.toBeNull();
     expect(el.querySelector('[data-sp-test="browser-tab-close"]')).not.toBeNull();
+    // 不再渲染内置演示快速入口区块
+    expect(el.querySelector('[data-sp-test="browser-quick-0"]')).toBeNull();
+    expect(el.querySelector('.br-quick-chips')).toBeNull();
 
     // 空输入 → 友好错误，不切页
     click('[data-sp-test="browser-search-submit"]');
@@ -620,7 +634,7 @@ describe('browser · View 组件（首页搜索 → 结果 → 详情 → 收藏
     expect(textOf('[data-sp-test="browser-result-0"]')).toContain('海临二中 2026 秋日祭活动指南');
     const stored = (phoneStore.state?.modules as Record<string, BrowserState>)?.browser;
     expect(stored?.searches[0]).toMatchObject({ query: '海临二中 秋日祭', source: 'local' });
-    expect(stored?.searches[0]?.resultIds).toEqual(['browser-demo-1', 'browser-demo-2', 'browser-demo-3']);
+    expect(stored?.searches[0]?.resultIds).toEqual(['browser-fixture-1', 'browser-fixture-2', 'browser-fixture-3']);
 
     // 打开第一条结果 → 详情；地址栏 = 结果 URL；标题/正文/配图占位/相关结果
     click('[data-sp-test="browser-result-0"]');
@@ -636,7 +650,7 @@ describe('browser · View 组件（首页搜索 → 结果 → 详情 → 收藏
     click('[data-sp-test="browser-bookmark-toggle"]');
     await nextTick();
     expect(el.querySelector('[data-sp-test="browser-bookmark-toggle"]')?.getAttribute('aria-pressed')).toBe('true');
-    expect((phoneStore.state?.modules as Record<string, BrowserState>)?.browser?.bookmarks.map(item => item.id)).toEqual(['browser-demo-1']);
+    expect((phoneStore.state?.modules as Record<string, BrowserState>)?.browser?.bookmarks.map(item => item.id)).toEqual(['browser-fixture-1']);
     click('[data-sp-test="browser-bookmark-toggle"]');
     await nextTick();
     expect((phoneStore.state?.modules as Record<string, BrowserState>)?.browser?.bookmarks).toEqual([]);
@@ -705,17 +719,18 @@ describe('browser · View 组件（首页搜索 → 结果 → 详情 → 收藏
     expect(phoneStore.activeModule).toBeNull();
   });
 
-  it('新标签页：打开/切换/关闭 + 快速入口/历史/搜索框；无结果友好；收藏按钮可打开收藏页', async () => {
-    const el = mountBrowser(createInitialBrowserState(1000));
+  it('新标签页：打开/切换/关闭 + 搜索框（无演示快速入口）；无结果友好；收藏按钮可打开收藏页', async () => {
+    const el = mountBrowser(createDemoBrowserState(1000));
     await nextTick();
 
-    // 打开新标签页：地址切换；快速入口、搜索框、历史空态
+    // 打开新标签页：地址切换；搜索框、历史空态（演示快速入口已移除）
     click('[data-sp-test="browser-tab-new"]');
     await nextTick();
     expect(el.querySelector('[data-sp-test="browser-page-newtab"]')).not.toBeNull();
     expect(textOf('[data-sp-test="browser-address"]')).toBe('search://newtab');
     expect(el.querySelector('[data-sp-test="browser-newtab-input"]')).not.toBeNull();
-    expect(el.querySelector('[data-sp-test="browser-newtab-quick-0"]')).not.toBeNull();
+    expect(el.querySelector('[data-sp-test="browser-newtab-quick-0"]')).toBeNull();
+    expect(el.querySelector('.br-quick-grid')).toBeNull();
     expect(el.querySelector('[data-sp-test="browser-newtab-history-empty"]')).not.toBeNull();
 
     // 空输入提示
@@ -723,8 +738,9 @@ describe('browser · View 组件（首页搜索 → 结果 → 详情 → 收藏
     await nextTick();
     expect(el.querySelector('[data-sp-test="browser-newtab-error"]')?.textContent).toContain('请输入搜索内容');
 
-    // 点快速入口「秋日祭」→ 结果页（自动切回原标签并关闭新标签页）
-    click('[data-sp-test="browser-newtab-quick-0"]');
+    // 在新标签页搜索框输入「海临二中 秋日祭」→ 结果页（自动切回原标签并关闭新标签页）
+    setValue(el.querySelector('[data-sp-test="browser-newtab-input"]') as HTMLInputElement, '海临二中 秋日祭');
+    click('[data-sp-test="browser-newtab-submit"]');
     await nextTick();
     expect(el.querySelector('[data-sp-test="browser-page-results"]')).not.toBeNull();
     expect(textOf('[data-sp-test="browser-results-count"]')).toContain('找到 3 个结果');
@@ -749,6 +765,7 @@ describe('browser · View 组件（首页搜索 → 结果 → 详情 → 收藏
     expect(el.querySelector('[data-sp-test="browser-page-results"]')).not.toBeNull();
     expect(el.querySelector('[data-sp-test="browser-empty"]')).not.toBeNull();
     expect(el.querySelector('[data-sp-test="browser-empty"]')?.textContent).toContain('量子物理与弦论');
+    expect(el.querySelector('[data-sp-test="browser-empty-quick-0"]')).toBeNull();
     expect(textOf('[data-sp-test="browser-results-count"]')).toContain('找到 0 个结果');
     expect((phoneStore.state?.modules as Record<string, BrowserState>)?.browser?.searches[0]).toMatchObject({ query: '量子物理与弦论', resultIds: [] });
     click('[data-sp-test="browser-empty-edit"]');

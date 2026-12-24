@@ -7,6 +7,7 @@ import { ingestPhoneAppContentFromText } from '../src/app/app-content-capture';
 import {
   archiveEmail,
   buildReplyDraft,
+  createDemoEmailState,
   createEmptyEmailState,
   createInitialEmailState,
   createEmailUiState,
@@ -75,10 +76,25 @@ function makeCtx(overrides: Partial<PhoneAppIngestContext> = {}): PhoneAppIngest
 const readState = (state: CardState): EmailState => (state.modules as Record<string, EmailState>).email!;
 
 describe('email · normalize / demo', () => {
-  it('初始演示数据：4 封、1 未读、1 星标，并带真实附件信息', () => {
-    const state = createInitialEmailState(1000);
+  it('运行时初始状态为空邮箱：createInitialEmailState / normalize(undefined) 都不播种演示邮件', () => {
+    const fresh = createInitialEmailState(1000);
+    expect(fresh.emails).toEqual([]);
+    expect(fresh.emails.filter(item => item.origin === 'demo')).toHaveLength(0);
+    expect(selectEmailStats(fresh)).toMatchObject({ inbox: 0, unread: 0, starred: 0, archived: 0, sent: 0 });
+    expect(fresh.settings).toMatchObject({ signature: '', autoRead: true, pageSize: 10 });
+    expect(JSON.stringify(fresh)).not.toMatch(/沐遇露|胡月月|张鹏|摄影社|秋日祭|海临二中/);
+
+    const fallback = normalizeEmailState(undefined, 1000);
+    expect(fallback.emails).toEqual([]);
+    expect(fallback.emails).toEqual(fresh.emails);
+  });
+
+  it('显式演示夹具 createDemoEmailState：4 封、1 未读、1 星标，并带真实附件信息', () => {
+    const state = createDemoEmailState(1000);
     expect(state.emails).toHaveLength(4);
-    expect(state.emails.filter(item => item.origin === 'demo')).toHaveLength(4);
+    // 测试夹具本身不是旧 demo 数据（origin ai / mail-fixture-*），可正常通过 normalize。
+    expect(state.emails.every(item => item.origin === 'ai')).toBe(true);
+    expect(normalizeEmailState(state).emails).toHaveLength(4);
     expect(selectEmailStats(state)).toMatchObject({ inbox: 4, unread: 1, starred: 1, archived: 0, sent: 0 });
     const bookstore = state.emails.find(item => item.subject === '周末书店的计划');
     expect(bookstore?.sender).toBe('沐遇露');
@@ -142,10 +158,10 @@ describe('email · normalize / demo', () => {
     expect(flat?.id).toMatch(/^mail-/);
   });
 
-  it('坏数据兜底：非对象/坏 schema 回退演示数据；合法空 emails 保留为空；坏邮件项被跳过', () => {
-    expect(normalizeEmailState('坏数据').emails).toHaveLength(4);
-    expect(normalizeEmailState({ schemaVersion: 9, emails: [] }).emails).toHaveLength(4);
-    expect(normalizeEmailState({ schemaVersion: 1, emails: 'nope' }).emails).toHaveLength(4);
+  it('坏数据兜底：非对象/坏 schema 回退空邮箱；合法空 emails 保留为空；坏邮件项被跳过', () => {
+    expect(normalizeEmailState('坏数据').emails).toEqual([]);
+    expect(normalizeEmailState({ schemaVersion: 9, emails: [] }).emails).toEqual([]);
+    expect(normalizeEmailState({ schemaVersion: 1, emails: 'nope' }).emails).toEqual([]);
 
     const empty = normalizeEmailState({ schemaVersion: 1, emails: [] });
     expect(empty.emails).toEqual([]);
@@ -177,22 +193,22 @@ describe('email · normalize / demo', () => {
 
 describe('email · 列表 / 搜索 / 筛选 / 分页', () => {
   it('收件箱排序、搜索（主题/发件人/正文，大小写不敏感）、筛选与未读计数', () => {
-    const state = createInitialEmailState(1000);
+    const state = createDemoEmailState(1000);
     expect(selectInboxEmails(state, { query: '书店' }).items.map(item => item.subject)).toEqual(['周末书店的计划']);
     expect(selectInboxEmails(state, { query: '沐遇露' }).items).toHaveLength(1);
     expect(selectInboxEmails(state, { query: '晚霞' }).items.map(item => item.subject)).toEqual(['摄影社秋日祭征稿']);
     expect(selectInboxEmails(state, { query: '秋日祭' }).items.length).toBeGreaterThanOrEqual(2);
     expect(selectInboxEmails(state, { query: '不存在的词' }).items).toEqual([]);
 
-    expect(selectInboxEmails(state, { filter: 'unread' }).items.map(item => item.id)).toEqual(['mail-demo-bookstore']);
-    expect(selectInboxEmails(state, { filter: 'starred' }).items.map(item => item.id)).toEqual(['mail-demo-bookstore']);
+    expect(selectInboxEmails(state, { filter: 'unread' }).items.map(item => item.id)).toEqual(['mail-fixture-bookstore']);
+    expect(selectInboxEmails(state, { filter: 'starred' }).items.map(item => item.id)).toEqual(['mail-fixture-bookstore']);
     expect(selectInboxEmails(state, { filter: 'sent' }).items).toEqual([]);
     expect(selectInboxEmails(state).unreadCount).toBe(1);
     expect(selectInboxEmails(state, { filter: 'unread', query: '摄影' }).items).toEqual([]);
   });
 
   it('分页：按 settings.pageSize 切页并夹取页码；超页返回最后一页', () => {
-    const state = createInitialEmailState(1000);
+    const state = createDemoEmailState(1000);
     const pageSize = updateEmailSettings(state, { pageSize: 5 });
     // 4 封 + 补 3 封
     const emails = [
@@ -210,28 +226,28 @@ describe('email · 列表 / 搜索 / 筛选 / 分页', () => {
     expect(p2.items).toHaveLength(2);
     expect(selectInboxEmails(seven, { pageSize: 5, page: 99 }).page).toBe(2);
     expect(selectInboxEmails(seven, { pageSize: 5, page: -3 }).page).toBe(1);
-    expect(selectInboxEmails(seven, { pageSize: 5, page: 1 }).items[0]?.id).toBe('mail-demo-bookstore');
+    expect(selectInboxEmails(seven, { pageSize: 5, page: 1 }).items[0]?.id).toBe('mail-fixture-bookstore');
   });
 });
 
 describe('email · 已读 / 星标 / 归档 / 删除', () => {
   it('打开邮件：autoRead=true 自动已读，autoRead=false 保持未读；手动切换与未读计数正确', () => {
-    const state = createInitialEmailState(1000);
-    const opened = openEmailRecord(state, 'mail-demo-bookstore', { now: 5000 });
-    expect(getEmailById(opened, 'mail-demo-bookstore')?.read).toBe(true);
+    const state = createDemoEmailState(1000);
+    const opened = openEmailRecord(state, 'mail-fixture-bookstore', { now: 5000 });
+    expect(getEmailById(opened, 'mail-fixture-bookstore')?.read).toBe(true);
     expect(selectInboxEmails(opened, { filter: 'unread' }).items).toEqual([]);
     expect(selectEmailStats(opened).unread).toBe(0);
 
     const manualOff = updateEmailSettings(state, { autoRead: false });
-    const unread = openEmailRecord(manualOff, 'mail-demo-bookstore', { now: 5000 });
+    const unread = openEmailRecord(manualOff, 'mail-fixture-bookstore', { now: 5000 });
     expect(unread).toBe(manualOff);
-    expect(getEmailById(unread, 'mail-demo-bookstore')?.read).toBe(false);
+    expect(getEmailById(unread, 'mail-fixture-bookstore')?.read).toBe(false);
     expect(selectEmailStats(unread).unread).toBe(1);
 
-    const marked = setEmailRead(unread, 'mail-demo-bookstore', true, 6000);
-    expect(getEmailById(marked, 'mail-demo-bookstore')?.read).toBe(true);
-    const backUnread = setEmailRead(marked, 'mail-demo-bookstore', false, 7000);
-    expect(getEmailById(backUnread, 'mail-demo-bookstore')?.read).toBe(false);
+    const marked = setEmailRead(unread, 'mail-fixture-bookstore', true, 6000);
+    expect(getEmailById(marked, 'mail-fixture-bookstore')?.read).toBe(true);
+    const backUnread = setEmailRead(marked, 'mail-fixture-bookstore', false, 7000);
+    expect(getEmailById(backUnread, 'mail-fixture-bookstore')?.read).toBe(false);
     expect(markAllEmailsRead(unread, 8000).changed).toBe(1);
     expect(markAllEmailsRead(opened, 8000).changed).toBe(0);
     // 已发送不进入未读计数
@@ -241,33 +257,33 @@ describe('email · 已读 / 星标 / 归档 / 删除', () => {
   });
 
   it('星标切换持久在记录上；已读/星标/归档不会被同 id 的 AI 重发覆盖（见 ingest）', () => {
-    const state = createInitialEmailState(1000);
-    const toggled = toggleEmailStar(state, 'mail-demo-notice', 2000);
-    expect(getEmailById(toggled, 'mail-demo-notice')?.starred).toBe(true);
-    expect(selectInboxEmails(toggled, { filter: 'starred' }).items.map(item => item.id).sort()).toEqual(['mail-demo-bookstore', 'mail-demo-notice']);
-    const again = toggleEmailStar(toggled, 'mail-demo-notice', 3000);
-    expect(getEmailById(again, 'mail-demo-notice')?.starred).toBe(false);
+    const state = createDemoEmailState(1000);
+    const toggled = toggleEmailStar(state, 'mail-fixture-notice', 2000);
+    expect(getEmailById(toggled, 'mail-fixture-notice')?.starred).toBe(true);
+    expect(selectInboxEmails(toggled, { filter: 'starred' }).items.map(item => item.id).sort()).toEqual(['mail-fixture-bookstore', 'mail-fixture-notice']);
+    const again = toggleEmailStar(toggled, 'mail-fixture-notice', 3000);
+    expect(getEmailById(again, 'mail-fixture-notice')?.starred).toBe(false);
     // 不修改入参
-    expect(getEmailById(state, 'mail-demo-notice')?.starred).toBe(false);
+    expect(getEmailById(state, 'mail-fixture-notice')?.starred).toBe(false);
   });
 
   it('归档 / 取消归档 / 删除：归档离开收件箱进入归档列表，未读计数不含归档；删除彻底移除', () => {
-    const state = createInitialEmailState(1000);
-    const archived = archiveEmail(state, 'mail-demo-bookstore', 2000);
-    expect(selectInboxEmails(archived).items.map(item => item.id)).not.toContain('mail-demo-bookstore');
-    expect(selectArchiveEmails(archived).map(item => item.id)).toEqual(['mail-demo-bookstore']);
+    const state = createDemoEmailState(1000);
+    const archived = archiveEmail(state, 'mail-fixture-bookstore', 2000);
+    expect(selectInboxEmails(archived).items.map(item => item.id)).not.toContain('mail-fixture-bookstore');
+    expect(selectArchiveEmails(archived).map(item => item.id)).toEqual(['mail-fixture-bookstore']);
     expect(selectEmailStats(archived)).toMatchObject({ inbox: 3, archived: 1, unread: 0, starred: 0 });
-    expect(getEmailById(archived, 'mail-demo-bookstore')?.starred).toBe(true);
+    expect(getEmailById(archived, 'mail-fixture-bookstore')?.starred).toBe(true);
     // 归档操作幂等（已归档不再变）
-    expect(archiveEmail(archived, 'mail-demo-bookstore', 2500)).toBe(archived);
+    expect(archiveEmail(archived, 'mail-fixture-bookstore', 2500)).toBe(archived);
 
-    const restored = unarchiveEmail(archived, 'mail-demo-bookstore', 3000);
+    const restored = unarchiveEmail(archived, 'mail-fixture-bookstore', 3000);
     expect(selectArchiveEmails(restored)).toEqual([]);
-    expect(selectInboxEmails(restored).items.map(item => item.id)).toContain('mail-demo-bookstore');
-    expect(unarchiveEmail(restored, 'mail-demo-bookstore', 3500)).toBe(restored);
+    expect(selectInboxEmails(restored).items.map(item => item.id)).toContain('mail-fixture-bookstore');
+    expect(unarchiveEmail(restored, 'mail-fixture-bookstore', 3500)).toBe(restored);
 
-    const deleted = deleteEmail(archived, 'mail-demo-bookstore', 4000);
-    expect(getEmailById(deleted, 'mail-demo-bookstore')).toBeNull();
+    const deleted = deleteEmail(archived, 'mail-fixture-bookstore', 4000);
+    expect(getEmailById(deleted, 'mail-fixture-bookstore')).toBeNull();
     expect(selectArchiveEmails(deleted)).toEqual([]);
     expect(deleteEmail(deleted, 'not-exist', 5000)).toBe(deleted);
     expect(selectArchiveEmails(state, '秋日祭').map(item => item.id)).toEqual([]);
@@ -276,7 +292,7 @@ describe('email · 已读 / 星标 / 归档 / 删除', () => {
 
 describe('email · 写邮件 / 回复 / 签名', () => {
   it('写邮件校验：收件人、主题、正文必填；失败返回 error 且 state 不变', () => {
-    const state = createInitialEmailState(1000);
+    const state = createDemoEmailState(1000);
     expect(getEmailSendError({ to: '', subject: '主题', body: '正文' })).toBe('请填写收件人');
     expect(getEmailSendError({ to: 'a@b.test', subject: '   ', body: '正文' })).toBe('请填写邮件主题');
     expect(getEmailSendError({ to: 'a@b.test', subject: '主题', body: '  ' })).toBe('请填写邮件正文');
@@ -292,10 +308,10 @@ describe('email · 写邮件 / 回复 / 签名', () => {
   });
 
   it('发送成功：写入「已发送」本地记录（持久化于 state），预览取正文首行，签名附在正文末尾', () => {
-    const base = updateEmailSettings(createInitialEmailState(1000), { signature: '老猫 · 来自小手机' });
+    const base = updateEmailSettings(createDemoEmailState(1000), { signature: '老猫 · 来自小手机' });
     const result = sendEmail(
       base,
-      { to: '胡月月 <yueyue@example.test>', subject: '周六书店见面', body: '周六下午三点见。\n我会早点到。', inReplyTo: 'mail-demo-bookstore' },
+      { to: '胡月月 <yueyue@example.test>', subject: '周六书店见面', body: '周六下午三点见。\n我会早点到。', inReplyTo: 'mail-fixture-bookstore' },
       { now: 1766500000000, me: { name: '老猫', email: 'me@example.test' }, contacts: selectEmailContacts(base, PROFILE) },
     );
     expect(result.ok).toBe(true);
@@ -312,7 +328,7 @@ describe('email · 写邮件 / 回复 / 签名', () => {
       read: true,
       archived: false,
       origin: 'local',
-      inReplyTo: 'mail-demo-bookstore',
+      inReplyTo: 'mail-fixture-bookstore',
     });
     expect(sent.content).toBe('周六下午三点见。\n我会早点到。\n\n—— 老猫 · 来自小手机');
     expect(sent.id).toMatch(/^mail-sent-/);
@@ -329,7 +345,7 @@ describe('email · 写邮件 / 回复 / 签名', () => {
     expect(byName.ok).toBe(true);
     if (byName.ok) expect(byName.email).toMatchObject({ toName: '胡月月', toEmail: 'hyy@example.com' });
     // 无签名时正文不带附加段
-    const plain = sendEmail(createInitialEmailState(1000), { to: '自由输入的人', subject: '你好', body: '你好呀' }, { now: 1766500002000 });
+    const plain = sendEmail(createDemoEmailState(1000), { to: '自由输入的人', subject: '你好', body: '你好呀' }, { now: 1766500002000 });
     expect(plain.ok).toBe(true);
     if (plain.ok) {
       expect(plain.email.toName).toBe('自由输入的人');
@@ -339,13 +355,13 @@ describe('email · 写邮件 / 回复 / 签名', () => {
   });
 
   it('回复预填：收件人=原发件人，主题加「回复：」前缀（不重复加），并带 inReplyTo', () => {
-    const state = createInitialEmailState(1000);
-    const original = getEmailById(state, 'mail-demo-bookstore')!;
+    const state = createDemoEmailState(1000);
+    const original = getEmailById(state, 'mail-fixture-bookstore')!;
     const draft = buildReplyDraft(original);
     expect(draft).toEqual({
       to: '沐遇露 <mylu@example.test>',
       subject: '回复：周末书店的计划',
-      inReplyTo: 'mail-demo-bookstore',
+      inReplyTo: 'mail-fixture-bookstore',
     });
     const already = { ...original, subject: '回复：周末书店的计划' };
     expect(buildReplyDraft(already).subject).toBe('回复：周末书店的计划');
@@ -356,7 +372,7 @@ describe('email · 写邮件 / 回复 / 签名', () => {
   });
 
   it('设置持久化：signature / autoRead / pageSize 更新；非法 pageSize 回退 10；未变化返回原引用', () => {
-    const state = createInitialEmailState(1000);
+    const state = createDemoEmailState(1000);
     const signed = updateEmailSettings(state, { signature: '  老猫 · 来自小手机  ', pageSize: 5, autoRead: false }, 2000);
     expect(signed.settings).toEqual({ signature: '老猫 · 来自小手机', autoRead: false, pageSize: 5 });
     expect(signed.updatedAt).toBe(2000);
@@ -645,7 +661,7 @@ describe('email · F7 导航与组件交互', () => {
   it('switchEmailTab：四个页签互相独立，清掉详情/联系人子弹层，保留收件箱搜索词', () => {
     const base = createEmailUiState();
     expect(base.tab).toBe('inbox');
-    const inInbox = { ...base, query: '秋日祭', filter: 'unread' as const, detailId: 'mail-demo-bookstore', contactKey: 'x', confirmDeleteId: 'y', page: 2 };
+    const inInbox = { ...base, query: '秋日祭', filter: 'unread' as const, detailId: 'mail-fixture-bookstore', contactKey: 'x', confirmDeleteId: 'y', page: 2 };
     const contacts = switchEmailTab(inInbox, 'contacts');
     expect(contacts).toMatchObject({ tab: 'contacts', detailId: null, contactKey: null, confirmDeleteId: null, page: 1, query: '秋日祭', filter: 'unread' });
     const archive = switchEmailTab(contacts, 'archive');
@@ -700,7 +716,7 @@ afterEach(() => {
 
 describe('email · View 组件（F7 真实切页 / 写信校验与发送）', () => {
   it('F7：点击底栏 联系人 / 归档 / 设置 / 收件箱，各自显示独立页面，不返回手机首页', async () => {
-    const state = createInitialEmailState(1000);
+    const state = createDemoEmailState(1000);
     const el = mountEmail(state);
     await nextTick();
     expect(el.querySelector('[data-sp-test="email-page-inbox"]')).not.toBeNull();
@@ -741,7 +757,7 @@ describe('email · View 组件（F7 真实切页 / 写信校验与发送）', ()
   });
 
   it('详情已读 / 星标 / 归档 / 删除确认 / 搜索筛选 + 写信校验与发送', async () => {
-    const state = createInitialEmailState(1000);
+    const state = createDemoEmailState(1000);
     const el = mountEmail(state);
     await nextTick();
 
@@ -753,7 +769,7 @@ describe('email · View 组件（F7 真实切页 / 写信校验与发送）', ()
     expect(el.querySelector('[data-sp-test="email-star"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(el.querySelector('[data-sp-test="email-attachment"]')?.textContent).toContain('想买的书单.txt');
     const stored = (phoneStore.state?.modules as Record<string, EmailState>)?.email;
-    expect(stored?.emails.find(item => item.id === 'mail-demo-bookstore')?.read).toBe(true);
+    expect(stored?.emails.find(item => item.id === 'mail-fixture-bookstore')?.read).toBe(true);
 
     // 星标切换
     click('[data-sp-test="email-star"]');
@@ -782,7 +798,7 @@ describe('email · View 组件（F7 真实切页 / 写信校验与发送）', ()
     expect(el.querySelector('[data-sp-test="email-composer"]')).toBeNull();
     const afterSend = (phoneStore.state?.modules as Record<string, EmailState>)?.email;
     const sent = afterSend?.emails.find(item => item.direction === 'sent');
-    expect(sent).toMatchObject({ subject: '回复：周末书店的计划', toEmail: 'mylu@example.test', content: '好的，周六见。', inReplyTo: 'mail-demo-bookstore' });
+    expect(sent).toMatchObject({ subject: '回复：周末书店的计划', toEmail: 'mylu@example.test', content: '好的，周六见。', inReplyTo: 'mail-fixture-bookstore' });
     expect(el.querySelector('[data-sp-test="email-page-inbox"]')).not.toBeNull();
     expect(el.textContent).toContain('已发送');
     expect(el.textContent).toContain('回复：周末书店的计划');
@@ -804,7 +820,7 @@ describe('email · View 组件（F7 真实切页 / 写信校验与发送）', ()
     expect(el.querySelector('[data-sp-test="email-page-detail"]')).toBeNull();
     expect(el.querySelector('[data-sp-test="email-page-inbox"]')).not.toBeNull();
     const archived = (phoneStore.state?.modules as Record<string, EmailState>)?.email?.emails.filter(item => item.archived);
-    expect(archived?.some(item => item.id === 'mail-demo-bookstore')).toBe(true);
+    expect(archived?.some(item => item.id === 'mail-fixture-bookstore')).toBe(true);
 
     // 去归档里删除（二次确认）
     click('[data-sp-test="email-tab-archive"]');
@@ -816,12 +832,12 @@ describe('email · View 组件（F7 真实切页 / 写信校验与发送）', ()
     expect(el.querySelector('[data-sp-test="email-delete-dialog"]')).not.toBeNull();
     click('[data-sp-test="email-delete-cancel"]');
     await nextTick();
-    expect((phoneStore.state?.modules as Record<string, EmailState>)?.email?.emails.some(item => item.id === 'mail-demo-bookstore')).toBe(true);
+    expect((phoneStore.state?.modules as Record<string, EmailState>)?.email?.emails.some(item => item.id === 'mail-fixture-bookstore')).toBe(true);
     click('[data-sp-test="email-archive-delete-0"]');
     await nextTick();
     click('[data-sp-test="email-delete-confirm"]');
     await nextTick();
-    expect((phoneStore.state?.modules as Record<string, EmailState>)?.email?.emails.some(item => item.id === 'mail-demo-bookstore')).toBe(false);
+    expect((phoneStore.state?.modules as Record<string, EmailState>)?.email?.emails.some(item => item.id === 'mail-fixture-bookstore')).toBe(false);
     expect(el.querySelector('[data-sp-test="email-archive-empty"]')).not.toBeNull();
 
     // 设置签名后写信框显示签名预览

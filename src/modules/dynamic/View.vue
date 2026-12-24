@@ -59,6 +59,18 @@ function ensureDynamicState(): void {
   if (raw === undefined || raw === null) {
     setModuleState(card, MODULE_ID, createInitialDynamicState(userName.value, Date.now()));
     scheduleSave();
+    return;
+  }
+  // 0.2.5：旧卡已落盘的演示/测试残留（dyn-demo-* 等）在打开时经 normalize 剔除并写回。
+  const normalized = normalizeDynamicState(raw, { userName: userName.value });
+  try {
+    if (JSON.stringify(normalized) !== JSON.stringify(raw)) {
+      setModuleState(card, MODULE_ID, normalized);
+      scheduleSave();
+    }
+  } catch {
+    setModuleState(card, MODULE_ID, normalized);
+    scheduleSave();
   }
 }
 ensureDynamicState();

@@ -212,7 +212,7 @@ function parseInternal(text: string, options: ParsePhoneMessagesOptions): { bloc
       currentBlock = null;
       if (parts.length !== 2) {
         context = null;
-        report(line, 'invalid-header', '「偷看」标题要写恰好两个人，例如“偷看：老猫,遇露”', raw);
+        report(line, 'invalid-header', '「偷看」标题要写恰好两个人，例如“偷看：甲,乙”', raw);
         continue;
       }
       context = {

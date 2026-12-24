@@ -13,6 +13,7 @@
  * 这样重新生成后的 App 数据只对应最新版本，不会残留旧版本帖子 / 邮件 / 曲目等。
  */
 import { phoneStore, scheduleSave } from './store';
+import { readHistoryReadCount } from './display-settings';
 import { parsePhoneAppBlocks, stableContentHash } from '../core/app-content';
 import { getActiveCharacter, getContext, isTavernAvailable, onTavernEvent, type TavernUnsubscribe } from '../platform/tavern';
 import { setModuleState } from '../core/card-state';
@@ -445,7 +446,14 @@ function ingestFromEventArgs(args: unknown[]): AppContentIngestResult {
 export function rescanRecentPhoneApps(maxMessages: number = APP_CONTENT_RESCAN_LIMIT): AppContentIngestResult {
   const total = freshResult();
   if (!phoneStore.state) return total;
-  const limit = Number.isFinite(maxMessages) && maxMessages > 0 ? Math.floor(maxMessages) : APP_CONTENT_RESCAN_LIMIT;
+  // 0 = 全部（旧版「历史楼层读取数量」的语义）；非法值回退默认。
+  const limit = Number.isFinite(maxMessages)
+    ? maxMessages === 0
+      ? Number.POSITIVE_INFINITY
+      : maxMessages > 0
+        ? Math.floor(maxMessages)
+        : APP_CONTENT_RESCAN_LIMIT
+    : APP_CONTENT_RESCAN_LIMIT;
   const chat = readChat();
   let scanned = 0;
   for (let index = chat.length - 1; index >= 0 && scanned < limit; index -= 1) {
@@ -487,7 +495,7 @@ export function setupAppContentCapture(): () => void {
   try {
     unsubscribers.push(onTavernEvent('CHAT_CHANGED', () => {
       try {
-        rescanRecentPhoneApps();
+        rescanRecentPhoneApps(readHistoryReadCount());
       } catch (error) {
         console.warn('[小手机] 切换聊天后回扫手机 App 内容失败：', error);
       }
@@ -495,7 +503,7 @@ export function setupAppContentCapture(): () => void {
   } catch (error) {
     console.warn('[小手机] 无法订阅 CHAT_CHANGED（手机 App 内容）：', error);
   }
-  rescanRecentPhoneApps();
+  rescanRecentPhoneApps(readHistoryReadCount());
   return teardownAppContentCapture;
 }
 

@@ -1,8 +1,9 @@
 /**
  * 动态视图模型（纯 TS，不依赖 Vue / DOM / 酒馆）。
  *
- * 数据来源：`state.modules.dynamic`（首次打开本地播种演示动态；之后由用户动作与
+ * 数据来源：`state.modules.dynamic`（首次打开为空动态；之后由用户动作与
  * `ingestDynamic` 合并 AI 的 dynamic / dynamicHome / dyn / dynamicReply / dcm 块）。
+ * 演示/测试内容只在测试显式调用 `createDemoDynamicState` 时出现，运行时不再默认播种。
  * 用户动作函数均为「旧 state → 新 state」纯函数，UI 写回并 scheduleSave。
  */
 import { stableContentHash } from '../../core/app-content';
@@ -875,10 +876,13 @@ export function ensureProfileInState(state: DynamicState, name: string, now: num
 // ---------------------------------------------------------------------------
 
 /**
- * 本地演示内容（参考旧截图 94 / 96 和“二中”校园设定自行改写）。
+ * 测试用演示夹具（仅供测试显式调用；运行时默认不再播种）。
+ * 使用 `dyn-fixture-*` / `dyn-c-fixture-*` / `dyn-notif-fixture-*` id，因此不会被“旧演示清理”剔除；
+ * 旧版 `dyn-demo-*` 持久化数据会被 normalize 清掉。
+ * 参考旧截图 94 / 96 和“二中”校园设定自行改写。
  * 包含：5 条动态、1 条本人动态、多角色主页、2 条未读通知（评论/点赞）和 1 条已读关注通知。
  */
-export function createInitialDynamicState(userName: string = '我', now: number = Date.now()): DynamicState {
+export function createDemoDynamicState(userName: string = '我', now: number = Date.now()): DynamicState {
   const state = createDynamicStateEmpty(now);
   const me = cleanName(userName) || '我';
   const clock = formatDynamicClock(now);
@@ -911,7 +915,7 @@ export function createInitialDynamicState(userName: string = '我', now: number 
     {
       minutesAgo: 0.5,
       raw: {
-        id: 'dyn-demo-sunset', name: '月月', content: '晚自习的空档看到了橘粉色的晚霞，今天也辛苦啦。',
+        id: 'dyn-fixture-sunset', name: '月月', content: '晚自习的空档看到了橘粉色的晚霞，今天也辛苦啦。',
         imageDesc: '窗外橘粉色的晚霞', mood: '治愈', likes: 18, shares: 2, time: '',
         comments: [
           { name: '张鹏', time: clock, c: '好漂亮！' },
@@ -923,7 +927,7 @@ export function createInitialDynamicState(userName: string = '我', now: number 
     {
       minutesAgo: 25,
       raw: {
-        id: 'dyn-demo-walk', name: '青', content: '下课后去操场走了两圈，风里已经有一点桂花味了。',
+        id: 'dyn-fixture-walk', name: '青', content: '下课后去操场走了两圈，风里已经有一点桂花味了。',
         imageDesc: '傍晚的操场跑道', mood: '松弛', likes: 12, shares: 1, time: '',
         comments: [{ name: '月月', time: clock, c: '秋天的感觉来了。' }],
       },
@@ -931,7 +935,7 @@ export function createInitialDynamicState(userName: string = '我', now: number 
     {
       minutesAgo: 50,
       raw: {
-        id: 'dyn-demo-latte', name: '小满', content: '新出的海盐焦糖拿铁还不错，推荐给需要续命的同学。',
+        id: 'dyn-fixture-latte', name: '小满', content: '新出的海盐焦糖拿铁还不错，推荐给需要续命的同学。',
         imageDesc: '海盐焦糖拿铁', mood: '甜', likes: 9, shares: 0, time: '',
         comments: [
           { name: '林青', time: clock, c: '明天试试。' },
@@ -942,7 +946,7 @@ export function createInitialDynamicState(userName: string = '我', now: number 
     {
       minutesAgo: 95,
       raw: {
-        id: 'dyn-demo-own', name: me, isMyPost: true, content: '把周末计划写下来之后，突然觉得这一周也没那么难熬了。',
+        id: 'dyn-fixture-own', name: me, isMyPost: true, content: '把周末计划写下来之后，突然觉得这一周也没那么难熬了。',
         imageDesc: '手账本上的周末计划', mood: '元气', likes: 6, shares: 0, time: '',
         comments: [
           { name: '林青', time: clock, c: '加油，周末见！' },
@@ -953,7 +957,7 @@ export function createInitialDynamicState(userName: string = '我', now: number 
     {
       minutesAgo: 26 * 60,
       raw: {
-        id: 'dyn-demo-hoop', name: '张鹏', content: '今天篮球赛最后一个三分绝杀，全场都沸腾了！',
+        id: 'dyn-fixture-hoop', name: '张鹏', content: '今天篮球赛最后一个三分绝杀，全场都沸腾了！',
         imageDesc: '傍晚的篮球场', mood: '热血', likes: 21, shares: 3, time: '',
         comments: [
           { name: '月月', time: clock, c: '太帅了！' },
@@ -979,19 +983,24 @@ export function createInitialDynamicState(userName: string = '我', now: number 
   const ownPost = ownId ? state.posts[ownId] : undefined;
   if (ownPost) {
     ownPost.comments = [
-      { id: 'dyn-c-demo-1', name: '林青', time: clock, c: '加油，周末见！', createdAt: now - 6 * 60_000 },
-      { id: 'dyn-c-demo-2', name: '月月', time: clock, c: '一起呀～', createdAt: now - 5 * 60_000 },
-      { id: 'dyn-c-demo-3', name: '小满', time: clock, c: '好充实的样子！', createdAt: now - 4 * 60_000 },
+      { id: 'dyn-c-fixture-1', name: '林青', time: clock, c: '加油，周末见！', createdAt: now - 6 * 60_000 },
+      { id: 'dyn-c-fixture-2', name: '月月', time: clock, c: '一起呀～', createdAt: now - 5 * 60_000 },
+      { id: 'dyn-c-fixture-3', name: '小满', time: clock, c: '好充实的样子！', createdAt: now - 4 * 60_000 },
     ];
     ownPost.commentCount = ownPost.comments.length;
     state.notifications = [
-      { id: 'dyn-notif-demo-1', kind: 'comment', from: '林青', postId: ownId, text: '评论了你的动态：加油，周末见！', createdAt: now - 6 * 60_000, read: false },
-      { id: 'dyn-notif-demo-2', kind: 'like', from: '张鹏', postId: ownId, text: '赞了你的动态', createdAt: now - 20 * 60_000, read: false },
-      { id: 'dyn-notif-demo-3', kind: 'follow', from: '小满', text: '关注了你', createdAt: now - 2 * 3600_000, read: true },
+      { id: 'dyn-notif-fixture-1', kind: 'comment', from: '林青', postId: ownId, text: '评论了你的动态：加油，周末见！', createdAt: now - 6 * 60_000, read: false },
+      { id: 'dyn-notif-fixture-2', kind: 'like', from: '张鹏', postId: ownId, text: '赞了你的动态', createdAt: now - 20 * 60_000, read: false },
+      { id: 'dyn-notif-fixture-3', kind: 'follow', from: '小满', text: '关注了你', createdAt: now - 2 * 3600_000, read: true },
     ];
   }
   state.updatedAt = now;
   return state;
+}
+
+/** 首次打开动态的初始状态：空动态（无演示帖子 / 主页 / 评论 / 通知）。 */
+export function createInitialDynamicState(_userName: string = '我', now: number = Date.now()): DynamicState {
+  return createDynamicStateEmpty(now);
 }
 
 function normalizeDynamicProfile(raw: unknown, fallbackName: string, now: number): DynamicProfile | null {
@@ -1057,23 +1066,36 @@ function isDynamicStateLike(raw: unknown): raw is DynamicState {
 
 export interface NormalizeDynamicStateOptions {
   now?: number;
+  /** 兼容旧调用；结构缺失/损坏时始终回落空状态，不再播种演示内容。 */
   fallback?: 'demo' | 'empty';
+  /** 兼容旧调用；空状态没有需要写入的用户名主页。 */
   userName?: string;
 }
 
 export function normalizeDynamicState(raw: unknown, options: NormalizeDynamicStateOptions = {}): DynamicState {
   const now = options.now ?? Date.now();
   if (!isDynamicStateLike(raw)) {
-    return options.fallback === 'empty' ? createDynamicStateEmpty(now) : createInitialDynamicState(options.userName ?? '我', now);
+    return createDynamicStateEmpty(now);
   }
   const state = createDynamicStateEmpty(now);
   state.createdAt = typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : now;
   state.updatedAt = typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : now;
+  // 0.2.5：旧版持久化的演示种子相关 id（帖子 / 评论 / 通知）；normalize 时安全剔除并清理引用。
+  const removedDemoPostIds = new Set<string>();
 
   for (const [key, rawPost] of Object.entries(raw.posts)) {
     if (!isRecord(rawPost)) continue;
+    if (text(key).startsWith('dyn-demo-') || text(rawPost.id).startsWith('dyn-demo-')) {
+      removedDemoPostIds.add(text(key));
+      removedDemoPostIds.add(text(rawPost.id));
+      continue;
+    }
     const normalized = normalizeDynamicPost(rawPost, { now, nameFallback: '匿名' });
     if (!normalized) continue;
+    if (normalized.id.startsWith('dyn-demo-')) {
+      removedDemoPostIds.add(normalized.id);
+      continue;
+    }
     const id = validKeyId(key) && !text(rawPost.id) ? key : normalized.id;
     if (state.posts[id]) continue;
     normalized.id = id;
@@ -1088,6 +1110,13 @@ export function normalizeDynamicState(raw: unknown, options: NormalizeDynamicSta
         normalized.comments = stored;
         normalized.commentCount = Math.max(normalized.commentCount, stored.length);
       }
+    }
+    // 旧演示评论（dyn-c-demo-*）即使挂在真实帖子上也要清掉，并同步修正评论数。
+    const demoCommentCount = normalized.comments.filter(comment => comment.id.startsWith('dyn-c-demo-')).length;
+    if (demoCommentCount > 0) {
+      const keptComments = normalized.comments.filter(comment => !comment.id.startsWith('dyn-c-demo-'));
+      normalized.comments = keptComments;
+      normalized.commentCount = Math.max(keptComments.length, normalized.commentCount - demoCommentCount);
     }
     state.posts[id] = normalized;
   }
@@ -1138,10 +1167,16 @@ export function normalizeDynamicState(raw: unknown, options: NormalizeDynamicSta
     }
   }
   if (Array.isArray(raw.notifications)) {
-    state.notifications = raw.notifications
-      .map(item => normalizeNotification(item, now))
-      .filter((item): item is DynamicNotification => Boolean(item))
-      .slice(0, 100);
+    const notifications: DynamicNotification[] = [];
+    for (const rawItem of raw.notifications) {
+      const item = normalizeNotification(rawItem, now);
+      if (!item) continue;
+      if (item.id.startsWith('dyn-notif-demo-')) continue;
+      if (item.postId !== undefined && removedDemoPostIds.has(item.postId)) continue;
+      notifications.push(item);
+      if (notifications.length >= 100) break;
+    }
+    state.notifications = notifications;
   }
   if (Array.isArray(raw.appliedHashes)) {
     state.appliedHashes = raw.appliedHashes.filter((item): item is string => typeof item === 'string').slice(-DYNAMIC_HASH_LIMIT);

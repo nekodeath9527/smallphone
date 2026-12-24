@@ -16,6 +16,7 @@
  */
 import { reactive } from 'vue';
 import { phoneStore, scheduleSave } from '../../app/store';
+import { readHistoryReadCount } from '../../app/display-settings';
 import type { ConversationKind } from '../../shared/types';
 import { getContext, onTavernEvent, type TavernUnsubscribe } from '../../platform/tavern';
 import {
@@ -1264,7 +1265,15 @@ export function rescanRecentAssistantMessages(maxMessages: number = RESCAN_LIMIT
   const chat = readChat();
   if (chat.length === 0) return result;
 
-  const limit = Number.isFinite(maxMessages) && maxMessages > 0 ? Math.floor(maxMessages) : RESCAN_LIMIT;
+  // 旧版「历史楼层读取数量」：0 = 全部；非法值回退默认 30。这里不写死上限，
+  // 让设置页可以把 0 传进来表示「扫完整个聊天」。
+  const limit = Number.isFinite(maxMessages)
+    ? maxMessages === 0
+      ? Number.POSITIVE_INFINITY
+      : maxMessages > 0
+        ? Math.floor(maxMessages)
+        : RESCAN_LIMIT
+    : RESCAN_LIMIT;
   const picked: ChatMessageLike[] = [];
   const pickedIndexes: number[] = [];
   for (let index = chat.length - 1; index >= 0 && picked.length < limit; index -= 1) {
@@ -1545,7 +1554,7 @@ export function setupMessageCapture(): () => void {
     unsubscribers.push(
       onTavernEvent('CHAT_CHANGED', () => {
         try {
-          rescanRecentAssistantMessages();
+          rescanRecentAssistantMessages(readHistoryReadCount());
         } catch (error) {
           console.warn('[小手机] 切换聊天后回扫消息失败：', error);
         }
