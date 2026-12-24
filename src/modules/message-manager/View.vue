@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { openConversation, phoneStore } from '../../app/store';
-import { deleteStoredMessage, deleteStoredMessages } from '../messages';
+import {
+  MAX_UNDO_RECORDS,
+  UNDO_WINDOW_MS,
+  deleteStoredMessage,
+  deleteStoredMessages,
+  getPendingUndo,
+  undoLastDeletedMessages,
+} from '../messages';
 import { buildMessageManagerViewModel, type MessageManagerRow } from './view-model';
 
 const searchQuery = ref('');
@@ -14,6 +21,18 @@ const selectedIds = ref<Set<string>>(new Set());
 /** 批量删除两步确认：第一次点「批量删除」只进入待确认态。 */
 const pendingBatchDelete = ref(false);
 const batchNotice = ref<string | null>(null);
+/** 「撤销删除」提示：成功/失败文案，以及撤销本身的两步确认状态。 */
+const undoNotice = ref<string | null>(null);
+const pendingUndo = ref(false);
+
+/**
+ * 可撤销的最近一次删除（没有则 null）。`phoneStore.state` 变化会重算，
+ * 所以删完立刻出现、撤销后立刻消失。
+ */
+const undoAvailable = computed(() => {
+  return getPendingUndo();
+});
+const undoWindowMinutes = Math.round(UNDO_WINDOW_MS / 60000);
 
 const kindOptions: Array<{ value: 'all' | 'private' | 'group'; label: string }> = [
   { value: 'all', label: '全部' },
@@ -41,6 +60,7 @@ watch([searchQuery, kindFilter, unreadOnly], () => {
   selectedIds.value = new Set();
   pendingBatchDelete.value = false;
   batchNotice.value = null;
+  pendingUndo.value = false;
   visibleLimit.value = 50;
 });
 
@@ -55,6 +75,7 @@ function clearSelection(): void {
   selectedIds.value = new Set();
   pendingBatchDelete.value = false;
   batchNotice.value = null;
+  pendingUndo.value = false;
 }
 
 function toggleSelect(id: string): void {
@@ -114,6 +135,8 @@ function askOrDelete(row: MessageManagerRow): void {
   }
   const result = deleteStoredMessage(row.id);
   pendingDeleteId.value = null;
+  pendingUndo.value = false;
+  undoNotice.value = null;
   if (!result.ok) {
     deleteError.value = result.error ?? '删除失败，请稍后重试。';
     return;
@@ -131,6 +154,30 @@ function cancelDelete(): void {
   pendingDeleteId.value = null;
 }
 
+/** 撤销最近一次删除：第一次点击进入待确认态，再点一次才真的恢复（与删除一致的两步确认）。 */
+function askUndo(): void {
+  if (!undoAvailable.value) return;
+  undoNotice.value = null;
+  if (!pendingUndo.value) {
+    pendingUndo.value = true;
+    return;
+  }
+  pendingUndo.value = false;
+  const result = undoLastDeletedMessages();
+  if (result.ok) {
+    deleteError.value = null;
+    batchNotice.value = null;
+    const skipped = result.skipped > 0 ? `；有 ${result.skipped} 条已在总账里，跳过` : '';
+    undoNotice.value = `已恢复 ${result.restored} 条消息${skipped}。`;
+    return;
+  }
+  deleteError.value = result.error ?? '撤销失败，请稍后重试。';
+}
+
+function cancelUndo(): void {
+  pendingUndo.value = false;
+}
+
 /** 批量删除：第一次点击进入确认态（不删）；再点一次才真正删除已勾选记录。 */
 function askBatchDelete(): void {
   if (selectedIds.value.size === 0) return;
@@ -142,6 +189,8 @@ function askBatchDelete(): void {
   const ids = [...selectedIds.value];
   const result = deleteStoredMessages(ids);
   pendingBatchDelete.value = false;
+  pendingUndo.value = false;
+  undoNotice.value = null;
   if (result.ok) {
     const failedIds = new Set(result.failed.map(item => item.id));
     selectedIds.value = new Set([...selectedIds.value].filter(id => failedIds.has(id)));
@@ -215,6 +264,23 @@ function batchDeleteButtonStyle(confirming: boolean): Record<string, string> {
   };
 }
 
+function undoButtonStyle(confirming: boolean): Record<string, string> {
+  return {
+    flex: '0 0 auto',
+    padding: '4px 12px',
+    borderRadius: '999px',
+    border: confirming ? '1px solid #d97706' : '1px solid #fbbf24',
+    background: confirming ? '#d97706' : '#ffffff',
+    color: confirming ? '#ffffff' : '#b45309',
+    fontSize: '11px',
+    fontWeight: '700',
+    lineHeight: '1.6',
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    fontFamily: 'inherit',
+  };
+}
+
 const ghostButtonStyle: Record<string, string> = {
   flex: '0 0 auto',
   padding: '4px 10px',
@@ -267,6 +333,58 @@ function kindStyle(label: string): string {
     style="height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:#f5f7fb;color:#0f172a;font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;"
   >
     <div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px;">
+      <!-- 撤销删除：最近一次删除（含批量）可以恢复，避免误删后不可挽回。 -->
+      <div
+        v-if="undoAvailable"
+        data-sp-test="mm-undo-bar"
+        :style="{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
+          padding: '10px 12px',
+          border: '1px solid #fde68a',
+          borderRadius: '14px',
+          background: '#fffbeb',
+          boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
+          /* 删除后列表通常已经滚到下面，撤销条固定在顶部才看得见。 */
+          position: 'sticky',
+          top: '-14px',
+          zIndex: '4',
+        }"
+      >
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span data-sp-test="mm-undo-count" style="font-size:12px;font-weight:600;line-height:1.6;color:#92400e;">
+            最近删除了 {{ undoAvailable.count }} 条消息
+          </span>
+          <button
+            type="button"
+            data-sp-test="mm-undo-delete"
+            :aria-label="pendingUndo ? ('确认恢复 ' + undoAvailable.count + ' 条消息') : '撤销最近一次删除'"
+            :title="pendingUndo ? '再点一次确认恢复' : '把最近一次删除的消息放回手机总账'"
+            :style="undoButtonStyle(pendingUndo)"
+            @click="askUndo"
+          >{{ pendingUndo ? ('确认恢复 ' + undoAvailable.count + ' 条') : '撤销删除' }}</button>
+          <button
+            v-if="pendingUndo"
+            type="button"
+            data-sp-test="mm-undo-cancel"
+            :style="ghostButtonStyle"
+            @click="cancelUndo"
+          >取消</button>
+        </div>
+        <div style="font-size:10.5px;line-height:1.55;color:#a16207;">
+          只保留最近一次删除（最多 {{ MAX_UNDO_RECORDS }} 条、{{ undoWindowMinutes }} 分钟内有效）；恢复后编号会重新出现在消息总账，墓碑同时清除。
+        </div>
+      </div>
+
+      <!-- 撤销结果：撤销成功后上面的撤销条会消失，所以提示放在外面单独显示。 -->
+      <div
+        v-if="undoNotice"
+        data-sp-test="mm-undo-notice"
+        role="status"
+        style="position:sticky;top:-14px;z-index:3;padding:8px 11px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:11px;line-height:1.55;color:#047857;box-shadow:0 1px 2px rgba(15,23,42,0.06);"
+      >✅ {{ undoNotice }}</div>
+
       <template v-if="model.readable && model.total > 0">
         <section
           style="display:flex;flex-direction:column;gap:4px;padding:13px 15px;border:1px solid #e0e7ff;border-radius:16px;background:linear-gradient(135deg,#eef2ff 0%,#ffffff 72%);box-shadow:0 1px 2px rgba(15,23,42,0.04);"
@@ -283,7 +401,7 @@ function kindStyle(label: string): string {
           </div>
           <div style="font-size:12px;line-height:1.55;color:#64748b;">{{ rangeLabel }}</div>
           <div style="margin-top:4px;font-size:11px;line-height:1.6;color:#94a3b8;">
-            点记录右侧「删除」再点「确认删除」可从手机总账移除这条；不会改动酒馆聊天正文，刷新/重扫也不会再出现。
+            点记录右侧「删除」再点「确认删除」可从手机总账移除这条；不会改动酒馆聊天正文，刷新/重扫也不会再出现。删错了可在上方「撤销删除」恢复最近一次删除。
           </div>
           <div v-if="deleteError" role="alert" data-sp-test="delete-error" style="margin-top:4px;padding:5px 9px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:11px;line-height:1.5;">
             ⚠️ {{ deleteError }}
@@ -365,7 +483,7 @@ function kindStyle(label: string): string {
             >清空选择</button>
           </div>
           <div style="font-size:10.5px;line-height:1.55;color:#94a3b8;">
-            勾选当前显示的多条记录可一次删除；只删手机总账，酒馆聊天正文不动，刷新/重扫不会复活。
+            勾选当前显示的多条记录可一次删除；只删手机总账，酒馆聊天正文不动，刷新/重扫不会复活。删错了可用上方「撤销删除」恢复。
           </div>
           <div
             v-if="pendingBatchDelete"
@@ -460,7 +578,7 @@ function kindStyle(label: string): string {
             </div>
             <div style="font-size:13px;line-height:1.65;color:#334155;overflow-wrap:anywhere;">{{ row.summary }}</div>
             <div v-if="pendingDeleteId === row.id" data-sp-test="delete-hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px dashed #fecaca;font-size:10.5px;line-height:1.5;color:#b45309;">
-              <span>再点一次「确认删除」：只删手机总账，酒馆聊天正文不动，刷新/重扫不会复活。</span>
+              <span>再点一次「确认删除」：只删手机总账，酒馆聊天正文不动，刷新/重扫不会复活；删错了可在上方撤销。</span>
               <button type="button" data-sp-test="delete-cancel" style="flex:0 0 auto;padding:2px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:10.5px;cursor:pointer;" @click="cancelDelete">取消</button>
             </div>
           </article>

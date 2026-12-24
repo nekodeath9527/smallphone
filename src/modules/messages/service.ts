@@ -86,7 +86,29 @@ export interface MessagesModuleState {
    * 这些编号会被跳过，不会“复活”。只存编号，通常很少。
    */
   ignoredIds?: string[];
+  /**
+   * 最近一次删除的批次（「撤销删除」用，相当于一次性回收站）：
+   * - 只保留一份，下一次删除会整体替换；超过 {@link UNDO_WINDOW_MS} 视为过期；
+   * - 超过 {@link MAX_UNDO_RECORDS} 条的大批量删除不保存（避免角色卡体积失控）；
+   * - 结构不对/过期时按“没有可撤销的删除”处理，不影响消息本身。
+   */
+  lastDeleted?: DeletedBatch;
 }
+
+/** 「撤销删除」保存的最近一次删除批次。 */
+export interface DeletedBatch {
+  /** 删除发生的时间（毫秒时间戳），用于判断是否过期。 */
+  at: number;
+  /** 被删除记录的深拷贝（原样恢复，含未读/编辑标记/来源）。 */
+  records: StoredMessage[];
+  /** 本次删除新增的墓碑编号（撤销时只清这些，不动更早的墓碑）。 */
+  ignoredIds: string[];
+}
+
+/** 「撤销删除」最多保存多少条记录；更大的批量删除不支持撤销。 */
+export const MAX_UNDO_RECORDS = 100;
+/** 「撤销删除」的有效期（毫秒，30 分钟）。 */
+export const UNDO_WINDOW_MS = 30 * 60 * 1000;
 
 export interface CaptureResult {
   /** 本次文本里解析出的有效消息数。 */
@@ -306,6 +328,12 @@ export interface ConversationSummary {
   avatar: string;
   latest: StoredMessage | null;
   messageCount: number;
+  /**
+   * 这个会话只出现在已入库消息里，角色卡的 profile 里没有登记它
+   * （AI 写了新的私聊对象/新群，或从旧卡导入的消息）：
+   * 仍然列出来，保证未读能点开清掉；UI 上会标「未登记」。
+   */
+  unregistered?: boolean;
 }
 
 export interface ConversationLists {
@@ -358,6 +386,31 @@ export function listConversations(): ConversationLists {
       latest: latestByKey.get(key) ?? null,
       messageCount: countByKey.get(key) ?? 0,
     });
+  }
+
+  // 兜底：消息里出现、但联系人/群列表里没有的会话也要能点开（否则未读角标永远清不掉）。
+  const knownKeys = new Set<string>();
+  for (const item of privates) knownKeys.add(item.key);
+  for (const item of groups) knownKeys.add(item.key);
+  const extraKeys = new Set<string>();
+  for (const record of records) {
+    const name = record.conversationName;
+    if (typeof name !== 'string' || name.trim() === '') continue;
+    const key = conversationKey(record.kind, name);
+    if (knownKeys.has(key) || extraKeys.has(key)) continue;
+    extraKeys.add(key);
+    const summary: ConversationSummary = {
+      key,
+      kind: record.kind,
+      name,
+      title: name,
+      avatar: '',
+      latest: latestByKey.get(key) ?? null,
+      messageCount: countByKey.get(key) ?? 0,
+      unregistered: true,
+    };
+    if (record.kind === 'group') groups.push(summary);
+    else privates.push(summary);
   }
 
   return { private: privates, group: groups };
@@ -459,6 +512,140 @@ export interface DeleteStoredMessageResult {
   id?: string;
 }
 
+/** 深拷贝一条待恢复的记录（记录只含 JSON 基础类型，JSON 往返足够且不会带上引用）。 */
+function cloneMessageRecord(record: unknown): unknown {
+  try {
+    return JSON.parse(JSON.stringify(record));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 把这次删掉的记录写进「回收站」快照（`state.modules.messages.lastDeleted`），供「撤销删除」恢复。
+ * - 只保留最近一次删除：新的一次删除会整体替换上一次的快照；
+ * - 超过 {@link MAX_UNDO_RECORDS} 条或记录拷贝失败时清空快照（宁可不提供撤销，也不存半份数据）。
+ */
+function rememberDeletedBatch(messages: UnknownRecord, removed: unknown[]): void {
+  const valid = removed.filter(
+    (item): item is UnknownRecord => isRecord(item) && typeof item.id === 'string' && item.id !== '',
+  );
+  if (valid.length === 0 || valid.length > MAX_UNDO_RECORDS) {
+    delete messages.lastDeleted;
+    return;
+  }
+  const records: unknown[] = [];
+  const ignoredIds: string[] = [];
+  for (const item of valid) {
+    const copy = cloneMessageRecord(item);
+    if (!isRecord(copy)) {
+      delete messages.lastDeleted;
+      return;
+    }
+    records.push(copy);
+    ignoredIds.push(item.id as string);
+  }
+  messages.lastDeleted = { at: Date.now(), records, ignoredIds };
+}
+
+/** 读取当前可撤销的删除批次（没有/过期/形状不对都返回 null；供 UI 响应式判断用）。 */
+export function getPendingUndo(): { count: number; at: number } | null {
+  const modules: unknown = phoneStore.state?.modules;
+  if (!isRecord(modules)) return null;
+  const messages = modules.messages;
+  if (!isRecord(messages) || !isRecord(messages.lastDeleted)) return null;
+  const batch = messages.lastDeleted;
+  if (!Array.isArray(batch.records) || batch.records.length === 0) return null;
+  const at = typeof batch.at === 'number' && Number.isFinite(batch.at) ? batch.at : 0;
+  if (at <= 0 || Date.now() - at > UNDO_WINDOW_MS) return null;
+  return { count: batch.records.length, at };
+}
+
+export interface UndoDeleteResult {
+  ok: boolean;
+  error?: string;
+  /** 实际恢复到手机总账的条数。 */
+  restored: number;
+  /** 已经存在或记录损坏而跳过的条数。 */
+  skipped: number;
+}
+
+/**
+ * 撤销最近一次「删除」/「批量删除」：把上次删掉的记录原样放回手机总账，并清掉对应的墓碑。
+ * - 只影响手机总账，不动酒馆聊天正文；
+ * - 记录按编号重新排序（和捕获逻辑一致）；
+ * - 同一编号已经被重新捕获回来时跳过，不产生重复；
+ * - 没有快照 / 已过期 / 超过上限没有保存时返回 ok:false 与原因。
+ */
+export function undoLastDeletedMessages(): UndoDeleteResult {
+  const result: UndoDeleteResult = { ok: false, restored: 0, skipped: 0 };
+  const modules: unknown = phoneStore.state?.modules;
+  if (!isRecord(modules)) {
+    result.error = '当前没有可用的消息总账。';
+    return result;
+  }
+  const messages = modules.messages;
+  if (!isRecord(messages) || !Array.isArray(messages.records)) {
+    result.error = '当前没有可用的消息总账。';
+    return result;
+  }
+  if (!isRecord(messages.lastDeleted)) {
+    result.error = '没有可撤销的删除。';
+    return result;
+  }
+  const batch = messages.lastDeleted;
+  const at = typeof batch.at === 'number' && Number.isFinite(batch.at) ? batch.at : 0;
+  if (at <= 0 || Date.now() - at > UNDO_WINDOW_MS) {
+    delete messages.lastDeleted;
+    scheduleSave();
+    result.error = `撤销已过期：只保留最近 ${Math.round(UNDO_WINDOW_MS / 60000)} 分钟内的删除。`;
+    return result;
+  }
+
+  const records = messages.records as unknown[];
+  const restoredIds = new Set<string>();
+  for (const raw of Array.isArray(batch.records) ? batch.records : []) {
+    const record = normalizeStoredMessage(raw);
+    if (record === null) {
+      result.skipped += 1;
+      continue;
+    }
+    if (records.some(item => isRecord(item) && item.id === record.id)) {
+      result.skipped += 1;
+      restoredIds.add(record.id);
+      continue;
+    }
+    const copy = cloneMessageRecord(record);
+    if (!isRecord(copy)) {
+      result.skipped += 1;
+      continue;
+    }
+    records.push(copy);
+    restoredIds.add(record.id);
+    result.restored += 1;
+  }
+
+  // 只清掉这次删除写进去的墓碑：更早删除的编号继续保留（防止旧消息被回扫复活）。
+  if (Array.isArray(messages.ignoredIds) && restoredIds.size > 0) {
+    messages.ignoredIds = (messages.ignoredIds as unknown[]).filter(
+      id => !(typeof id === 'string' && restoredIds.has(id)),
+    );
+  }
+  // 记录按编号升序，和捕获时保持一致（编号=楼层+时间+角色码）。
+  const idOf = (item: unknown): string => (isRecord(item) && typeof item.id === 'string' ? item.id : '');
+  records.sort((left, right) => {
+    const l = idOf(left);
+    const r = idOf(right);
+    return l < r ? -1 : l > r ? 1 : 0;
+  });
+
+  delete messages.lastDeleted;
+  if (result.restored > 0) scheduleSave();
+  result.ok = result.restored > 0;
+  if (!result.ok) result.error = '这些消息已经在总账里了，没有再恢复。';
+  return result;
+}
+
 /**
  * 从手机消息总账里删除一条已入库的 AI 手机消息（消息管理用）：
  * - 只改手机总账，不动酒馆聊天正文、不删 AI 楼层；
@@ -476,10 +663,12 @@ export function deleteStoredMessage(id: string): DeleteStoredMessageResult {
   }
   const index = messages.records.findIndex(record => isRecord(record) && record.id === id);
   if (index < 0) return { ok: false, error: '没有找到这条消息（可能已经删除）。' };
+  const removed = messages.records[index];
   messages.records.splice(index, 1);
   if (!Array.isArray(messages.ignoredIds)) messages.ignoredIds = [];
   const ignoredIds = messages.ignoredIds as unknown[];
   if (!ignoredIds.includes(id)) ignoredIds.push(id);
+  rememberDeletedBatch(messages, [removed]);
   scheduleSave();
   return { ok: true, id };
 }
@@ -537,6 +726,7 @@ export function deleteStoredMessages(ids: unknown): DeleteStoredMessagesResult {
     return result;
   }
   const ignoredIds: unknown[] = Array.isArray(messages.ignoredIds) ? (messages.ignoredIds as unknown[]) : [];
+  const removed: unknown[] = [];
   let changed = false;
   for (const id of unique) {
     const index = messages.records.findIndex(record => isRecord(record) && record.id === id);
@@ -544,6 +734,7 @@ export function deleteStoredMessages(ids: unknown): DeleteStoredMessagesResult {
       result.failed.push({ id, error: '没有找到这条消息（可能已经删除）。' });
       continue;
     }
+    removed.push(messages.records[index]);
     messages.records.splice(index, 1);
     if (!ignoredIds.includes(id)) ignoredIds.push(id);
     result.deleted.push(id);
@@ -551,6 +742,7 @@ export function deleteStoredMessages(ids: unknown): DeleteStoredMessagesResult {
   }
   if (changed) {
     if (!Array.isArray(messages.ignoredIds)) messages.ignoredIds = ignoredIds;
+    rememberDeletedBatch(messages, removed);
     scheduleSave();
   }
   result.ok = result.deleted.length > 0;

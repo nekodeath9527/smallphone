@@ -201,4 +201,47 @@ describe('message manager UI: load more + batch cleanup', () => {
     expect(root.querySelectorAll('article')).toHaveLength(50);
     expect(messagesState().records).toHaveLength(55);
   });
+
+  it('offers undo after a batch delete, needs a second click, and restores every record', async () => {
+    freshCardWithMessages(55);
+    const root = await mountView();
+    expect(root.querySelector('[data-sp-test="mm-undo-bar"]')).toBeFalsy();
+
+    const boxes = [...root.querySelectorAll<HTMLInputElement>('[data-sp-test="mm-select"]')];
+    check(boxes[0]!, true);
+    check(boxes[1]!, true);
+    await nextTick();
+    q<HTMLButtonElement>(root, 'mm-batch-delete').click();
+    await nextTick();
+    q<HTMLButtonElement>(root, 'mm-batch-delete').click();
+    await nextTick();
+
+    expect(messagesState().records).toHaveLength(53);
+    expect(messagesState().ignoredIds).toHaveLength(2);
+    const bar = q(root, 'mm-undo-bar');
+    expect(q(root, 'mm-undo-count').textContent).toContain('最近删除了 2 条消息');
+    expect(bar.textContent).toContain('最多 100 条');
+
+    // 第一次点击只进入确认态，不会恢复。
+    q<HTMLButtonElement>(root, 'mm-undo-delete').click();
+    await nextTick();
+    expect(q(root, 'mm-undo-delete').textContent).toContain('确认恢复 2 条');
+    expect(messagesState().records).toHaveLength(53);
+
+    // 取消不做任何事。
+    q<HTMLButtonElement>(root, 'mm-undo-cancel').click();
+    await nextTick();
+    expect(messagesState().records).toHaveLength(53);
+
+    // 再点两次：恢复，撤销条消失，提示留在页面上。
+    q<HTMLButtonElement>(root, 'mm-undo-delete').click();
+    await nextTick();
+    q<HTMLButtonElement>(root, 'mm-undo-delete').click();
+    await nextTick();
+    expect(messagesState().records).toHaveLength(55);
+    expect(messagesState().ignoredIds).toEqual([]);
+    expect(root.querySelector('[data-sp-test="mm-undo-bar"]')).toBeFalsy();
+    expect(q(root, 'mm-undo-notice').textContent).toContain('已恢复 2 条消息');
+    expect(q(root, 'mm-count').textContent).toContain('显示 50 / 55');
+  });
 });

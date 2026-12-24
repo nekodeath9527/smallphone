@@ -802,7 +802,11 @@ onBeforeUnmount(() => {
           <span class="chat-name" data-sp-test="chat-title">{{ conversation.title }}</span>
           <span class="chat-online header-status">
             <span class="chat-online-dot status-dot" aria-hidden="true"></span>
-            {{ isGroup ? '群聊' : '在线' }}
+            {{ isGroup ? '群聊' : '在线' }}<span
+              v-if="conversation.unregistered"
+              data-sp-test="chat-unregistered"
+              title="角色卡的联系人/群列表里没有这个会话；AI 写了它的消息就会出现在这里，可以正常查看和清未读。"
+            > · 未登记</span>
           </span>
         </div>
       </div>

@@ -106,6 +106,12 @@ const hasListBg = computed(() => (phoneStore.state?.profile.user?.chatListBg ?? 
           <span class="conversation-main sp-conversation-main chat-info">
             <span class="conversation-top">
               <span class="conversation-name sp-conversation-name">{{ conversation.title }}</span>
+              <span
+                v-if="conversation.unregistered"
+                class="conv-unregistered"
+                data-sp-test="conversation-unregistered"
+                title="角色卡的联系人/群列表里没有它，但手机消息里出现过；点开就能查看并清掉未读。"
+              >未登记</span>
               <time v-if="conversation.latest" class="conversation-time sp-conversation-time">{{ conversation.latest.time }}</time>
             </span>
             <span
@@ -136,8 +142,13 @@ const hasListBg = computed(() => (phoneStore.state?.profile.user?.chatListBg ?? 
           <span class="conversation-main chat-info">
             <span class="conversation-top">
               <span class="conversation-name">{{ friendship.title }}</span>
+              <span
+                v-if="friendship.unregistered"
+                class="conv-unregistered"
+                title="角色卡的联系人列表里没有它，但手机消息里出现过。"
+              >未登记</span>
             </span>
-            <span class="conversation-preview">点这里开始私聊</span>
+            <span class="conversation-preview">{{ friendship.latest ? conversationPreview(friendship.latest) : '点这里开始私聊' }}</span>
           </span>
           <span class="friend-online-dot" aria-hidden="true"></span>
         </button>
