@@ -67,6 +67,8 @@ interface CameraMediaBase {
   /** AI ingest 旧字段里的日期 / 时间文本，例如「2026年12月24日」「20:15」 */
   dateLabel?: string;
   timeLabel?: string;
+  /** 1.1.0「AI 生图」成片的真实图片 data URL（快门 / AI ingest 条目没有）。 */
+  imageDataUrl?: string;
   /** 来自 AI 块时的来源元数据（用于同楼层去重） */
   sourceMeta?: CameraSourceMeta;
   /** 拍摄时选中的画面人物（来自拍摄描述面板）；本地快门下没有则为空。 */
@@ -681,6 +683,11 @@ function normalizeMedia(raw: unknown, kind: CameraMediaKind, now: number, seen: 
     }
   }
 
+  // 1.1.0「AI 生图」成片：只保留真实 data URL；快门 / AI ingest 条目保持无图。
+  const imageDataUrl = typeof raw.imageDataUrl === 'string' && /^data:image\//i.test(raw.imageDataUrl.trim())
+    ? raw.imageDataUrl.trim()
+    : undefined;
+
   const dateLabel = cleanCameraText(raw.dateLabel, 40);
   const timeLabel = cleanCameraText(raw.timeLabel, 20);
   const characters: string[] = [];
@@ -708,6 +715,7 @@ function normalizeMedia(raw: unknown, kind: CameraMediaKind, now: number, seen: 
     source,
     ...(dateLabel ? { dateLabel } : {}),
     ...(timeLabel ? { timeLabel } : {}),
+    ...(imageDataUrl ? { imageDataUrl } : {}),
     ...(sourceMeta ? { sourceMeta } : {}),
     ...(characters.length > 0 ? { characters } : {}),
   };

@@ -33,6 +33,7 @@ import {
   type StoredMessage,
 } from '../service';
 import { displayMessageText, formatTimeFromTimestamp, quoteLabel } from './helpers';
+import { generateChatReply } from '../reply-generation';
 import {
   buildGroupSpeakingState,
   layoutGroupMessages,
@@ -1043,6 +1044,42 @@ onBeforeUnmount(() => {
   resetVoiceDraft();
   setActiveConversation(null);
 });
+
+// ---- 「AI 回复」按钮（旧版 ChatDetail 刷新按钮的对应能力；私聊 / 群聊都显示，
+//      不依赖 canSpeak——旧版群聊不可发言时也能生成群消息） ----
+
+const aiReplyLoading = ref(false);
+/** 生成结果提示：成功为绿色「已生成 N 条回复」，失败为红色 error。 */
+const aiReplyNotice = ref<{ kind: 'ok' | 'error'; text: string } | null>(null);
+/** 组件卸载后不再写响应式状态（异步回调的 alive 保护）。 */
+let aiReplyAlive = true;
+
+onBeforeUnmount(() => {
+  aiReplyAlive = false;
+});
+
+async function handleAiReply(): Promise<void> {
+  if (aiReplyLoading.value) return;
+  aiReplyLoading.value = true;
+  aiReplyNotice.value = null;
+  try {
+    const result = await generateChatReply(props.conversation.kind, props.conversation.name);
+    if (!aiReplyAlive) return;
+    if (result.ok) {
+      aiReplyNotice.value = { kind: 'ok', text: `已生成 ${result.added} 条回复` };
+      await nextTick();
+      if (aiReplyAlive) scrollToBottom();
+    } else {
+      aiReplyNotice.value = { kind: 'error', text: result.error ?? result.skipped ?? '生成失败，请稍后重试。' };
+    }
+  } catch (error) {
+    if (aiReplyAlive) {
+      aiReplyNotice.value = { kind: 'error', text: `生成失败：${error instanceof Error && error.message ? error.message : String(error)}` };
+    }
+  } finally {
+    if (aiReplyAlive) aiReplyLoading.value = false;
+  }
+}
 </script>
 
 <template>
@@ -1081,7 +1118,22 @@ onBeforeUnmount(() => {
         <svg class="header-icon fa fa-phone-alt" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 2.6a2.2 2.2 0 0 1 2.6.8l1.6 2.8a2.1 2.1 0 0 1-.3 2.6l-1.3 1.2c.7 1.6 2.1 3.1 3.7 3.9l1.3-1.1a2.1 2.1 0 0 1 2.6-.2l2.7 1.7c1 .7 1.2 2.1.4 3.1l-1.2 1.4c-.8 1-2.2 1.5-3.5 1.2C9 18.6 5.4 15.1 3.4 9.5 3 8.3 3.4 7 4.4 6.1z"/></svg>
         <svg class="header-icon fa fa-user" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4.4 21c0-4.1 3.4-7.2 7.6-7.2s7.6 3.1 7.6 7.2z"/></svg>
       </span>
+      <button
+        type="button"
+        class="chat-ai-reply"
+        data-sp-test="chat-ai-reply"
+        :disabled="aiReplyLoading"
+        :title="aiReplyLoading ? '正在请求外部 AI 生成回复…' : '让 AI 生成这个会话的下一条回复（写入手机总账，不写酒馆楼层）'"
+        @click="handleAiReply"
+      >{{ aiReplyLoading ? '生成中…' : 'AI 回复' }}</button>
     </header>
+    <div
+      v-if="aiReplyNotice"
+      class="chat-ai-reply-notice"
+      :class="{ 'chat-ai-reply-notice--ok': aiReplyNotice.kind === 'ok', 'chat-ai-reply-notice--error': aiReplyNotice.kind === 'error' }"
+      data-sp-test="chat-ai-reply-notice"
+      role="status"
+    >{{ aiReplyNotice.kind === 'ok' ? '✅ ' : '⚠️ ' }}{{ aiReplyNotice.text }}</div>
 
     <div
       ref="scrollerRef"
@@ -1949,6 +2001,51 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 语音 / 图片消息与面板样式（组件内 scoped，不改共享 styles.css） */
+
+/* 「AI 回复」按钮：头部右侧小按钮；生成中禁用防重复点击 */
+.chat-ai-reply {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid rgba(91, 124, 250, 0.4);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #4f6ef0;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.chat-ai-reply:hover:not(:disabled) {
+  background: #eef3ff;
+}
+
+.chat-ai-reply:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+/* 生成结果提示条（成功绿色 / 失败红色，出现在头部下方、消息区上方） */
+.chat-ai-reply-notice {
+  margin: 0 10px 4px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.chat-ai-reply-notice--ok {
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #047857;
+}
+
+.chat-ai-reply-notice--error {
+  background: #fff1f0;
+  border: 1px solid #fca5a5;
+  color: #b42318;
+}
 
 /* 群聊不能发言时的说明条（旧版只有 toast，这里常驻显示，避免用户以为按钮坏了） */
 .composer-blocked {

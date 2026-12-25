@@ -1,6 +1,16 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`1.0.0`（手机内部生成：自动回复 / 各 App AI 刷新与生成 / 联网曲库搜索，全部走「设置 → API 配置」的外部 AI，与旧脚本 V6.19 机制一致）
+版本：`1.1.0`（聊天 AI 回复 + 真实绘图生图 + 电话/一起听对白 + 用户数据 AI 生成；数据全部存角色卡 `smallphone` 命名空间）
+
+> **1.1.0 重点**：用户要求「继续完善：绘图就是配置个绘图 API + 提示词；主要实现原版的小手机内的发消息后 AI 生成回复；别忘了数据的保存是和原版不一样的」。
+> - **聊天 AI 回复** `messages/reply-generation.ts`：聊天页「AI 回复」按钮（私聊+群聊都显示）——收集我方气泡（pending/expanded/sent）+ 最近上下文 → 外部 AI（view `privateChat`/`groupChat`，格式指导自动带）→ 回复按新版格式入库（unread、**不挂楼层**、幂等去重、群聊发言人白名单）；与旧版 `fetchPrivateChatDataFromAi` 同机制，但数据存角色卡 `modules.messages.records`，不写酒馆楼层、不建 `<chat_history>` 块。
+> - **真实绘图** `platform/image-gen.ts`：NovelAI（ZIP 解包）/ OpenAI（images/generations b64_json）/ Gemini（responseModalities IMAGE）三格式；前缀/后缀按配置组装；12 单测。绘图配置页「生成测试图」（prompt+预览）；相机「AI 生图」——画面描述生成真实照片（`imageDataUrl`）持久化进相册（幂等、`source='ai'`）。
+> - **电话对白** `phone/call-dialogue.ts`：通话接通自动生成第一句；通话中用户说话 → AI 生成 {thought, content} 回复，逐条入库 `phone.dialogues`（floor null 幂等）。
+> - **一起听对白** `music/listen-dialogue.ts`：一起听面板「AI 对白」→ 旧版同款 prompt（歌单/当前播放 extraInfo）→ 回复入与对方的私聊消息流。
+> - **用户数据 AI 生成** `settings/data-generation.ts`：用户数据页「AI 生成数据」→ 按姓名安全合并（同名保留本地值只补空、新名追加 roleCode、素材去重、**绝不删除本地条目**——比旧版整体替换更安全）+ 两步确认。
+> - **QA**：真酒馆实测聊天回复（2 条入库+幂等去重）、绘图测试生图（data URL 预览）、相机 AI 生图（照片 `imageDataUrl` 持久化 `source='ai'`）；单测新增 ~85 条；`npx vitest run` → **110 files / 1522 passed**；build 313 modules（index.js 2,198.84 kB / gzip 537.27 kB）。
+> - 边界：生图走用户自配的绘图 API（未配置时按钮提示不假装成功）；聊天回复/电话对白只存手机（不进酒馆正文，与新版边界一致）；相机本地快门仍为 SceneArt。
+> - 数据保存说明：全部写 `data.extensions.smallphone`（profile/assets/modules/settings），与旧版 `phone_data` 聊天变量 / `phone_message_store` / 楼层 `<chat_history>` 完全不同；升级不迁移旧聊天变量（0.1.0 起既有边界）。
 
 > **1.0.0 重点**：用户要求「继续做未完成的小手机内部生成消息之类的，这些都跟小手机脚本一致」，并「以人类的视角玩酒馆找痛点」。
 > - **外部 AI 适配层** `platform/external-ai.ts`（旧版 `callAiWithPreset` 的一致实现）：OpenAI 兼容 / Gemini 双格式、主/副 API 按 20 个视图映射（`viewApiMap`）、格式指导自动读「预设配置 → 自动填充」旧键 `phone_other_settings.formatGuide[view]`、超时/HTTP/空回复可读报错、`extractJsonPayload` 解析围栏/裸 JSON、可注入 fetch 供测试。
@@ -43,8 +53,8 @@
 ```bash
 npm install --registry=https://registry.npmmirror.com
 npm run typecheck
-npm test            # 103 files / 1443 passed（1.0.0）
-npm run build       # dist/index.js ≈ 2.13 MB（gzip ≈ 518 kB）、dist/index.css ≈ 394 kB（gzip ≈ 61 kB）
+npm test            # 110 files / 1522 passed（1.1.0）
+npm run build       # dist/index.js ≈ 2.20 MB（gzip ≈ 537 kB）、dist/index.css ≈ 399 kB（gzip ≈ 62 kB）
 ```
 
 构建产物在 `dist/index.js`、`dist/index.css`，由根目录的 `manifest.json` 加载。

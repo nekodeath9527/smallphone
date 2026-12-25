@@ -11,10 +11,20 @@
  *   `state.profile.user` 并 `scheduleSave()`；保存后调用 `applyLegacyBeautify()` 让字体立即生效。
  * - 字体库增删直接写 `state.assets.fonts` 并 `scheduleSave()`；删除当前字体同时清
  *   `profile.user.font` 并立即 `applyLegacyBeautify()`。
+ *
+ * 「AI 生成数据」（1.1.0）：折叠区里填写要求 → 外部 AI（view 'data'）生成 → 预览
+ * （基于克隆 state 计算，不改任何数据）→ 两步确认后 `mergeGeneratedData` 按姓名安全合并
+ * + `scheduleSave()`；同名只补空缺字段，绝不删除本地已有条目。
  */
-import { computed, ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import { phoneStore, scheduleSave } from '../../../app/store';
 import { applyLegacyBeautify } from '../../../app/beautify';
+import {
+  generatePhoneData,
+  mergeGeneratedData,
+  type DataMergePreview,
+  type GeneratedPhoneData,
+} from '../data-generation';
 import {
   USER_BG_FIELDS,
   USER_BIO_FIELD,
@@ -37,6 +47,19 @@ const fontName = ref('');
 const fontUrl = ref('');
 const fontCss = ref('');
 const pendingFontRemove = ref<string | null>(null);
+
+/* ---- AI 生成数据（折叠区） ---- */
+const aiOpen = ref(false);
+const aiRequirements = ref('');
+const aiLoading = ref(false);
+const aiConfirmArmed = ref(false);
+const aiGenerated = ref<GeneratedPhoneData | null>(null);
+const aiPreview = ref<DataMergePreview | null>(null);
+// 卸载保护：异步生成返回后不再写任何 UI 状态。
+let aiAlive = true;
+onUnmounted(() => {
+  aiAlive = false;
+});
 
 const stateAvailable = computed(() => {
   const state = phoneStore.state as unknown as { profile?: { user?: unknown } } | null;
@@ -161,6 +184,110 @@ function requestRemoveFont(name: string): void {
     ? `已删除字体「${name}」，并已恢复默认字体。`
     : `已删除字体「${name}」。`);
 }
+
+/* ---- AI 生成数据 ---- */
+
+const aiPreviewContactCount = computed(() => aiPreview.value?.changedContacts.length ?? 0);
+const aiPreviewGroupCount = computed(() => aiPreview.value?.changedGroups.length ?? 0);
+/** 模板用的非空视图（没有预览时是全空对象），避免空值收窄问题。 */
+const aiPreviewSafe = computed<DataMergePreview>(() => aiPreview.value ?? {
+  changedContacts: [],
+  changedGroups: [],
+  addedAvatars: [],
+  addedBackgrounds: [],
+  addedMusic: [],
+  addedFonts: [],
+  changedUserFields: [],
+  mapUpdated: false,
+});
+
+function resetAiFlow(): void {
+  aiGenerated.value = null;
+  aiPreview.value = null;
+  aiConfirmArmed.value = false;
+}
+
+function aiSummary(): string {
+  const preview = aiPreview.value;
+  if (!preview) return '';
+  const parts: string[] = [];
+  if (preview.changedUserFields.length > 0) parts.push(`用户资料补全 ${preview.changedUserFields.length} 项`);
+  if (aiPreviewContactCount.value > 0) {
+    parts.push(`联系人 ${aiPreviewContactCount.value}（新增 ${preview.changedContacts.filter(item => item.action === 'add').length}）`);
+  }
+  if (aiPreviewGroupCount.value > 0) {
+    parts.push(`群聊 ${aiPreviewGroupCount.value}（新增 ${preview.changedGroups.filter(item => item.action === 'add').length}）`);
+  }
+  if (preview.addedAvatars.length > 0) parts.push(`头像 +${preview.addedAvatars.length}`);
+  if (preview.addedBackgrounds.length > 0) parts.push(`背景 +${preview.addedBackgrounds.length}`);
+  if (preview.addedMusic.length > 0) parts.push(`音乐 +${preview.addedMusic.length}`);
+  if (preview.addedFonts.length > 0) parts.push(`字体 +${preview.addedFonts.length}`);
+  if (preview.mapUpdated) parts.push('地图（本地为空，采用 AI 版）');
+  return parts.join('；');
+}
+
+async function runAiGenerate(): Promise<void> {
+  if (aiLoading.value) return;
+  aiLoading.value = true;
+  resetAiFlow();
+  setNotice(null);
+  try {
+    const result = await generatePhoneData(aiRequirements.value);
+    if (!aiAlive) return;
+    if (!result.ok || !result.data || !result.preview) {
+      setNotice(result.error ?? 'AI 生成失败，请重试。', true);
+      return;
+    }
+    aiGenerated.value = result.data;
+    aiPreview.value = result.preview;
+    setNotice('AI 生成完成，请在下方预览要合并的内容后确认。');
+  } catch (error) {
+    if (!aiAlive) return;
+    setNotice(`AI 生成失败：${error instanceof Error ? error.message : String(error)}`, true);
+  } finally {
+    if (aiAlive) aiLoading.value = false;
+  }
+}
+
+function confirmAiMerge(): void {
+  if (!aiGenerated.value || !aiPreview.value) return;
+  if (!aiConfirmArmed.value) {
+    aiConfirmArmed.value = true;
+    setNotice('再点一次「确认合并」把预览内容写入角色卡。');
+    return;
+  }
+  const result = mergeGeneratedData(phoneStore.state, aiGenerated.value);
+  aiLoading.value = false;
+  resetAiFlow();
+  aiRequirements.value = '';
+  if (result.changedContacts.length === 0 && result.changedGroups.length === 0
+    && result.addedAvatars.length === 0 && result.addedBackgrounds.length === 0
+    && result.addedMusic.length === 0 && result.addedFonts.length === 0
+    && result.changedUserFields.length === 0 && !result.mapUpdated) {
+    setNotice('没有需要合并的内容（本地数据已齐全）。');
+    return;
+  }
+  scheduleSave();
+  initDraft();
+  setNotice(`已合并 AI 数据并保存（${aiSummaryOf(result)}）。`);
+}
+
+function aiSummaryOf(preview: DataMergePreview): string {
+  const parts: string[] = [];
+  if (preview.changedUserFields.length > 0) parts.push(`用户资料补全 ${preview.changedUserFields.length} 项`);
+  if (preview.changedContacts.length > 0) {
+    parts.push(`联系人 ${preview.changedContacts.length}（新增 ${preview.changedContacts.filter(item => item.action === 'add').length}）`);
+  }
+  if (preview.changedGroups.length > 0) {
+    parts.push(`群聊 ${preview.changedGroups.length}（新增 ${preview.changedGroups.filter(item => item.action === 'add').length}）`);
+  }
+  if (preview.addedAvatars.length > 0) parts.push(`头像 +${preview.addedAvatars.length}`);
+  if (preview.addedBackgrounds.length > 0) parts.push(`背景 +${preview.addedBackgrounds.length}`);
+  if (preview.addedMusic.length > 0) parts.push(`音乐 +${preview.addedMusic.length}`);
+  if (preview.addedFonts.length > 0) parts.push(`字体 +${preview.addedFonts.length}`);
+  if (preview.mapUpdated) parts.push('地图已采用 AI 版');
+  return parts.join('；');
+}
 </script>
 
 <template>
@@ -272,6 +399,73 @@ function requestRemoveFont(name: string): void {
         </div>
       </div>
 
+      <div class="settings-detail-subtitle">AI 生成数据</div>
+      <div class="settings-card settings-form">
+        <button
+          type="button"
+          class="settings-btn settings-btn--ghost settings-ai-toggle"
+          :data-sp-open="aiOpen ? 'true' : 'false'"
+          data-sp-test="user-ai-toggle"
+          @click="aiOpen = !aiOpen"
+        >{{ aiOpen ? '收起' : '展开' }}「AI 生成数据」</button>
+        <template v-if="aiOpen">
+          <label class="settings-field">
+            <span class="settings-field-label">你的要求（可留空，由 AI 按剧情补充）</span>
+            <textarea
+              v-model="aiRequirements"
+              class="settings-input settings-textarea"
+              rows="3"
+              placeholder="例如：补一个同桌联系人、生成班级群；头像背景用 https 图链"
+              data-sp-test="user-ai-requirements"
+              aria-label="AI 生成数据要求"
+            ></textarea>
+            <span class="settings-field-hint">
+              AI 数据会与本地数据按姓名安全合并：同名（姓名或网名相同）只补空缺字段，新联系人 / 新群聊追加；
+              本地已有条目绝不会被删除或覆盖。生成后先预览再确认。
+            </span>
+          </label>
+          <div class="settings-actions">
+            <button
+              type="button"
+              class="settings-btn"
+              data-sp-test="user-ai-generate"
+              :disabled="aiLoading"
+              @click="runAiGenerate"
+            >{{ aiLoading ? '生成中…' : '生成数据' }}</button>
+          </div>
+
+          <div v-if="aiPreview" class="settings-ai-preview" data-sp-test="user-ai-preview">
+            <div class="settings-ai-preview-title">预览 · 将要合并的内容</div>
+            <div class="settings-ai-preview-summary">{{ aiSummary() || '本地数据已齐全，没有要合并的内容。' }}</div>
+            <ul v-if="aiPreviewContactCount > 0" class="settings-ai-preview-list">
+              <li
+                v-for="contact in aiPreviewSafe.changedContacts"
+                :key="'c-' + contact.name"
+                data-sp-test="user-ai-preview-contact"
+                :data-contact-name="contact.name"
+              >联系人 · {{ contact.action === 'add' ? '新增' : '补全' }}：{{ contact.name }}</li>
+            </ul>
+            <ul v-if="aiPreviewGroupCount > 0" class="settings-ai-preview-list">
+              <li
+                v-for="group in aiPreviewSafe.changedGroups"
+                :key="'g-' + group.name"
+                data-sp-test="user-ai-preview-group"
+                :data-group-name="group.name"
+              >群聊 · {{ group.action === 'add' ? '新增' : '补全' }}：{{ group.name }}</li>
+            </ul>
+            <div class="settings-actions">
+              <button
+                type="button"
+                class="settings-btn"
+                :class="{ 'settings-btn--danger': aiConfirmArmed }"
+                data-sp-test="user-ai-confirm"
+                @click="confirmAiMerge"
+              >{{ aiConfirmArmed ? '确认合并' : '合并到角色卡' }}</button>
+            </div>
+          </div>
+        </template>
+      </div>
+
       <div class="settings-detail-subtitle">界面字体</div>
       <div class="settings-card settings-form">
         <label class="settings-field">
@@ -377,6 +571,7 @@ function requestRemoveFont(name: string): void {
       </div>
       <p class="settings-tip">
         修改会写回当前角色卡的 <code>profile.user</code> 并保存；字体库增删写入 <code>assets.fonts</code>。
+        「AI 生成数据」走外部 API（视图「数据」），确认合并后同样写回角色卡并保存。
         保存后调用旧版美化层，让手机字体立即生效。
       </p>
     </template>
@@ -514,5 +709,29 @@ function requestRemoveFont(name: string): void {
   font-size: 9.5px;
   font-weight: 700;
   line-height: 1.6;
+}
+.settings-ai-toggle { align-self: flex-start; }
+.settings-ai-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border: 1px solid #e0e7ff;
+  border-radius: 10px;
+  background: #f5f7ff;
+}
+.settings-ai-preview-title { font-size: 11px; font-weight: 700; color: #4f46e5; }
+.settings-ai-preview-summary { font-size: 11px; line-height: 1.6; color: #475569; }
+.settings-ai-preview-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #334155;
+  overflow-wrap: anywhere;
 }
 </style>

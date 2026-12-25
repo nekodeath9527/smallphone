@@ -29,6 +29,7 @@ import {
   type MusicState,
   type MusicTrack,
 } from './view-model';
+import { generateListenTogetherReply } from './listen-dialogue';
 
 type Panel = 'none' | 'queue' | 'search' | 'invite';
 type QueueTab = 'all' | 'favorites' | 'removed';
@@ -595,6 +596,37 @@ function endListen(): void {
   showToast('已结束一起听');
 }
 
+// ---- 1.1.0 · 一起听 AI 对白（外部 AI 生成，回复入库到与 partner 的私聊） ----
+const listenAiLoading = ref(false);
+const listenAiNotice = ref<{ kind: 'ok' | 'error'; text: string } | null>(null);
+/** 组件卸载后不再写响应式状态（异步回调的 alive 保护）。 */
+let listenAiAlive = true;
+
+onBeforeUnmount(() => {
+  listenAiAlive = false;
+});
+
+async function handleListenAiReply(): Promise<void> {
+  if (listenAiLoading.value) return;
+  listenAiLoading.value = true;
+  listenAiNotice.value = null;
+  try {
+    const result = await generateListenTogetherReply();
+    if (!listenAiAlive) return;
+    if (result.ok) {
+      listenAiNotice.value = { kind: 'ok', text: `已生成 ${result.added} 条对白，写进了与 ${listenTogether.value?.partnerName ?? '对方'} 的私聊` };
+    } else {
+      listenAiNotice.value = { kind: 'error', text: result.error ?? '生成失败，请稍后重试。' };
+    }
+  } catch (error) {
+    if (listenAiAlive) {
+      listenAiNotice.value = { kind: 'error', text: `生成失败：${error instanceof Error && error.message ? error.message : String(error)}` };
+    }
+  } finally {
+    if (listenAiAlive) listenAiLoading.value = false;
+  }
+}
+
 function markInviteBroken(id: string): void {
   if (inviteBroken.value[id]) return;
   inviteBroken.value = { ...inviteBroken.value, [id]: true };
@@ -1031,6 +1063,25 @@ onBeforeUnmount(() => {
               <small>{{ currentTrack ? `当前：${currentTrack.title}` : '本地一起听状态' }} · 仅本地展示</small>
             </div>
             <button type="button" class="btn-dark-ghost" data-sp-test="music-listen-end" @click="endListen">结束一起听</button>
+          </div>
+
+          <!-- 1.1.0 · 一起听 AI 对白：生成对方在「一起听」里说的话，写进与对方的私聊 -->
+          <div class="listen-ai-block">
+            <button
+              type="button"
+              class="btn-dark-ghost listen-ai-btn"
+              data-sp-test="listen-ai-reply"
+              :disabled="listenAiLoading"
+              :title="listenTogether ? '让 AI 生成一起听对白（写入与对方的私聊）' : '先邀请一起听，再生成对白'"
+              @click="handleListenAiReply"
+            >{{ listenAiLoading ? '生成中…' : 'AI 对白' }}</button>
+            <div
+              v-if="listenAiNotice"
+              class="listen-ai-notice"
+              :class="{ 'listen-ai-notice--ok': listenAiNotice.kind === 'ok', 'listen-ai-notice--error': listenAiNotice.kind === 'error' }"
+              data-sp-test="listen-ai-reply-notice"
+              role="status"
+            >{{ listenAiNotice.text }}</div>
           </div>
 
           <div v-if="inviteCandidates.length === 0" class="sheet-empty" data-sp-test="music-invite-empty">
@@ -1718,6 +1769,37 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .btn-dark-ghost:active { background: rgba(255, 255, 255, 0.18); }
+
+/* 1.1.0 · 一起听 AI 对白 */
+.listen-ai-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 4px 9px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.listen-ai-btn:disabled { opacity: 0.72; cursor: default; }
+.listen-ai-notice {
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.listen-ai-notice--ok {
+  border: 1px solid rgba(150, 220, 180, 0.4);
+  background: rgba(90, 190, 140, 0.14);
+  color: #b8ecd2;
+}
+.listen-ai-notice--error {
+  border: 1px solid rgba(255, 150, 150, 0.42);
+  background: rgba(190, 80, 80, 0.16);
+  color: #ffc9c9;
+}
 .invite-list { display: flex; flex-direction: column; }
 .invite-row {
   display: flex;

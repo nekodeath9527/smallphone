@@ -8,10 +8,12 @@
  * - 模型列表：NovelAI 内置；OpenAI / Gemini 可联网刷新（注入 fetch 便于测试），缓存旧键；
  * - 人物提示词：用户 + 联系人，读写 `profile.user.imageGen` / `profile.contacts[i].imageGen`，
  *   保存写回 state 并 `scheduleSave()`；旧 `phone_data` 的 imageGen 只读兜底；
- * - 如实说明：本页只保存配置 / 刷新模型列表，不会发起绘图请求，主剧情仍由酒馆当前模型生成。
+ * - 生成测试图（1.1.0）：底部区块用已保存配置真实调用 `platform/image-gen` 的 `generateImage`
+ *   生一张测试图，仅在本页预览，不写 state / 不改配置；主剧情仍由酒馆当前模型生成。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { phoneStore, scheduleSave } from '../../../app/store';
+import { generateImage } from '../../../platform/image-gen';
 import {
   GEMINI_IMAGE_SIZE_OPTIONS,
   IMAGE_ASPECT_RATIO_OPTIONS,
@@ -211,6 +213,59 @@ function resetConfig(): void {
 }
 
 /* -------------------------------------------------------------------------- */
+/* 生成测试图（真实调用 generateImage；只在本页预览，不写任何 state）            */
+/* -------------------------------------------------------------------------- */
+
+const testPrompt = ref('');
+const generatingTest = ref(false);
+const testPreview = ref('');
+/** 测试区块独立的 notice；与页首配置 notice 分开，避免互相覆盖。 */
+const testNotice = ref<Notice | null>(null);
+/** 卸载保护：卸载后不再回写预览 / 提示（生图最长 2 分钟，用户可能已离开页面）。 */
+let testGenerateAlive = true;
+
+const testNoticeClass = computed(() =>
+  testNotice.value
+    ? {
+        'settings-notice--warn': testNotice.value.kind === 'warn',
+        'settings-notice--error': testNotice.value.kind === 'error',
+      }
+    : undefined,
+);
+
+function setTestNotice(text: string, kind: NoticeKind = 'success'): void {
+  testNotice.value = { text, kind };
+}
+
+async function generateTestImage(): Promise<void> {
+  if (generatingTest.value) return;
+  const prompt = testPrompt.value.trim();
+  if (prompt === '') {
+    setTestNotice('请先填写提示词，再点「生成测试图」。', 'warn');
+    return;
+  }
+  generatingTest.value = true;
+  testNotice.value = null;
+  try {
+    const result = await generateImage(prompt);
+    if (!testGenerateAlive) return;
+    if (result.ok && result.dataUrl) {
+      testPreview.value = result.dataUrl;
+      setTestNotice(`已生成测试图（${result.format || '绘图'} 格式）。生图较慢属正常现象。`, 'success');
+      return;
+    }
+    testPreview.value = '';
+    setTestNotice(result.error || '生成测试图失败：未知错误，请检查配置后重试。', 'error');
+  } catch (error) {
+    if (!testGenerateAlive) return;
+    testPreview.value = '';
+    setTestNotice(`生成测试图失败：${error instanceof Error ? error.message : String(error)}`, 'error');
+  } finally {
+    generatingTest.value = false;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* 人物提示词（profile.user.imageGen / profile.contacts[i].imageGen）            */
 /* -------------------------------------------------------------------------- */
 
@@ -355,6 +410,10 @@ onMounted(() => {
   modelOptions.value = loadImageGenModels(draft.apiFormat);
   refreshCharacters();
 });
+
+onUnmounted(() => {
+  testGenerateAlive = false;
+});
 </script>
 
 <template>
@@ -375,7 +434,7 @@ onMounted(() => {
 
     <p class="imagegen-note" data-sp-test="imagegen-note">
       这里的配置只保存在本机浏览器（旧键 <code>phone_novelai_config</code>），供后续本机 AI 生成动作读取；
-      <strong>主剧情仍由酒馆当前模型生成</strong>。本页只负责保存配置与刷新模型列表，不会发起绘图请求。
+      <strong>主剧情仍由酒馆当前模型生成</strong>。本页只负责保存配置与刷新模型列表，不会发起绘图请求（底部「生成测试图」除外）。
     </p>
 
     <!-- 提示词组成模式 -->
@@ -1031,6 +1090,51 @@ onMounted(() => {
       </template>
     </div>
 
+    <!-- 生成测试图（1.1.0）：真实调用绘图 API，仅本页预览，不写任何 state -->
+    <div class="imagegen-card" data-sp-test="imagegen-test-card">
+      <h3 class="imagegen-card-title">生成测试图</h3>
+      <p class="settings-field-hint">
+        用上面保存的绘图配置真实生成一张图，验证 URL / Key / 模型是否可用；图片只在本页预览，不写入任何数据。
+      </p>
+      <label class="settings-field">
+        <span class="settings-field-label">测试提示词</span>
+        <textarea
+          v-model="testPrompt"
+          class="settings-input settings-textarea"
+          rows="2"
+          placeholder="例如：a cozy cafe interior, warm lighting"
+          data-sp-test="imagegen-test-prompt"
+          aria-label="测试提示词"
+        ></textarea>
+      </label>
+      <div class="imagegen-fetch-row">
+        <button
+          type="button"
+          class="settings-btn"
+          :disabled="generatingTest"
+          data-sp-test="imagegen-test-generate"
+          @click="generateTestImage"
+        >
+          {{ generatingTest ? '生成中…（最长 2 分钟）' : '生成测试图' }}
+        </button>
+        <span class="settings-field-hint">生图通常需要几十秒；失败时检查地址、密钥、模型与 CORS。</span>
+      </div>
+
+      <div
+        v-if="testNotice"
+        class="settings-notice"
+        :class="testNoticeClass"
+        data-sp-test="imagegen-test-notice"
+        role="status"
+      >
+        <span aria-hidden="true">{{ testNotice.kind === 'success' ? '✅' : '⚠️' }}</span> {{ testNotice.text }}
+      </div>
+
+      <div v-if="testPreview" class="imagegen-test-preview">
+        <img :src="testPreview" alt="生成的测试图" data-sp-test="imagegen-test-preview" />
+      </div>
+    </div>
+
     <p class="imagegen-footnote">
       配置与人物提示词分别写入本机 localStorage 旧键 <code>phone_novelai_config</code> 与当前角色卡；
       刷新后仍在。主剧情仍由酒馆当前模型生成。
@@ -1359,6 +1463,18 @@ onMounted(() => {
   width: 96px;
   height: 96px;
   object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+}
+.imagegen-test-preview {
+  display: flex;
+  justify-content: flex-start;
+}
+.imagegen-test-preview img {
+  max-width: 240px;
+  max-height: 240px;
+  object-fit: contain;
   border-radius: 10px;
   border: 1px solid #e2e8f0;
   background: #f1f5f9;

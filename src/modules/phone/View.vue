@@ -44,6 +44,11 @@ import {
   type PhoneState,
 } from './view-model';
 import { resolvePhoneUserDisplayName } from '../../shared/user-name';
+import { isExternalAiConfigured } from '../../platform/external-ai';
+import {
+  generateCallGreeting,
+  generateCallReply,
+} from './call-dialogue';
 
 type Screen = 'contacts' | 'history' | 'dial' | 'contact' | 'call' | 'callDetail';
 type Tab = 'contacts' | 'history' | 'dial';
@@ -66,6 +71,8 @@ const dialoguePlayedId = ref('');
 const sayDraft = ref('');
 const showSayModal = ref(false);
 const sayError = ref('');
+// 1.1.0 · 通话 AI 对白输入框草稿
+const callAiDraft = ref('');
 
 // 通话记录详情（0.2.4 新增：点记录看详情 / 对白回放 / 再拨）
 const detailRecord = ref<CallRecord | null>(null);
@@ -91,6 +98,13 @@ const confirmRemoveContact = ref(false);
 // 通话中
 const callNoteDraft = ref('');
 const callEmotionDraft = ref('');
+
+// 1.1.0 · 通话 AI 对白（外部 AI 生成）：接通自动第一句 + 通话中输入生成回复
+const callAiLoading = ref(false);
+const callAiError = ref('');
+/** 已自动生成过第一句的通话 id（一通电话只自动要一次问候语）。 */
+const callGreetingRequestedIds = ref<string[]>([]);
+let callAiAlive = true;
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
@@ -357,6 +371,8 @@ function tickCall(): void {
   const advanced = advancePhoneCall(current, now);
   if (advanced.activeCall && advanced.activeCall.phase === 'connected') {
     commit(() => advanced);
+    // 接通：自动生成第一句 AI 通话对白（旧版「发起语音通话」语义）。
+    void requestCallGreeting();
   }
 }
 
@@ -434,6 +450,74 @@ function cancelWaitingReply(): void {
   showToast('已取消等待，可以继续说');
 }
 
+// ---- 1.1.0 · 通话 AI 对白：接通自动第一句 + 通话中我说一句 → AI 回一段 ----
+
+/** 接通后自动生成第一句（loading「对方正在说话…」；失败显示可读错误，不阻断挂断）。 */
+async function requestCallGreeting(): Promise<void> {
+  const call = activeCall.value;
+  if (!call || call.phase !== 'connected') return;
+  if (callGreetingRequestedIds.value.includes(call.id)) return;
+  callGreetingRequestedIds.value = [...callGreetingRequestedIds.value, call.id];
+  if (latestCallDialogue.value) return; // 已有 AI 对白（重复进入通话）不重复要
+  callAiLoading.value = true;
+  callAiError.value = '';
+  try {
+    const result = await generateCallGreeting(call.contactName);
+    if (!callAiAlive || !activeCall.value) return;
+    if (result.ok) {
+      if (result.applied) {
+        callAiError.value = '';
+        // generateCallReply 内部已写库；这里强制重播：对白 id 变化会触发 watch。
+        dialoguePlayedId.value = '';
+      }
+    } else {
+      callAiError.value = result.error ?? '生成失败，请稍后再试。';
+    }
+  } catch (error) {
+    if (callAiAlive) {
+      callAiError.value = `生成失败：${error instanceof Error && error.message ? error.message : String(error)}`;
+    }
+  } finally {
+    if (callAiAlive) callAiLoading.value = false;
+  }
+}
+
+/** 通话中输入框发送：把我的话记进 saidLines（旧版「请讲话」）→ AI 生成对方回复。 */
+async function submitCallAiLine(): Promise<void> {
+  const call = activeCall.value;
+  if (!call || callAiLoading.value) return;
+  const line = callAiDraft.value.trim();
+  if (!line) {
+    callAiError.value = '请先输入你想说的话';
+    return;
+  }
+  callAiLoading.value = true;
+  callAiError.value = '';
+  commit(state => sayInCall(state, line, Date.now()));
+  callAiDraft.value = '';
+  try {
+    const result = await generateCallReply(call.contactName, line);
+    if (!callAiAlive) return;
+    if (result.ok) {
+      // 成功：ingest 写了对白（waitingReply 会被 attach 清掉）；强制重播。
+      callAiError.value = '';
+      dialoguePlayedId.value = '';
+      commit(state => clearCallWaitingReply(state, Date.now()));
+    } else {
+      callAiError.value = result.error ?? '生成失败，请稍后再试。';
+    }
+  } catch (error) {
+    if (callAiAlive) {
+      callAiError.value = `生成失败：${error instanceof Error && error.message ? error.message : String(error)}`;
+    }
+  } finally {
+    if (callAiAlive) callAiLoading.value = false;
+  }
+}
+
+/** 未配置外部 API 时输入框旁的固定提示（不阻断本地挂断）。 */
+const callAiConfigured = computed(() => isExternalAiConfigured('voiceCall'));
+
 function onMute(): void {
   if (!activeCall.value) return;
   commit(state => toggleCallMute(state, Date.now()));
@@ -473,6 +557,10 @@ function handleHangup(): void {
   const now = Date.now();
   const wasConnected = call.phase === 'connected' && call.connectedAt !== null;
   const duration = wasConnected ? Math.max(0, Math.floor((now - (call.connectedAt ?? now)) / 1000)) : 0;
+  // 通话对白失败提示不阻断挂断：挂断即清空。
+  callAiLoading.value = false;
+  callAiError.value = '';
+  callAiDraft.value = '';
   commit(state => endPhoneCall(state, now));
   callNoteDraft.value = '';
   callEmotionDraft.value = '';
@@ -556,6 +644,9 @@ watch(
       showSayModal.value = false;
       sayDraft.value = '';
       sayError.value = '';
+      callAiDraft.value = '';
+      callAiLoading.value = false;
+      callAiError.value = '';
       dialogueStartedAt.value = 0;
       dialoguePlayedId.value = '';
     }
@@ -609,6 +700,7 @@ watch(
 );
 
 onMounted(() => {
+  callAiAlive = true;
   if (phoneStore.state && getModuleState<unknown>(phoneStore.state, 'phone', undefined) === undefined) {
     setModuleState(phoneStore.state, 'phone', createInitialPhoneState());
     scheduleSave();
@@ -620,10 +712,13 @@ onMounted(() => {
     screen.value = 'call';
     callNoteDraft.value = call.note;
     callEmotionDraft.value = call.emotion;
+    // 已持久化的通话重新打开（已在 connected）：也补一次自动问候（幂等，按 call.id 去重）。
+    if (call.phase === 'connected') void requestCallGreeting();
   }
 });
 
 onBeforeUnmount(() => {
+  callAiAlive = false;
   if (ticker) {
     clearInterval(ticker);
     ticker = null;
@@ -1294,6 +1389,40 @@ onBeforeUnmount(() => {
         <button v-if="(activeCall?.saidLines?.length ?? 0) > 0" type="button" class="link-btn" data-sp-test="phone-call-copy-reply" @click="copyReplyPrompt">
           复制「我说话」提示词
         </button>
+      </div>
+
+      <!-- 1.1.0 · 通话 AI 对白：接通后可对 AI 说话，对方（{thought, content}）会回应 -->
+      <div v-if="activeCall?.phase === 'connected'" class="call-ai-row">
+        <div v-if="!callAiConfigured" class="call-ai-config-tip" data-sp-test="phone-call-ai-config-tip">
+          未配置外部 API：请到「设置 → API 配置」填写地址、密钥与模型并保存后再试。
+        </div>
+        <div v-else class="call-ai-input-row">
+          <input
+            v-model="callAiDraft"
+            class="call-ai-input"
+            type="text"
+            data-sp-test="phone-call-ai-input"
+            :aria-label="`对 ${activeCall.contactName} 说一句话（AI 生成对方回应）`"
+            placeholder="说一句话，让 AI 接着聊…"
+            maxlength="200"
+            autocomplete="off"
+            :disabled="callAiLoading"
+            @keydown.enter.prevent="submitCallAiLine"
+          />
+          <button
+            type="button"
+            class="call-ai-send"
+            data-sp-test="phone-call-ai-send"
+            :disabled="callAiLoading"
+            :aria-label="callAiLoading ? 'AI 正在生成对方回应' : '发送并生成对方回应'"
+            @click="submitCallAiLine"
+          >{{ callAiLoading ? '对方正在说话…' : '发送' }}</button>
+        </div>
+        <div v-if="callAiLoading" class="call-ai-loading" data-sp-test="phone-call-ai-loading" aria-live="polite">
+          <span class="waiting-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>对方正在说话…</span>
+        </div>
+        <div v-if="callAiError" class="call-ai-error" role="alert" data-sp-test="phone-call-ai-error">{{ callAiError }}</div>
       </div>
 
       <div class="call-draft">
@@ -2378,6 +2507,88 @@ onBeforeUnmount(() => {
   appearance: none;
 }
 .link-btn:active { opacity: 0.72; }
+
+/* 1.1.0 · 通话 AI 对白输入行 */
+.call-ai-row {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 100%;
+  max-width: 320px;
+  margin: 4px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.call-ai-input-row { display: flex; align-items: center; gap: 6px; }
+.call-ai-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+  appearance: none;
+}
+.call-ai-input::placeholder { color: rgba(255, 255, 255, 0.62); }
+.call-ai-input:focus { border-color: rgba(255, 255, 255, 0.66); background: rgba(255, 255, 255, 0.22); }
+.call-ai-input:disabled { opacity: 0.6; }
+.call-ai-send {
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #3f6aa3;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  appearance: none;
+  white-space: nowrap;
+}
+.call-ai-send:active { transform: scale(0.96); }
+.call-ai-send:disabled { opacity: 0.72; cursor: default; }
+.call-ai-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.94);
+}
+.call-ai-error {
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 173, 173, 0.55);
+  border-radius: 8px;
+  background: rgba(120, 40, 40, 0.35);
+  color: #ffd9d9;
+  font-size: 10.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.call-ai-config-tip {
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 
 /* 请讲话弹窗 */
 .say-mask {

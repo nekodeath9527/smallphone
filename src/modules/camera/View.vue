@@ -2,7 +2,8 @@
 /**
  * 相机 · 深色全屏（chrome: 'none'）。
  *
- * 本地模拟相机：不调用 getUserMedia，不加载外网图片。
+ * 本地模拟相机 + 1.1.0「AI 生图」：不调用 getUserMedia；默认不加载外网图片，
+ * 仅「AI 生图」成片带真实 data URL（来自绘图配置）直接 <img> 展示。
  * 取景 / 成片都由 SceneArt 本地场景 + 滤镜 + 变焦 + 镜头镜像绘制；
  * 拍照 / 录像 / 相册 / 配文 / 删除 / 清空全部写入 state.modules.camera 并持久化。
  */
@@ -10,6 +11,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { goHome, phoneStore, scheduleSave } from '../../app/store';
 import { setModuleState } from '../../core/card-state';
 import { resolvePhoneUserDisplayName } from '../../shared/user-name';
+import { generateCameraImage } from './image-gen';
 import { generateCameraScene } from './generation';
 import SceneArt from './SceneArt.vue';
 import {
@@ -378,6 +380,53 @@ async function runGenerateScene(): Promise<void> {
 
 onBeforeUnmount(() => {
   generateSceneAlive = false;
+});
+
+// ---------- AI 生图（1.1.0 task-12：拍摄描述 → 绘图配置 → 真实图片入相册） ----------
+const generatingImage = ref(false);
+const generateImageNotice = ref('');
+const generateImageNoticeOk = ref(false);
+let generateImageAlive = true;
+
+/** 真实图片展示（AI 生图成片）；本地场景条目没有该字段。 */
+function mediaImageDataUrl(item: CameraMedia | null): string {
+  if (!item) return '';
+  const url = (item as { imageDataUrl?: unknown }).imageDataUrl;
+  return typeof url === 'string' && /^data:image\//i.test(url) ? url : '';
+}
+
+async function runGenerateImage(): Promise<void> {
+  if (generatingImage.value) return;
+  // 先把当前输入保存进草稿（与「AI 生成画面」同款：生图基于草稿描述）。
+  if (cleanCameraText(draftDescription.value) !== '') {
+    apply(setCameraDraftDescription(state.value, draftDescription.value, Date.now()));
+  }
+  generatingImage.value = true;
+  generateImageNotice.value = '';
+  generateImageNoticeOk.value = false;
+  try {
+    const result = await generateCameraImage();
+    if (!generateImageAlive) return; // 组件可能已卸载：不碰已卸载的 DOM / state
+    if (!result.ok) {
+      generateImageNoticeOk.value = false;
+      generateImageNotice.value = result.error ?? '生成失败，请稍后再试。';
+      return;
+    }
+    generateImageNoticeOk.value = true;
+    generateImageNotice.value = result.added
+      ? '已生成真实照片并保存到相册。'
+      : '这张图已在相册里，没有重复添加。';
+  } catch (error) {
+    if (!generateImageAlive) return;
+    generateImageNoticeOk.value = false;
+    generateImageNotice.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (generateImageAlive) generatingImage.value = false;
+  }
+}
+
+onBeforeUnmount(() => {
+  generateImageAlive = false;
 });
 
 function onSelectMode(next: CameraMode): void {
@@ -763,8 +812,15 @@ function videoDuration(item: CameraMedia | null): number {
           @click="onOpenAlbum"
         >
           <span class="cam-side-box cam-album-thumb">
+            <img
+              v-if="latest && mediaImageDataUrl(latest)"
+              class="cam-side-img"
+              :src="mediaImageDataUrl(latest)"
+              alt=""
+              aria-hidden="true"
+            />
             <SceneArt
-              v-if="latest"
+              v-else-if="latest"
               class="cam-side-art"
               :scene="latest.scene"
               :zoom="latest.zoom"
@@ -881,7 +937,8 @@ function videoDuration(item: CameraMedia | null): number {
               :title="item.caption"
               @click="onOpenItem(item.id)"
             >
-              <SceneArt :scene="item.scene" :zoom="item.zoom" :filter="item.filter" :lens="item.lens" :palette="item.palette" :raw="false" />
+              <img v-if="mediaImageDataUrl(item)" class="cam-tile-img" :src="mediaImageDataUrl(item)" alt="" aria-hidden="true" />
+              <SceneArt v-else :scene="item.scene" :zoom="item.zoom" :filter="item.filter" :lens="item.lens" :palette="item.palette" :raw="false" />
               <span v-if="item.kind === 'video'" class="cam-tile-duration">▶ {{ formatDuration(videoDuration(item)) }}</span>
               <span class="cam-tile-scrim" aria-hidden="true"></span>
               <span class="cam-tile-caption">{{ item.caption }}</span>
@@ -904,7 +961,8 @@ function videoDuration(item: CameraMedia | null): number {
               @click="onOpenItem(item.id)"
             >
               <span class="cam-row-thumb">
-                <SceneArt :scene="item.scene" :zoom="item.zoom" :filter="item.filter" :lens="item.lens" :palette="item.palette" :raw="false" />
+                <img v-if="mediaImageDataUrl(item)" class="cam-row-img" :src="mediaImageDataUrl(item)" alt="" aria-hidden="true" />
+                <SceneArt v-else :scene="item.scene" :zoom="item.zoom" :filter="item.filter" :lens="item.lens" :palette="item.palette" :raw="false" />
                 <span v-if="item.kind === 'video'" class="cam-row-play" aria-hidden="true">▶</span>
               </span>
               <span class="cam-row-main">
@@ -951,7 +1009,14 @@ function videoDuration(item: CameraMedia | null): number {
         <div class="cam-detail-body" data-sp-test="camera-album-detail" :data-media-id="detail.id" :data-kind="detail.kind">
           <div class="cam-detail-stage">
             <div class="cam-detail-art" :class="{ 'is-cinematic': detail.mode === 'cinematic' }">
+              <img
+                v-if="mediaImageDataUrl(detail)"
+                class="cam-detail-img"
+                :src="mediaImageDataUrl(detail)"
+                :alt="detail.caption"
+              />
               <SceneArt
+                v-else
                 class="cam-detail-art-inner"
                 :scene="detail.scene"
                 :zoom="detail.zoom"
@@ -994,7 +1059,7 @@ function videoDuration(item: CameraMedia | null): number {
             </div>
             <div class="cam-detail-row">
               <dt>来源</dt>
-              <dd>{{ detail.source === 'ai' ? 'AI 相机 · 本地场景还原' : '本地模拟拍摄' }}</dd>
+              <dd data-sp-test="camera-detail-source">{{ detail.source === 'ai' ? (mediaImageDataUrl(detail) ? 'AI 真实生图' : 'AI 相机 · 本地场景还原') : '本地模拟拍摄' }}</dd>
             </div>
           </dl>
 
@@ -1106,7 +1171,17 @@ function videoDuration(item: CameraMedia | null): number {
               :disabled="generatingScene"
               @click="runGenerateScene"
             >{{ generatingScene ? 'AI 生成中…' : '🤖 AI 生成画面' }}</button>
+            <button
+              type="button"
+              class="cam-draft-ai-btn"
+              data-sp-test="camera-ai-image"
+              :disabled="generatingImage"
+              :aria-label="'用绘图配置把描述生成真实照片并保存到相册' + (generatingImage ? '（生成中）' : '')"
+              :title="'用「设置 → 绘图配置」生成真实照片（最长 2 分钟）'"
+              @click="runGenerateImage"
+            >{{ generatingImage ? '生成中…（最长 2 分钟）' : '📷 AI 生图' }}</button>
             <span class="cam-draft-ai-hint">用「设置 → API 配置」的外部 AI 把描述扩写成画面文本。</span>
+            <span class="cam-draft-ai-hint">用「设置 → 绘图配置」把描述生成真实照片存入相册。</span>
             <div
               v-if="generateSceneNotice"
               class="cam-draft-ai-notice"
@@ -1114,6 +1189,13 @@ function videoDuration(item: CameraMedia | null): number {
               role="status"
               data-sp-test="camera-generate-notice"
             >{{ generateSceneNotice }}</div>
+            <div
+              v-if="generateImageNotice"
+              class="cam-draft-ai-notice"
+              :class="{ ok: generateImageNoticeOk, error: !generateImageNoticeOk }"
+              role="status"
+              data-sp-test="camera-ai-image-notice"
+            >{{ generateImageNotice }}</div>
           </div>
 
           <button
@@ -1736,6 +1818,14 @@ function videoDuration(item: CameraMedia | null): number {
   position: absolute;
   inset: 0;
 }
+.cam-side-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .cam-thumb-play {
   position: absolute;
   left: 5px;
@@ -2064,6 +2154,14 @@ function videoDuration(item: CameraMedia | null): number {
   position: absolute;
   inset: 0;
 }
+.cam-tile-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .cam-tile-duration {
   position: absolute;
   top: 7px;
@@ -2169,6 +2267,14 @@ function videoDuration(item: CameraMedia | null): number {
 .cam-row-thumb > :deep(.scene-art) {
   position: absolute;
   inset: 0;
+}
+.cam-row-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .cam-row-play {
   position: absolute;
@@ -2308,6 +2414,14 @@ function videoDuration(item: CameraMedia | null): number {
 .cam-detail-art-inner {
   position: absolute;
   inset: 0;
+}
+.cam-detail-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .cam-detail-art.is-cinematic::before,
 .cam-detail-art.is-cinematic::after {
