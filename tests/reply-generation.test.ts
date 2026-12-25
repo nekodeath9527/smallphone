@@ -572,3 +572,107 @@ describe('ChatDetail · AI 回复按钮', () => {
     }
   });
 });
+
+describe('ChatDetail · 1.2.0 发消息后自动回复', () => {
+  beforeEach(() => {
+    // 上一个测试的 ingest 会替换 state.modules.messages.records 数组；重置缓存的 reactive state，
+    // 让每个用例从干净的 records（ui.records）开始。
+    ui.reactiveState = null;
+    ui.records.length = 0;
+    ui.contacts.length = 0;
+    ui.groups.length = 0;
+    localStorage.clear();
+    localStorage.setItem('phone_api_config', JSON.stringify({
+      enableSecondApi: false,
+      primary: { url: 'https://api.example.test', key: 'sk-test', model: 'demo-model', apiFormat: 'openai', temperature: 1, streaming: false },
+      secondary: { url: '', key: '', model: '', apiFormat: 'openai', temperature: 1, streaming: false },
+      viewApiMap: {},
+    }));
+  });
+
+  afterEach(() => {
+    document.querySelectorAll('#send_textarea').forEach(node => node.remove());
+    document.querySelectorAll('[data-sp-test="chat"]').forEach(node => node.remove());
+  });
+
+  /** 给 ChatDetail 的发送逻辑准备一个酒馆输入栏（sendPhoneMessage 会往里写预发送编号）。 */
+  function ensureSendTextarea(): HTMLTextAreaElement {
+    let textarea = document.querySelector<HTMLTextAreaElement>('#send_textarea');
+    if (!textarea) {
+      textarea = document.createElement('textarea');
+      textarea.id = 'send_textarea';
+      document.body.append(textarea);
+    }
+    return textarea;
+  }
+
+  async function typeAndSend(root: HTMLElement, text: string): Promise<void> {
+    const input = q(root, 'message-input') as HTMLTextAreaElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+    if (setter) setter.call(input, text);
+    else input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await nextTick();
+    q(root, 'message-send')!.click();
+    await nextTick();
+  }
+
+  it('在手机里发消息后自动调用外部 AI，并提示「已自动生成 N 条回复」', async () => {
+    const state = uiState();
+    phoneStore.state = state;
+    ui.contacts.push({ id: 'c1', name: '沐遇露', nickname: '奈奈', avatar: '', roleCode: 1, chatBg: '', dynamicBg: '' });
+    ensureSendTextarea();
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      text: async () => JSON.stringify({ choices: [{ message: { content: '{"messages":[{"t":"text","c":"收到啦","time":"02:30"}]}' } }] }),
+    }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const { root, app } = await mountChat(privateConversation());
+    try {
+      await typeAndSend(root, '在吗？');
+      // 防抖 800ms 后才自动生成
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      await nextTick();
+      const notice = q(root, 'chat-ai-reply-notice');
+      expect(notice?.textContent).toContain('已自动生成 1 条回复');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const records = getConversationRecords('private', '奈奈');
+      expect(records.some(record => record.text === '收到啦')).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+      app.unmount();
+    }
+  });
+
+  it('关闭「发消息后自动回复」开关后不发请求；手动按钮仍可生成', async () => {
+    const state = uiState();
+    (state.settings as unknown as Record<string, unknown>).chatReplyOnSend = false;
+    phoneStore.state = state;
+    ui.contacts.push({ id: 'c1', name: '沐遇露', nickname: '奈奈', avatar: '', roleCode: 1, chatBg: '', dynamicBg: '' });
+    ensureSendTextarea();
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      text: async () => JSON.stringify({ choices: [{ message: { content: '{"messages":[{"t":"text","c":"手动回复","time":"02:30"}]}' } }] }),
+    }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const { root, app } = await mountChat(privateConversation());
+    try {
+      await typeAndSend(root, '在吗？');
+      await new Promise(resolve => setTimeout(resolve, 1100));
+      expect(fetchSpy).not.toHaveBeenCalled();
+      q(root, 'chat-ai-reply')!.click();
+      await flushMicrotasks();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(q(root, 'chat-ai-reply-notice')?.textContent).toContain('已生成 1 条回复');
+    } finally {
+      globalThis.fetch = originalFetch;
+      app.unmount();
+    }
+  });
+});

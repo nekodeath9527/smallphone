@@ -234,7 +234,7 @@ const DISPLAY_BOOL_OPTIONS: ReadonlyArray<{ key: DisplayBoolKey; label: string }
   { key: 'showFloatingButton', label: '显示悬浮手机按钮（关闭后缩成小圆点）' },
   { key: 'controlsInNotchArea', label: '移动 / 关闭按钮放到刘海上方' },
   { key: 'appendToLastMessage', label: '追加到最后楼层（旧版权兼容）' },
-  { key: 'chatAppendToLastMessage', label: '聊天追加到最后楼层（旧版权兼容）' },
+  { key: 'chatAppendToLastMessage', label: '聊天追加到最后楼层（AI 回复写进正文尾部并渲染）' },
   { key: 'emitGenerationEnded', label: '模拟生成开始 / 结束事件（旧版权兼容）' },
   { key: 'useDateTimeVariables', label: '使用日期 / 时间变量' },
 ];

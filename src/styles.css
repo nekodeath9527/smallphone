@@ -1965,3 +1965,263 @@
     width: min(360px, calc(100vw - 16px));
   }
 }
+
+/* ==========================================================================
+   1.2.0 · 酒馆正文渲染（手机内容块 / 聊天记录 / 尾部追加块）
+   这些卡片渲染在酒馆聊天正文里（不在手机壳内），所以不能挂在 .phone-wrapper 下。
+   ========================================================================== */
+.sp-chat-card {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 12px 0;
+  border: 1px solid #d6e2f0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fbfdff 0%, #f2f7fd 100%);
+  box-shadow: 0 2px 10px rgba(32, 64, 104, 0.07);
+  color: #223247;
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+  overflow: hidden;
+}
+.sp-chat-card > summary.sp-chat-summary,
+.sp-chat-fallback > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0));
+}
+.sp-chat-card > summary.sp-chat-summary::-webkit-details-marker,
+.sp-chat-fallback > summary::-webkit-details-marker {
+  display: none;
+}
+.sp-chat-card > summary.sp-chat-summary::before,
+.sp-chat-fallback > summary::before {
+  content: "▸";
+  flex: 0 0 auto;
+  color: #7b93ae;
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+.sp-chat-card[open] > summary.sp-chat-summary::before,
+.sp-chat-fallback[open] > summary::before {
+  transform: rotate(90deg);
+}
+.sp-chat-icon {
+  flex: 0 0 auto;
+  font-size: 15px;
+  line-height: 1;
+}
+.sp-chat-title {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-size: 13px;
+  color: #26496e;
+  letter-spacing: 0.2px;
+}
+.sp-chat-brief {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #6b7e92;
+  font-size: 11.5px;
+}
+.sp-chat-badge {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.sp-chat-badge--tail {
+  background: #e3f1ff;
+  color: #2b6ca3;
+  border: 1px solid #bcdaf5;
+}
+.sp-chat-badge--warn {
+  background: #fff3e0;
+  color: #a35a12;
+  border: 1px solid #f3d3a6;
+}
+.sp-chat-card > .sp-chat-body {
+  padding: 2px 12px 11px;
+  border-top: 1px solid #e4edf7;
+}
+.sp-chat-card .sp-chat-pre,
+.sp-chat-fallback > pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f1f5fa;
+  color: #33465b;
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.sp-chat-row {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+  align-items: flex-start;
+}
+.sp-chat-label {
+  flex: 0 0 auto;
+  min-width: 52px;
+  color: #7b8da1;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+.sp-chat-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #24384e;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sp-chat-section {
+  margin: 8px 0 0;
+}
+.sp-chat-section-title {
+  margin: 4px 0 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #4f6d8b;
+  letter-spacing: 0.3px;
+}
+.sp-chat-item {
+  position: relative;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid #e2ebf5;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+}
+.sp-chat-item-index {
+  display: inline-block;
+  margin-right: 6px;
+  color: #94a6b9;
+  font-size: 10px;
+  font-weight: 700;
+}
+.sp-chat-item--plain {
+  color: #33475c;
+  white-space: pre-wrap;
+}
+.sp-chat-error {
+  margin: 8px 0 2px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: #fff4e6;
+  color: #96551a;
+  font-size: 11.5px;
+}
+.sp-chat-empty {
+  padding: 8px 0 2px;
+  color: #8a9aac;
+  font-size: 12px;
+}
+.sp-chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 9px;
+}
+.sp-chat-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 88%;
+  align-self: flex-start;
+}
+.sp-chat-msg--me {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.sp-chat-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #8798aa;
+  line-height: 1.4;
+}
+.sp-chat-msg-sender {
+  font-weight: 600;
+  color: #5d7893;
+}
+.sp-chat-bubble {
+  padding: 7px 11px;
+  border-radius: 4px 13px 13px 13px;
+  background: #ffffff;
+  border: 1px solid #e0eaf4;
+  box-shadow: 0 1px 3px rgba(36, 72, 107, 0.06);
+  color: #21364b;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.sp-chat-msg--me .sp-chat-bubble {
+  border-radius: 13px 4px 13px 13px;
+  background: #d5f2e3;
+  border-color: #b8e3cd;
+}
+.sp-chat-kind {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: #eef3f9;
+  color: #627b93;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.sp-chat-fallback {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 12px 0;
+  border: 1px solid #d6e2f0;
+  border-radius: 14px;
+  background: #f7fbff;
+  color: #223247;
+  font-size: 13px;
+  overflow: hidden;
+}
+.sp-chat-fallback > pre {
+  margin: 0 12px 10px;
+}
+@media (prefers-color-scheme: dark) {
+  .sp-chat-card {
+    background: linear-gradient(180deg, #1f2a36 0%, #1a232d 100%);
+    border-color: #33465a;
+    color: #e6edf5;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+  .sp-chat-card > summary.sp-chat-summary {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0));
+  }
+  .sp-chat-title { color: #bfdcf7; }
+  .sp-chat-brief { color: #9fb2c5; }
+  .sp-chat-card > .sp-chat-body { border-top-color: #2e3e50; }
+  .sp-chat-row .sp-chat-value { color: #e2eaf3; }
+  .sp-chat-label { color: #93a6b9; }
+  .sp-chat-item { background: rgba(255, 255, 255, 0.04); border-color: #33465a; }
+  .sp-chat-pre { background: #151d26 !important; color: #cdd9e6 !important; }
+  .sp-chat-bubble { background: #26323f; border-color: #3a4c60; color: #e8eff7; }
+  .sp-chat-msg--me .sp-chat-bubble { background: #24483a; border-color: #32634e; }
+  .sp-chat-msg-sender { color: #9cc4e6; }
+  .sp-chat-fallback { background: #1f2a36; border-color: #33465a; color: #e6edf5; }
+}

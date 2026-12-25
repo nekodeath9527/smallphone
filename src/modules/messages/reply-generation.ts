@@ -17,6 +17,8 @@
  *   最后统一 `scheduleSave()` 一次。
  */
 import { phoneStore, scheduleSave } from '../../app/store';
+import { displaySettings } from '../../app/display-settings';
+import { appendChatHistoryToLastMessage } from '../../app/chat-body-append';
 import {
   callExternalAi,
   extractJsonPayload,
@@ -35,6 +37,10 @@ export interface ChatReplyResult {
   ok: boolean;
   /** 本次实际入库的新消息条数（成功时 ≥1）。 */
   added: number;
+  /** 开启「聊天追加到最后楼层」时，是否已把回复作为尾部追加块写进最后一楼。 */
+  appended?: boolean;
+  /** 尾部追加失败原因（入库仍成功；可读提示，供调试/日志）。 */
+  tailError?: string;
   /** 失败原因（可读，直接展示给用户）。 */
   error?: string;
   /** 全部消息都被跳过等非错误情形的说明。 */
@@ -447,5 +453,31 @@ export async function generateChatReply(
   }
   // ingestAutoReplyMessages 不 scheduleSave（见 service.ts）：这里统一保存一次。
   scheduleSave();
+  // 旧版「聊天追加到最后楼层」：把同一份回复以 <chat_history> 尾部追加到最后一楼，
+  // 由正文渲染显示成「尾部追加」卡片；不开启则完全不动酒馆聊天（只留在手机里）。
+  if (displaySettings.chatAppendToLastMessage === true) {
+    try {
+      const appended = await appendChatHistoryToLastMessage({
+        kind: kind === 'group' ? 'group' : 'private',
+        target: name,
+        messages: vetted.replies.map(reply => ({
+          sender: reply.sender,
+          time: reply.time,
+          text: reply.text,
+          kind: 'text',
+        })),
+        nowMs,
+      });
+      if (appended.ok) return { ok: true, added: ingest.added, appended: true };
+      return { ok: true, added: ingest.added, appended: false, tailError: appended.error };
+    } catch (error) {
+      return {
+        ok: true,
+        added: ingest.added,
+        appended: false,
+        tailError: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
   return { ok: true, added: ingest.added };
 }

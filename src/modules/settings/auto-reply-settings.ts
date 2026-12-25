@@ -130,6 +130,30 @@ export function writeAutoReplySettings(
   return { ok: true, settings: normalized };
 }
 
+/**
+ * 1.2.0 · 「手机内发消息后自动生成对方回复」开关。
+ *
+ * 单独存 `state.settings.chatReplyOnSend`（不塞进 AutoReplySettings，避免破坏旧结构/旧测试）。
+ * 缺省视为开启：配置了外部 API 的用户发完消息就能直接收到回复；不配置时不会发起任何请求。
+ */
+export function readChatReplyOnSend(state: unknown): boolean {
+  const root = asRecord(state);
+  const settingsBag = asRecord(root?.settings);
+  return settingsBag?.chatReplyOnSend !== false;
+}
+
+export function writeChatReplyOnSend(
+  state: unknown,
+  enabled: boolean,
+): { ok: boolean; error?: string; enabled?: boolean } {
+  const root = asRecord(state);
+  if (!root) return { ok: false, error: '还没有读取到角色卡状态，稍后再试。' };
+  if (!asRecord(root.settings)) root.settings = { enabledModules: {} };
+  const settingsBag = root.settings as AnyRecord;
+  settingsBag.chatReplyOnSend = enabled === true;
+  return { ok: true, enabled: settingsBag.chatReplyOnSend === true };
+}
+
 /** 从设置中取出当前打开的键（按旧版固定顺序）。 */
 export function enabledAutoReplyApps(settings: AutoReplySettings): AutoReplyAppKey[] {
   return AUTO_REPLY_APP_KEYS.filter(key => settings.enabledApps[key] === true);

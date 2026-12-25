@@ -41,6 +41,7 @@ import { applyLegacyBeautify, installLegacyBeautify, uninstallLegacyBeautify } f
 import { readHistoryReadCount } from './app/display-settings';
 import { setupAppContentCapture, teardownAppContentCapture } from './app/app-content-capture';
 import { disposePhoneAppsPrompt, installPhoneAppsPrompt } from './app/app-prompt';
+import { installChatBodyRender } from './app/chat-body-render';
 
 const HOST_ID = 'smallphone-root';
 const WAIT_INTERVAL_MS = 100;
@@ -136,6 +137,7 @@ async function bootstrap(): Promise<void> {
   let stopAutoReply: (() => void) | null = null;
   let stopPreSend: (() => void) | null = null;
   let stopPrompt: (() => void) | null = null;
+  let stopChatBodyRender: (() => void) | null = null;
   let stopBeautifyWatch: WatchStopHandle | null = null;
   const eventUnsubscribers: TavernUnsubscribe[] = [];
 
@@ -195,6 +197,14 @@ async function bootstrap(): Promise<void> {
     } catch (error) {
       console.warn('[小手机] 安装提示词注入失败：', error);
     }
+
+    // 1.2.0 酒馆正文渲染：把 AI 正文里的 phone_module / 聊天记录 / 尾部追加块
+    // 渲染成手机卡片（不改楼层原文，也不往酒馆全局正则里塞规则）。
+    try {
+      stopChatBodyRender = installChatBodyRender();
+    } catch (error) {
+      console.warn('[小手机] 安装正文渲染失败：', error);
+    }
   };
 
   stopPreSend = setupPreSendRestore();
@@ -229,6 +239,8 @@ async function bootstrap(): Promise<void> {
     stopAppContent = null;
     stopAutoReply?.();
     stopAutoReply = null;
+    stopChatBodyRender?.();
+    stopChatBodyRender = null;
     teardownAppContentCapture();
     stopPreSend?.();
     stopPreSend = null;

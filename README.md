@@ -1,9 +1,25 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`1.1.0`（聊天 AI 回复 + 真实绘图生图 + 电话/一起听对白 + 用户数据 AI 生成；数据全部存角色卡 `smallphone` 命名空间）
+版本：`1.2.0`（酒馆正文正则渲染：AI 输出的手机消息 / 所有小模块 / 尾部追加块 + 手机内发消息后自动回复；数据仍存角色卡 `smallphone`）
+
+> **1.2.0 重点**：用户要求「给酒馆正文里 AI 输出的消息和尾部追加的消息做正则渲染（包括所有的小模块），以及在小手机里发消息回复」。
+> - **酒馆正文渲染** `app/chat-body-render.ts` + `app/chat-body-format.ts`：
+>   - 覆盖所有小模块：`<phone_module>`/`<phone_app>` 全部类型（论坛 / 帖子详情 / 论坛评论 / 动态 / 个人主页 / 动态回复 / 直播广场 / 直播间 / 邮箱 / 地图 / 日历 / 日记 / 浏览器 / 人物生成 / 通话 / 音乐 / 一起听 / 相机 / 辅助功能…）都渲染成可折叠的「手机卡片」，通用字段渲染（键值行 / 数组条目 / 嵌套对象 / 评论），不再显示原始 JSON/YAML；
+>   - 正文里的纯文本聊天块（`私聊：网名` / `群聊：群名` + `HH:mm …` 行）渲染成聊天气泡卡（私聊/群聊，群聊显示发言人）；
+>   - 旧 `<chat_history target type>`（YAML）渲染成聊天气泡卡，`me: true` 我方靠右；
+>   - 旧短标签 `<msg>/<dyn>/<dcm>/<add>/<add_friend>` 也渲染，`<send_message>` 隐藏；
+>   - **尾部追加块** `<abphone_tail_7f3c91>…</abphone_tail_7f3c91>` / `<phone_append>…</phone_append>` 里的块渲染并带「尾部追加」徽标；标记本身不显示；
+>   - 代码围栏里的示例不渲染；不改楼层原文（只改 `.mes_text` 显示 DOM，原文 `chat[id].mes` 不变）；不往酒馆全局/角色正则里安装任何规则，不污染用户正则设置；支持折叠偏好 `ab-phone-v4-expand`（旧键沿用）；
+>   - 用 MutationObserver 监听聊天 DOM（切聊天 / 新消息 / 编辑 / 滑动 / 重新渲染都会自动重渲染），卸载时恢复原显示。
+> - **在小手机里发消息 → 自动回复**：聊天页发消息成功后（文本 / 语音 / 图片 / 转账 / 文件 / 位置 / 链接 / 图库 / 一起听邀请都算），约 0.8 秒防抖后自动调用外部 AI 生成对方回复（私聊 / 群聊；群发言人仍走白名单），直接进手机消息总账并带未读；开关「设置 → 自动回复 → 发消息后自动生成回复」存 `state.settings.chatReplyOnSend`，**默认开启**；关闭后仍可用「AI 回复」按钮手动生成；未配置 API 时只提示一次、不发请求。
+> - **尾部追加（旧版兼容）**：当「其他设置 → 聊天追加到最后楼层（AI 回复写进正文尾部并渲染）」开启时，AI 回复/发消息自动回复成功后还会把同一份回复以 `<chat_history>` 包在 `<abphone_tail_7f3c91>` 里追加到最后一楼正文末尾（旧版 `abTail` 语义；已有尾部包装会合并，不重复标签）；随后正文渲染显示成带「尾部追加」徽标的聊天卡。**默认关闭**（只存手机）；开启后才写正文。
+> - **数据保存仍与原版不同**：手机消息总账 / 各 App 数据全部在角色卡 `data.extensions.smallphone`（不写旧 `phone_data` / `phone_message_store` 聊天变量）；尾部追加只是「聊天正文显示/主剧情可见」的旧版兼容输出，不写回手机数据、不被消息捕获重复入库（`<chat_history>` 不是新版消息格式）。
+> - **质量门禁**：`npx vue-tsc --noEmit` exit 0；`npx vitest run` → **113 files / 1552 passed**（新增 chat-body 32 条 + reply-on-send 4 条 + 自动回复 UI 2 条等）；`npm run build` 通过（315 modules；`dist/index.js` 2,236.77 kB / gzip 547.14 kB，`index.css` 403.33 kB / gzip 62.89 kB）。
+> - **真酒馆 QA**：注入真实 AI 楼层（论坛/动态/邮箱/日历/日记 + 私聊/群聊 + chat_history + 尾部追加）→ 9 张卡片全部渲染、尾部徽标 1 个；手机内发消息 → 自动回复 2 条（`✅ 已自动生成 2 条回复`）；开启「聊天追加到最后楼层」后 → 最后一楼尾部追加 2 条 `chat_history` 并渲染成带「尾部追加」徽标的卡片。截图 `测试截图_1.2.0/`。
+> - 边界：正文渲染只作用于当前打开聊天的 `.mes_text` 显示；不改写楼层原文；主剧情仍由酒馆当前模型生成；外部 AI 配置只存本机；未配置时不发请求。
 
 > **1.1.0 重点**：用户要求「继续完善：绘图就是配置个绘图 API + 提示词；主要实现原版的小手机内的发消息后 AI 生成回复；别忘了数据的保存是和原版不一样的」。
-> - **聊天 AI 回复** `messages/reply-generation.ts`：聊天页「AI 回复」按钮（私聊+群聊都显示）——收集我方气泡（pending/expanded/sent）+ 最近上下文 → 外部 AI（view `privateChat`/`groupChat`，格式指导自动带）→ 回复按新版格式入库（unread、**不挂楼层**、幂等去重、群聊发言人白名单）；与旧版 `fetchPrivateChatDataFromAi` 同机制，但数据存角色卡 `modules.messages.records`，不写酒馆楼层、不建 `<chat_history>` 块。
+> - **聊天 AI 回复** `messages/reply-generation.ts`：聊天页「AI 回复」按钮（私聊+群聊都显示）——收集我方气泡（pending/expanded/sent）+ 最近上下文 → 外部 AI（view `privateChat`/`groupChat`，格式指导自动带）→ 回复按新版格式入库（unread、**不挂楼层**、幂等去重、群聊发言人白名单）；与旧版 `fetchPrivateChatDataFromAi` 同机制，数据存角色卡 `modules.messages.records`；默认不写酒馆楼层（1.2.0 起可在「其他设置 → 聊天追加到最后楼层」开启尾部追加，见上）。
 > - **真实绘图** `platform/image-gen.ts`：NovelAI（ZIP 解包）/ OpenAI（images/generations b64_json）/ Gemini（responseModalities IMAGE）三格式；前缀/后缀按配置组装；12 单测。绘图配置页「生成测试图」（prompt+预览）；相机「AI 生图」——画面描述生成真实照片（`imageDataUrl`）持久化进相册（幂等、`source='ai'`）。
 > - **电话对白** `phone/call-dialogue.ts`：通话接通自动生成第一句；通话中用户说话 → AI 生成 {thought, content} 回复，逐条入库 `phone.dialogues`（floor null 幂等）。
 > - **一起听对白** `music/listen-dialogue.ts`：一起听面板「AI 对白」→ 旧版同款 prompt（歌单/当前播放 extraInfo）→ 回复入与对方的私聊消息流。
@@ -53,8 +69,8 @@
 ```bash
 npm install --registry=https://registry.npmmirror.com
 npm run typecheck
-npm test            # 110 files / 1522 passed（1.1.0）
-npm run build       # dist/index.js ≈ 2.20 MB（gzip ≈ 537 kB）、dist/index.css ≈ 399 kB（gzip ≈ 62 kB）
+npm test            # 113 files / 1552 passed（1.2.0）
+npm run build       # dist/index.js ≈ 2.24 MB（gzip ≈ 547 kB）、dist/index.css ≈ 403 kB（gzip ≈ 63 kB）
 ```
 
 构建产物在 `dist/index.js`、`dist/index.css`，由根目录的 `manifest.json` 加载。

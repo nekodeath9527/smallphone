@@ -42,6 +42,7 @@ import {
 } from './group-view';
 import MessageAvatar from './MessageAvatar.vue';
 import MessageKindCard from './MessageKindCard.vue';
+import { isExternalAiConfigured } from '../../../platform/external-ai';
 
 const props = defineProps<{ conversation: ConversationSummary }>();
 
@@ -640,6 +641,7 @@ function handleSendVoice(): void {
   void nextTick(() => {
     scrollToBottom();
   });
+  scheduleAutoReplyAfterSend();
 }
 
 // ---- 图片面板：描述（必填）+ 可选 URL；无 URL / 加载失败显示蓝底占位卡 ----
@@ -684,6 +686,7 @@ function handleSendImage(): void {
   void nextTick(() => {
     scrollToBottom();
   });
+  scheduleAutoReplyAfterSend();
 }
 
 // ---- 转账 / 文件 / 位置 / 链接面板（旧版「更多功能」里的其余发送项） ----
@@ -748,6 +751,7 @@ function sendComposed(
   void nextTick(() => {
     scrollToBottom();
   });
+  scheduleAutoReplyAfterSend();
 }
 
 function handleSendTransfer(): void {
@@ -973,6 +977,7 @@ function handleSend(): void {
     scrollToBottom();
     inputRef.value?.focus();
   });
+  scheduleAutoReplyAfterSend();
 }
 
 function handleRecall(id: string): void {
@@ -1053,12 +1058,53 @@ const aiReplyLoading = ref(false);
 const aiReplyNotice = ref<{ kind: 'ok' | 'error'; text: string } | null>(null);
 /** 组件卸载后不再写响应式状态（异步回调的 alive 保护）。 */
 let aiReplyAlive = true;
+/** 1.2.0 · 发消息后自动回复的防抖计时器与「未配置 API」只提醒一次标记。 */
+let autoReplyTimer: number | null = null;
+let autoReplyUnconfiguredNotified = false;
 
 onBeforeUnmount(() => {
   aiReplyAlive = false;
+  if (autoReplyTimer !== null) {
+    clearTimeout(autoReplyTimer);
+    autoReplyTimer = null;
+  }
 });
 
-async function handleAiReply(): Promise<void> {
+/** 是否开启「手机内发消息后自动回复」；缺省开启（单独存 state.settings.chatReplyOnSend）。 */
+function chatReplyOnSendEnabled(): boolean {
+  const state = phoneStore.state as unknown as { settings?: Record<string, unknown> } | null;
+  return state?.settings?.chatReplyOnSend !== false;
+}
+
+/**
+ * 1.2.0 · 在小手机里发消息后自动调用外部 AI 生成对方回复。
+ * - 防抖 800ms（连续发多条只生成一次）；
+ * - 关掉开关 / 未配置 API 时不发请求；未配置时只提示一次；
+ * - 与手动「AI 回复」共用 loading / notice / 幂等，不会并发重复生成。
+ */
+function scheduleAutoReplyAfterSend(): void {
+  if (typeof window === 'undefined') return;
+  if (autoReplyTimer !== null) window.clearTimeout(autoReplyTimer);
+  autoReplyTimer = window.setTimeout(() => {
+    autoReplyTimer = null;
+    if (!aiReplyAlive || aiReplyLoading.value) return;
+    if (!chatReplyOnSendEnabled()) return;
+    const view = props.conversation.kind === 'group' ? 'groupChat' : 'privateChat';
+    if (!isExternalAiConfigured(view)) {
+      if (!autoReplyUnconfiguredNotified) {
+        autoReplyUnconfiguredNotified = true;
+        aiReplyNotice.value = {
+          kind: 'error',
+          text: '未配置外部 API，未自动生成回复。请到「设置 → API 配置」填写并保存。',
+        };
+      }
+      return;
+    }
+    void handleAiReply(true);
+  }, 800);
+}
+
+async function handleAiReply(auto = false): Promise<void> {
   if (aiReplyLoading.value) return;
   aiReplyLoading.value = true;
   aiReplyNotice.value = null;
@@ -1066,7 +1112,7 @@ async function handleAiReply(): Promise<void> {
     const result = await generateChatReply(props.conversation.kind, props.conversation.name);
     if (!aiReplyAlive) return;
     if (result.ok) {
-      aiReplyNotice.value = { kind: 'ok', text: `已生成 ${result.added} 条回复` };
+      aiReplyNotice.value = { kind: 'ok', text: `${auto ? '已自动生成' : '已生成'} ${result.added} 条回复` };
       await nextTick();
       if (aiReplyAlive) scrollToBottom();
     } else {
@@ -1124,7 +1170,7 @@ async function handleAiReply(): Promise<void> {
         data-sp-test="chat-ai-reply"
         :disabled="aiReplyLoading"
         :title="aiReplyLoading ? '正在请求外部 AI 生成回复…' : '让 AI 生成这个会话的下一条回复（写入手机总账，不写酒馆楼层）'"
-        @click="handleAiReply"
+    @click="handleAiReply()"
       >{{ aiReplyLoading ? '生成中…' : 'AI 回复' }}</button>
     </header>
     <div
