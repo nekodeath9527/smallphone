@@ -56,6 +56,8 @@ interface RenderOptions {
 }
 
 const TRACKED = new Map<HTMLElement, { rawHash: string; originalHtml: string }>();
+/** 渲染/接管失败的 raw 指纹：同一原文不反复重试，避免 DOM 观察器 -> 重渲染死循环。 */
+const FAILED = new WeakMap<HTMLElement, string>();
 
 function createEl(doc: Document, tag: string, className?: string): HTMLElement {
   const el = doc.createElement(tag);
@@ -378,6 +380,7 @@ export function scanChatBody(doc: Document = document): number {
     const blocks = parseChatBodyBlocks(raw);
     if (blocks.length === 0) continue;
     const rawHash = stableContentHash(raw);
+    if (FAILED.get(textEl) === rawHash) continue;
     const tracked = TRACKED.get(textEl);
     const hasCard = textEl.querySelector('[data-sp-chat-card]') !== null;
     if (tracked && tracked.rawHash === rawHash && hasCard) continue;
@@ -390,9 +393,15 @@ export function scanChatBody(doc: Document = document): number {
       if (typeof html !== 'string' || html === '') continue;
       textEl.innerHTML = html;
       const hydrated = hydrateChatBody(textEl, blocks, prefs);
-      TRACKED.set(textEl, { rawHash, originalHtml });
-      if (hydrated > 0) rendered += 1;
+      if (hydrated > 0) {
+        TRACKED.set(textEl, { rawHash, originalHtml });
+        FAILED.delete(textEl);
+        rendered += 1;
+      } else {
+        FAILED.set(textEl, rawHash);
+      }
     } catch (error) {
+      FAILED.set(textEl, rawHash);
       console.warn('[小手机] 正文渲染失败：', error);
     }
   }
