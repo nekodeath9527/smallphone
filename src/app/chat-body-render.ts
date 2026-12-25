@@ -371,7 +371,7 @@ export function scanChatBody(doc: Document = document): number {
     if (!message || message.is_system === true) continue;
     const raw = typeof message.mes === 'string' ? message.mes : '';
     if (raw.trim() === '') continue;
-    const textEl = mesEl.querySelector<HTMLElement>('.mes_text');
+    const textEl = mesEl.querySelector<HTMLElement>('.mes_text, .custom-mes_text');
     if (!textEl) continue;
     // 编辑态不动（酒馆会把 .mes_text 换成 textarea）。
     if (textEl.querySelector('textarea')) continue;

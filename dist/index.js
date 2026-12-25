@@ -11,12 +11,12 @@ function Eg(e) {
   for (const n of e.split(",")) t[n] = 1;
   return (n) => n in t;
 }
-const Ut = {}, vi = [], Ea = () => {
+const Ut = {}, vi = [], Da = () => {
 }, b2 = () => !1, Of = (e) => e.charCodeAt(0) === 111 && e.charCodeAt(1) === 110 && // uppercase letter
 (e.charCodeAt(2) > 122 || e.charCodeAt(2) < 97), Lf = (e) => e.startsWith("onUpdate:"), _n = Object.assign, Dg = (e, t) => {
   const n = e.indexOf(t);
   n > -1 && e.splice(n, 1);
-}, i8 = Object.prototype.hasOwnProperty, St = (e, t) => i8.call(e, t), rt = Array.isArray, No = (e) => Wr(e) === "[object Map]", io = (e) => Wr(e) === "[object Set]", Hy = (e) => Wr(e) === "[object Date]", ut = (e) => typeof e == "function", nn = (e) => typeof e == "string", Pa = (e) => typeof e == "symbol", Ot = (e) => e !== null && typeof e == "object", k2 = (e) => (Ot(e) || ut(e)) && ut(e.then) && ut(e.catch), $2 = Object.prototype.toString, Wr = (e) => $2.call(e), r8 = (e) => Wr(e).slice(8, -1), _2 = (e) => Wr(e) === "[object Object]", Og = (e) => nn(e) && e !== "NaN" && e[0] !== "-" && "" + parseInt(e, 10) === e, zl = /* @__PURE__ */ Eg(
+}, i8 = Object.prototype.hasOwnProperty, St = (e, t) => i8.call(e, t), rt = Array.isArray, Mo = (e) => Wr(e) === "[object Map]", ro = (e) => Wr(e) === "[object Set]", Hy = (e) => Wr(e) === "[object Date]", ut = (e) => typeof e == "function", nn = (e) => typeof e == "string", ja = (e) => typeof e == "symbol", Ot = (e) => e !== null && typeof e == "object", k2 = (e) => (Ot(e) || ut(e)) && ut(e.then) && ut(e.catch), $2 = Object.prototype.toString, Wr = (e) => $2.call(e), r8 = (e) => Wr(e).slice(8, -1), _2 = (e) => Wr(e) === "[object Object]", Og = (e) => nn(e) && e !== "NaN" && e[0] !== "-" && "" + parseInt(e, 10) === e, zl = /* @__PURE__ */ Eg(
   // the leading comma is intentional so empty string "" is also included
   ",key,ref,ref_for,ref_key,onVnodeBeforeMount,onVnodeMounted,onVnodeBeforeUpdate,onVnodeUpdated,onVnodeBeforeUnmount,onVnodeUnmounted"
 ), l8 = 1e4, Rf = (e) => {
@@ -25,9 +25,9 @@ const Ut = {}, vi = [], Ea = () => {
     const a = t[s];
     return a !== void 0 ? a : (++n > l8 && (t = /* @__PURE__ */ Object.create(null), n = 1), t[s] = e(s));
   });
-}, c8 = /-\w/g, as = /* @__PURE__ */ Rf((e) => e.replace(c8, (t) => t.slice(1).toUpperCase())), u8 = /\B([A-Z])/g, Go = /* @__PURE__ */ Rf(
+}, c8 = /-\w/g, as = /* @__PURE__ */ Rf((e) => e.replace(c8, (t) => t.slice(1).toUpperCase())), u8 = /\B([A-Z])/g, Yo = /* @__PURE__ */ Rf(
   (e) => e.replace(u8, "-$1").toLowerCase()
-), Pf = /* @__PURE__ */ Rf((e) => e.charAt(0).toUpperCase() + e.slice(1)), Tp = /* @__PURE__ */ Rf((e) => e ? `on${Pf(e)}` : ""), Sa = (e, t) => !Object.is(e, t), cd = (e, ...t) => {
+), Pf = /* @__PURE__ */ Rf((e) => e.charAt(0).toUpperCase() + e.slice(1)), Tp = /* @__PURE__ */ Rf((e) => e ? `on${Pf(e)}` : ""), Ia = (e, t) => !Object.is(e, t), cd = (e, ...t) => {
   for (let n = 0; n < e.length; n++)
     e[n](...t);
 }, x2 = (e, t, n, s = !1) => {
@@ -107,8 +107,8 @@ function Vy(e, t, n) {
   return !0;
 }
 function y8(e, t, n) {
-  let s = No(e), a = No(t);
-  if (s || a || (s = io(e), a = io(t), s || a))
+  let s = Mo(e), a = Mo(t);
+  if (s || a || (s = ro(e), a = ro(t), s || a))
     return s && a ? Vy(e, t, n) : !1;
   const o = Object.keys(e).length, r = Object.keys(t).length;
   if (o !== r)
@@ -132,7 +132,7 @@ function qy(e, t, n, s) {
 function ia(e, t, n) {
   if (e === t) return !0;
   let s = Hy(e), a = Hy(t);
-  return s || a ? s && a ? e.getTime() === t.getTime() : !1 : (s = Pa(e), a = Pa(t), s || a ? e === t : (s = rt(e), a = rt(t), s || a ? s && a ? qy(e, t, n, v8) : !1 : (s = Ot(e), a = Ot(t), s || a ? !s || !a ? !1 : qy(e, t, n, y8) : String(e) === String(t))));
+  return s || a ? s && a ? e.getTime() === t.getTime() : !1 : (s = ja(e), a = ja(t), s || a ? e === t : (s = rt(e), a = rt(t), s || a ? s && a ? qy(e, t, n, v8) : !1 : (s = Ot(e), a = Ot(t), s || a ? !s || !a ? !1 : qy(e, t, n, y8) : String(e) === String(t))));
 }
 function Lg(e, t) {
   return e.findIndex((n) => ia(n, t));
@@ -140,19 +140,19 @@ function Lg(e, t) {
 function Ky(e) {
   return Object.getPrototypeOf(e) === null && e[Symbol.toPrimitive] == null && typeof e.toString != "function" && typeof e.valueOf != "function" ? Wr(e) : String(e);
 }
-const A2 = (e) => !!(e && e.__v_isRef === !0), g = (e) => nn(e) ? e : e == null ? "" : rt(e) || Ot(e) && (e.toString === $2 || !ut(e.toString)) ? A2(e) ? g(e.value) : JSON.stringify(e, C2, 2) : String(e), C2 = (e, t) => A2(t) ? C2(e, t.value) : No(t) ? {
+const A2 = (e) => !!(e && e.__v_isRef === !0), g = (e) => nn(e) ? e : e == null ? "" : rt(e) || Ot(e) && (e.toString === $2 || !ut(e.toString)) ? A2(e) ? g(e.value) : JSON.stringify(e, C2, 2) : String(e), C2 = (e, t) => A2(t) ? C2(e, t.value) : Mo(t) ? {
   [`Map(${t.size})`]: [...t.entries()].reduce(
     (n, [s, a], o) => (n[Np(s, o) + " =>"] = a, n),
     {}
   )
-} : io(t) ? {
+} : ro(t) ? {
   [`Set(${t.size})`]: [...t.values()].map((n) => Np(n))
-} : Pa(t) ? Np(t) : Ot(t) && !rt(t) && !_2(t) ? String(t) : t, Np = (e, t = "") => {
+} : ja(t) ? Np(t) : Ot(t) && !rt(t) && !_2(t) ? String(t) : t, Np = (e, t = "") => {
   var n;
   return (
     // Symbol.description in es2019+ so we need to cast here to pass
     // the lib: es2016 check
-    Pa(e) ? `Symbol(${(n = e.description) != null ? n : t})` : e
+    ja(e) ? `Symbol(${(n = e.description) != null ? n : t})` : e
   );
 };
 /**
@@ -381,7 +381,7 @@ function O2(e) {
   try {
     E2(e);
     const a = e.fn(e._value);
-    (t.version === 0 || Sa(a, e._value)) && (e.flags |= 128, e._value = a, t.version++);
+    (t.version === 0 || Ia(a, e._value)) && (e.flags |= 128, e._value = a, t.version++);
   } catch (a) {
     throw t.version++, a;
   } finally {
@@ -403,10 +403,10 @@ function k8(e) {
 }
 let sa = !0;
 const L2 = [];
-function ja() {
+function Fa() {
   L2.push(sa), sa = !1;
 }
-function Fa() {
+function Ba() {
   const e = L2.pop();
   sa = e === void 0 ? !0 : e;
 }
@@ -485,7 +485,7 @@ function Dn(e, t, n) {
     a || (s.set(n, a = new Fg()), a.map = s, a.key = n), a.track();
   }
 }
-function Qa(e, t, n, s, a, o) {
+function Za(e, t, n, s, a, o) {
   const r = Um.get(e);
   if (!r) {
     bc++;
@@ -501,18 +501,18 @@ function Qa(e, t, n, s, a, o) {
     if (c && n === "length") {
       const d = Number(s);
       r.forEach((m, h) => {
-        (h === "length" || h === Er || !Pa(h) && h >= d) && l(m);
+        (h === "length" || h === Er || !ja(h) && h >= d) && l(m);
       });
     } else
       switch ((n !== void 0 || r.has(void 0)) && l(r.get(n)), u && l(r.get(Er)), t) {
         case "add":
-          c ? u && l(r.get("length")) : (l(r.get(Si)), No(e) && l(r.get(Hm)));
+          c ? u && l(r.get("length")) : (l(r.get(Si)), Mo(e) && l(r.get(Hm)));
           break;
         case "delete":
-          c || (l(r.get(Si)), No(e) && l(r.get(Hm)));
+          c || (l(r.get(Si)), Mo(e) && l(r.get(Hm)));
           break;
         case "set":
-          No(e) && l(r.get(Si));
+          Mo(e) && l(r.get(Si));
           break;
       }
   }
@@ -520,19 +520,19 @@ function Qa(e, t, n, s, a, o) {
 }
 function Ji(e) {
   const t = /* @__PURE__ */ At(e);
-  return t === e || (Dn(t, "iterate", Er), /* @__PURE__ */ Is(e)) ? t : /* @__PURE__ */ ra(e) ? /* @__PURE__ */ so(e) ? t.map((n) => Ho(Ms(n))) : t.map(Ho) : t.map(Ms);
+  return t === e || (Dn(t, "iterate", Er), /* @__PURE__ */ Is(e)) ? t : /* @__PURE__ */ ra(e) ? /* @__PURE__ */ ao(e) ? t.map((n) => zo(Ms(n))) : t.map(zo) : t.map(Ms);
 }
 function Ff(e) {
   return Dn(e = /* @__PURE__ */ At(e), "iterate", Er), e;
 }
-const _8 = (e) => Ho(Ms(e));
-function Xa(e) {
-  return /* @__PURE__ */ ra(e) ? /* @__PURE__ */ so(e) ? _8 : Ho : Ms;
+const _8 = (e) => zo(Ms(e));
+function Qa(e) {
+  return /* @__PURE__ */ ra(e) ? /* @__PURE__ */ ao(e) ? _8 : zo : Ms;
 }
 const x8 = {
   __proto__: null,
   [Symbol.iterator]() {
-    return Ep(this, Symbol.iterator, Xa(this));
+    return Ep(this, Symbol.iterator, Qa(this));
   },
   concat(...e) {
     return Ji(this).concat(
@@ -540,53 +540,53 @@ const x8 = {
     );
   },
   entries() {
-    const e = Xa(this);
+    const e = Qa(this);
     return Ep(this, "entries", (t) => (t[1] = e(t[1]), t));
   },
   every(e, t) {
-    return Ga(this, "every", e, t, void 0, arguments);
+    return Ya(this, "every", e, t, void 0, arguments);
   },
   filter(e, t) {
-    return Ga(
+    return Ya(
       this,
       "filter",
       e,
       t,
-      (n) => n.map(Xa(this)),
+      (n) => n.map(Qa(this)),
       arguments
     );
   },
   find(e, t) {
-    return Ga(
+    return Ya(
       this,
       "find",
       e,
       t,
       // only the found item is wrapped, so read the flags only then
-      (n) => Xa(this)(n),
+      (n) => Qa(this)(n),
       arguments
     );
   },
   findIndex(e, t) {
-    return Ga(this, "findIndex", e, t, void 0, arguments);
+    return Ya(this, "findIndex", e, t, void 0, arguments);
   },
   findLast(e, t) {
-    return Ga(
+    return Ya(
       this,
       "findLast",
       e,
       t,
       // only the found item is wrapped, so read the flags only then
-      (n) => Xa(this)(n),
+      (n) => Qa(this)(n),
       arguments
     );
   },
   findLastIndex(e, t) {
-    return Ga(this, "findLastIndex", e, t, void 0, arguments);
+    return Ya(this, "findLastIndex", e, t, void 0, arguments);
   },
   // flat, flatMap could benefit from ARRAY_ITERATE but are not straight-forward to implement
   forEach(e, t) {
-    return Ga(this, "forEach", e, t, void 0, arguments);
+    return Ya(this, "forEach", e, t, void 0, arguments);
   },
   includes(...e) {
     return Dp(this, "includes", e);
@@ -602,7 +602,7 @@ const x8 = {
     return Dp(this, "lastIndexOf", e);
   },
   map(e, t) {
-    return Ga(this, "map", e, t, void 0, arguments);
+    return Ya(this, "map", e, t, void 0, arguments);
   },
   pop() {
     return hl(this, "pop");
@@ -621,7 +621,7 @@ const x8 = {
   },
   // slice could use ARRAY_ITERATE but also seems to beg for range tracking
   some(e, t) {
-    return Ga(this, "some", e, t, void 0, arguments);
+    return Ya(this, "some", e, t, void 0, arguments);
   },
   splice(...e) {
     return hl(this, "splice", e);
@@ -639,7 +639,7 @@ const x8 = {
     return hl(this, "unshift", e);
   },
   values() {
-    return Ep(this, "values", Xa(this));
+    return Ep(this, "values", Qa(this));
   }
 };
 function Ep(e, t, n) {
@@ -670,7 +670,7 @@ function Yy(e, t) {
   return e.done || (e.value = t(e.value)), e;
 }
 const P2 = Array.prototype;
-function Ga(e, t, n, s, a, o) {
+function Ya(e, t, n, s, a, o) {
   const r = Ff(e), l = r !== e && !/* @__PURE__ */ Is(e), c = r[t];
   if (c !== P2[t]) {
     const m = c.apply(e, o);
@@ -679,7 +679,7 @@ function Ga(e, t, n, s, a, o) {
   let u = n;
   if (r !== e)
     if (l) {
-      const m = Xa(e);
+      const m = Qa(e);
       u = function(h, v) {
         return n.call(this, m(h), v, e);
       };
@@ -694,7 +694,7 @@ function Wy(e, t, n, s) {
   let r = n, l = !1;
   if (a !== e)
     if (o) {
-      const u = Xa(e);
+      const u = Qa(e);
       l = s.length === 0, r = function(d, m, h) {
         return l && (l = !1, d = u(d)), n.call(this, d, u(m), h, e);
       };
@@ -702,7 +702,7 @@ function Wy(e, t, n, s) {
       return n.call(this, u, d, m, e);
     });
   const c = a[t](r, ...s);
-  return l ? Xa(e)(c) : c;
+  return l ? Qa(e)(c) : c;
 }
 function Dp(e, t, n) {
   const s = /* @__PURE__ */ At(e);
@@ -711,15 +711,15 @@ function Dp(e, t, n) {
   return (a === -1 || a === !1) && /* @__PURE__ */ Hg(n[0]) ? (n[0] = /* @__PURE__ */ At(n[0]), s[t](...n)) : a;
 }
 function hl(e, t, n = []) {
-  ja(), Rg();
+  Fa(), Rg();
   const s = (/* @__PURE__ */ At(e))[t].apply(e, n);
-  return Pg(), Fa(), s;
+  return Pg(), Ba(), s;
 }
 const w8 = /* @__PURE__ */ Eg("__proto__,__v_isRef,__isVue"), j2 = /* @__PURE__ */ new Set(
-  /* @__PURE__ */ Object.getOwnPropertyNames(Symbol).filter((e) => e !== "arguments" && e !== "caller").map((e) => Symbol[e]).filter(Pa)
+  /* @__PURE__ */ Object.getOwnPropertyNames(Symbol).filter((e) => e !== "arguments" && e !== "caller").map((e) => Symbol[e]).filter(ja)
 );
 function A8(e) {
-  Pa(e) || (e = String(e));
+  ja(e) || (e = String(e));
   const t = /* @__PURE__ */ At(this);
   return Dn(t, "has", e), t.hasOwnProperty(e);
 }
@@ -756,7 +756,7 @@ class F2 {
       // its class methods
       /* @__PURE__ */ Rn(t) ? t : s
     );
-    if ((Pa(n) ? j2.has(n) : w8(n)) || (a || Dn(t, "get", n), o))
+    if ((ja(n) ? j2.has(n) : w8(n)) || (a || Dn(t, "get", n), o))
       return l;
     if (/* @__PURE__ */ Rn(l)) {
       const c = r && Og(n) ? l : l.value;
@@ -783,17 +783,17 @@ class B2 extends F2 {
       s,
       /* @__PURE__ */ Rn(t) ? t : a
     );
-    return t === /* @__PURE__ */ At(a) && c && (l ? Sa(s, o) && Qa(t, "set", n, s) : Qa(t, "add", n, s)), c;
+    return t === /* @__PURE__ */ At(a) && c && (l ? Ia(s, o) && Za(t, "set", n, s) : Za(t, "add", n, s)), c;
   }
   deleteProperty(t, n) {
     const s = St(t, n);
     t[n];
     const a = Reflect.deleteProperty(t, n);
-    return a && s && Qa(t, "delete", n, void 0), a;
+    return a && s && Za(t, "delete", n, void 0), a;
   }
   has(t, n) {
     const s = Reflect.has(t, n);
-    return (!Pa(n) || !j2.has(n)) && Dn(t, "has", n), s;
+    return (!ja(n) || !j2.has(n)) && Dn(t, "has", n), s;
   }
   ownKeys(t) {
     return Dn(
@@ -818,7 +818,7 @@ const S8 = /* @__PURE__ */ new B2(), I8 = /* @__PURE__ */ new C8(), T8 = /* @__P
 const zm = (e) => e, Cu = (e) => Reflect.getPrototypeOf(e);
 function N8(e, t, n) {
   return function(...s) {
-    const a = this.__v_raw, o = /* @__PURE__ */ At(a), r = No(o), l = e === "entries" || e === Symbol.iterator && r, c = e === "keys" && r, u = a[e](...s), d = n ? zm : t ? Ho : Ms;
+    const a = this.__v_raw, o = /* @__PURE__ */ At(a), r = Mo(o), l = e === "entries" || e === Symbol.iterator && r, c = e === "keys" && r, u = a[e](...s), d = n ? zm : t ? zo : Ms;
     return !t && Dn(
       o,
       "iterate",
@@ -848,8 +848,8 @@ function M8(e, t) {
   const n = {
     get(a) {
       const o = this.__v_raw, r = /* @__PURE__ */ At(o), l = /* @__PURE__ */ At(a);
-      e || (Sa(a, l) && Dn(r, "get", a), Dn(r, "get", l));
-      const { has: c } = Cu(r), u = t ? zm : e ? Ho : Ms;
+      e || (Ia(a, l) && Dn(r, "get", a), Dn(r, "get", l));
+      const { has: c } = Cu(r), u = t ? zm : e ? zo : Ms;
       if (c.call(r, a))
         return u(o.get(a));
       if (c.call(r, l))
@@ -862,10 +862,10 @@ function M8(e, t) {
     },
     has(a) {
       const o = this.__v_raw, r = /* @__PURE__ */ At(o), l = /* @__PURE__ */ At(a);
-      return e || (Sa(a, l) && Dn(r, "has", a), Dn(r, "has", l)), a === l ? o.has(a) : o.has(a) || o.has(l);
+      return e || (Ia(a, l) && Dn(r, "has", a), Dn(r, "has", l)), a === l ? o.has(a) : o.has(a) || o.has(l);
     },
     forEach(a, o) {
-      const r = this, l = r.__v_raw, c = /* @__PURE__ */ At(l), u = t ? zm : e ? Ho : Ms;
+      const r = this, l = r.__v_raw, c = /* @__PURE__ */ At(l), u = t ? zm : e ? zo : Ms;
       return !e && Dn(c, "iterate", Si), l.forEach((d, m) => a.call(o, u(d), u(m), r));
     }
   };
@@ -879,7 +879,7 @@ function M8(e, t) {
     } : {
       add(a) {
         const o = /* @__PURE__ */ At(this), r = Cu(o), l = /* @__PURE__ */ At(a), c = !t && !/* @__PURE__ */ Is(a) && !/* @__PURE__ */ ra(a) ? l : a;
-        return r.has.call(o, c) || Sa(a, c) && r.has.call(o, a) || Sa(l, c) && r.has.call(o, l) || (o.add(c), Qa(o, "add", c, c)), this;
+        return r.has.call(o, c) || Ia(a, c) && r.has.call(o, a) || Ia(l, c) && r.has.call(o, l) || (o.add(c), Za(o, "add", c, c)), this;
       },
       set(a, o) {
         !t && !/* @__PURE__ */ Is(o) && !/* @__PURE__ */ ra(o) && (o = /* @__PURE__ */ At(o));
@@ -887,18 +887,18 @@ function M8(e, t) {
         let u = l.call(r, a);
         u || (a = /* @__PURE__ */ At(a), u = l.call(r, a));
         const d = c.call(r, a);
-        return r.set(a, o), u ? Sa(o, d) && Qa(r, "set", a, o) : Qa(r, "add", a, o), this;
+        return r.set(a, o), u ? Ia(o, d) && Za(r, "set", a, o) : Za(r, "add", a, o), this;
       },
       delete(a) {
         const o = /* @__PURE__ */ At(this), { has: r, get: l } = Cu(o);
         let c = r.call(o, a);
         c || (a = /* @__PURE__ */ At(a), c = r.call(o, a)), l && l.call(o, a);
         const u = o.delete(a);
-        return c && Qa(o, "delete", a, void 0), u;
+        return c && Za(o, "delete", a, void 0), u;
       },
       clear() {
         const a = /* @__PURE__ */ At(this), o = a.size !== 0, r = a.clear();
-        return o && Qa(
+        return o && Za(
           a,
           "clear",
           void 0,
@@ -991,8 +991,8 @@ function Ug(e, t, n, s, a) {
   return a.set(e, l), l;
 }
 // @__NO_SIDE_EFFECTS__
-function so(e) {
-  return /* @__PURE__ */ ra(e) ? /* @__PURE__ */ so(e.__v_raw) : !!(e && e.__v_isReactive);
+function ao(e) {
+  return /* @__PURE__ */ ra(e) ? /* @__PURE__ */ ao(e.__v_raw) : !!(e && e.__v_isReactive);
 }
 // @__NO_SIDE_EFFECTS__
 function ra(e) {
@@ -1014,7 +1014,7 @@ function At(e) {
 function j8(e) {
   return !St(e, "__v_skip") && Object.isExtensible(e) && x2(e, "__v_skip", !0), e;
 }
-const Ms = (e) => Ot(e) ? /* @__PURE__ */ tn(e) : e, Ho = (e) => Ot(e) ? /* @__PURE__ */ Vm(e) : e;
+const Ms = (e) => Ot(e) ? /* @__PURE__ */ tn(e) : e, zo = (e) => Ot(e) ? /* @__PURE__ */ Vm(e) : e;
 // @__NO_SIDE_EFFECTS__
 function Rn(e) {
   return e ? e.__v_isRef === !0 : !1;
@@ -1035,21 +1035,21 @@ class B8 {
   }
   set value(t) {
     const n = this._rawValue, s = this.__v_isShallow || /* @__PURE__ */ Is(t) || /* @__PURE__ */ ra(t);
-    t = s ? t : /* @__PURE__ */ At(t), Sa(t, n) && (this._rawValue = t, this._value = s ? t : Ms(t), this.dep.trigger());
+    t = s ? t : /* @__PURE__ */ At(t), Ia(t, n) && (this._rawValue = t, this._value = s ? t : Ms(t), this.dep.trigger());
   }
 }
-function xe(e) {
+function we(e) {
   return /* @__PURE__ */ Rn(e) ? e.value : e;
 }
 const U8 = {
-  get: (e, t, n) => t === "__v_raw" ? e : xe(Reflect.get(e, t, n)),
+  get: (e, t, n) => t === "__v_raw" ? e : we(Reflect.get(e, t, n)),
   set: (e, t, n, s) => {
     const a = e[t];
     return /* @__PURE__ */ Rn(a) && !/* @__PURE__ */ Rn(n) ? (a.value = n, !0) : Reflect.set(e, t, n, s);
   }
 };
 function V2(e) {
-  return /* @__PURE__ */ so(e) ? e : new Proxy(e, U8);
+  return /* @__PURE__ */ ao(e) ? e : new Proxy(e, U8);
 }
 class H8 {
   constructor(t, n, s) {
@@ -1085,22 +1085,22 @@ function V8(e, t = !1, n = ui) {
   }
 }
 function q8(e, t, n = Ut) {
-  const { immediate: s, deep: a, once: o, scheduler: r, augmentJob: l, call: c, onStop: u } = n, d = (D) => a ? D : /* @__PURE__ */ Is(D) || a === !1 || a === 0 ? xa(D, 1) : xa(D);
+  const { immediate: s, deep: a, once: o, scheduler: r, augmentJob: l, call: c, onStop: u } = n, d = (D) => a ? D : /* @__PURE__ */ Is(D) || a === !1 || a === 0 ? wa(D, 1) : wa(D);
   let m, h, v, y, b = !1, k = !1;
-  if (/* @__PURE__ */ Rn(e) ? (h = () => e.value, b = /* @__PURE__ */ Is(e)) : /* @__PURE__ */ so(e) ? (h = () => d(e), b = !0) : rt(e) ? (k = !0, b = e.some((D) => /* @__PURE__ */ so(D) || /* @__PURE__ */ Is(D)), h = () => e.map((D) => {
+  if (/* @__PURE__ */ Rn(e) ? (h = () => e.value, b = /* @__PURE__ */ Is(e)) : /* @__PURE__ */ ao(e) ? (h = () => d(e), b = !0) : rt(e) ? (k = !0, b = e.some((D) => /* @__PURE__ */ ao(D) || /* @__PURE__ */ Is(D)), h = () => e.map((D) => {
     if (/* @__PURE__ */ Rn(D))
       return D.value;
-    if (/* @__PURE__ */ so(D))
+    if (/* @__PURE__ */ ao(D))
       return d(D);
     if (ut(D))
       return c ? c(D, 2) : D();
   })) : ut(e) ? t ? h = c ? () => c(e, 2) : e : h = () => {
     if (v) {
-      ja();
+      Fa();
       try {
         v();
       } finally {
-        Fa();
+        Ba();
       }
     }
     const D = ui;
@@ -1110,9 +1110,9 @@ function q8(e, t, n = Ut) {
     } finally {
       ui = D;
     }
-  } : h = Ea, t && a) {
+  } : h = Da, t && a) {
     const D = h, I = a === !0 ? 1 / 0 : a;
-    h = () => xa(D(), k ? I + 1 : I);
+    h = () => wa(D(), k ? I + 1 : I);
   }
   const _ = I2(), C = () => {
     m.stop(), _ && _.active && Dg(_.effects, m);
@@ -1134,9 +1134,9 @@ function q8(e, t, n = Ut) {
     if (!(A || !(m.flags & 1) || !m.dirty && !D))
       if (t) {
         const I = m.run();
-        if (D || a || b || (k ? I.some((O, S) => Sa(O, H[S])) : Sa(I, H))) {
+        if (D || a || b || (k ? I.some((O, S) => Ia(O, H[S])) : Ia(I, H))) {
           const O = ui;
-          ja();
+          Fa();
           try {
             v && v(), ui = m;
             const S = [
@@ -1150,7 +1150,7 @@ function q8(e, t, n = Ut) {
               t(...S)
             );
           } finally {
-            ui = O, Fa();
+            ui = O, Ba();
           }
         }
       } else
@@ -1169,32 +1169,32 @@ function q8(e, t, n = Ut) {
     v(), u();
   }), t ? s ? z(!0) : H = m.run() : r ? r(z.bind(null, !0), !0) : m.run(), C.pause = m.pause.bind(m), C.resume = m.resume.bind(m), C.stop = C, C;
 }
-function xa(e, t = 1 / 0, n) {
+function wa(e, t = 1 / 0, n) {
   if (t <= 0 || !Ot(e) || e.__v_skip || (n = n || /* @__PURE__ */ new Map(), (n.get(e) || 0) >= t))
     return e;
   if (n.set(e, t), t--, /* @__PURE__ */ Rn(e))
-    xa(e.value, t, n);
+    wa(e.value, t, n);
   else if (rt(e))
-    if (/* @__PURE__ */ so(e) && !/* @__PURE__ */ ra(e) && !/* @__PURE__ */ Is(e)) {
+    if (/* @__PURE__ */ ao(e) && !/* @__PURE__ */ ra(e) && !/* @__PURE__ */ Is(e)) {
       const s = /* @__PURE__ */ At(e);
       Dn(s, "iterate", Er);
       for (let a = 0; a < s.length; a++) {
         const o = s[a];
-        xa(/* @__PURE__ */ Rn(o) ? o : Ms(o), t, n);
+        wa(/* @__PURE__ */ Rn(o) ? o : Ms(o), t, n);
       }
     } else
       for (let s = 0; s < e.length; s++)
-        xa(e[s], t, n);
-  else if (io(e) || No(e))
+        wa(e[s], t, n);
+  else if (ro(e) || Mo(e))
     e.forEach((s) => {
-      xa(s, t, n);
+      wa(s, t, n);
     });
   else if (_2(e)) {
     for (const a in e)
-      xa(e[a], t, n);
+      wa(e[a], t, n);
     const s = /* @__PURE__ */ At(e);
     for (const a of Object.getOwnPropertySymbols(s))
-      Object.prototype.propertyIsEnumerable.call(s, a) && xa(e[a], t, n);
+      Object.prototype.propertyIsEnumerable.call(s, a) && wa(e[a], t, n);
   }
   return e;
 }
@@ -1241,11 +1241,11 @@ function Bf(e, t, n, s = !0, a = !1) {
       c = c.parent;
     }
     if (r) {
-      ja(), Yc(r, null, 10, [
+      Fa(), Yc(r, null, 10, [
         e,
         u,
         d
-      ]), Fa();
+      ]), Ba();
       return;
     }
   }
@@ -1258,8 +1258,8 @@ function K8(e, t, n, s = !0, a = !1) {
 }
 const Xn = [];
 let Xs = -1;
-const wa = [];
-let $o = null, or = 0;
+const Aa = [];
+let _o = null, or = 0;
 const q2 = /* @__PURE__ */ Promise.resolve();
 let Ud = null;
 function kt(e) {
@@ -1286,10 +1286,10 @@ function K2() {
 }
 function Y8(e) {
   if (!rt(e))
-    $o && e.id === -1 ? $o.splice(or + 1, 0, e) : e.flags & 1 || (wa.push(e), e.flags |= 1);
+    _o && e.id === -1 ? _o.splice(or + 1, 0, e) : e.flags & 1 || (Aa.push(e), e.flags |= 1);
   else
     for (let t = 0; t < e.length; t++)
-      wa.push(e[t]);
+      Aa.push(e[t]);
   K2();
 }
 function G2(e, t, n, s = Xs + 1) {
@@ -1303,26 +1303,26 @@ function G2(e, t, n, s = Xs + 1) {
   }
 }
 function Y2(e, t, n = 0) {
-  if (wa.length) {
-    let s = wa, a = 0;
+  if (Aa.length) {
+    let s = Aa, a = 0;
     if (t) {
       s = [];
-      for (let r = 0; r < wa.length; r++) {
-        const l = wa[r];
-        (l.i !== void 0 ? !l.i || l.i.uid < n : t.has(l)) ? wa[a++] = l : s.push(l);
+      for (let r = 0; r < Aa.length; r++) {
+        const l = Aa[r];
+        (l.i !== void 0 ? !l.i || l.i.uid < n : t.has(l)) ? Aa[a++] = l : s.push(l);
       }
     }
     const o = [...new Set(s)].sort((r, l) => kc(r) - kc(l));
-    if (wa.length = a, $o) {
+    if (Aa.length = a, _o) {
       for (let r = 0; r < o.length; r++)
-        $o.push(o[r]);
+        _o.push(o[r]);
       return;
     }
-    for ($o = o, or = 0; or < $o.length; or++) {
-      const r = $o[or];
+    for (_o = o, or = 0; or < _o.length; or++) {
+      const r = _o[or];
       r.flags & 4 && (r.flags &= -2), r.flags & 8 || r(), r.flags &= -2;
     }
-    $o = null, or = 0;
+    _o = null, or = 0;
   }
 }
 let Op = !1;
@@ -1331,7 +1331,7 @@ function W8(e, t) {
     e();
     return;
   }
-  const n = t === void 0 ? void 0 : new Set(wa);
+  const n = t === void 0 ? void 0 : new Set(Aa);
   e(), Op = !0;
   try {
     G2(void 0, t), Y2(void 0, n, t);
@@ -1355,7 +1355,7 @@ function W2(e) {
       const t = Xn[Xs];
       t && (t.flags &= -2);
     }
-    Xs = -1, Xn.length = 0, Y2(), Ud = null, (Xn.length || wa.length) && W2();
+    Xs = -1, Xn.length = 0, Y2(), Ud = null, (Xn.length || Aa.length) && W2();
   }
 }
 let As = null, J2 = null;
@@ -1391,7 +1391,7 @@ function Ie(e, t) {
     r && (ut(r) && (r = {
       mounted: r,
       updated: r
-    }), r.deep && xa(l), s.push({
+    }), r.deep && wa(l), s.push({
       dir: r,
       instance: n,
       value: l,
@@ -1418,12 +1418,12 @@ function si(e, t, n, s) {
     let c = o[l];
     r ? c.oldValue = r[l].value : s === "mounted" && c.oldValue !== void 0 && (c = _n({}, c, { oldValue: void 0 }));
     let u = c.dir[s];
-    u && (ja(), la(u, n, 8, [
+    u && (Fa(), la(u, n, 8, [
       e.el,
       c,
       a,
       t
-    ]), Fa());
+    ]), Ba());
   }
 }
 function X8(e, t) {
@@ -1457,7 +1457,7 @@ function X2(e, t, n = Ut) {
     } else if (!c) {
       const y = () => {
       };
-      return y.stop = Ea, y.resume = Ea, y.pause = Ea, y;
+      return y.stop = Da, y.resume = Da, y.pause = Da, y;
     }
   }
   let d = Hn, m;
@@ -1677,22 +1677,22 @@ function o3(e, t, n, s) {
 function $c(e, t, n = Hn, s = !1) {
   if (n) {
     const a = n[e] || (n[e] = []), o = t.__weh || (t.__weh = (...r) => {
-      ja();
+      Fa();
       const l = Jc(n), c = la(t, n, e, r);
-      return l(), Fa(), c;
+      return l(), Ba(), c;
     });
     return s ? a.unshift(o) : a.push(o), o;
   }
 }
-const mo = (e) => (t, n = Hn) => {
+const ho = (e) => (t, n = Hn) => {
   (!Ac || e === "sp") && $c(e, (...s) => t(...s), n);
-}, i3 = mo("bm"), dn = mo("m"), r3 = mo(
+}, i3 = ho("bm"), dn = ho("m"), r3 = ho(
   "bu"
-), l3 = mo("u"), ln = mo(
+), l3 = ho("u"), ln = ho(
   "bum"
-), Wc = mo("um"), c3 = mo(
+), Wc = ho("um"), c3 = ho(
   "sp"
-), u3 = mo("rtg"), d3 = mo("rtc");
+), u3 = ho("rtg"), d3 = ho("rtc");
 function f3(e, t = Hn) {
   $c("ec", e, t);
 }
@@ -1728,12 +1728,12 @@ function Me(e, t, n, s) {
   let a;
   const o = n, r = rt(e);
   if (r || nn(e)) {
-    const l = r && /* @__PURE__ */ so(e);
+    const l = r && /* @__PURE__ */ ao(e);
     let c = !1, u = !1;
     l && (c = !/* @__PURE__ */ Is(e), u = /* @__PURE__ */ ra(e), e = Ff(e)), a = new Array(e.length);
     for (let d = 0, m = e.length; d < m; d++)
       a[d] = t(
-        c ? u ? Ho(Ms(e[d])) : Ms(e[d]) : e[d],
+        c ? u ? zo(Ms(e[d])) : Ms(e[d]) : e[d],
         d,
         void 0,
         o
@@ -1901,7 +1901,7 @@ function g3(e) {
   }
   if (Gm = !0, o)
     for (const le in o) {
-      const me = o[le], be = ut(me) ? me.bind(n, n) : ut(me.get) ? me.get.bind(n, n) : Ea, ke = !ut(me) && ut(me.set) ? me.set.bind(n) : Ea, Ae = F({
+      const me = o[le], be = ut(me) ? me.bind(n, n) : ut(me.get) ? me.get.bind(n, n) : Da, ke = !ut(me) && ut(me.set) ? me.set.bind(n) : Da, Ae = F({
         get: be,
         set: ke
       });
@@ -1936,9 +1936,9 @@ function g3(e) {
         });
       });
     } else e.exposed || (e.exposed = {});
-  z && e.render === Ea && (e.render = z), ce != null && (e.inheritAttrs = ce), ie && (e.components = ie), ve && (e.directives = ve), S && e$(e);
+  z && e.render === Da && (e.render = z), ce != null && (e.inheritAttrs = ce), ie && (e.components = ie), ve && (e.directives = ve), S && e$(e);
 }
-function v3(e, t, n = Ea) {
+function v3(e, t, n = Da) {
   rt(e) && (e = Ym(e));
   for (const s in e) {
     const a = e[s];
@@ -2157,7 +2157,7 @@ function _3(e, t) {
   };
 }
 let wr = null;
-const x3 = (e, t) => t === "modelValue" || t === "model-value" ? e.modelModifiers : e[`${t}Modifiers`] || e[`${as(t)}Modifiers`] || e[`${Go(t)}Modifiers`];
+const x3 = (e, t) => t === "modelValue" || t === "model-value" ? e.modelModifiers : e[`${t}Modifiers`] || e[`${as(t)}Modifiers`] || e[`${Yo(t)}Modifiers`];
 function w3(e, t, ...n) {
   if (e.isUnmounted) return;
   const s = e.vnode.props || Ut;
@@ -2166,7 +2166,7 @@ function w3(e, t, ...n) {
   r && (r.trim && (a = n.map((d) => nn(d) ? d.trim() : d)), r.number && (a = a.map(Gc)));
   let l, c = s[l = Tp(t)] || // also try camelCase event handler (#2249)
   s[l = Tp(as(t))];
-  !c && o && (c = s[l = Tp(Go(t))]), c && la(
+  !c && o && (c = s[l = Tp(Yo(t))]), c && la(
     c,
     e,
     6,
@@ -2203,7 +2203,7 @@ function r$(e, t, n = !1) {
   return !o && !l ? (Ot(e) && s.set(e, null), null) : (rt(o) ? o.forEach((c) => r[c] = null) : _n(r, o), Ot(e) && s.set(e, r), r);
 }
 function Hf(e, t) {
-  return !e || !Of(t) ? !1 : (t = t.slice(2), t = t === "Once" ? t : t.replace(/Once$/, ""), St(e, t[0].toLowerCase() + t.slice(1)) || St(e, Go(t)) || St(e, t));
+  return !e || !Of(t) ? !1 : (t = t.slice(2), t = t === "Once" ? t : t.replace(/Once$/, ""), St(e, t[0].toLowerCase() + t.slice(1)) || St(e, Yo(t)) || St(e, t));
 }
 function sb(e) {
   const {
@@ -2227,7 +2227,7 @@ function sb(e) {
   try {
     if (n.shapeFlag & 4) {
       const H = a || s, z = H;
-      _ = Aa(
+      _ = Ca(
         u.call(
           z,
           H,
@@ -2240,7 +2240,7 @@ function sb(e) {
       ), C = l;
     } else {
       const H = t;
-      _ = Aa(
+      _ = Ca(
         H.length > 1 ? H(
           m,
           { attrs: l, slots: r, emit: c }
@@ -2392,7 +2392,7 @@ function M3(e, t, n, s) {
       (!t || // for camelCase
       !St(t, m) && // it's possible the original props was passed in as kebab-case
       // and converted to camelCase (#955)
-      ((d = Go(m)) === m || !St(t, d))) && (c ? n && // for camelCase
+      ((d = Yo(m)) === m || !St(t, d))) && (c ? n && // for camelCase
       (n[m] !== void 0 || // for kebab-case
       n[d] !== void 0) && (a[m] = Wm(
         c,
@@ -2406,7 +2406,7 @@ function M3(e, t, n, s) {
       for (const m in o)
         (!t || !St(t, m)) && (delete o[m], u = !0);
   }
-  u && Qa(e.attrs, "set", "");
+  u && Za(e.attrs, "set", "");
 }
 function p$(e, t, n, s) {
   const [a, o] = e.propsOptions;
@@ -2462,7 +2462,7 @@ function Wm(e, t, n, s, a, o) {
     ] && (o && !l ? s = !1 : r[
       1
       /* shouldCastTrue */
-    ] && (s === "" || s === Go(n)) && (s = !0));
+    ] && (s === "" || s === Yo(n)) && (s = !0));
   }
   return s;
 }
@@ -2519,7 +2519,7 @@ function m$(e, t, n = !1) {
 function ob(e) {
   return e[0] !== "$" && !zl(e);
 }
-const qg = (e) => e === "_" || e === "_ctx" || e === "$stable", Kg = (e) => rt(e) ? e.map(Aa) : [Aa(e)], D3 = (e, t, n) => {
+const qg = (e) => e === "_" || e === "_ctx" || e === "$stable", Kg = (e) => rt(e) ? e.map(Ca) : [Ca(e)], D3 = (e, t, n) => {
   if (t._n)
     return t;
   const s = J8((...a) => Kg(t(...a)), n);
@@ -2576,7 +2576,7 @@ function P3(e, t) {
     setElementText: d,
     parentNode: m,
     nextSibling: h,
-    setScopeId: v = Ea,
+    setScopeId: v = Da,
     insertStaticContent: y
   } = e, b = (L, q, $, x = null, M = null, fe = null, Re = void 0, je = null, Q = !!q.dynamicChildren) => {
     if (L === q)
@@ -2725,13 +2725,13 @@ function P3(e, t) {
     ), Ge && si(L, null, x, "created"), I(Q, L, L.scopeId, Re, x), ye) {
       for (const J in ye)
         J !== "value" && !zl(J) && o(Q, J, null, ye[J], fe, x);
-      "value" in ye && o(Q, "value", null, ye.value, fe), (te = ye.onVnodeBeforeMount) && va(te, x, L);
+      "value" in ye && o(Q, "value", null, ye.value, fe), (te = ye.onVnodeBeforeMount) && ya(te, x, L);
     }
     Ge && si(L, null, x, "beforeMount");
     const Be = j3(M, Ve);
     Be ? Ve.beforeEnter(Q) : Ve && !Ve.persisted && (Q[B3] = !0), s(Q, q, $), ((te = ye && ye.onVnodeMounted) || Be || Ge) && Yn(() => {
       try {
-        te && va(te, x, L), Be && Ve.enter(Q), Ge && si(L, null, x, "mounted");
+        te && ya(te, x, L), Be && Ve.enter(Q), Ge && si(L, null, x, "mounted");
       } finally {
       }
     }, M);
@@ -2754,7 +2754,7 @@ function P3(e, t) {
     }
   }, O = (L, q, $, x, M, fe, Re, je, Q = 0) => {
     for (let te = Q; te < L.length; te++) {
-      const ye = L[te] = je ? Ca(L[te]) : Aa(L[te]);
+      const ye = L[te] = je ? Sa(L[te]) : Ca(L[te]);
       b(
         null,
         ye,
@@ -2773,7 +2773,7 @@ function P3(e, t) {
     Q |= L.patchFlag & 16;
     const Ue = L.props || Ut, Ve = q.props || Ut;
     let Ge;
-    if ($ && ai($, !1), (Ge = Ve.onVnodeBeforeUpdate) && va(Ge, $, q, L), ye && si(q, L, $, "beforeUpdate"), $ && ai($, !0), // #6385 the old vnode may be a user-wrapped non-isomorphic block
+    if ($ && ai($, !1), (Ge = Ve.onVnodeBeforeUpdate) && ya(Ge, $, q, L), ye && si(q, L, $, "beforeUpdate"), $ && ai($, !0), // #6385 the old vnode may be a user-wrapped non-isomorphic block
     // Force full diff when block metadata is unstable.
     te && (!L.dynamicChildren || L.dynamicChildren.length !== te.length) && (Q = 0, Re = !1, te = null), (Ue.innerHTML && Ve.innerHTML == null || Ue.textContent && Ve.textContent == null) && d(je, ""), te ? T(
       L.dynamicChildren,
@@ -2806,7 +2806,7 @@ function P3(e, t) {
       Q & 1 && L.children !== q.children && d(je, q.children);
     } else !Re && te == null && ce(je, Ue, Ve, $, M);
     ((Ge = Ve.onVnodeUpdated) || ye) && Yn(() => {
-      Ge && va(Ge, $, q, L), ye && si(q, L, $, "updated");
+      Ge && ya(Ge, $, q, L), ye && si(q, L, $, "updated");
     }, x);
   }, T = (L, q, $, x, M, fe, Re) => {
     for (let je = 0; je < q.length; je++) {
@@ -2970,7 +2970,7 @@ function P3(e, t) {
           }
         }
         let W = Ue, de;
-        ai(L, !1), Ue ? (Ue.el = J.el, le(L, Ue, Re)) : Ue = J, Ve && cd(Ve), (de = Ue.props && Ue.props.onVnodeBeforeUpdate) && va(de, Be, Ue, J), ai(L, !0);
+        ai(L, !1), Ue ? (Ue.el = J.el, le(L, Ue, Re)) : Ue = J, Ve && cd(Ve), (de = Ue.props && Ue.props.onVnodeBeforeUpdate) && ya(de, Be, Ue, J), ai(L, !0);
         const K = sb(L), R = L.subTree;
         L.subTree = K, b(
           R,
@@ -2986,13 +2986,13 @@ function P3(e, t) {
           M,
           fe
         ), Ue.el = K.el, W === null && T3(L, K.el), Ge && Yn(Ge, M), (de = Ue.props && Ue.props.onVnodeUpdated) && Yn(
-          () => va(de, Be, Ue, J),
+          () => ya(de, Be, Ue, J),
           M
         );
       } else {
         let Ue;
         const { el: Ve, props: Ge } = q, { bm: Be, m: J, parent: W, root: de, type: K } = L, R = Yl(q);
-        ai(L, !1), Be && cd(Be), !R && (Ue = Ge && Ge.onVnodeBeforeMount) && va(Ue, W, q), ai(L, !0);
+        ai(L, !1), Be && cd(Be), !R && (Ue = Ge && Ge.onVnodeBeforeMount) && ya(Ue, W, q), ai(L, !0);
         {
           de.ce && de.ce._hasShadowRoot() && de.ce._injectChildStyle(
             K,
@@ -3012,7 +3012,7 @@ function P3(e, t) {
         if (J && Yn(J, M), !R && (Ue = Ge && Ge.onVnodeMounted)) {
           const We = q;
           Yn(
-            () => va(Ue, W, We),
+            () => ya(Ue, W, We),
             M
           );
         }
@@ -3027,7 +3027,7 @@ function P3(e, t) {
   }, le = (L, q, $) => {
     q.component = L;
     const x = L.vnode.props;
-    L.vnode = q, L.next = null, M3(L, q.props, x, $), L3(L, q.children, $), ja(), G2(L), Fa();
+    L.vnode = q, L.next = null, M3(L, q.props, x, $), L3(L, q.children, $), Fa(), G2(L), Ba();
   }, me = (L, q, $, x, M, fe, Re, je, Q = !1) => {
     const te = L && L.children, ye = L ? L.shapeFlag : 0, Ue = q.children, { patchFlag: Ve, shapeFlag: Ge } = q;
     if (Ve > 0) {
@@ -3084,7 +3084,7 @@ function P3(e, t) {
     const te = L.length, ye = q.length, Ue = Math.min(te, ye);
     let Ve;
     for (Ve = 0; Ve < Ue; Ve++) {
-      const Ge = q[Ve] = Q ? Ca(q[Ve]) : Aa(q[Ve]);
+      const Ge = q[Ve] = Q ? Sa(q[Ve]) : Ca(q[Ve]);
       b(
         L[Ve],
         Ge,
@@ -3120,7 +3120,7 @@ function P3(e, t) {
     const ye = q.length;
     let Ue = L.length - 1, Ve = ye - 1;
     for (; te <= Ue && te <= Ve; ) {
-      const Ge = L[te], Be = q[te] = Q ? Ca(q[te]) : Aa(q[te]);
+      const Ge = L[te], Be = q[te] = Q ? Sa(q[te]) : Ca(q[te]);
       if (gl(Ge, Be))
         b(
           Ge,
@@ -3138,7 +3138,7 @@ function P3(e, t) {
       te++;
     }
     for (; te <= Ue && te <= Ve; ) {
-      const Ge = L[Ue], Be = q[Ve] = Q ? Ca(q[Ve]) : Aa(q[Ve]);
+      const Ge = L[Ue], Be = q[Ve] = Q ? Sa(q[Ve]) : Ca(q[Ve]);
       if (gl(Ge, Be))
         b(
           Ge,
@@ -3161,7 +3161,7 @@ function P3(e, t) {
         for (; te <= Ve; )
           b(
             null,
-            q[te] = Q ? Ca(q[te]) : Aa(q[te]),
+            q[te] = Q ? Sa(q[te]) : Ca(q[te]),
             $,
             Be,
             M,
@@ -3177,7 +3177,7 @@ function P3(e, t) {
     else {
       const Ge = te, Be = te, J = /* @__PURE__ */ new Map();
       for (te = Be; te <= Ve; te++) {
-        const X = q[te] = Q ? Ca(q[te]) : Aa(q[te]);
+        const X = q[te] = Q ? Sa(q[te]) : Ca(q[te]);
         X.key != null && J.set(X.key, te);
       }
       let W, de = 0;
@@ -3288,11 +3288,11 @@ function P3(e, t) {
       cacheIndex: Ge,
       memo: Be
     } = L;
-    if ((Ue === -2 || te && te.hasOnce) && (M = !1), je != null && (ja(), Gl(je, null, $, L, !0), Fa()), Ge != null && (!L.ctx || L.ctx === q) && (q.renderCache[Ge] = void 0), ye & 256 && q.ctx.deactivate(L))
+    if ((Ue === -2 || te && te.hasOnce) && (M = !1), je != null && (Fa(), Gl(je, null, $, L, !0), Ba()), Ge != null && (!L.ctx || L.ctx === q) && (q.renderCache[Ge] = void 0), ye & 256 && q.ctx.deactivate(L))
       return;
     const J = ye & 1 && Ve, W = !Yl(L);
     let de;
-    if (W && (de = Re && Re.onVnodeBeforeUnmount) && va(de, q, L), ye & 6)
+    if (W && (de = Re && Re.onVnodeBeforeUnmount) && ya(de, q, L), ye & 6)
       G(L.component, $, x);
     else {
       if (ye & 128) {
@@ -3321,7 +3321,7 @@ function P3(e, t) {
     }
     const K = Be != null && Ge == null;
     (W && (de = Re && Re.onVnodeUnmounted) || J || K) && Yn(() => {
-      de && va(de, q, L), J && si(L, null, q, "unmounted"), K && (L.el = null);
+      de && ya(de, q, L), J && si(L, null, q, "unmounted"), K && (L.el = null);
     }, $);
   }, ue = (L) => {
     const { type: q, el: $, anchor: x, transition: M } = L, fe = q === B;
@@ -3409,7 +3409,7 @@ function y$(e, t, n = !1) {
     for (let o = 0; o < s.length; o++) {
       const r = s[o];
       let l = a[o];
-      l.shapeFlag & 1 && !l.dynamicChildren && ((l.patchFlag <= 0 || l.patchFlag === 32) && (l = a[o] = Ca(a[o]), l.el = r.el), !n && l.patchFlag !== -2 && y$(r, l)), l.type === zf && (l.patchFlag === -1 && (l = a[o] = Ca(l)), l.el = r.el), l.type === Xl && (l = a[o] = Ca(l), l.el = r.el, l.anchor = r.anchor), l.type === ca && !l.el && (l.el = r.el);
+      l.shapeFlag & 1 && !l.dynamicChildren && ((l.patchFlag <= 0 || l.patchFlag === 32) && (l = a[o] = Sa(a[o]), l.el = r.el), !n && l.patchFlag !== -2 && y$(r, l)), l.type === zf && (l.patchFlag === -1 && (l = a[o] = Sa(l)), l.el = r.el), l.type === Xl && (l = a[o] = Sa(l), l.el = r.el, l.anchor = r.anchor), l.type === ca && !l.el && (l.el = r.el);
     }
 }
 function F3(e) {
@@ -3642,15 +3642,15 @@ function $t(e, t) {
 function w(e = "", t = !1) {
   return t ? (f(), In(ca, null, e)) : Vt(ca, null, e);
 }
-function Aa(e) {
+function Ca(e) {
   return e == null || typeof e == "boolean" ? Vt(ca) : rt(e) ? Vt(
     B,
     null,
     // #3666, avoid reference pollution when reusing vnode
     e.slice()
-  ) : xc(e) ? Ca(e) : Vt(zf, null, String(e));
+  ) : xc(e) ? Sa(e) : Vt(zf, null, String(e));
 }
-function Ca(e) {
+function Sa(e) {
   return e.el === null && e.patchFlag !== -1 || e.memo ? e : Dr(e);
 }
 function Kd(e, t) {
@@ -3698,7 +3698,7 @@ function V3(...e) {
   }
   return t;
 }
-function va(e, t, n, s = null) {
+function ya(e, t, n, s = null) {
   la(e, t, 7, [
     n,
     s
@@ -3830,7 +3830,7 @@ function J3(e, t) {
   e.accessCache = /* @__PURE__ */ Object.create(null), e.proxy = new Proxy(e.ctx, h3);
   const { setup: s } = n;
   if (s) {
-    ja();
+    Fa();
     const a = e.setupContext = s.length > 1 ? Q3(e) : null, o = Jc(e), r = Yc(
       s,
       e,
@@ -3840,7 +3840,7 @@ function J3(e, t) {
         a
       ]
     ), l = k2(r);
-    if (Fa(), o(), (l || e.sp) && !Yl(e) && e$(e), l) {
+    if (Ba(), o(), (l || e.sp) && !Yl(e) && e$(e), l) {
       if (r.then(rb, rb), t)
         return r.then((c) => {
           wc(!0);
@@ -3863,14 +3863,14 @@ function lb(e, t, n) {
 }
 function C$(e, t, n) {
   const s = e.type;
-  e.render || (e.render = s.render || Ea);
+  e.render || (e.render = s.render || Da);
   {
     const a = Jc(e);
-    ja();
+    Fa();
     try {
       g3(e);
     } finally {
-      Fa(), a();
+      Ba(), a();
     }
   }
 }
@@ -3934,7 +3934,7 @@ if (cb)
     });
   } catch {
   }
-const I$ = Jm ? (e) => Jm.createHTML(e) : (e) => e, s6 = "http://www.w3.org/2000/svg", a6 = "http://www.w3.org/1998/Math/MathML", Ya = typeof document < "u" ? document : null, ub = Ya && /* @__PURE__ */ Ya.createElement("template"), o6 = {
+const I$ = Jm ? (e) => Jm.createHTML(e) : (e) => e, s6 = "http://www.w3.org/2000/svg", a6 = "http://www.w3.org/1998/Math/MathML", Wa = typeof document < "u" ? document : null, ub = Wa && /* @__PURE__ */ Wa.createElement("template"), o6 = {
   insert: (e, t, n) => {
     t.insertBefore(e, n || null);
   },
@@ -3943,11 +3943,11 @@ const I$ = Jm ? (e) => Jm.createHTML(e) : (e) => e, s6 = "http://www.w3.org/2000
     t && t.removeChild(e);
   },
   createElement: (e, t, n, s) => {
-    const a = t === "svg" ? Ya.createElementNS(s6, e) : t === "mathml" ? Ya.createElementNS(a6, e) : n ? Ya.createElement(e, { is: n }) : Ya.createElement(e);
+    const a = t === "svg" ? Wa.createElementNS(s6, e) : t === "mathml" ? Wa.createElementNS(a6, e) : n ? Wa.createElement(e, { is: n }) : Wa.createElement(e);
     return e === "select" && s && s.multiple != null && a.setAttribute("multiple", s.multiple), a;
   },
-  createText: (e) => Ya.createTextNode(e),
-  createComment: (e) => Ya.createComment(e),
+  createText: (e) => Wa.createTextNode(e),
+  createComment: (e) => Wa.createComment(e),
   setText: (e, t) => {
     e.nodeValue = t;
   },
@@ -3956,7 +3956,7 @@ const I$ = Jm ? (e) => Jm.createHTML(e) : (e) => e, s6 = "http://www.w3.org/2000
   },
   parentNode: (e) => e.parentNode,
   nextSibling: (e) => e.nextSibling,
-  querySelector: (e) => Ya.querySelector(e),
+  querySelector: (e) => Wa.querySelector(e),
   setScopeId(e, t) {
     e.setAttribute(t, "");
   },
@@ -4064,7 +4064,7 @@ function Nl(e, t, n) {
   else {
     const s = f6(e, t);
     Nu.test(n) ? e.setProperty(
-      Go(s),
+      Yo(s),
       n.replace(Nu, ""),
       "important"
     ) : e[s] = n;
@@ -4093,7 +4093,7 @@ const fb = "http://www.w3.org/1999/xlink";
 function pb(e, t, n, s, a, o = g8(t)) {
   s && t.startsWith("xlink:") ? n == null ? e.removeAttributeNS(fb, t.slice(6, t.length)) : e.setAttributeNS(fb, t, n) : n == null || o && !w2(n) ? e.removeAttribute(t) : e.setAttribute(
     t,
-    o ? "" : Pa(n) ? String(n) : n
+    o ? "" : ja(n) ? String(n) : n
   );
 }
 function mb(e, t, n, s, a) {
@@ -4123,7 +4123,7 @@ function mb(e, t, n, s, a) {
   }
   r && e.removeAttribute(a || t);
 }
-function Za(e, t, n, s) {
+function eo(e, t, n, s) {
   e.addEventListener(t, n, s);
 }
 function m6(e, t, n, s) {
@@ -4141,7 +4141,7 @@ function h6(e, t, n, s, a = null) {
         s,
         a
       );
-      Za(e, l, u, c);
+      eo(e, l, u, c);
     } else r && (m6(e, l, r, c), o[t] = void 0);
   }
 }
@@ -4150,7 +4150,7 @@ function y6(e) {
   let t, n;
   for (; (n = e.match(g6)) && !v6.test(e); )
     t || (t = {}), e = e.slice(0, e.length - n[1].length), t[n[1].toLowerCase()] = !0;
-  return [e[2] === ":" ? e.slice(3) : Go(e.slice(2)), t];
+  return [e[2] === ":" ? e.slice(3) : Yo(e.slice(2)), t];
 }
 let Fp = 0;
 const b6 = /* @__PURE__ */ Promise.resolve(), k6 = () => Fp || (b6.then(() => Fp = 0), Fp = Date.now());
@@ -4215,7 +4215,7 @@ function w6(e, t) {
   const s = as(t);
   return Array.isArray(n) ? n.some((a) => as(a) === s) : Object.keys(n).some((a) => as(a) === s);
 }
-const zo = (e) => {
+const Vo = (e) => {
   const t = e.props["onUpdate:modelValue"] || !1;
   return rt(t) ? (n) => cd(t, n) : t;
 };
@@ -4233,13 +4233,13 @@ function Bp(e, t, n) {
 const Pe = {
   created(e, { modifiers: { lazy: t, trim: n, number: s } }, a) {
     e.parentNode && (e.type === "text" ? e[Mu] = e.defaultValue.replace(/[\r\n]/g, "") : e.type === "textarea" && (e[Mu] = e.defaultValue.replace(/\r\n?/g, `
-`))), e[Ss] = zo(a);
+`))), e[Ss] = Vo(a);
     const o = s || a.props && a.props.type === "number";
-    Za(e, t ? "change" : "input", (r) => {
+    eo(e, t ? "change" : "input", (r) => {
       r.target.composing || e[Ss](Bp(e.value, n, o));
-    }), (n || o) && Za(e, "change", () => {
+    }), (n || o) && eo(e, "change", () => {
       e.value = Bp(e.value, n, o);
-    }), t || (Za(e, "compositionstart", A6), Za(e, "compositionend", vb), Za(e, "change", vb));
+    }), t || (eo(e, "compositionstart", A6), eo(e, "compositionend", vb), eo(e, "change", vb));
   },
   // set value on mounted so it's after min/max for type="range"
   mounted(e, { value: t, modifiers: { trim: n, number: s } }) {
@@ -4247,7 +4247,7 @@ const Pe = {
     delete e[Mu], o !== void 0 && (e.type === "text" || e.type === "textarea") && e.value !== o ? e[Ss](Bp(e.value, n, s)) : e.value = a;
   },
   beforeUpdate(e, { value: t, oldValue: n, modifiers: { lazy: s, trim: a, number: o } }, r) {
-    if (e[Ss] = zo(r), e.composing) return;
+    if (e[Ss] = Vo(r), e.composing) return;
     const l = (o || e.type === "number") && !/^0\d/.test(e.value) ? Gc(e.value) : e.value, c = t ?? "";
     if (l === c)
       return;
@@ -4258,7 +4258,7 @@ const Pe = {
   // #4096 array checkboxes need to be deep traversed
   deep: !0,
   created(e, t, n) {
-    e[Ss] = zo(n), Za(e, "change", () => {
+    e[Ss] = Vo(n), eo(e, "change", () => {
       const s = e._modelValue, a = Or(e), o = e.checked, r = e[Ss];
       if (rt(s)) {
         const l = Lg(s, a), c = l !== -1;
@@ -4268,7 +4268,7 @@ const Pe = {
           const u = [...s];
           u.splice(l, 1), r(u);
         }
-      } else if (io(s)) {
+      } else if (ro(s)) {
         const l = new Set(s);
         o ? l.add(a) : l.delete(a), r(l);
       } else
@@ -4278,7 +4278,7 @@ const Pe = {
   // set initial checked on mount to wait for true-value/false-value
   mounted: yb,
   beforeUpdate(e, t, n) {
-    e[Ss] = zo(n), yb(e, t, n);
+    e[Ss] = Vo(n), yb(e, t, n);
   }
 };
 function yb(e, { value: t, oldValue: n }, s) {
@@ -4286,7 +4286,7 @@ function yb(e, { value: t, oldValue: n }, s) {
   let a;
   if (rt(t))
     a = Lg(t, s.props.value) > -1;
-  else if (io(t))
+  else if (ro(t))
     a = t.has(s.props.value);
   else {
     if (t === n) return;
@@ -4296,21 +4296,21 @@ function yb(e, { value: t, oldValue: n }, s) {
 }
 const Xm = {
   created(e, { value: t }, n) {
-    e.checked = ia(t, n.props.value), e[Ss] = zo(n), Za(e, "change", () => {
+    e.checked = ia(t, n.props.value), e[Ss] = Vo(n), eo(e, "change", () => {
       e[Ss](Or(e));
     });
   },
   beforeUpdate(e, { value: t, oldValue: n }, s) {
-    e[Ss] = zo(s), t !== n && (e.checked = ia(t, s.props.value));
+    e[Ss] = Vo(s), t !== n && (e.checked = ia(t, s.props.value));
   }
 }, yn = {
   // <select multiple> value need to be deep traversed
   deep: !0,
   created(e, { value: t, modifiers: { number: n } }, s) {
-    e._modelValue = t, Za(e, "change", () => {
+    e._modelValue = t, eo(e, "change", () => {
       const a = Array.prototype.filter.call(e.options, (c) => c.selected).map(
         (c) => n ? Gc(Or(c)) : Or(c)
-      ), o = e.multiple, r = o ? io(e._modelValue) ? new Set(a) : a : a[0], l = e._pendingValue = [
+      ), o = e.multiple, r = o ? ro(e._modelValue) ? new Set(a) : a : a[0], l = e._pendingValue = [
         o,
         o ? rt(r) ? a.slice() : a : r
       ];
@@ -4321,7 +4321,7 @@ const Xm = {
           e._pendingValue === l && (e._pendingValue = void 0);
         });
       }
-    }), e[Ss] = zo(s);
+    }), e[Ss] = Vo(s);
   },
   // set value in mounted & updated because <select> relies on its children
   // <option>s.
@@ -4329,7 +4329,7 @@ const Xm = {
     bb(e, t, n);
   },
   beforeUpdate(e, { value: t }, n) {
-    e._modelValue = t, e[Ss] = zo(n);
+    e._modelValue = t, e[Ss] = Vo(n);
   },
   updated(e, { value: t, modifiers: { number: n } }) {
     const s = e._pendingValue;
@@ -4338,7 +4338,7 @@ const Xm = {
 };
 function C6(e, t, n) {
   if (!n || rt(e)) return ia(e, t);
-  if (io(e)) {
+  if (ro(e)) {
     if (e.size !== t.length) return !1;
     for (const s of t)
       if (!e.has(s)) return !1;
@@ -4348,7 +4348,7 @@ function C6(e, t, n) {
 }
 function bb(e, t, n = !1) {
   const s = e.multiple, a = rt(t);
-  if (!(s && !a && !io(t))) {
+  if (!(s && !a && !ro(t))) {
     for (let o = 0, r = e.options.length; o < r; o++) {
       const l = e.options[o], c = Or(l);
       if (s)
@@ -4447,7 +4447,7 @@ const I6 = ["ctrl", "shift", "alt", "meta"], T6 = {
   return n[s] = ((r) => {
     if (!("key" in r))
       return o ? e(r) : void 0;
-    const l = Go(r.key);
+    const l = Yo(r.key);
     if (t.some(
       (c) => c === l || N6[c] === l
     ))
@@ -4706,7 +4706,7 @@ async function z6(e, t) {
   const l = e.data && typeof e.data == "object" ? e.data : {}, c = l.extensions && typeof l.extensions == "object" ? l.extensions : {};
   c.smallphone = t, l.extensions = c, e.data = l;
 }
-const L$ = "smallphone", Mo = {
+const L$ = "smallphone", Eo = {
   extension: "tavern_helper",
   variables: "variables",
   phoneData: "phone_data",
@@ -4762,9 +4762,9 @@ function Yg(e) {
   if (!Pt(t)) return {};
   const n = t.extensions;
   if (!Pt(n)) return {};
-  const s = n[Mo.extension];
+  const s = n[Eo.extension];
   if (!Pt(s)) return {};
-  const a = Xr(s[Mo.variables]);
+  const a = Xr(s[Eo.variables]);
   return Pt(a) ? a : {};
 }
 function K6(e) {
@@ -4881,7 +4881,7 @@ function Wd(e) {
   return t;
 }
 function Q6(e) {
-  const t = Wd(e[Mo.stickers]), n = Wd(e[Mo.stickerLibrary]), s = [], a = /* @__PURE__ */ new Set();
+  const t = Wd(e[Eo.stickers]), n = Wd(e[Eo.stickerLibrary]), s = [], a = /* @__PURE__ */ new Set();
   for (const o of [...t, ...n]) {
     const r = `${o.name}\0${o.url}`;
     a.has(r) || (a.add(r), s.push(o));
@@ -4903,7 +4903,7 @@ function eC(e, t) {
   };
 }
 function tC(e, t = Date.now()) {
-  const n = Yg(e), s = R$(n[Mo.phoneData]);
+  const n = Yg(e), s = R$(n[Eo.phoneData]);
   return {
     schemaVersion: 1,
     profile: {
@@ -4918,8 +4918,8 @@ function tC(e, t = Date.now()) {
   };
 }
 function nC(e) {
-  const t = Yg(e), n = Xr(t[Mo.phoneData]);
-  return Pt(n) && Object.keys(n).length > 0 ? !0 : Wd(t[Mo.stickers]).length > 0 || Wd(t[Mo.stickerLibrary]).length > 0;
+  const t = Yg(e), n = Xr(t[Eo.phoneData]);
+  return Pt(n) && Object.keys(n).length > 0 ? !0 : Wd(t[Eo.stickers]).length > 0 || Wd(t[Eo.stickerLibrary]).length > 0;
 }
 function eh(e) {
   const t = K6(e);
@@ -5014,7 +5014,7 @@ const j = /* @__PURE__ */ tn({
   activeConversation: null,
   initialized: !1
 });
-let So = null, eo = null, Up = !1;
+let Io = null, to = null, Up = !1;
 function Jd(e) {
   return e instanceof Error ? e.message : String(e);
 }
@@ -5032,7 +5032,7 @@ async function F$() {
         return;
       }
       const t = eh(e);
-      j.state = t.state, j.savedAt = t.state.updatedAt || null, j.error = null, j.ready = !0, j.initialized = !0, t.isNew && await qf(), So == null || So(), So = aC((n) => {
+      j.state = t.state, j.savedAt = t.state.updatedAt || null, j.error = null, j.ready = !0, j.initialized = !0, t.isNew && await qf(), Io == null || Io(), Io = aC((n) => {
         var s;
         if (!n) {
           j.character = null, j.state = null, j.error = "当前没有选中角色卡。";
@@ -5059,7 +5059,7 @@ async function F$() {
 }
 async function B$(e = Lr()) {
   try {
-    if (eo && (clearTimeout(eo), eo = null), j.character = e, j.error = null, j.activeModule = null, j.activeConversation = null, !e) {
+    if (to && (clearTimeout(to), to = null), j.character = e, j.error = null, j.activeModule = null, j.activeConversation = null, !e) {
       j.state = null, j.error = "当前没有选中角色卡。";
       return;
     }
@@ -5070,8 +5070,8 @@ async function B$(e = Lr()) {
   }
 }
 function Xe(e = 350) {
-  eo && clearTimeout(eo), eo = setTimeout(() => {
-    eo = null, qf();
+  to && clearTimeout(to), to = setTimeout(() => {
+    to = null, qf();
   }, e);
 }
 async function qf() {
@@ -5102,7 +5102,7 @@ function Kf(e, t = "messages") {
   j.activeModule = t, j.activeConversation = e;
 }
 function oC() {
-  eo && clearTimeout(eo), So == null || So(), So = null;
+  to && clearTimeout(to), Io == null || Io(), Io = null;
 }
 const Wg = "phone_display_settings", Qs = {
   showOnInit: !0,
@@ -5637,7 +5637,7 @@ function tv(e, t = {}) {
   return s;
 }
 const jC = /^(私聊|群聊)\s*[:：]\s*(.+?)\s*$/, FC = /^偷看\s*[:：]\s*(.+?)\s*$/, BC = /^([0-9A-Za-z]{18})\s+(\d{1,2}\s*[:：]\s*\d{2}(?:\s*[:：]\s*\d{2})?)\s+(\S.*)$/, UC = /^(\d{1,2})\s*[:：]\s*(\d{2})\s+(\S.*)$/;
-function ba(e) {
+function ka(e) {
   return String(e).padStart(2, "0");
 }
 function HC(e) {
@@ -5649,7 +5649,7 @@ function HC(e) {
 }
 function zC(e) {
   const { year: t, month: n, day: s } = HC(e);
-  return `${t}-${ba(n)}-${ba(s)}`;
+  return `${t}-${ka(n)}-${ka(s)}`;
 }
 function W$(e, t) {
   const n = { text: e, ids: [], skippedLines: [] };
@@ -5719,7 +5719,7 @@ function W$(e, t) {
     let O = 0, S = "";
     for (; O < 60; O += 1) {
       const ie = Xd({
-        dateTime: `${s} ${ba(C)}:${ba(A)}:${ba(O)}`,
+        dateTime: `${s} ${ka(C)}:${ka(A)}:${ka(O)}`,
         floor: o,
         roleCode: I
       });
@@ -5733,7 +5733,7 @@ function W$(e, t) {
       continue;
     }
     r.add(S), n.ids.push({ line: h, id: S, kind: u.kind, conversationName: u.conversationName, sender: z });
-    const T = O === 0 ? `${ba(C)}:${ba(A)}` : `${ba(C)}:${ba(A)}:${ba(O)}`, ce = u.kind === "private" ? D : `${z} ${D}`;
+    const T = O === 0 ? `${ka(C)}:${ka(A)}` : `${ka(C)}:${ka(A)}:${ka(O)}`, ce = u.kind === "private" ? D : `${z} ${D}`;
     c.push(`${S} ${T} ${ce}`);
   }
   return n.text = c.join(`
@@ -5760,7 +5760,7 @@ function YC(e) {
   const t = e.replace(/^[\s:：]+/, "").replace(/：/g, " "), n = /^(\S+)\s*(.*)$/.exec(t);
   return n ? { head: n[1] ?? "", rest: n[2] ?? "" } : { head: "", rest: "" };
 }
-function yo(e) {
+function bo(e) {
   return e.split("$").map((t) => zn(t));
 }
 function Vp(e) {
@@ -5796,17 +5796,17 @@ function Tb(e) {
   const o = a[1] ?? "", r = (a[2] ?? "").trim(), { head: l, rest: c } = YC(o);
   if (l === "") return { kind: "text", matched: !1, content: t };
   if (l === "转账") {
-    const d = yo(c), m = Vp(d[0] ?? "");
+    const d = bo(c), m = Vp(d[0] ?? "");
     if (m === null) return { kind: "text", matched: !1, content: t };
     const h = [d.slice(1).filter(Boolean).join(" "), r].filter(Boolean).join(" ");
     return fs({ kind: "transfer", matched: !0, amount: m }, h);
   }
   if (l === "已收款" || l === "收款") {
-    const d = Vp(yo(c)[0] ?? "");
+    const d = Vp(bo(c)[0] ?? "");
     return d === null ? { kind: "text", matched: !1, content: t } : fs({ kind: "transfer-accepted", matched: !0, amount: d }, r);
   }
   if (l === "已退回" || l === "退回") {
-    const d = Vp(yo(c)[0] ?? "");
+    const d = Vp(bo(c)[0] ?? "");
     return d === null ? { kind: "text", matched: !1, content: t } : fs({ kind: "transfer-rejected", matched: !0, amount: d }, r);
   }
   if (l === "撤回" || l === "已撤回") {
@@ -5814,13 +5814,13 @@ function Tb(e) {
     return fs({ kind: "recalled", matched: !0, original: d }, "");
   }
   if (l === "文件") {
-    const d = yo(c), m = d[0] ?? "";
+    const d = bo(c), m = d[0] ?? "";
     if (m === "") return { kind: "text", matched: !1, content: t };
     const h = d[1] ?? "", v = [d.slice(2).filter(Boolean).join(" "), r].filter(Boolean).join(" ");
     return fs({ kind: "file", matched: !0, fileName: m, fileSize: h }, v);
   }
   if (l === "链接" || l === "新闻") {
-    const d = yo(c);
+    const d = bo(c);
     let m = d[0] ?? "";
     if (m === "") return { kind: "text", matched: !1, content: t };
     const h = l === "新闻" ? d[1] ?? "" : "";
@@ -5839,7 +5839,7 @@ function Tb(e) {
     return fs({ kind: l === "新闻" ? "news" : "link", matched: !0, title: m, source: h, url: v }, A);
   }
   if (l === "位置") {
-    const d = yo(c);
+    const d = bo(c);
     return d.every((m) => m === "") ? { kind: "text", matched: !1, content: t } : fs(
       {
         kind: "location",
@@ -5860,7 +5860,7 @@ function Tb(e) {
   if (l === "拒绝一起听" || l === "已拒绝一起听")
     return fs({ kind: "listen-rejected", matched: !0 }, [c, r].filter(Boolean).join(" "));
   if (l === "通话" || l === "通话结束") {
-    const d = yo(c), m = d[0] ?? "", h = WC(m);
+    const d = bo(c), m = d[0] ?? "", h = WC(m);
     if (h === null) {
       const y = zn([c, r].filter(Boolean).join(" "));
       return fs({ kind: "call", matched: !0, durationSec: 0 }, y);
@@ -5869,7 +5869,7 @@ function Tb(e) {
     return fs({ kind: "call", matched: !0, durationSec: h }, v);
   }
   if (l === "切歌") {
-    const d = yo(c), m = d[0] ?? "";
+    const d = bo(c), m = d[0] ?? "";
     return m === "" ? { kind: "text", matched: !1, content: t } : fs({ kind: "song-change", matched: !0, song: m, artist: d[1] ?? "" }, r);
   }
   return { kind: "text", matched: !1, content: t };
@@ -6002,7 +6002,7 @@ function Zd(e, t) {
 function s5(e, t) {
   return e == null || t === null || t === void 0 ? (e ?? null) === (t ?? null) : e.type !== t.type ? !1 : e.type === "voice" && t.type === "voice" ? e.durationSec === t.durationSec && (e.audioUrl ?? "") === (t.audioUrl ?? "") : e.type === "image" && t.type === "image" ? (e.url ?? "") === (t.url ?? "") : !1;
 }
-function Eo(e) {
+function Do(e) {
   if (!xt(e) || typeof e.id != "string" || e.id === "" || e.kind !== "private" && e.kind !== "group" || typeof e.conversationName != "string" || typeof e.sender != "string" || typeof e.text != "string" || typeof e.dateTime != "string" || typeof e.time != "string" || typeof e.floor != "number" || !Number.isFinite(e.floor) || typeof e.roleCode != "number" || !Number.isFinite(e.roleCode)) return null;
   const t = TC(e.text, e.messageType, e.media);
   return {
@@ -6078,18 +6078,18 @@ function ef() {
   const s = { records: [] };
   return t.messages = s, s;
 }
-function ho() {
+function go() {
   const e = Yf();
   if (e.length === 0) return [];
   const t = /* @__PURE__ */ new Map();
   for (const n of e) {
-    const s = Eo(n);
+    const s = Do(n);
     s !== null && t.set(s.id, s);
   }
   return [...t.values()].sort(Zd);
 }
 function Wf(e, t) {
-  return ho().filter(
+  return go().filter(
     (n) => n.kind === e && n.conversationName === t
   );
 }
@@ -6098,7 +6098,7 @@ function cr(e, t) {
 }
 function Q$() {
   var c;
-  const e = (c = j.state) == null ? void 0 : c.profile, t = ho(), n = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Map();
+  const e = (c = j.state) == null ? void 0 : c.profile, t = go(), n = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Map();
   for (const u of t) {
     const d = cr(u.kind, u.conversationName);
     n.set(d, u), s.set(d, (s.get(d) ?? 0) + 1);
@@ -6161,7 +6161,7 @@ function Mb(e) {
   return n.private.find((s) => s.name === t || s.title === t) ?? n.group.find((s) => s.name === t || s.title === t) ?? null;
 }
 function Z$() {
-  const e = ho(), t = /* @__PURE__ */ new Map();
+  const e = go(), t = /* @__PURE__ */ new Map();
   for (const n of e) {
     if (n.kind !== "private") continue;
     const s = n.conversationName;
@@ -6196,7 +6196,7 @@ function i5() {
   for (const o of e)
     !o || typeof o != "object" || (typeof o.name == "string" && o.name.trim() !== "" && t.add(o.name.trim()), typeof o.nickname == "string" && o.nickname.trim() !== "" && t.add(o.nickname.trim()));
   const n = /* @__PURE__ */ new Map();
-  for (const o of ho()) {
+  for (const o of go()) {
     if (o.kind !== "private") continue;
     const r = o.conversationName;
     if (typeof r != "string" || r.trim() === "" || r.split(/[,，]/).length === 2) continue;
@@ -6346,7 +6346,7 @@ function f5() {
     return delete n.lastDeleted, Xe(), e.error = `撤销已过期：只保留最近 ${Math.round(Qd / 6e4)} 分钟内的删除。`, e;
   const o = n.records, r = /* @__PURE__ */ new Set();
   for (const u of Array.isArray(s.records) ? s.records : []) {
-    const d = Eo(u);
+    const d = Do(u);
     if (d === null) {
       e.skipped += 1;
       continue;
@@ -6435,7 +6435,7 @@ function h5(e, t) {
     return { ok: !1, error: "当前没有可用的消息总账。" };
   const a = s.records.findIndex((b) => xt(b) && b.id === e);
   if (a < 0) return { ok: !1, error: "没有找到这条消息（可能已经删除）。" };
-  const o = s.records[a], r = Eo(o);
+  const o = s.records[a], r = Do(o);
   if (r === null) return { ok: !1, error: "这条消息的记录无效，无法编辑。" };
   if (typeof t != "string") return { ok: !1, error: "消息正文必须是文字。" };
   const l = t.replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ").replace(/\s+/g, " ").trim();
@@ -6445,7 +6445,7 @@ function h5(e, t) {
   if (l === r.text) return { ok: !0, id: e, record: r };
   const c = /* @__PURE__ */ new Map();
   for (const b of s.records) {
-    const k = Eo(b);
+    const k = Do(b);
     k !== null && c.set(k.id, k);
   }
   const u = r.kind === "group" ? `群聊：${r.conversationName}
@@ -6476,11 +6476,11 @@ ${r.id} ${r.time} ${l}`;
     editedAt: m,
     originalText: h
   }), Xe();
-  const v = Eo(o);
+  const v = Do(o);
   return { ok: !0, id: e, ...v !== null ? { record: v } : {} };
 }
 function g5() {
-  return ho().filter((e) => e.unread === !0).length;
+  return go().filter((e) => e.unread === !0).length;
 }
 function n_(e, t, n) {
   var o, r;
@@ -6515,7 +6515,7 @@ function Zl(e, t = {}) {
   if (typeof e != "string" || e.trim() === "" || !j.state) return Ou();
   const n = /* @__PURE__ */ new Map();
   for (const v of Yf()) {
-    const y = Eo(v);
+    const y = Do(v);
     y !== null && n.set(y.id, y);
   }
   const s = Number.isInteger(t.floor) ? Math.min(Math.max(Number(t.floor), 1), 65535) : Math.min(Xc().length + 1, 65535), a = t.date ?? /* @__PURE__ */ new Date(), o = typeof t.sourceChatId == "string" ? t.sourceChatId : v5(), r = W$(e, { floor: s, date: a, roleCodeForSender: n_ }), l = tv(r.text, {
@@ -6568,7 +6568,7 @@ function sv(e, t = {}) {
   if (typeof e != "string" || e.trim() === "" || !j.state) return n;
   const s = /* @__PURE__ */ new Map();
   for (const m of Yf()) {
-    const h = Eo(m);
+    const h = Do(m);
     h !== null && s.set(h.id, h);
   }
   const a = Math.min(Xc().length + 1, 65535), o = t.date ?? /* @__PURE__ */ new Date(), r = typeof o == "number" ? new Date(o) : o, l = W$(e, { floor: a, date: r, roleCodeForSender: n_ }), c = tv(l.text, {
@@ -6654,7 +6654,7 @@ function y5(e = {}) {
   return t;
 }
 function s_() {
-  const e = ho().map((t, n) => ({
+  const e = go().map((t, n) => ({
     id: t.id,
     conversationName: t.conversationName,
     sender: t.sender,
@@ -6669,7 +6669,7 @@ function b5(e, t) {
   const a = s_().find((d) => d.key === e);
   if (!a) return { ok: !1, error: "这组冲突已经不存在了（可能已被重新扫描或删除）。", changed: 0 };
   const o = /* @__PURE__ */ new Set();
-  for (const d of ho())
+  for (const d of go())
     a.ids.includes(d.id) || o.add(d.id);
   const r = n5(a, t, o);
   if (!r.ok) return { ok: !1, error: r.error ?? "排序失败。", changed: 0 };
@@ -6677,7 +6677,7 @@ function b5(e, t) {
   const l = new Map(r.changed.map((d) => [d.id, d])), c = Yf();
   let u = 0;
   for (const d of c) {
-    const m = Eo(d);
+    const m = Do(d);
     if (m === null) continue;
     const h = l.get(m.id);
     if (h === void 0) continue;
@@ -7084,7 +7084,7 @@ const O5 = ["title"], L5 = {
       "aria-label": "打开小手机",
       title: t.compact ? "打开小手机（悬浮按钮已收起，仅保留最小入口）" : "打开小手机",
       onClick: a[0] || (a[0] = //@ts-ignore
-      (...o) => xe(th) && xe(th)(...o))
+      (...o) => we(th) && we(th)(...o))
     }, [
       a[1] || (a[1] = i("span", {
         class: "sp-fab-icon",
@@ -7155,11 +7155,11 @@ function Yp(e) {
   const t = r_(iv(e.text), 42);
   return e.kind === "group" ? `${e.sender}：${t}` : t;
 }
-const rv = Symbol.for("yaml.alias"), ch = Symbol.for("yaml.document"), Do = Symbol.for("yaml.map"), l_ = Symbol.for("yaml.pair"), Ba = Symbol.for("yaml.scalar"), el = Symbol.for("yaml.seq"), Vs = Symbol.for("yaml.node.type"), tl = (e) => !!e && typeof e == "object" && e[Vs] === rv, Jf = (e) => !!e && typeof e == "object" && e[Vs] === ch, Qc = (e) => !!e && typeof e == "object" && e[Vs] === Do, un = (e) => !!e && typeof e == "object" && e[Vs] === l_, qt = (e) => !!e && typeof e == "object" && e[Vs] === Ba, Zc = (e) => !!e && typeof e == "object" && e[Vs] === el;
+const rv = Symbol.for("yaml.alias"), ch = Symbol.for("yaml.document"), Oo = Symbol.for("yaml.map"), l_ = Symbol.for("yaml.pair"), Ua = Symbol.for("yaml.scalar"), el = Symbol.for("yaml.seq"), Vs = Symbol.for("yaml.node.type"), tl = (e) => !!e && typeof e == "object" && e[Vs] === rv, Jf = (e) => !!e && typeof e == "object" && e[Vs] === ch, Qc = (e) => !!e && typeof e == "object" && e[Vs] === Oo, un = (e) => !!e && typeof e == "object" && e[Vs] === l_, qt = (e) => !!e && typeof e == "object" && e[Vs] === Ua, Zc = (e) => !!e && typeof e == "object" && e[Vs] === el;
 function on(e) {
   if (e && typeof e == "object")
     switch (e[Vs]) {
-      case Do:
+      case Oo:
       case el:
         return !0;
     }
@@ -7169,8 +7169,8 @@ function cn(e) {
   if (e && typeof e == "object")
     switch (e[Vs]) {
       case rv:
-      case Do:
-      case Ba:
+      case Oo:
+      case Ua:
       case el:
         return !0;
     }
@@ -7576,7 +7576,7 @@ function md(e, t, n) {
 const p_ = (e) => !e || typeof e != "function" && typeof e != "object";
 class dt extends lv {
   constructor(t) {
-    super(Ba), this.value = t;
+    super(Ua), this.value = t;
   }
   toJSON(t, n) {
     return n != null && n.keep ? this.value : Hs(this.value, t, n);
@@ -7608,7 +7608,7 @@ function Ic(e, t, n) {
   if (Jf(e) && (e = e.contents), cn(e))
     return e;
   if (un(e)) {
-    const y = (h = (m = n.schema[Do]).createNode) == null ? void 0 : h.call(m, n.schema, null, n);
+    const y = (h = (m = n.schema[Oo]).createNode) == null ? void 0 : h.call(m, n.schema, null, n);
     return y.items.push(e), y;
   }
   (e instanceof String || e instanceof Number || e instanceof Boolean || typeof BigInt < "u" && e instanceof BigInt) && (e = e.valueOf());
@@ -7626,7 +7626,7 @@ function Ic(e, t, n) {
       const y = new dt(e);
       return c && (c.node = y), y;
     }
-    u = e instanceof Map ? r[Do] : Symbol.iterator in Object(e) ? r[el] : r[Do];
+    u = e instanceof Map ? r[Oo] : Symbol.iterator in Object(e) ? r[el] : r[Oo];
   }
   o && (o(u), delete n.onTagObj);
   const d = u != null && u.createNode ? u.createNode(n.schema, e, n) : typeof ((v = u == null ? void 0 : u.nodeClass) == null ? void 0 : v.from) == "function" ? u.nodeClass.from(n.schema, e, n) : new dt(e);
@@ -7749,13 +7749,13 @@ class m_ extends lv {
   }
 }
 const Q5 = (e) => e.replace(/^(?!$)(?: $)?/gm, "#");
-function to(e, t) {
+function no(e, t) {
   return /^\n+$/.test(e) ? e.substring(1) : t ? e.replace(/^(?! *$)/gm, t) : e;
 }
 const yi = (e, t, n) => e.endsWith(`
-`) ? to(n, t) : n.includes(`
+`) ? no(n, t) : n.includes(`
 `) ? `
-` + to(n, t) : (e.endsWith(" ") ? "" : " ") + n, h_ = "flow", uh = "block", hd = "quoted";
+` + no(n, t) : (e.endsWith(" ") ? "" : " ") + n, h_ = "flow", uh = "block", hd = "quoted";
 function Xf(e, t, n = "flow", { indentAtStart: s, lineWidth: a = 80, minContentWidth: o = 20, onFold: r, onOverflow: l } = {}) {
   if (!a || a < 0)
     return e;
@@ -8190,7 +8190,7 @@ ${l}:`) : (k = `${k}:`, h && (k += yi(k, n.indent, u(h))));
 ` : "", C) {
       const I = u(C);
       D += `
-${to(I, n.indent)}`;
+${no(I, n.indent)}`;
     }
     z === "" && !n.inFlow ? D === `
 ` && A && (D = `
@@ -8216,7 +8216,7 @@ ${n.indent}`);
 function v_(e, t) {
   (e === "debug" || e === "warn") && console.warn(t);
 }
-const Ru = "<<", ao = {
+const Ru = "<<", oo = {
   identify: (e) => e === Ru || typeof e == "symbol" && e.description === Ru,
   default: "key",
   tag: "tag:yaml.org,2002:merge",
@@ -8225,7 +8225,7 @@ const Ru = "<<", ao = {
     addToJSMap: y_
   }),
   stringify: () => Ru
-}, aS = (e, t) => (ao.identify(t) || qt(t) && (!t.type || t.type === dt.PLAIN) && ao.identify(t.value)) && (e == null ? void 0 : e.doc.schema.tags.some((n) => n.tag === ao.tag && n.default));
+}, aS = (e, t) => (oo.identify(t) || qt(t) && (!t.type || t.type === dt.PLAIN) && oo.identify(t.value)) && (e == null ? void 0 : e.doc.schema.tags.some((n) => n.tag === oo.tag && n.default));
 function y_(e, t, n) {
   const s = b_(e, n);
   if (Zc(s))
@@ -8350,7 +8350,7 @@ ${c}${b}` : `
     }
   }
   return e ? (v += `
-` + to(u(e), c), l && l()) : m && r && r(), v;
+` + no(u(e), c), l && l()) : m && r && r(), v;
 }
 function rS({ items: e }, t, { flowChars: n, itemIndent: s }) {
   const { indent: a, indentStep: o, flowCollectionPadding: r, options: { commentString: l } } = t;
@@ -8398,7 +8398,7 @@ ${a}${v}`;
 }
 function af({ indent: e, options: { commentString: t } }, n, s, a) {
   if (s && a && (s = s.replace(/^\n+/, "")), s) {
-    const o = to(t(s), e);
+    const o = no(t(s), e);
     n.push(o.trimStart());
   }
 }
@@ -8413,7 +8413,7 @@ class Fs extends m_ {
     return "tag:yaml.org,2002:map";
   }
   constructor(t) {
-    super(Do, t), this.items = [];
+    super(Oo, t), this.items = [];
   }
   /**
    * A generic collection parsing method that can be extended
@@ -9148,7 +9148,7 @@ const L_ = {
   pS,
   mS,
   mv,
-  ao,
+  oo,
   gv,
   hv,
   yv,
@@ -9173,7 +9173,7 @@ const L_ = {
   intOct: C_,
   intTime: L_,
   map: sl,
-  merge: ao,
+  merge: oo,
   null: tp,
   omap: gv,
   pairs: hv,
@@ -9182,7 +9182,7 @@ const L_ = {
   timestamp: ap
 }, bS = {
   "tag:yaml.org,2002:binary": mv,
-  "tag:yaml.org,2002:merge": ao,
+  "tag:yaml.org,2002:merge": oo,
   "tag:yaml.org,2002:omap": gv,
   "tag:yaml.org,2002:pairs": hv,
   "tag:yaml.org,2002:set": yv,
@@ -9191,7 +9191,7 @@ const L_ = {
 function Jp(e, t, n) {
   const s = Vb.get(t);
   if (s && !e)
-    return n && !s.includes(ao) ? s.concat(ao) : s.slice();
+    return n && !s.includes(oo) ? s.concat(oo) : s.slice();
   let a = s;
   if (!a)
     if (Array.isArray(e))
@@ -9204,7 +9204,7 @@ function Jp(e, t, n) {
     for (const o of e)
       a = a.concat(o);
   else typeof e == "function" && (a = e(a.slice()));
-  return n && (a = a.concat(ao)), a.reduce((o, r) => {
+  return n && (a = a.concat(oo)), a.reduce((o, r) => {
     const l = typeof r == "string" ? qb[r] : r;
     if (!l) {
       const c = JSON.stringify(r), u = Object.keys(qb).map((d) => JSON.stringify(d)).join(", ");
@@ -9216,7 +9216,7 @@ function Jp(e, t, n) {
 const kS = (e, t) => e.key < t.key ? -1 : e.key > t.key ? 1 : 0;
 class kv {
   constructor({ compat: t, customTags: n, merge: s, resolveKnownTags: a, schema: o, sortMapEntries: r, toStringDefaults: l }) {
-    this.compat = Array.isArray(t) ? Jp(t, "compat") : t ? Jp(null, t) : null, this.name = typeof o == "string" && o || "core", this.knownTags = a ? bS : {}, this.tags = Jp(n, this.name, s), this.toStringOptions = l ?? null, Object.defineProperty(this, Do, { value: sl }), Object.defineProperty(this, Ba, { value: ep }), Object.defineProperty(this, el, { value: al }), this.sortMapEntries = typeof r == "function" ? r : r === !0 ? kS : null;
+    this.compat = Array.isArray(t) ? Jp(t, "compat") : t ? Jp(null, t) : null, this.name = typeof o == "string" && o || "core", this.knownTags = a ? bS : {}, this.tags = Jp(n, this.name, s), this.toStringOptions = l ?? null, Object.defineProperty(this, Oo, { value: sl }), Object.defineProperty(this, Ua, { value: ep }), Object.defineProperty(this, el, { value: al }), this.sortMapEntries = typeof r == "function" ? r : r === !0 ? kS : null;
   }
   clone() {
     const t = Object.create(kv.prototype, Object.getOwnPropertyDescriptors(this));
@@ -9236,14 +9236,14 @@ function $S(e, t) {
   if (e.commentBefore) {
     n.length !== 1 && n.unshift("");
     const u = o(e.commentBefore);
-    n.unshift(to(u, ""));
+    n.unshift(no(u, ""));
   }
   let r = !1, l = null;
   if (e.contents) {
     if (cn(e.contents)) {
       if (e.contents.spaceBefore && s && n.push(""), e.contents.commentBefore) {
         const m = o(e.contents.commentBefore);
-        n.push(to(m, ""));
+        n.push(no(m, ""));
       }
       a.forceBlockIndent = !!e.comment, l = e.contents.comment;
     }
@@ -9256,12 +9256,12 @@ function $S(e, t) {
     if (e.comment) {
       const u = o(e.comment);
       u.includes(`
-`) ? (n.push("..."), n.push(to(u, ""))) : n.push(`... ${u}`);
+`) ? (n.push("..."), n.push(no(u, ""))) : n.push(`... ${u}`);
     } else
       n.push("...");
   else {
     let u = e.comment;
-    u && r && (u = u.replace(/^\n+/, "")), u && ((!r || l) && n[n.length - 1] !== "" && n.push(""), n.push(to(o(u), "")));
+    u && r && (u = u.replace(/^\n+/, "")), u && ((!r || l) && n[n.length - 1] !== "" && n.push(""), n.push(no(o(u), "")));
   }
   return n.join(`
 `) + `
@@ -10163,7 +10163,7 @@ function RS(e, t, n, s) {
 function H_(e, t, n, s) {
   const { value: a, type: o, comment: r, range: l } = t.type === "block-scalar" ? SS(e, t, s) : NS(t, e.options.strict, s), c = n ? e.directives.tagName(n.source, (m) => s(n, "TAG_RESOLVE_FAILED", m)) : null;
   let u;
-  e.options.stringKeys && e.atKey ? u = e.schema[Ba] : c ? u = PS(e.schema, a, c, n, s) : t.type === "scalar" ? u = jS(e, a, t, s) : u = e.schema[Ba];
+  e.options.stringKeys && e.atKey ? u = e.schema[Ua] : c ? u = PS(e.schema, a, c, n, s) : t.type === "scalar" ? u = jS(e, a, t, s) : u = e.schema[Ua];
   let d;
   try {
     const m = u.resolve(a, (h) => s(n ?? t, "TAG_RESOLVE_FAILED", h), e.options);
@@ -10177,7 +10177,7 @@ function H_(e, t, n, s) {
 function PS(e, t, n, s, a) {
   var l;
   if (n === "!")
-    return e[Ba];
+    return e[Ua];
   const o = [];
   for (const c of e.tags)
     if (!c.collection && c.tag === n)
@@ -10189,18 +10189,18 @@ function PS(e, t, n, s, a) {
     if ((l = c.test) != null && l.test(t))
       return c;
   const r = e.knownTags[n];
-  return r && !r.collection ? (e.tags.push(Object.assign({}, r, { default: !1, test: void 0 })), r) : (a(s, "TAG_RESOLVE_FAILED", `Unresolved tag: ${n}`, n !== "tag:yaml.org,2002:str"), e[Ba]);
+  return r && !r.collection ? (e.tags.push(Object.assign({}, r, { default: !1, test: void 0 })), r) : (a(s, "TAG_RESOLVE_FAILED", `Unresolved tag: ${n}`, n !== "tag:yaml.org,2002:str"), e[Ua]);
 }
 function jS({ atKey: e, directives: t, schema: n }, s, a, o) {
   const r = n.tags.find((l) => {
     var c;
     return (l.default === !0 || e && l.default === "key") && ((c = l.test) == null ? void 0 : c.test(s));
-  }) || n[Ba];
+  }) || n[Ua];
   if (n.compat) {
     const l = n.compat.find((c) => {
       var u;
       return c.default && ((u = c.test) == null ? void 0 : u.test(s));
-    }) ?? n[Ba];
+    }) ?? n[Ua];
     if (r.tag !== l.tag) {
       const c = t.tagString(r.tag), u = t.tagString(l.tag), d = `Value may be parsed as either ${c} or ${u}`;
       o(a, "TAG_RESOLVE_FAILED", d, !0);
@@ -10960,7 +10960,7 @@ class YS {
     };
   }
 }
-function _o(e, t) {
+function xo(e, t) {
   for (let n = 0; n < e.length; ++n)
     if (e[n].type === t)
       return !0;
@@ -11033,7 +11033,7 @@ function of(e, t) {
 function Xb(e) {
   if (e.start.type === "flow-seq-start")
     for (const t of e.items)
-      t.sep && !t.value && !_o(t.start, "explicit-key-ind") && !_o(t.sep, "map-value-ind") && (t.key && (t.value = t.key), delete t.key, G_(t.value) ? t.value.end ? of(t.value.end, t.sep) : t.value.end = t.sep : of(t.start, t.sep), delete t.sep);
+      t.sep && !t.value && !xo(t.start, "explicit-key-ind") && !xo(t.sep, "map-value-ind") && (t.key && (t.value = t.key), delete t.key, G_(t.value) ? t.value.end ? of(t.value.end, t.sep) : t.value.end = t.sep : of(t.start, t.sep), delete t.sep);
 }
 class WS {
   /**
@@ -11352,14 +11352,14 @@ class WS {
             if (n.sep)
               if (n.value)
                 t.items.push({ start: [], key: null, sep: [this.sourceToken] });
-              else if (_o(n.sep, "map-value-ind"))
+              else if (xo(n.sep, "map-value-ind"))
                 this.stack.push({
                   type: "block-map",
                   offset: this.offset,
                   indent: this.indent,
                   items: [{ start: r, key: null, sep: [this.sourceToken] }]
                 });
-              else if (G_(n.key) && !_o(n.sep, "newline")) {
+              else if (G_(n.key) && !xo(n.sep, "newline")) {
                 const l = Qi(n.start), c = n.key, u = n.sep;
                 u.push(this.sourceToken), delete n.key, delete n.sep, this.stack.push({
                   type: "block-map",
@@ -11368,7 +11368,7 @@ class WS {
                   items: [{ start: l, key: c, sep: u }]
                 });
               } else r.length > 0 ? n.sep = n.sep.concat(r, this.sourceToken) : n.sep.push(this.sourceToken);
-            else if (_o(n.start, "newline"))
+            else if (xo(n.start, "newline"))
               Object.assign(n, { key: null, sep: [this.sourceToken] });
             else {
               const l = Qi(n.start);
@@ -11380,7 +11380,7 @@ class WS {
               });
             }
           else
-            n.sep ? n.value || o ? t.items.push({ start: r, key: null, sep: [this.sourceToken] }) : _o(n.sep, "map-value-ind") ? this.stack.push({
+            n.sep ? n.value || o ? t.items.push({ start: r, key: null, sep: [this.sourceToken] }) : xo(n.sep, "map-value-ind") ? this.stack.push({
               type: "block-map",
               offset: this.offset,
               indent: this.indent,
@@ -11400,7 +11400,7 @@ class WS {
           const l = this.startBlockValue(t);
           if (l) {
             if (l.type === "block-seq") {
-              if (!n.explicitKey && n.sep && !_o(n.sep, "newline")) {
+              if (!n.explicitKey && n.sep && !xo(n.sep, "newline")) {
                 yield* this.pop({
                   type: "error",
                   offset: this.offset,
@@ -11453,7 +11453,7 @@ class WS {
       case "seq-item-ind":
         if (this.indent !== t.indent)
           break;
-        n.value || _o(n.start, "seq-item-ind") ? t.items.push({ start: [this.sourceToken] }) : n.start.push(this.sourceToken);
+        n.value || xo(n.start, "seq-item-ind") ? t.items.push({ start: [this.sourceToken] }) : n.start.push(this.sourceToken);
         return;
     }
     if (this.indent > t.indent) {
@@ -12605,7 +12605,7 @@ function tx(e = document) {
     if (!u || u.is_system === !0) continue;
     const d = typeof u.mes == "string" ? u.mes : "";
     if (d.trim() === "") continue;
-    const m = l.querySelector(".mes_text");
+    const m = l.querySelector(".mes_text, .custom-mes_text");
     if (!m || m.querySelector("textarea")) continue;
     const h = DI(d);
     if (h.length === 0) continue;
@@ -12735,7 +12735,7 @@ async function nT(e) {
     return { ok: !1, error: `追加到酒馆正文失败：${u instanceof Error ? u.message : String(u)}` };
   }
 }
-const Ao = "phone_presets", pr = "phone_autofill_presets", ka = "phone_other_settings", jr = "builtin_default", Ni = "builtin_autofill_default", xv = [
+const Co = "phone_presets", pr = "phone_autofill_presets", $a = "phone_other_settings", jr = "builtin_default", Ni = "builtin_autofill_default", xv = [
   { id: "char-description", name: "角色描述", role: "system", placeholder: "此处将自动填充酒馆角色卡描述" },
   { id: "persona-description", name: "用户设定", role: "system", placeholder: "此处将自动填充酒馆用户设定描述" },
   { id: "worldbook-before", name: "前置世界书", role: "system", placeholder: "此处将自动填充前置世界书内容" },
@@ -12785,13 +12785,13 @@ function wv(e, t, n) {
     return { ok: !1, error: `写入本机存储失败：${s instanceof Error ? s.message : String(s)}` };
   }
 }
-function ro() {
+function lo() {
   return Date.now();
 }
 function fi(e) {
   return String(e) === jr;
 }
-function xo(e) {
+function wo(e) {
   return String(e) === Ni;
 }
 const aT = new Map(xv.map((e) => [e.id, e]));
@@ -12852,7 +12852,7 @@ function rT(e, t) {
   if (!n) return null;
   const s = typeof n.id == "string" && n.id.trim() ? n.id.trim() : `preset_${t}`;
   if (fi(s)) return null;
-  const a = ro(), o = typeof n.createdAt == "number" && Number.isFinite(n.createdAt) ? n.createdAt : a, r = typeof n.updatedAt == "number" && Number.isFinite(n.updatedAt) ? n.updatedAt : o;
+  const a = lo(), o = typeof n.createdAt == "number" && Number.isFinite(n.createdAt) ? n.createdAt : a, r = typeof n.updatedAt == "number" && Number.isFinite(n.updatedAt) ? n.updatedAt : o;
   return {
     id: s,
     name: typeof n.name == "string" && n.name.trim() ? n.name : `未命名预设 ${t + 1}`,
@@ -12869,7 +12869,7 @@ function lT(e) {
   }), n;
 }
 function cT(e) {
-  const t = ol(), n = Nc(t, Ao), s = On(n), a = lT(s == null ? void 0 : s.presets), o = [oT(), ...a], r = typeof (s == null ? void 0 : s.activePresetId) == "string" ? s.activePresetId : "", l = o.some((c) => c.id === r) ? r : jr;
+  const t = ol(), n = Nc(t, Co), s = On(n), a = lT(s == null ? void 0 : s.presets), o = [oT(), ...a], r = typeof (s == null ? void 0 : s.activePresetId) == "string" ? s.activePresetId : "", l = o.some((c) => c.id === r) ? r : jr;
   return { presets: o, activePresetId: l };
 }
 function Zi(e, t, n) {
@@ -12877,20 +12877,20 @@ function Zi(e, t, n) {
     id: c.id,
     name: c.name,
     blocks: Av(c.blocks),
-    createdAt: typeof c.createdAt == "number" ? c.createdAt : ro(),
-    updatedAt: typeof c.updatedAt == "number" ? c.updatedAt : ro()
+    createdAt: typeof c.createdAt == "number" ? c.createdAt : lo(),
+    updatedAt: typeof c.updatedAt == "number" ? c.updatedAt : lo()
   })), l = typeof o == "string" && o.trim() ? o : jr;
-  return wv(s, Ao, { presets: r, activePresetId: l });
+  return wv(s, Co, { presets: r, activePresetId: l });
 }
 function uT(e) {
   return {
     name: String(e.name ?? ""),
     blocks: Pi(e.blocks ?? []),
-    exportedAt: ro(),
+    exportedAt: lo(),
     version: "preset-only-1.0"
   };
 }
-function dT(e, t = ro()) {
+function dT(e, t = lo()) {
   const n = String(e ?? "").trim();
   if (!n) return { ok: !1, error: "请先粘贴要导入的预设 JSON。" };
   let s;
@@ -13001,8 +13001,8 @@ function mT(e, t) {
   const n = On(e);
   if (!n) return null;
   const s = typeof n.id == "string" && n.id.trim() ? n.id.trim() : `autofill_${t}`;
-  if (xo(s)) return null;
-  const a = ro(), o = typeof n.createdAt == "number" && Number.isFinite(n.createdAt) ? n.createdAt : a, r = typeof n.updatedAt == "number" && Number.isFinite(n.updatedAt) ? n.updatedAt : o;
+  if (wo(s)) return null;
+  const a = lo(), o = typeof n.createdAt == "number" && Number.isFinite(n.createdAt) ? n.createdAt : a, r = typeof n.updatedAt == "number" && Number.isFinite(n.updatedAt) ? n.updatedAt : o;
   return {
     id: s,
     name: typeof n.name == "string" && n.name.trim() ? n.name : `未命名自动填充 ${t + 1}`,
@@ -13025,14 +13025,14 @@ function gT(e) {
   return { presets: a, activePresetId: r };
 }
 function vT(e, t, n) {
-  const s = ol(), a = Array.isArray(e) ? e : Array.isArray(e == null ? void 0 : e.presets) ? e.presets : [], o = Array.isArray(e) ? t : (e == null ? void 0 : e.activePresetId) ?? null, r = a.filter((c) => c && typeof c == "object" && typeof c.id == "string" && c.id.trim()).filter((c) => !xo(c.id)).map((c) => {
+  const s = ol(), a = Array.isArray(e) ? e : Array.isArray(e == null ? void 0 : e.presets) ? e.presets : [], o = Array.isArray(e) ? t : (e == null ? void 0 : e.activePresetId) ?? null, r = a.filter((c) => c && typeof c == "object" && typeof c.id == "string" && c.id.trim()).filter((c) => !wo(c.id)).map((c) => {
     const u = {
       id: c.id,
       name: c.name,
       formatGuide: ip(c.formatGuide),
       historyConfig: ea(c.historyConfig),
-      createdAt: typeof c.createdAt == "number" ? c.createdAt : ro(),
-      updatedAt: typeof c.updatedAt == "number" ? c.updatedAt : ro()
+      createdAt: typeof c.createdAt == "number" ? c.createdAt : lo(),
+      updatedAt: typeof c.updatedAt == "number" ? c.updatedAt : lo()
     };
     return c.formatGuideDrawing && typeof c.formatGuideDrawing == "object" && (u.formatGuideDrawing = Pi(c.formatGuideDrawing)), u;
   }), l = typeof o == "string" && o.trim() ? o : Ni;
@@ -13040,10 +13040,10 @@ function vT(e, t, n) {
 }
 function sx(e) {
   const t = ol();
-  let n = On(Nc(t, ka)), s;
+  let n = On(Nc(t, $a)), s;
   if (!n) {
     n = {};
-    const a = On(Nc(t, Ao));
+    const a = On(Nc(t, Co));
     if (a) {
       const r = (Array.isArray(a.presets) ? a.presets : []).find((c) => {
         var u;
@@ -13072,12 +13072,12 @@ function yT(e, t) {
 }
 function bT(e, t, n) {
   const s = ol(), o = {
-    ...On(Nc(s, ka)) ?? {},
+    ...On(Nc(s, $a)) ?? {},
     formatGuide: ip(e),
     historyConfig: ea(t),
-    updatedAt: ro()
+    updatedAt: lo()
   };
-  return wv(s, ka, o);
+  return wv(s, $a, o);
 }
 function kT(e) {
   const t = gT(), n = sx();
@@ -13094,7 +13094,7 @@ function er(e, t) {
   return n.ok ? vT(e.presets, e.activePresetId) : n;
 }
 const $T = "phone_api_config";
-function $a(e) {
+function _a(e) {
   return e && typeof e == "object" && !Array.isArray(e) ? e : {};
 }
 function mr(e, t = "") {
@@ -13112,7 +13112,7 @@ function vh() {
   }
 }
 function o1(e) {
-  const t = $a(e), n = mr(t.apiFormat) === "gemini" ? "gemini" : "openai";
+  const t = _a(e), n = mr(t.apiFormat) === "gemini" ? "gemini" : "openai";
   return {
     url: mr(t.url).trim(),
     key: mr(t.key).trim(),
@@ -13138,12 +13138,12 @@ function ax(e = vh()) {
   } catch {
     return t;
   }
-  const a = $a(s), o = {
+  const a = _a(s), o = {
     enableSecondApi: a.enableSecondApi === !0,
     primary: o1(a.primary),
     secondary: o1(a.secondary),
     viewApiMap: {}
-  }, r = $a(a.viewApiMap);
+  }, r = _a(a.viewApiMap);
   for (const [l, c] of Object.entries(r))
     o.viewApiMap[l] = c === "secondary" ? "secondary" : "primary";
   return o;
@@ -13235,13 +13235,13 @@ async function ls(e) {
 }
 function TT(e, t) {
   try {
-    const n = JSON.parse(e), s = $a(n);
+    const n = JSON.parse(e), s = _a(n);
     if (t === "gemini") {
-      const c = Array.isArray(s.candidates) ? s.candidates : [], u = $a(c[0]), d = $a(u.content);
-      return (Array.isArray(d.parts) ? d.parts : []).map((h) => mr($a(h).text)).filter((h) => h !== "").join("");
+      const c = Array.isArray(s.candidates) ? s.candidates : [], u = _a(c[0]), d = _a(u.content);
+      return (Array.isArray(d.parts) ? d.parts : []).map((h) => mr(_a(h).text)).filter((h) => h !== "").join("");
     }
-    const a = Array.isArray(s.choices) ? s.choices : [], o = $a(a[0]), l = $a(o.message).content;
-    return typeof l == "string" ? l : Array.isArray(l) ? l.map((c) => mr($a(c).text)).filter((c) => c !== "").join("") : "";
+    const a = Array.isArray(s.choices) ? s.choices : [], o = _a(a[0]), l = _a(o.message).content;
+    return typeof l == "string" ? l : Array.isArray(l) ? l.map((c) => mr(_a(c).text)).filter((c) => c !== "").join("") : "";
   } catch {
     return "";
   }
@@ -13946,20 +13946,20 @@ const YT = {
   emits: ["back"],
   setup(e, { emit: t }) {
     const n = e, s = t, a = F(() => n.conversation.kind === "group"), o = F(() => !a.value && /[,，]/.test(n.conversation.name)), r = F(() => Wf(n.conversation.kind, n.conversation.name)), l = F(() => o_(n.conversation.kind, n.conversation.name)), c = F(() => {
-      var we;
-      return ((we = j.state) == null ? void 0 : we.profile.contacts) ?? [];
+      var xe;
+      return ((xe = j.state) == null ? void 0 : xe.profile.contacts) ?? [];
     }), u = F(() => {
-      var we;
-      return ((we = j.state) == null ? void 0 : we.profile.groups) ?? [];
+      var xe;
+      return ((xe = j.state) == null ? void 0 : xe.profile.groups) ?? [];
     }), d = F(() => {
-      var we;
-      return ((we = j.state) == null ? void 0 : we.profile.user.avatar) ?? "";
-    }), m = F(() => a.value ? u.value.find((we) => we.name === n.conversation.name) ?? null : null), h = F(
+      var xe;
+      return ((xe = j.state) == null ? void 0 : xe.profile.user.avatar) ?? "";
+    }), m = F(() => a.value ? u.value.find((xe) => xe.name === n.conversation.name) ?? null : null), h = F(
       () => {
-        var we, Z, ne, Je, nt;
+        var xe, Z, ne, Je, nt;
         return GT({
           registered: m.value !== null,
-          mainMembers: (we = m.value) == null ? void 0 : we.mainMembers,
+          mainMembers: (xe = m.value) == null ? void 0 : xe.mainMembers,
           otherMembers: (Z = m.value) == null ? void 0 : Z.otherMembers,
           user: {
             name: (ne = j.state) == null ? void 0 : ne.profile.user.name,
@@ -13971,39 +13971,39 @@ const YT = {
     ), v = F(() => h.value.statusLabel), y = F(() => !a.value || h.value.canSpeak), b = F(
       () => a.value ? h.value.inputPlaceholder : "发送消息…"
     ), k = F(() => {
-      const we = /* @__PURE__ */ new Map();
-      for (const Z of ho()) we.set(Z.id, Z);
-      return we;
+      const xe = /* @__PURE__ */ new Map();
+      for (const Z of go()) xe.set(Z.id, Z);
+      return xe;
     }), _ = F(() => {
       if (a.value) {
         const Z = u.value.find((ne) => ne.name === n.conversation.name);
         return (Z == null ? void 0 : Z.chatBg) ?? "";
       }
-      const we = c.value.find(
+      const xe = c.value.find(
         (Z) => (Z.nickname || Z.name) === n.conversation.name || Z.nickname === n.conversation.title
       );
-      return (we == null ? void 0 : we.chatBg) ?? "";
+      return (xe == null ? void 0 : xe.chatBg) ?? "";
     }), C = F(() => _.value !== ""), A = F(
       () => _.value ? { backgroundImage: `url("${_.value.replace(/"/g, "%22")}")` } : {}
     );
-    function H(we) {
+    function H(xe) {
       if (n.conversation.kind === "private") return n.conversation.avatar;
-      const Z = c.value.find((ne) => ne.nickname === we || ne.name === we);
+      const Z = c.value.find((ne) => ne.nickname === xe || ne.name === xe);
       return (Z == null ? void 0 : Z.avatar) ?? "";
     }
-    function z(we) {
-      return we.kind === "private" ? n.conversation.avatar : H(we.sender);
+    function z(xe) {
+      return xe.kind === "private" ? n.conversation.avatar : H(xe.sender);
     }
-    function D(we) {
-      return we.quotedId ? H5(we.quotedId, we.quotedSender, k.value.get(we.quotedId)) : "";
+    function D(xe) {
+      return xe.quotedId ? H5(xe.quotedId, xe.quotedSender, k.value.get(xe.quotedId)) : "";
     }
-    function I(we) {
+    function I(xe) {
       var Je;
-      const ne = (((Je = j.state) == null ? void 0 : Je.assets.stickers) ?? []).find((nt) => nt.name === we);
+      const ne = (((Je = j.state) == null ? void 0 : Je.assets.stickers) ?? []).find((nt) => nt.name === xe);
       return (ne == null ? void 0 : ne.url) ?? "";
     }
-    function O(we, Z) {
-      const ne = Z ? iv(we) : we, Je = [], nt = /\[表情[：:]([^\]\n]+)\]/g;
+    function O(xe, Z) {
+      const ne = Z ? iv(xe) : xe, Je = [], nt = /\[表情[：:]([^\]\n]+)\]/g;
       let mt = 0, Yt;
       for (; (Yt = nt.exec(ne)) !== null; ) {
         const Fn = I(Yt[1].trim());
@@ -14011,27 +14011,27 @@ const YT = {
       }
       return mt < ne.length && Je.push({ kind: "text", value: ne.slice(mt) }), Je.length === 0 && Je.push({ kind: "text", value: ne }), Je;
     }
-    function S(we) {
-      const Z = /^(\d{4})-(\d{2})-(\d{2})/.exec(we.dateTime);
+    function S(xe) {
+      const Z = /^(\d{4})-(\d{2})-(\d{2})/.exec(xe.dateTime);
       return Z ? `${Number(Z[1])}年${Number(Z[2])}月${Number(Z[3])}日` : "";
     }
-    function T(we) {
-      const Z = new Date(we);
+    function T(xe) {
+      const Z = new Date(xe);
       return Number.isFinite(Z.getTime()) ? `${Z.getFullYear()}年${Z.getMonth() + 1}月${Z.getDate()}日` : "";
     }
-    function ce(we) {
-      const Z = new Date(we);
-      return Number.isFinite(Z.getTime()) ? `${T(we)} ${Bb(we)}` : "";
+    function ce(xe) {
+      const Z = new Date(xe);
+      return Number.isFinite(Z.getTime()) ? `${T(xe)} ${Bb(xe)}` : "";
     }
     const ie = F(() => {
-      const we = [];
+      const xe = [];
       let Z = "", ne = 0, Je = 0;
       for (const nt of r.value) {
         const mt = Sc(nt.text), Yt = nt.messageType;
         let Fn = null, Ki = null, ml = mt.content;
         Yt === "voice" ? (Fn = nt.media !== null && nt.media.type === "voice" ? nt.media : mt.media !== null && mt.media.type === "voice" ? mt.media : { type: "voice", durationSec: 0 }, ml = mt.messageType === "voice" ? mt.content : nt.text) : Yt === "image" && (Ki = nt.media !== null && nt.media.type === "image" ? nt.media : mt.media !== null && mt.media.type === "image" ? mt.media : { type: "image" }, ml = mt.messageType === "image" ? mt.content : nt.text);
         const Gi = Yt === "voice" ? ne++ : Yt === "image" ? Je++ : -1, Yi = S(nt), o8 = Yi !== Z;
-        Yi !== "" && (Z = Yi), we.push({
+        Yi !== "" && (Z = Yi), xe.push({
           type: "record",
           key: "r-" + nt.id,
           record: nt,
@@ -14047,7 +14047,7 @@ const YT = {
       }
       for (const nt of l.value) {
         const mt = Sc(nt.text), Yt = mt.messageType, Fn = mt.media !== null && mt.media.type === "voice" ? mt.media : null, Ki = mt.media !== null && mt.media.type === "image" ? mt.media : null, ml = Yt === "voice" ? ne++ : Yt === "image" ? Je++ : -1, Gi = T(nt.createdAt), Yi = Gi !== Z;
-        Gi !== "" && (Z = Gi), we.push({
+        Gi !== "" && (Z = Gi), xe.push({
           type: "local",
           key: "l-" + nt.id,
           bubble: nt,
@@ -14061,60 +14061,60 @@ const YT = {
           extra: Tb(nt.text)
         });
       }
-      return we;
+      return xe;
     }), ve = [7, 12, 9, 16, 11, 20, 8, 14, 18, 10, 7, 13, 17, 9, 12, 6], P = /* @__PURE__ */ N(null), V = /* @__PURE__ */ N(0), re = /* @__PURE__ */ N(null), le = /* @__PURE__ */ tn(/* @__PURE__ */ new Set());
     let me = null, be = null;
-    function ke(we) {
-      const Z = Math.max(0, Math.round(Number.isFinite(we) ? we : 0));
+    function ke(xe) {
+      const Z = Math.max(0, Math.round(Number.isFinite(xe) ? xe : 0));
       return `${Math.floor(Z / 60)}:${String(Z % 60).padStart(2, "0")}`;
     }
-    function Ae(we) {
-      return we > 0 ? `${we}″` : "语音";
+    function Ae(xe) {
+      return xe > 0 ? `${xe}″` : "语音";
     }
-    function U(we) {
+    function U(xe) {
       var Z;
-      return ((Z = we.voice) == null ? void 0 : Z.durationSec) ?? 0;
+      return ((Z = xe.voice) == null ? void 0 : Z.durationSec) ?? 0;
     }
-    function ue(we) {
+    function ue(xe) {
       var Z;
-      return ((Z = we.voice) == null ? void 0 : Z.audioUrl) ?? "";
+      return ((Z = xe.voice) == null ? void 0 : Z.audioUrl) ?? "";
     }
-    function _e(we) {
+    function _e(xe) {
       var Z;
-      return ((Z = we.image) == null ? void 0 : Z.url) ?? "";
+      return ((Z = xe.image) == null ? void 0 : Z.url) ?? "";
     }
-    function G(we) {
-      return we.messageType === "voice" && P.value === we.key;
+    function G(xe) {
+      return xe.messageType === "voice" && P.value === xe.key;
     }
-    function pe(we) {
-      if (we.messageType !== "voice" || we.voice === null) return "";
-      const Z = we.voice.durationSec;
-      if (!G(we)) return Ae(Z);
+    function pe(xe) {
+      if (xe.messageType !== "voice" || xe.voice === null) return "";
+      const Z = xe.voice.durationSec;
+      if (!G(xe)) return Ae(Z);
       const ne = Z > 0 ? Z : l1, Je = Math.min(ne, Math.max(0, Math.floor(V.value)));
       return `${ke(Je)} / ${ke(ne)}`;
     }
-    function Ee(we) {
-      return G(we) ? "暂停语音" : ue(we) !== "" ? "播放语音" : "播放语音（模拟播放条与提示音）";
+    function Ee(xe) {
+      return G(xe) ? "暂停语音" : ue(xe) !== "" ? "播放语音" : "播放语音（模拟播放条与提示音）";
     }
     function se() {
       be !== null && (window.clearInterval(be), be = null);
     }
     function Ce() {
       if (se(), me !== null) {
-        const we = me;
+        const xe = me;
         me = null;
         try {
-          we.onended = null, we.onerror = null, we.pause();
+          xe.onended = null, xe.onerror = null, xe.pause();
         } catch {
         }
       }
       P.value = null, V.value = 0;
     }
-    function Te(we, Z) {
+    function Te(xe, Z) {
       se();
       const ne = Date.now();
       V.value = 0, be = window.setInterval(() => {
-        if (P.value !== we) {
+        if (P.value !== xe) {
           se();
           return;
         }
@@ -14124,7 +14124,7 @@ const YT = {
     }
     function L() {
       try {
-        const we = window, Z = we.AudioContext ?? we.webkitAudioContext;
+        const xe = window, Z = xe.AudioContext ?? xe.webkitAudioContext;
         if (Z === void 0) return;
         const ne = new Z(), Je = ne.createOscillator(), nt = ne.createGain();
         Je.type = "sine", Je.frequency.value = 660;
@@ -14139,26 +14139,26 @@ const YT = {
       } catch {
       }
     }
-    function q(we, Z, ne) {
-      if (P.value === we) {
+    function q(xe, Z, ne) {
+      if (P.value === xe) {
         Ce();
         return;
       }
-      Ce(), P.value = we, V.value = 0, re.value = null;
+      Ce(), P.value = xe, V.value = 0, re.value = null;
       const Je = Z > 0 ? Z : l1, nt = typeof ne == "string" ? ne : "";
       if (nt !== "" && typeof Audio < "u")
         try {
           const mt = new Audio(nt);
           me = mt, mt.onended = () => {
-            P.value === we && Ce();
+            P.value === xe && Ce();
           }, mt.onerror = () => {
-            P.value === we && (me = null, re.value = we, Te(we, Je));
+            P.value === xe && (me = null, re.value = xe, Te(xe, Je));
           };
           const Yt = mt.play();
           Yt !== void 0 && typeof Yt.catch == "function" && Yt.catch(() => {
-            P.value === we && (me = null, re.value = we, Te(we, Je));
+            P.value === xe && (me = null, re.value = xe, Te(xe, Je));
           }), se(), be = window.setInterval(() => {
-            if (P.value !== we) {
+            if (P.value !== xe) {
               se();
               return;
             }
@@ -14171,30 +14171,30 @@ const YT = {
         } catch {
           me = null;
         }
-      Te(we, Je), L();
+      Te(xe, Je), L();
     }
-    function $(we) {
-      we.voice !== null && q(we.key, we.voice.durationSec, we.voice.audioUrl);
+    function $(xe) {
+      xe.voice !== null && q(xe.key, xe.voice.durationSec, xe.voice.audioUrl);
     }
-    function x(we) {
-      return `${we.key}|${_e(we)}`;
+    function x(xe) {
+      return `${xe.key}|${_e(xe)}`;
     }
-    function M(we) {
-      return le.has(x(we));
+    function M(xe) {
+      return le.has(x(xe));
     }
-    function fe(we) {
-      le.add(x(we));
+    function fe(xe) {
+      le.add(x(xe));
     }
-    function Re(we) {
-      le.delete(x(we));
+    function Re(xe) {
+      le.delete(x(xe));
     }
     const je = /* @__PURE__ */ N(""), Q = /* @__PURE__ */ N(null), te = /* @__PURE__ */ N(null), ye = /* @__PURE__ */ N(null), Ue = F(() => je.value.trim().length > 0 && y.value), Ve = /* @__PURE__ */ N(!1), Ge = /* @__PURE__ */ N("none"), Be = F(() => {
       var ne;
-      const we = (ne = j.state) == null ? void 0 : ne.assets;
-      return (Array.isArray(we == null ? void 0 : we.backgrounds) ? we.backgrounds : []).filter((Je) => typeof Je == "string" && Je.trim() !== "").map((Je, nt) => ({ url: Je, label: `图库图片 ${nt + 1}` }));
+      const xe = (ne = j.state) == null ? void 0 : ne.assets;
+      return (Array.isArray(xe == null ? void 0 : xe.backgrounds) ? xe.backgrounds : []).filter((Je) => typeof Je == "string" && Je.trim() !== "").map((Je, nt) => ({ url: Je, label: `图库图片 ${nt + 1}` }));
     }), J = F(() => {
-      var we;
-      return ((we = j.state) == null ? void 0 : we.assets.stickers) ?? [];
+      var xe;
+      return ((xe = j.state) == null ? void 0 : xe.assets.stickers) ?? [];
     }), W = ["😀", "😄", "😁", "😊", "🥰", "😍", "😘", "😳", "🥺", "😭", "😤", "😡", "😴", "🤔", "🙃", "😎", "🤗", "😋", "😜", "🤭", "😶", "😔", "🥳", "😇", "👍", "👏", "🙏", "❤️", "💔", "✨", "🌸", "🎉", "☕", "🌙", "⭐", "🍀"], de = /* @__PURE__ */ N("idle"), K = /* @__PURE__ */ N(0), R = /* @__PURE__ */ N(0), We = /* @__PURE__ */ N(""), Y = /* @__PURE__ */ N(null), he = F(() => de.value === "simulated");
     let X = null, Oe = 0;
     function Fe() {
@@ -14208,13 +14208,13 @@ const YT = {
     }
     function at() {
       Fe();
-      const we = Oe;
+      const xe = Oe;
       X = window.setInterval(() => {
         if (!he.value) {
           Fe();
           return;
         }
-        K.value = (Date.now() - we) / 1e3, K.value >= c1 && Kn();
+        K.value = (Date.now() - xe) / 1e3, K.value >= c1 && Kn();
       }, 200);
     }
     function pn() {
@@ -14223,11 +14223,11 @@ const YT = {
     function Kn() {
       if (!he.value) return;
       Fe();
-      const we = Math.min(
+      const xe = Math.min(
         c1,
         Math.max(1, Math.round((Date.now() - Oe) / 1e3))
       );
-      R.value = we, K.value = we, de.value = "done";
+      R.value = xe, K.value = xe, de.value = "done";
     }
     function ys() {
       if (he.value) {
@@ -14241,12 +14241,12 @@ const YT = {
         Y.value = "请先点击“停止录音”结束计时模拟，再发送语音。";
         return;
       }
-      const we = NC({ durationSec: R.value, transcript: We.value });
-      if (!we.ok || we.text === void 0) {
-        Y.value = we.error ?? "语音消息无效。";
+      const xe = NC({ durationSec: R.value, transcript: We.value });
+      if (!xe.ok || xe.text === void 0) {
+        Y.value = xe.error ?? "语音消息无效。";
         return;
       }
-      const Z = Lu(n.conversation.kind, n.conversation.name, we.text);
+      const Z = Lu(n.conversation.kind, n.conversation.name, xe.text);
       if (!Z.ok) {
         Y.value = Z.error ?? "发送失败，请稍后重试。";
         return;
@@ -14267,12 +14267,12 @@ const YT = {
     }
     function ae() {
       Se.value = null;
-      const we = Cb({ description: Kt.value, url: Le.value });
-      if (!we.ok || we.text === void 0) {
-        Se.value = we.error ?? "图片消息无效。";
+      const xe = Cb({ description: Kt.value, url: Le.value });
+      if (!xe.ok || xe.text === void 0) {
+        Se.value = xe.error ?? "图片消息无效。";
         return;
       }
-      const Z = Lu(n.conversation.kind, n.conversation.name, we.text);
+      const Z = Lu(n.conversation.kind, n.conversation.name, xe.text);
       if (!Z.ok) {
         Se.value = Z.error ?? "发送失败，请稍后重试。";
         return;
@@ -14281,16 +14281,16 @@ const YT = {
         $s();
       }), Au();
     }
-    const et = /* @__PURE__ */ N(""), ge = /* @__PURE__ */ N(""), vt = /* @__PURE__ */ N(null), pt = /* @__PURE__ */ N(""), bs = /* @__PURE__ */ N(""), Ha = /* @__PURE__ */ N(""), Ks = /* @__PURE__ */ N(null), ha = /* @__PURE__ */ N(""), za = /* @__PURE__ */ N(""), Va = /* @__PURE__ */ N(""), ds = /* @__PURE__ */ N(null), ee = /* @__PURE__ */ N(""), E = /* @__PURE__ */ N(""), Ne = /* @__PURE__ */ N(""), bt = /* @__PURE__ */ N(null);
+    const et = /* @__PURE__ */ N(""), ge = /* @__PURE__ */ N(""), vt = /* @__PURE__ */ N(null), pt = /* @__PURE__ */ N(""), bs = /* @__PURE__ */ N(""), za = /* @__PURE__ */ N(""), Ks = /* @__PURE__ */ N(null), ha = /* @__PURE__ */ N(""), Va = /* @__PURE__ */ N(""), qa = /* @__PURE__ */ N(""), ds = /* @__PURE__ */ N(null), ee = /* @__PURE__ */ N(""), E = /* @__PURE__ */ N(""), Ne = /* @__PURE__ */ N(""), bt = /* @__PURE__ */ N(null);
     function xn() {
-      et.value = "", ge.value = "", vt.value = null, pt.value = "", bs.value = "", Ha.value = "", Ks.value = null, ha.value = "", za.value = "", Va.value = "", ds.value = null, ee.value = "", E.value = "", Ne.value = "", bt.value = null;
+      et.value = "", ge.value = "", vt.value = null, pt.value = "", bs.value = "", za.value = "", Ks.value = null, ha.value = "", Va.value = "", qa.value = "", ds.value = null, ee.value = "", E.value = "", Ne.value = "", bt.value = null;
     }
-    function Ds(we, Z, ne, Je) {
-      if (we === void 0) {
+    function Ds(xe, Z, ne, Je) {
+      if (xe === void 0) {
         ne(Z ?? "消息无效。");
         return;
       }
-      const nt = Lu(n.conversation.kind, n.conversation.name, we);
+      const nt = Lu(n.conversation.kind, n.conversation.name, xe);
       if (!nt.ok) {
         ne(nt.error ?? "发送失败，请稍后重试。");
         return;
@@ -14299,12 +14299,12 @@ const YT = {
         $s();
       }), Au();
     }
-    function Zo() {
+    function ei() {
       vt.value = null;
-      const we = JC({ amount: et.value, note: ge.value });
+      const xe = JC({ amount: et.value, note: ge.value });
       Ds(
-        we.ok ? we.text : void 0,
-        we.error,
+        xe.ok ? xe.text : void 0,
+        xe.error,
         (Z) => {
           vt.value = Z;
         },
@@ -14313,44 +14313,44 @@ const YT = {
         }
       );
     }
-    function ei() {
+    function ti() {
       Ks.value = null;
-      const we = XC({ name: pt.value, size: bs.value, description: Ha.value });
+      const xe = XC({ name: pt.value, size: bs.value, description: za.value });
       Ds(
-        we.ok ? we.text : void 0,
-        we.error,
+        xe.ok ? xe.text : void 0,
+        xe.error,
         (Z) => {
           Ks.value = Z;
         },
         () => {
-          pt.value = "", bs.value = "", Ha.value = "";
+          pt.value = "", bs.value = "", za.value = "";
         }
       );
     }
     function ks() {
       ds.value = null;
-      const we = QC({
+      const xe = QC({
         myLocation: ha.value,
-        partnerLocation: za.value,
-        distance: Va.value
+        partnerLocation: Va.value,
+        distance: qa.value
       });
       Ds(
-        we.ok ? we.text : void 0,
-        we.error,
+        xe.ok ? xe.text : void 0,
+        xe.error,
         (Z) => {
           ds.value = Z;
         },
         () => {
-          ha.value = "", za.value = "", Va.value = "";
+          ha.value = "", Va.value = "", qa.value = "";
         }
       );
     }
     function ga() {
       bt.value = null;
-      const we = ZC({ title: ee.value, url: E.value, summary: Ne.value });
+      const xe = ZC({ title: ee.value, url: E.value, summary: Ne.value });
       Ds(
-        we.ok ? we.text : void 0,
-        we.error,
+        xe.ok ? xe.text : void 0,
+        xe.error,
         (Z) => {
           bt.value = Z;
         },
@@ -14359,37 +14359,37 @@ const YT = {
         }
       );
     }
-    function qa() {
+    function Ka() {
       De(), Se.value = null, xn(), Ge.value = "none", Ve.value = !1;
     }
     function zi() {
       if (Ve.value) {
-        qa();
+        Ka();
         return;
       }
       Ve.value = !0, Ge.value = "none";
     }
-    function gu(we) {
-      we !== "voice" && (he.value || de.value !== "idle" || We.value !== "" || R.value !== 0) && De(), we !== "image" && (Se.value !== null || ze.value) && (Se.value = null, ze.value = !1), we !== "transfer" && (vt.value = null), we !== "file" && (Ks.value = null), we !== "location" && (ds.value = null), we !== "link" && (bt.value = null);
+    function gu(xe) {
+      xe !== "voice" && (he.value || de.value !== "idle" || We.value !== "" || R.value !== 0) && De(), xe !== "image" && (Se.value !== null || ze.value) && (Se.value = null, ze.value = !1), xe !== "transfer" && (vt.value = null), xe !== "file" && (Ks.value = null), xe !== "location" && (ds.value = null), xe !== "link" && (bt.value = null);
     }
-    function Gt(we) {
-      if (Ge.value === we) {
-        we === "voice" && De(), we === "image" && (Se.value = null), we === "transfer" && (vt.value = null), we === "file" && (Ks.value = null), we === "location" && (ds.value = null), we === "link" && (bt.value = null), Ge.value = "none";
+    function Gt(xe) {
+      if (Ge.value === xe) {
+        xe === "voice" && De(), xe === "image" && (Se.value = null), xe === "transfer" && (vt.value = null), xe === "file" && (Ks.value = null), xe === "location" && (ds.value = null), xe === "link" && (bt.value = null), Ge.value = "none";
         return;
       }
-      gu(we), Ge.value = we, we === "voice" && (Y.value = null), we === "image" && Kt.value === "" && Le.value === "" && (Se.value = null);
+      gu(xe), Ge.value = xe, xe === "voice" && (Y.value = null), xe === "image" && Kt.value === "" && Le.value === "" && (Se.value = null);
     }
-    function pl(we) {
-      Q.value !== null && (Q.value = null), je.value = je.value + we, qa(), kt(() => {
+    function pl(xe) {
+      Q.value !== null && (Q.value = null), je.value = je.value + xe, Ka(), kt(() => {
         var Z;
-        go(), (Z = te.value) == null || Z.focus(), $s();
+        vo(), (Z = te.value) == null || Z.focus(), $s();
       });
     }
-    function vu(we) {
-      pl(`[表情：${we}]`);
+    function vu(xe) {
+      pl(`[表情：${xe}]`);
     }
-    function yu(we) {
-      const Z = Cb({ description: we.label, url: we.url });
+    function yu(xe) {
+      const Z = Cb({ description: xe.label, url: xe.url });
       if (!Z.ok || Z.text === void 0) {
         Se.value = Z.error ?? "图片消息无效。";
         return;
@@ -14406,13 +14406,13 @@ const YT = {
     }
     function bu() {
       var nt, mt;
-      const we = (mt = (nt = j.state) == null ? void 0 : nt.modules) == null ? void 0 : mt.music, Z = Array.isArray(we == null ? void 0 : we.tracks) ? we.tracks : [];
+      const xe = (mt = (nt = j.state) == null ? void 0 : nt.modules) == null ? void 0 : mt.music, Z = Array.isArray(xe == null ? void 0 : xe.tracks) ? xe.tracks : [];
       let ne = "";
-      if (typeof (we == null ? void 0 : we.currentTrackId) == "string")
+      if (typeof (xe == null ? void 0 : xe.currentTrackId) == "string")
         for (const Yt of Z) {
           if (!Yt || typeof Yt != "object") continue;
           const Fn = Yt;
-          if (Fn.id === we.currentTrackId && typeof Fn.title == "string") {
+          if (Fn.id === xe.currentTrackId && typeof Fn.title == "string") {
             ne = Fn.title.trim();
             break;
           }
@@ -14423,22 +14423,22 @@ const YT = {
       }, () => {
       });
     }
-    function ku(we) {
-      pl(we);
+    function ku(xe) {
+      pl(xe);
     }
     function $s() {
-      const we = ye.value;
-      we && (we.scrollTop = we.scrollHeight);
+      const xe = ye.value;
+      xe && (xe.scrollTop = xe.scrollHeight);
     }
-    function go() {
-      const we = te.value;
-      if (!we) return;
-      we.style.height = "auto";
-      const Z = Math.min(Math.max(we.scrollHeight, 38), 96);
-      we.style.height = `${Z}px`;
+    function vo() {
+      const xe = te.value;
+      if (!xe) return;
+      xe.style.height = "auto";
+      const Z = Math.min(Math.max(xe.scrollHeight, 38), 96);
+      xe.style.height = `${Z}px`;
     }
     function $u() {
-      Q.value !== null && (Q.value = null), go();
+      Q.value !== null && (Q.value = null), vo();
     }
     function _u() {
       if (!y.value) {
@@ -14446,38 +14446,38 @@ const YT = {
         return;
       }
       if (!Ue.value) return;
-      const we = Lu(n.conversation.kind, n.conversation.name, je.value);
-      if (!we.ok) {
-        Q.value = we.error ?? "发送失败，请稍后重试。";
+      const xe = Lu(n.conversation.kind, n.conversation.name, je.value);
+      if (!xe.ok) {
+        Q.value = xe.error ?? "发送失败，请稍后重试。";
         return;
       }
-      je.value = "", Q.value = null, qa(), kt(() => {
+      je.value = "", Q.value = null, Ka(), kt(() => {
         var Z;
-        go(), $s(), (Z = te.value) == null || Z.focus();
+        vo(), $s(), (Z = te.value) == null || Z.focus();
       }), Au();
     }
-    function xu(we) {
-      const Z = C5(we);
+    function xu(xe) {
+      const Z = C5(xe);
       if (!Z.ok) {
         Q.value = Z.error ?? "撤回失败，请稍后重试。";
         return;
       }
       Q.value = null, kt(() => {
-        go(), $s();
+        vo(), $s();
       });
     }
-    const ti = /* @__PURE__ */ N(null), vo = /* @__PURE__ */ N(""), Ka = /* @__PURE__ */ N(null);
-    function wu(we) {
-      Ce(), Ve.value && qa(), ti.value = we.id, vo.value = we.text, Ka.value = null;
+    const ni = /* @__PURE__ */ N(null), yo = /* @__PURE__ */ N(""), Ga = /* @__PURE__ */ N(null);
+    function wu(xe) {
+      Ce(), Ve.value && Ka(), ni.value = xe.id, yo.value = xe.text, Ga.value = null;
     }
     function Vi() {
-      ti.value = null, vo.value = "", Ka.value = null;
+      ni.value = null, yo.value = "", Ga.value = null;
     }
-    function qe(we) {
-      Ka.value = null;
-      const Z = h5(we, vo.value);
+    function qe(xe) {
+      Ga.value = null;
+      const Z = h5(xe, yo.value);
       if (!Z.ok) {
-        Ka.value = Z.error ?? "保存失败，请稍后重试。";
+        Ga.value = Z.error ?? "保存失败，请稍后重试。";
         return;
       }
       Vi(), kt(() => {
@@ -14486,7 +14486,7 @@ const YT = {
     }
     dn(() => {
       Eb(n.conversation.kind, n.conversation.name), Db(n.conversation.kind, n.conversation.name), kt(() => {
-        $s(), go();
+        $s(), vo();
       });
     }), ht(
       () => [r.value.length, l.value.length],
@@ -14497,20 +14497,20 @@ const YT = {
       Ce(), De(), Eb(null);
     });
     const Rt = /* @__PURE__ */ N(!1), Nn = /* @__PURE__ */ N(null);
-    let qi = !0, ni = null, By = !1;
+    let qi = !0, va = null, By = !1;
     ln(() => {
-      qi = !1, ni !== null && (clearTimeout(ni), ni = null);
+      qi = !1, va !== null && (clearTimeout(va), va = null);
     });
     function a8() {
       var Z;
-      const we = j.state;
-      return ((Z = we == null ? void 0 : we.settings) == null ? void 0 : Z.chatReplyOnSend) !== !1;
+      const xe = j.state;
+      return ((Z = xe == null ? void 0 : xe.settings) == null ? void 0 : Z.chatReplyOnSend) !== !1;
     }
     function Au() {
-      typeof window > "u" || (ni !== null && window.clearTimeout(ni), ni = window.setTimeout(() => {
-        if (ni = null, !qi || Rt.value || !a8()) return;
-        const we = n.conversation.kind === "group" ? "groupChat" : "privateChat";
-        if (!jn(we)) {
+      typeof window > "u" || (va !== null && window.clearTimeout(va), va = window.setTimeout(() => {
+        if (va = null, !qi || Rt.value || !a8()) return;
+        const xe = n.conversation.kind === "group" ? "groupChat" : "privateChat";
+        if (!jn(xe)) {
           By || (By = !0, Nn.value = {
             kind: "error",
             text: "未配置外部 API，未自动生成回复。请到「设置 → API 配置」填写并保存。"
@@ -14520,13 +14520,13 @@ const YT = {
         Uy(!0);
       }, 800));
     }
-    async function Uy(we = !1) {
-      if (!Rt.value) {
+    async function Uy(xe = !1) {
+      if (!xe && va !== null && (clearTimeout(va), va = null), !Rt.value) {
         Rt.value = !0, Nn.value = null;
         try {
           const Z = await qT(n.conversation.kind, n.conversation.name);
           if (!qi) return;
-          Z.ok ? (Nn.value = { kind: "ok", text: `${we ? "已自动生成" : "已生成"} ${Z.added} 条回复` }, await kt(), qi && $s()) : Nn.value = { kind: "error", text: Z.error ?? Z.skipped ?? "生成失败，请稍后重试。" };
+          Z.ok ? (Nn.value = { kind: "ok", text: `${xe ? "已自动生成" : "已生成"} ${Z.added} 条回复` }, await kt(), qi && $s()) : Nn.value = { kind: "error", text: Z.error ?? Z.skipped ?? "生成失败，请稍后重试。" };
         } catch (Z) {
           qi && (Nn.value = { kind: "error", text: `生成失败：${Z instanceof Error && Z.message ? Z.message : String(Z)}` });
         } finally {
@@ -14534,7 +14534,7 @@ const YT = {
         }
       }
     }
-    return (we, Z) => (f(), p("div", {
+    return (xe, Z) => (f(), p("div", {
       class: "chat-detail chat-custom-css-enabled sp-chat",
       "data-sp-test": "chat",
       "data-conversation-kind": e.conversation.kind,
@@ -14582,7 +14582,7 @@ const YT = {
             ])
           ])
         ]),
-        Z[43] || (Z[43] = $t('<span class="chat-header-icons header-icons" aria-hidden="true" data-v-1a061f86><svg class="header-icon fa fa-phone-alt" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" data-v-1a061f86><path d="M6.6 2.6a2.2 2.2 0 0 1 2.6.8l1.6 2.8a2.1 2.1 0 0 1-.3 2.6l-1.3 1.2c.7 1.6 2.1 3.1 3.7 3.9l1.3-1.1a2.1 2.1 0 0 1 2.6-.2l2.7 1.7c1 .7 1.2 2.1.4 3.1l-1.2 1.4c-.8 1-2.2 1.5-3.5 1.2C9 18.6 5.4 15.1 3.4 9.5 3 8.3 3.4 7 4.4 6.1z" data-v-1a061f86></path></svg><svg class="header-icon fa fa-user" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" data-v-1a061f86><circle cx="12" cy="8" r="4" data-v-1a061f86></circle><path d="M4.4 21c0-4.1 3.4-7.2 7.6-7.2s7.6 3.1 7.6 7.2z" data-v-1a061f86></path></svg></span>', 1)),
+        Z[43] || (Z[43] = $t('<span class="chat-header-icons header-icons" aria-hidden="true" data-v-4fe65312><svg class="header-icon fa fa-phone-alt" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" data-v-4fe65312><path d="M6.6 2.6a2.2 2.2 0 0 1 2.6.8l1.6 2.8a2.1 2.1 0 0 1-.3 2.6l-1.3 1.2c.7 1.6 2.1 3.1 3.7 3.9l1.3-1.1a2.1 2.1 0 0 1 2.6-.2l2.7 1.7c1 .7 1.2 2.1.4 3.1l-1.2 1.4c-.8 1-2.2 1.5-3.5 1.2C9 18.6 5.4 15.1 3.4 9.5 3 8.3 3.4 7 4.4 6.1z" data-v-4fe65312></path></svg><svg class="header-icon fa fa-user" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" data-v-4fe65312><circle cx="12" cy="8" r="4" data-v-4fe65312></circle><path d="M4.4 21c0-4.1 3.4-7.2 7.6-7.2s7.6 3.1 7.6 7.2z" data-v-4fe65312></path></svg></span>', 1)),
         i("button", {
           type: "button",
           class: "chat-ai-reply",
@@ -14638,7 +14638,7 @@ const YT = {
             }, null, 8, ["src", "name"]),
             i("div", RN, [
               a.value || o.value ? (f(), p("span", PN, g(ne.record.sender), 1)) : w("", !0),
-              xe(Nb)(ne.extra.kind) ? (f(), p("div", {
+              we(Nb)(ne.extra.kind) ? (f(), p("div", {
                 key: 1,
                 class: "msg-center",
                 "data-sp-test": "message-center-" + ne.extra.kind
@@ -14822,7 +14822,7 @@ const YT = {
                   "data-sp-test": "message-edited",
                   title: "本机编辑于 " + ce(ne.record.editedAt)
                 }, "已编辑", 8, r9)) : w("", !0),
-                ti.value !== ne.record.id ? (f(), p("button", {
+                ni.value !== ne.record.id ? (f(), p("button", {
                   key: 1,
                   type: "button",
                   class: "msg-edit-btn",
@@ -14841,19 +14841,19 @@ const YT = {
                   onClick: Vi
                 }, "收起"))
               ]),
-              ti.value === ne.record.id ? (f(), p("div", c9, [
+              ni.value === ne.record.id ? (f(), p("div", c9, [
                 Ie(i("textarea", {
-                  "onUpdate:modelValue": Z[2] || (Z[2] = (Je) => vo.value = Je),
+                  "onUpdate:modelValue": Z[2] || (Z[2] = (Je) => yo.value = Je),
                   class: "msg-edit-input",
                   "data-sp-test": "message-edit-input",
                   rows: "3",
                   "aria-label": "编辑消息正文",
                   placeholder: "修改消息正文（语音 / 图片标记可保留或改写）"
                 }, null, 512), [
-                  [Pe, vo.value]
+                  [Pe, yo.value]
                 ]),
                 Z[48] || (Z[48] = i("p", { class: "msg-edit-hint" }, "只改本机手机总账，不改酒馆聊天正文。语音写「[语音 8秒] 转写」，图片写「[图片：描述](链接)」。", -1)),
-                Ka.value ? (f(), p("p", u9, "⚠️ " + g(Ka.value), 1)) : w("", !0),
+                Ga.value ? (f(), p("p", u9, "⚠️ " + g(Ga.value), 1)) : w("", !0),
                 i("div", d9, [
                   i("button", {
                     type: "button",
@@ -14880,7 +14880,7 @@ const YT = {
             title: "消息编号：" + ne.bubble.id
           }, [
             i("div", m9, [
-              xe(Nb)(ne.extra.kind) ? (f(), p("div", {
+              we(Nb)(ne.extra.kind) ? (f(), p("div", {
                 key: 0,
                 class: "msg-center",
                 "data-sp-test": "local-message-center-" + ne.extra.kind
@@ -15041,7 +15041,7 @@ const YT = {
                 ]))
               ], 10, g9)),
               i("div", D9, [
-                i("time", O9, g(xe(Bb)(ne.bubble.createdAt)), 1),
+                i("time", O9, g(we(Bb)(ne.bubble.createdAt)), 1),
                 i("span", {
                   class: $e(["msg-status", "msg-status--" + ne.bubble.status]),
                   title: "消息编号：" + ne.bubble.id
@@ -15474,7 +15474,7 @@ const YT = {
                 class: "media-send-btn",
                 "data-sp-test": "transfer-send",
                 title: "发送转账卡片并写入预发送队列",
-                onClick: Zo
+                onClick: ei
               }, "发送转账")
             ])
           ])) : Ge.value === "file" ? (f(), p("div", TM, [
@@ -15521,7 +15521,7 @@ const YT = {
               i("label", OM, [
                 Z[77] || (Z[77] = i("span", null, "说明（可选）", -1)),
                 Ie(i("input", {
-                  "onUpdate:modelValue": Z[28] || (Z[28] = (ne) => Ha.value = ne),
+                  "onUpdate:modelValue": Z[28] || (Z[28] = (ne) => za.value = ne),
                   class: "media-input",
                   type: "text",
                   maxlength: "200",
@@ -15529,7 +15529,7 @@ const YT = {
                   placeholder: "例如：想买的书",
                   "aria-label": "文件说明（可选）"
                 }, null, 512), [
-                  [Pe, Ha.value]
+                  [Pe, za.value]
                 ])
               ])
             ]),
@@ -15546,7 +15546,7 @@ const YT = {
                 class: "media-send-btn",
                 "data-sp-test": "file-send",
                 title: "发送文件消息并写入预发送队列",
-                onClick: ei
+                onClick: ti
               }, "发送文件")
             ])
           ])) : Ge.value === "location" ? (f(), p("div", PM, [
@@ -15579,7 +15579,7 @@ const YT = {
               i("label", UM, [
                 Z[80] || (Z[80] = i("span", null, "对方位置（可选）", -1)),
                 Ie(i("input", {
-                  "onUpdate:modelValue": Z[32] || (Z[32] = (ne) => za.value = ne),
+                  "onUpdate:modelValue": Z[32] || (Z[32] = (ne) => Va.value = ne),
                   class: "media-input",
                   type: "text",
                   maxlength: "200",
@@ -15587,13 +15587,13 @@ const YT = {
                   placeholder: "例如：三花猫咖",
                   "aria-label": "对方位置（可选）"
                 }, null, 512), [
-                  [Pe, za.value]
+                  [Pe, Va.value]
                 ])
               ]),
               i("label", HM, [
                 Z[81] || (Z[81] = i("span", null, "距离（可选）", -1)),
                 Ie(i("input", {
-                  "onUpdate:modelValue": Z[33] || (Z[33] = (ne) => Va.value = ne),
+                  "onUpdate:modelValue": Z[33] || (Z[33] = (ne) => qa.value = ne),
                   class: "media-input",
                   type: "text",
                   maxlength: "40",
@@ -15601,7 +15601,7 @@ const YT = {
                   placeholder: "例如：1.2km",
                   "aria-label": "距离（可选）"
                 }, null, 512), [
-                  [Pe, Va.value]
+                  [Pe, qa.value]
                 ])
               ])
             ]),
@@ -15745,7 +15745,7 @@ const YT = {
       ])
     ], 8, _N));
   }
-}), oE = /* @__PURE__ */ Tt(aE, [["__scopeId", "data-v-1a061f86"]]), iE = { class: "friend-dialog-panel" }, rE = { class: "friend-dialog-head" }, lE = { class: "friend-dialog-field" }, cE = { class: "friend-dialog-field" }, uE = { class: "friend-dialog-field" }, dE = { class: "friend-dialog-field" }, fE = {
+}), oE = /* @__PURE__ */ Tt(aE, [["__scopeId", "data-v-4fe65312"]]), iE = { class: "friend-dialog-panel" }, rE = { class: "friend-dialog-head" }, lE = { class: "friend-dialog-field" }, cE = { class: "friend-dialog-field" }, uE = { class: "friend-dialog-field" }, dE = { class: "friend-dialog-field" }, fE = {
   key: 0,
   class: "friend-dialog-avatars",
   "data-sp-test": "add-friend-avatars"
@@ -15986,7 +15986,7 @@ const YT = {
   setup(e, { emit: t }) {
     const n = t, s = F(() => Q$()), a = F(() => {
       const O = /* @__PURE__ */ new Map();
-      for (const S of ho()) {
+      for (const S of go()) {
         if (S.unread !== !0) continue;
         const T = cr(S.kind, S.conversationName);
         O.set(T, (O.get(T) ?? 0) + 1);
@@ -16052,7 +16052,7 @@ const YT = {
           "aria-label": "返回首页",
           title: "返回首页",
           onClick: S[0] || (S[0] = //@ts-ignore
-          (...T) => xe(is) && xe(is)(...T))
+          (...T) => we(is) && we(is)(...T))
         }, [...S[4] || (S[4] = [
           i("svg", {
             width: "18",
@@ -16156,7 +16156,7 @@ const YT = {
               ]),
               i("span", {
                 class: $e(["conversation-preview sp-conversation-preview", { "conversation-preview--empty": !T.latest }])
-              }, g(xe(Yp)(T.latest)), 3)
+              }, g(we(Yp)(T.latest)), 3)
             ]),
             a.value.get(T.key) ? (f(), p("span", DE, g(a.value.get(T.key)), 1)) : T.kind === "group" ? (f(), p("span", OE, "群")) : w("", !0)
           ], 8, SE))), 128)),
@@ -16183,7 +16183,7 @@ const YT = {
                 i("span", VE, g(T.name), 1),
                 T.unread > 0 ? (f(), p("span", qE, g(T.unread), 1)) : w("", !0)
               ]),
-              i("span", KE, g(T.latest ? xe(Yp)(T.latest) : "还没有消息"), 1)
+              i("span", KE, g(T.latest ? we(Yp)(T.latest) : "还没有消息"), 1)
             ]),
             i("button", {
               type: "button",
@@ -16226,7 +16226,7 @@ const YT = {
                 i("span", t7, g(T.title), 1),
                 T.latest ? (f(), p("time", n7, g(T.latest.time), 1)) : w("", !0)
               ]),
-              i("span", s7, g(T.latest ? xe(Yp)(T.latest) : "还没有消息"), 1)
+              i("span", s7, g(T.latest ? we(Yp)(T.latest) : "还没有消息"), 1)
             ]),
             T.unread > 0 ? (f(), p("span", a7, g(T.unread), 1)) : w("", !0)
           ], 8, XE))), 128))
@@ -16333,7 +16333,7 @@ const YT = {
   component: m7,
   chrome: "none"
 };
-function Yo(e) {
+function Wo(e) {
   if (!e || typeof e != "object") return "我";
   const t = typeof e.nickname == "string" ? e.nickname.trim() : "";
   if (t && !/^\{\{[^{}]+\}\}$/.test(t)) return t;
@@ -16349,7 +16349,7 @@ const g7 = 1, u1 = 48, d1 = 2e3, f1 = 600, yd = 12, p1 = [
   { id: "discover", label: "发现", icon: "🧭", hint: "值得一看的分享" },
   { id: "trending", label: "热搜", icon: "🔥", hint: "大家正在讨论" }
 ], v7 = ["分享", "求助", "闲聊", "爆料", "吐槽", "经验"];
-function oo(e) {
+function io(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 function rn(e) {
@@ -16360,7 +16360,7 @@ function zu(e) {
   return Number.isFinite(t) && t > 0 ? Math.floor(t) : 0;
 }
 function rx(e) {
-  if (!oo(e) || typeof e.chatId != "string" || typeof e.blockHash != "string") return;
+  if (!io(e) || typeof e.chatId != "string" || typeof e.blockHash != "string") return;
   const t = e.floor;
   if (!(t !== null && (typeof t != "number" || !Number.isFinite(t))))
     return { chatId: e.chatId, floor: t === null ? null : Math.floor(t), blockHash: e.blockHash };
@@ -16435,7 +16435,7 @@ function _7(e) {
     const a = ts(e);
     return a ? { name: a } : void 0;
   }
-  const t = oo(e) ? e : null;
+  const t = io(e) ? e : null;
   if (!t) return;
   const n = ts(t.name ?? t.author ?? t.user ?? t.nickname ?? t.to);
   if (!n) return;
@@ -16447,7 +16447,7 @@ function x7(e) {
     const r = e.trim();
     return r ? { name: "匿名", time: "", c: r } : null;
   }
-  if (!oo(e)) return null;
+  if (!io(e)) return null;
   let t = rn(e.c ?? e.content ?? e.text ?? e.comment ?? e.body);
   if (!t) return null;
   const n = ts(e.name ?? e.author ?? e.user ?? e.nickname ?? e.sender) || "匿名", s = Mc(e.time ?? e.t ?? e.date ?? e.publishedAt);
@@ -16475,7 +16475,7 @@ function w7(e, t) {
 function ff(e, t = {}) {
   const n = t.createdAt ?? Date.now(), s = [], a = /* @__PURE__ */ new Set();
   function o(r, l) {
-    const c = oo(r) ? r : null, u = x7(r);
+    const c = io(r) ? r : null, u = x7(r);
     if (!u) return;
     !u.reply && l && (u.reply = l.time ? { name: l.name, time: l.time } : { name: l.name });
     const d = dx(u.name, u.time, u.c, u.reply);
@@ -16509,7 +16509,7 @@ function xh(e, t) {
   return n;
 }
 function fx(e, t = {}) {
-  if (!oo(e)) return null;
+  if (!io(e)) return null;
   const n = Iv(e.title ?? e.heading ?? e.subject);
   if (!n) return null;
   const s = t.now ?? Date.now(), a = t.board ?? cx(e.board ?? e.section) ?? "nearby", r = ts(e.author ?? e.name ?? e.nickname ?? e.sender) || t.authorFallback || "匿名", l = rn(e.content ?? e.body ?? e.text ?? e.summary), c = rn(e.category ?? e.tag ?? e.label).slice(0, yd), u = ff(e.comments ?? e.commentList, { createdAt: s }), d = typeof e.comments == "number" ? e.comments : 0, m = Math.max(u.length, zu(e.commentCount), zu(d)), h = e.hot ?? e.heat, v = typeof h == "number" && Number.isFinite(h) ? String(h) : rn(h).slice(0, 12), y = rn(e.id), b = Tv(y) ? y : k7(n), k = e.createdAt, _ = typeof k == "number" && Number.isFinite(k) ? k : s, C = rx(e.source);
@@ -16618,7 +16618,7 @@ function S7(e = Date.now()) {
   return wh(e);
 }
 function I7(e) {
-  return oo(e) ? e.schemaVersion === 1 && oo(e.boards) && oo(e.posts) : !1;
+  return io(e) ? e.schemaVersion === 1 && io(e.boards) && io(e.posts) : !1;
 }
 function ic(e, t = {}) {
   const n = t.now ?? Date.now();
@@ -16627,7 +16627,7 @@ function ic(e, t = {}) {
   const s = wh(n);
   s.createdAt = typeof e.createdAt == "number" && Number.isFinite(e.createdAt) ? e.createdAt : n, s.updatedAt = typeof e.updatedAt == "number" && Number.isFinite(e.updatedAt) ? e.updatedAt : n;
   for (const [r, l] of Object.entries(e.posts)) {
-    if (!oo(l) || rn(r).startsWith("forum-demo-") || rn(l.id).startsWith("forum-demo-")) continue;
+    if (!io(l) || rn(r).startsWith("forum-demo-") || rn(l.id).startsWith("forum-demo-")) continue;
     const c = fx(l, { now: n, authorFallback: "匿名" });
     if (!c || c.id.startsWith("forum-demo-")) continue;
     const u = Tv(r) && !rn(l.id) ? r : c.id;
@@ -16927,7 +16927,7 @@ const Mv = "forum", B7 = /* @__PURE__ */ new Set(["forum", "forumpost", "forumco
 function An(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
-function Ta(e) {
+function Na(e) {
   return typeof e == "string" ? e.trim() : typeof e == "number" && Number.isFinite(e) ? String(e) : "";
 }
 function tr(e) {
@@ -16935,13 +16935,13 @@ function tr(e) {
   return Number.isFinite(t) && t > 0 ? Math.floor(t) : 0;
 }
 function U7(e) {
-  return Ta(e).toLowerCase().replace(/[\s_-]+/g, "");
+  return Na(e).toLowerCase().replace(/[\s_-]+/g, "");
 }
 function H7(e) {
   return Array.isArray(e) ? e.filter(An) : An(e) ? [e] : [];
 }
 function z7(e) {
-  const t = Ta(e).toLowerCase();
+  const t = Na(e).toLowerCase();
   return t === "pinned" || t === "nearby" || t === "discover" || t === "trending" ? t : null;
 }
 function am(e, t, n) {
@@ -16982,29 +16982,29 @@ function b1(e, t, n, s, a) {
         y1(e, u, c, n, s, a) && (o = !0);
     return o;
   }
-  const r = An(t.forum_post) ? t.forum_post : An(t.forumPost) ? t.forumPost : An(t.post) && (Ta(t.post.title) || Ta(t.post.content)) ? t.post : t;
+  const r = An(t.forum_post) ? t.forum_post : An(t.forumPost) ? t.forumPost : An(t.post) && (Na(t.post.title) || Na(t.post.content)) ? t.post : t;
   return y1(e, r, null, n, s, a) && (o = !0), o;
 }
 function V7(e, t) {
-  const n = Ta(e.title ?? e.postTitle ?? e.threadTitle);
+  const n = Na(e.title ?? e.postTitle ?? e.threadTitle);
   if (n) return n;
   if (An(e.post)) {
-    const s = Ta(e.post.title ?? e.post.postTitle);
+    const s = Na(e.post.title ?? e.post.postTitle);
     if (s) return s;
   }
   if (An(e.target)) {
-    const s = Ta(e.target.title ?? e.target.postTitle);
+    const s = Na(e.target.title ?? e.target.postTitle);
     if (s) return s;
   }
   if (typeof e.target == "string") return e.target.trim();
   if (An(t.post)) {
-    const s = Ta(t.post.title ?? t.post.postTitle);
+    const s = Na(t.post.title ?? t.post.postTitle);
     if (s) return s;
   }
   return typeof t.target == "string" ? t.target.trim() : "";
 }
 function q7(e, t, n) {
-  const s = Ta(t.postId ?? n.postId);
+  const s = Na(t.postId ?? n.postId);
   if (s && e.posts[s]) return e.posts[s];
   const a = V7(t, n);
   if (a) return Nv(e, a);
@@ -17049,7 +17049,7 @@ function mx(e, t, n) {
   const s = U7(n == null ? void 0 : n.type);
   if (!B7.has(s)) return !1;
   if (!e || !An(t)) return !0;
-  const a = Date.now(), o = px(e), r = ic(o, { now: a }), l = Ta(n == null ? void 0 : n.blockHash);
+  const a = Date.now(), o = px(e), r = ic(o, { now: a }), l = Na(n == null ? void 0 : n.blockHash);
   if (l && r.appliedHashes.includes(l)) return !0;
   const c = {
     chatId: typeof (n == null ? void 0 : n.chatId) == "string" ? n.chatId : "",
@@ -17266,7 +17266,7 @@ const eD = {
   setup(e) {
     const t = F(() => {
       var Be, J;
-      return Yo((J = (Be = j.state) == null ? void 0 : Be.profile) == null ? void 0 : J.user);
+      return Wo((J = (Be = j.state) == null ? void 0 : Be.profile) == null ? void 0 : J.user);
     });
     function n() {
       const Be = j.state;
@@ -17730,7 +17730,7 @@ const eD = {
         ])) : w("", !0)
       ], 64)) : (f(), p(B, { key: 1 }, [
         i("div", iD, [
-          (f(!0), p(B, null, Me(xe(p1), (W) => (f(), p("button", {
+          (f(!0), p(B, null, Me(we(p1), (W) => (f(), p("button", {
             key: W.id,
             type: "button",
             role: "tab",
@@ -17949,7 +17949,7 @@ const eD = {
           i("div", IO, [
             J[28] || (J[28] = i("label", { class: "spf-field-label" }, "发布到哪个板块", -1)),
             i("div", TO, [
-              (f(!0), p(B, null, Me(xe(p1), (W) => (f(), p("button", {
+              (f(!0), p(B, null, Me(we(p1), (W) => (f(), p("button", {
                 key: W.id,
                 type: "button",
                 class: $e(["spf-board-btn", { active: U.board === W.id }]),
@@ -17988,7 +17988,7 @@ const eD = {
                 i("span", { class: "spf-optional" }, "（可选）")
               ], -1)),
               i("div", OO, [
-                (f(!0), p(B, null, Me(xe(v7), (W, de) => (f(), p("button", {
+                (f(!0), p(B, null, Me(we(v7), (W, de) => (f(), p("button", {
                   key: W,
                   type: "button",
                   class: $e(["spf-cat-chip", { active: U.category === W }]),
@@ -18200,7 +18200,7 @@ function bx(e, t) {
 function eL(e) {
   return _1[bx(e, _1.length)];
 }
-function lo(e) {
+function co(e) {
   const t = ct(e);
   return t && (/^https?:\/\/[^\s]+$/i.test(t) || /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(t)) ? t : "";
 }
@@ -18208,7 +18208,7 @@ const tL = /^(?:linear|radial)-gradient\([#a-zA-Z0-9(),.%\s-]+\)$/;
 function nL(e, t = "") {
   const n = ct(e);
   if (n) {
-    const s = lo(n);
+    const s = co(n);
     if (s)
       return { backgroundImage: `url("${s.replace(/["'\\\r\n]/g, "")}")`, custom: !0 };
     if (tL.test(n))
@@ -18295,7 +18295,7 @@ function oL(e) {
   let n = ct(e.imageUrl ?? e.image_url), s = ct(e.imageDesc ?? e.imageDescription ?? e.image_desc ?? e.imageDescText), a = ct(e.imagePrompt ?? e.image_prompt ?? e.prompt);
   if (typeof t == "string") {
     const u = t.trim();
-    u && (lo(u) ? n || (n = u) : s || (s = u));
+    u && (co(u) ? n || (n = u) : s || (s = u));
   } else if (gs(t)) {
     const u = ct(t.url ?? t.src ?? t.imageUrl ?? t.image_url);
     u && !n && (n = u);
@@ -18304,7 +18304,7 @@ function oL(e) {
     const m = ct(t.prompt);
     m && !a && (a = m);
   }
-  const o = lo(n), r = s.slice(0, hx), l = a.slice(0, 160), c = e.imagePlaceholder === !0 || !!(!o && (r || l));
+  const o = co(n), r = s.slice(0, hx), l = a.slice(0, 160), c = e.imagePlaceholder === !0 || !!(!o && (r || l));
   return { imageUrl: o, imageDesc: r, imagePrompt: l, imagePlaceholder: c };
 }
 function $x(e, t = {}) {
@@ -18499,7 +18499,7 @@ function dL(e, t, n) {
   l && (r.bio = l.slice(0, pf));
   const c = ct(e.email).slice(0, 60);
   c && (r.email = c);
-  const u = lo(e.avatar);
+  const u = co(e.avatar);
   u && (r.avatar = u);
   const d = ct(e.dynamicBg ?? e.dynamic_bg);
   return d && (r.dynamicBg = d), r;
@@ -18605,9 +18605,9 @@ function mL(e, t, n = {}) {
   if (Array.from(a).length > k1)
     return { ok: !1, error: `动态正文不能超过 ${k1} 个字`, field: "content" };
   const o = ct(t.imageUrl);
-  if (o && !lo(o))
+  if (o && !co(o))
     return { ok: !1, error: "配图地址仅支持 http(s) 链接或 data:image 图片，留空会自动生成渐变图", field: "imageUrl" };
-  const r = lo(o), l = ct(t.imageDesc).slice(0, hx), c = ct(t.mood).slice(0, gx), u = Jt(n.author) || "我", d = {
+  const r = co(o), l = ct(t.imageDesc).slice(0, hx), c = ct(t.mood).slice(0, gx), u = Jt(n.author) || "我", d = {
     id: Dv("dyn"),
     name: u,
     content: a,
@@ -18868,7 +18868,7 @@ function Oc(e, t, n) {
     timeLabel: t.time || yx(t.createdAt, n),
     authorInitial: lp(t.name),
     authorSignature: l,
-    authorAvatar: lo(r == null ? void 0 : r.avatar),
+    authorAvatar: co(r == null ? void 0 : r.avatar),
     previewComments: d,
     imageGradient: eL(`${t.id}|${t.name}|${t.mood || t.imageDesc || ""}`),
     hasImageBlock: !!(t.imageUrl || t.imageDesc || t.imagePrompt || t.imagePlaceholder)
@@ -18937,7 +18937,7 @@ function DL(e) {
   return gs(e) ? e : {};
 }
 function OL(e, t, n = {}) {
-  const s = n.now ?? Date.now(), a = Jt(n.userName) || "我", o = DL(n.user), r = Array.isArray(n.contacts) ? n.contacts.filter(gs) : [], l = Jt(t) || a, u = new Set([Et(a), Et(o == null ? void 0 : o.name), Et(o == null ? void 0 : o.nickname)].filter(Boolean)).has(Et(l)), d = r.find((P) => Et(P.name) === Et(l) || Et(P.nickname) === Et(l)), m = il(e, l), h = Lv(e, l), v = r.some((P) => Et(P.name) === Et(l) || Et(P.nickname) === Et(l)), b = (m == null ? void 0 : m.signature) || ct(d == null ? void 0 : d.bio) || (u ? ct(o.bio) : "") || "" || Ch, k = lo((m == null ? void 0 : m.avatar) || (d == null ? void 0 : d.avatar) || (u ? o.avatar : "")), _ = (m == null ? void 0 : m.dynamicBg) || (d == null ? void 0 : d.dynamicBg) || "", C = nL(_, `${l}|${b}`), A = (m == null ? void 0 : m.following) ?? 0, H = (m == null ? void 0 : m.followers) ?? 0, z = (m == null ? void 0 : m.likes) ?? 0, D = A + (u ? e.followedNames.length : 0), I = H + (!u && h ? 1 : 0), O = [], S = /* @__PURE__ */ new Set(), T = (P) => {
+  const s = n.now ?? Date.now(), a = Jt(n.userName) || "我", o = DL(n.user), r = Array.isArray(n.contacts) ? n.contacts.filter(gs) : [], l = Jt(t) || a, u = new Set([Et(a), Et(o == null ? void 0 : o.name), Et(o == null ? void 0 : o.nickname)].filter(Boolean)).has(Et(l)), d = r.find((P) => Et(P.name) === Et(l) || Et(P.nickname) === Et(l)), m = il(e, l), h = Lv(e, l), v = r.some((P) => Et(P.name) === Et(l) || Et(P.nickname) === Et(l)), b = (m == null ? void 0 : m.signature) || ct(d == null ? void 0 : d.bio) || (u ? ct(o.bio) : "") || "" || Ch, k = co((m == null ? void 0 : m.avatar) || (d == null ? void 0 : d.avatar) || (u ? o.avatar : "")), _ = (m == null ? void 0 : m.dynamicBg) || (d == null ? void 0 : d.dynamicBg) || "", C = nL(_, `${l}|${b}`), A = (m == null ? void 0 : m.following) ?? 0, H = (m == null ? void 0 : m.followers) ?? 0, z = (m == null ? void 0 : m.likes) ?? 0, D = A + (u ? e.followedNames.length : 0), I = H + (!u && h ? 1 : 0), O = [], S = /* @__PURE__ */ new Set(), T = (P) => {
     const V = e.posts[P];
     !V || S.has(P) || Et(V.name) !== Et(l) || (S.add(P), O.push(V));
   };
@@ -18978,11 +18978,11 @@ function Sr(e) {
   const t = typeof e == "number" ? e : Number(String(e ?? "").trim());
   return Number.isFinite(t) && t > 0 ? Math.floor(t) : 0;
 }
-function Oo(e) {
+function Lo(e) {
   return Us(e).replace(/^@+/, "").trim().slice(0, 24);
 }
-function wo(e) {
-  return Oo(e).toLowerCase();
+function Ao(e) {
+  return Lo(e).toLowerCase();
 }
 function RL(e) {
   return Us(e).toLowerCase().replace(/[\s_-]+/g, "");
@@ -18998,7 +18998,7 @@ function PL(e) {
   var t;
   try {
     const n = (t = e.profile) == null ? void 0 : t.user;
-    return Yo(n);
+    return Wo(n);
   } catch {
     return "我";
   }
@@ -19026,7 +19026,7 @@ function Nh(e, t, n) {
     t.likes !== void 0 && (e.likes = Sr(t.likes));
     const a = Us(t.email).slice(0, 60);
     a && (e.email = a);
-    const o = lo(t.avatar);
+    const o = co(t.avatar);
     o && (e.avatar = o);
     const r = Us(t.dynamicBg ?? t.dynamic_bg);
     r && (e.dynamicBg = r);
@@ -19035,11 +19035,11 @@ function Nh(e, t, n) {
 }
 function Pv(e, t, n, s, a, o = {}) {
   if (!an(t)) return !1;
-  const r = Oo(o.fallbackName) || "匿名", l = $x(t, { now: s, nameFallback: r });
+  const r = Lo(o.fallbackName) || "匿名", l = $x(t, { now: s, nameFallback: r });
   if (!l) return !1;
-  l.isOwn = !!o.userName && wo(l.name) === wo(o.userName), l.source = a;
+  l.isOwn = !!o.userName && Ao(l.name) === Ao(o.userName), l.source = a;
   for (const m of l.comments) m.source = a;
-  const c = l.id && e.posts[l.id] || lL(e, l.name, l.content), u = Oo(o.userName) || "我";
+  const c = l.id && e.posts[l.id] || lL(e, l.name, l.content), u = Lo(o.userName) || "我";
   let d = !1;
   if (c) {
     const m = new Set(c.comments.map((k) => Fr(k.name, k.time, k.c, k.reply))), h = l.comments.filter((k) => !m.has(Fr(k.name, k.time, k.c, k.reply))), v = iL(c, l, s, { preferContent: n !== "home" });
@@ -19049,7 +19049,7 @@ function Pv(e, t, n, s, a, o = {}) {
     const b = Ih(e, v.name, s);
     if (b.postIds.includes(c.id) || (b.postIds = [c.id, ...b.postIds]), Nh(b, t, { includeHomeFields: !1, now: s }), v.isOwn && y && h.length > 0)
       for (const k of h)
-        k.isOwn || wo(k.name) !== wo(u) && Th(e, {
+        k.isOwn || Ao(k.name) !== Ao(u) && Th(e, {
           kind: "comment",
           from: k.name,
           postId: v.id,
@@ -19065,7 +19065,7 @@ function Pv(e, t, n, s, a, o = {}) {
     const v = Ih(e, l.name, s);
     if (v.postIds = [m, ...v.postIds.filter((y) => y !== m)], Nh(v, t, { includeHomeFields: !1, now: s }), l.isOwn && l.comments.length > 0)
       for (const y of l.comments)
-        y.isOwn || wo(y.name) !== wo(u) && Th(e, {
+        y.isOwn || Ao(y.name) !== Ao(u) && Th(e, {
           kind: "comment",
           from: y.name,
           postId: m,
@@ -19085,7 +19085,7 @@ function jL(e, t, n, s, a) {
 }
 function FL(e, t, n, s, a, o) {
   var m;
-  const r = an(t.dynamicHome) ? t.dynamicHome : an(t.dynamic_home) ? t.dynamic_home : an(t.homepage) ? t.homepage : an(t.home) ? t.home : t, l = Oo(r.name ?? r.character ?? r.nickname ?? ((m = n == null ? void 0 : n.attrs) == null ? void 0 : m.character));
+  const r = an(t.dynamicHome) ? t.dynamicHome : an(t.dynamic_home) ? t.dynamic_home : an(t.homepage) ? t.homepage : an(t.home) ? t.home : t, l = Lo(r.name ?? r.character ?? r.nickname ?? ((m = n == null ? void 0 : n.attrs) == null ? void 0 : m.character));
   if (!l) return !1;
   const c = Ih(e, l, s);
   Nh(c, r, { includeHomeFields: !0, now: s });
@@ -19101,7 +19101,7 @@ function BL(e, t, n, s, a, o) {
   var l;
   const r = an(t.dyn) ? t.dyn : an(t.dynamic_post) ? t.dynamic_post : an(t.dynamicPost) ? t.dynamicPost : an(t.post) && (Us(t.post.content) || Us(t.post.c)) ? t.post : t;
   return Pv(e, r, "dyn", s, o, {
-    fallbackName: Oo((l = n == null ? void 0 : n.attrs) == null ? void 0 : l.character) || "匿名",
+    fallbackName: Lo((l = n == null ? void 0 : n.attrs) == null ? void 0 : l.character) || "匿名",
     userName: a
   });
 }
@@ -19110,14 +19110,14 @@ function UL(e, t, n) {
   const s = e.target ?? t.target ?? e.post ?? e.dynamic ?? t.post ?? t.dynamic, a = { author: "", content: "" };
   if (an(s)) {
     const c = Us(s.postId ?? s.post_id ?? s.id);
-    c && (a.postId = c), a.author = Oo(s.name ?? s.author ?? s.user ?? s.nickname), a.content = Us(s.content ?? s.c ?? s.text ?? s.body);
+    c && (a.postId = c), a.author = Lo(s.name ?? s.author ?? s.user ?? s.nickname), a.content = Us(s.content ?? s.c ?? s.text ?? s.body);
   } else if (typeof s == "string") {
     const c = s.trim();
-    c && Us((o = n == null ? void 0 : n.attrs) == null ? void 0 : o.target) === c && /^[A-Za-z0-9_-]{6,}$/.test(c) ? a.postId = c : a.author = Oo(c);
+    c && Us((o = n == null ? void 0 : n.attrs) == null ? void 0 : o.target) === c && /^[A-Za-z0-9_-]{6,}$/.test(c) ? a.postId = c : a.author = Lo(c);
   }
   if (!a.author && !a.postId) {
     const c = Us(e.targetAuthor ?? t.targetAuthor ?? ((r = n == null ? void 0 : n.attrs) == null ? void 0 : r.target) ?? ((l = n == null ? void 0 : n.attrs) == null ? void 0 : l.character));
-    c && (a.author = Oo(c));
+    c && (a.author = Lo(c));
   }
   return a;
 }
@@ -19146,7 +19146,7 @@ function HL(e, t, n, s, a, o) {
   if (v.length === c.comments.length && b === c.commentCount) return !1;
   if (e.posts[c.id] = { ...c, comments: v, commentCount: b, updatedAt: s }, c.isOwn && h.length > 0)
     for (const k of h)
-      k.isOwn || wo(k.name) !== wo(a) && Th(e, {
+      k.isOwn || Ao(k.name) !== Ao(a) && Th(e, {
         kind: "comment",
         from: k.name,
         postId: c.id,
@@ -19482,7 +19482,7 @@ const YL = {
   setup(e) {
     const t = F(() => {
       var He, ae;
-      return Yo((ae = (He = j.state) == null ? void 0 : He.profile) == null ? void 0 : ae.user);
+      return Wo((ae = (He = j.state) == null ? void 0 : He.profile) == null ? void 0 : ae.user);
     });
     function n() {
       const He = j.state;
@@ -20053,7 +20053,7 @@ const YL = {
               }, "×")) : w("", !0)
             ]),
             i("div", MR, [
-              (f(!0), p(B, null, Me(xe(w1), (ge) => (f(), p("button", {
+              (f(!0), p(B, null, Me(we(w1), (ge) => (f(), p("button", {
                 key: ge.id,
                 type: "button",
                 class: $e(["dyn-filter-chip", { active: m.value === ge.id }]),
@@ -20090,7 +20090,7 @@ const YL = {
               }, "清除筛选")) : w("", !0)
             ])) : (f(), p("div", OR, [
               i("div", LR, [
-                oe(g(ie.value.total) + " 条动态 · " + g((et = xe(w1).find((ge) => ge.id === ie.value.filter)) == null ? void 0 : et.label), 1),
+                oe(g(ie.value.total) + " 条动态 · " + g((et = we(w1).find((ge) => ge.id === ie.value.filter)) == null ? void 0 : et.label), 1),
                 ie.value.query ? (f(), p(B, { key: 0 }, [
                   oe(" · “" + g(ie.value.query) + "”", 1)
                 ], 64)) : w("", !0)
@@ -20305,7 +20305,7 @@ const YL = {
                     i("b", {
                       "data-sp-test": "dynamic-profile-following",
                       title: String(V.value.following)
-                    }, g(xe(rm)(V.value.following)), 9, CP),
+                    }, g(we(rm)(V.value.following)), 9, CP),
                     ae[58] || (ae[58] = i("span", null, "关注", -1))
                   ]),
                   ae[61] || (ae[61] = i("div", {
@@ -20316,7 +20316,7 @@ const YL = {
                     i("b", {
                       "data-sp-test": "dynamic-profile-followers",
                       title: String(V.value.followers)
-                    }, g(xe(rm)(V.value.followers)), 9, IP),
+                    }, g(we(rm)(V.value.followers)), 9, IP),
                     ae[59] || (ae[59] = i("span", null, "粉丝", -1))
                   ]),
                   ae[62] || (ae[62] = i("div", {
@@ -20327,13 +20327,13 @@ const YL = {
                     i("b", {
                       "data-sp-test": "dynamic-profile-likes",
                       title: String(V.value.likes)
-                    }, g(xe(rm)(V.value.likes)), 9, NP),
+                    }, g(we(rm)(V.value.likes)), 9, NP),
                     ae[60] || (ae[60] = i("span", null, "获赞", -1))
                   ])
                 ])
               ]),
               i("div", MP, [
-                (f(!0), p(B, null, Me(xe(JO), (ge) => (f(), p("button", {
+                (f(!0), p(B, null, Me(we(JO), (ge) => (f(), p("button", {
                   key: ge.id,
                   type: "button",
                   role: "tab",
@@ -20528,7 +20528,7 @@ const YL = {
                     "data-depth": ge.depth
                   }, [
                     i("div", Ij, [
-                      i("span", Tj, g(xe(lp)(ge.node.comment.name)), 1),
+                      i("span", Tj, g(we(lp)(ge.node.comment.name)), 1),
                       i("span", Nj, g(ge.node.comment.name), 1),
                       ge.node.comment.isOwn ? (f(), p("span", Mj, "我")) : w("", !0),
                       ge.root ? (f(), p("span", Ej, g(ge.node.floor) + "楼", 1)) : (f(), p("span", Dj, "跟评")),
@@ -21504,7 +21504,7 @@ function Fv(e) {
   };
   return n(e), t;
 }
-function bo(e, t) {
+function ko(e, t) {
   return t ? Fv(e.places).find((n) => n.key === t) ?? null : null;
 }
 function VF(e, t) {
@@ -21518,7 +21518,7 @@ function VF(e, t) {
   };
   return n(e.places, []) ?? [];
 }
-function ya(e, t) {
+function ba(e, t) {
   const n = { main: 0, embedded: 1, other: 2 };
   return e.characters.filter((s) => jv(s.location, t)).sort((s, a) => (n[s.role ?? "main"] ?? 0) - (n[a.role ?? "main"] ?? 0));
 }
@@ -21553,7 +21553,7 @@ function KF(e, t) {
   if (!n) return [];
   const s = [], a = (r, l) => {
     for (const c of r) {
-      const u = ya(e, c), d = Ex(e, c);
+      const u = ba(e, c), d = Ex(e, c);
       if ([
         c.name,
         c.path,
@@ -21586,7 +21586,7 @@ function KF(e, t) {
   };
   return s.map((r, l) => ({ result: r, index: l })).sort((r, l) => o(r.result) - o(l.result) || r.index - l.index).map((r) => r.result);
 }
-function Vo(e, t) {
+function qo(e, t) {
   const n = typeof e == "number" && Number.isFinite(e) ? e : Date.now();
   return n >= t ? n : t;
 }
@@ -21594,37 +21594,37 @@ function GF(e, t, n) {
   const s = fa(e), a = t.trim();
   if (!a) return s;
   const r = s.favorites.includes(a) ? s.favorites.filter((l) => l !== a) : [...s.favorites, a];
-  return { ...s, favorites: r, updatedAt: Vo(n, s.updatedAt) };
+  return { ...s, favorites: r, updatedAt: qo(n, s.updatedAt) };
 }
 function YF(e, t, n) {
   const s = fa(e), a = t.trim();
   if (!a) return s;
   const r = s.explored.includes(a) ? s.explored.filter((l) => l !== a) : [...s.explored, a];
-  return { ...s, explored: r, updatedAt: Vo(n, s.updatedAt) };
+  return { ...s, explored: r, updatedAt: qo(n, s.updatedAt) };
 }
 function WF(e, t, n) {
   const s = fa(e), a = t.trim();
   if (!a) return s;
   const o = s.explored.includes(a) ? s.explored : [...s.explored, a];
-  return { ...s, explored: o, myLocation: a, updatedAt: Vo(n, s.updatedAt) };
+  return { ...s, explored: o, myLocation: a, updatedAt: qo(n, s.updatedAt) };
 }
 function JF(e, t, n) {
   const s = fa(e), a = t.trim();
-  return !a || s.myLocation === a ? s : { ...s, myLocation: a, updatedAt: Vo(n, s.updatedAt) };
+  return !a || s.myLocation === a ? s : { ...s, myLocation: a, updatedAt: qo(n, s.updatedAt) };
 }
 function N1(e, t, n, s) {
   const a = fa(e), o = t.trim();
   if (!o) return a;
   const r = { ...a.notes }, l = String(n ?? "").trim().slice(0, 500);
-  return l ? r[o] = { text: l, updatedAt: Vo(s, a.updatedAt) } : delete r[o], { ...a, notes: r, updatedAt: Vo(s, a.updatedAt) };
+  return l ? r[o] = { text: l, updatedAt: qo(s, a.updatedAt) } : delete r[o], { ...a, notes: r, updatedAt: qo(s, a.updatedAt) };
 }
 function XF(e, t) {
   const n = fa(e);
-  return { ...n, snapshot: null, updatedAt: Vo(t, n.updatedAt) };
+  return { ...n, snapshot: null, updatedAt: qo(t, n.updatedAt) };
 }
 function QF(e, t, n, s) {
   var m, h, v, y, b, k;
-  const a = fa(t), o = nu(BF(e) ?? e), r = Vo(s ?? n.updatedAt, a.updatedAt), l = n.places.length > 0 ? n.places : ((m = a.snapshot) == null ? void 0 : m.places) ?? o.places, c = _i(n.sourceMeta) ?? _i(n.aiSource) ?? ((h = a.snapshot) == null ? void 0 : h.sourceMeta) ?? ((v = a.snapshot) == null ? void 0 : v.aiSource), u = _i(n.aiSource) ?? c, d = {
+  const a = fa(t), o = nu(BF(e) ?? e), r = qo(s ?? n.updatedAt, a.updatedAt), l = n.places.length > 0 ? n.places : ((m = a.snapshot) == null ? void 0 : m.places) ?? o.places, c = _i(n.sourceMeta) ?? _i(n.aiSource) ?? ((h = a.snapshot) == null ? void 0 : h.sourceMeta) ?? ((v = a.snapshot) == null ? void 0 : v.aiSource), u = _i(n.aiSource) ?? c, d = {
     mapName: n.mapName || ((y = a.snapshot) == null ? void 0 : y.mapName) || "",
     date: n.date || ((b = a.snapshot) == null ? void 0 : b.date) || "",
     time: n.time || ((k = a.snapshot) == null ? void 0 : k.time) || "",
@@ -22224,14 +22224,14 @@ const xB = {
     }
     const A = F(() => {
       const Y = n.value.length > 0 ? n.value[n.value.length - 1] : "";
-      return Y ? bo(t.value, Y) : null;
+      return Y ? ko(t.value, Y) : null;
     }), H = F(() => A.value ? A.value.children : t.value.places), z = F(
       () => qF(H.value).map((Y, he) => ({
         index: he,
         key: Y ? Y.key : `empty-${he}`,
         node: Y
       }))
-    ), D = F(() => A.value ? `${A.value.name}地图` : t.value.mapName), I = F(() => [t.value.date, t.value.time].filter(Boolean).join(" ")), O = F(() => t.value.myLocation ? bo(t.value, t.value.myLocation) : null), S = F(() => A.value ? ya(t.value, A.value) : []), T = F(() => s.value ? bo(t.value, s.value) : null), ce = F(() => T.value ? ya(t.value, T.value) : []), ie = F(() => ce.value.filter((Y) => Y.role !== "other")), ve = F(() => ce.value.filter((Y) => Y.role === "other")), P = F(() => T.value ? Ex(t.value, T.value) : []), V = F(() => !!(T.value && t.value.favorites.includes(T.value.key))), re = F(() => !!(T.value && t.value.explored.includes(T.value.key))), le = F(() => !!(T.value && t.value.myLocation === T.value.key)), me = F(() => {
+    ), D = F(() => A.value ? `${A.value.name}地图` : t.value.mapName), I = F(() => [t.value.date, t.value.time].filter(Boolean).join(" ")), O = F(() => t.value.myLocation ? ko(t.value, t.value.myLocation) : null), S = F(() => A.value ? ba(t.value, A.value) : []), T = F(() => s.value ? ko(t.value, s.value) : null), ce = F(() => T.value ? ba(t.value, T.value) : []), ie = F(() => ce.value.filter((Y) => Y.role !== "other")), ve = F(() => ce.value.filter((Y) => Y.role === "other")), P = F(() => T.value ? Ex(t.value, T.value) : []), V = F(() => !!(T.value && t.value.favorites.includes(T.value.key))), re = F(() => !!(T.value && t.value.explored.includes(T.value.key))), le = F(() => !!(T.value && t.value.myLocation === T.value.key)), me = F(() => {
       var Y;
       return T.value ? ((Y = t.value.notes[T.value.key]) == null ? void 0 : Y.text) ?? "" : "";
     }), be = F(() => KF(t.value, o.value)), ke = F(
@@ -22253,7 +22253,7 @@ const xB = {
     }
     function pe(Y, he) {
       var Oe;
-      bo(t.value, Y) && (he && (n.value = [...he]), y.value = null, s.value = Y, r.value = ((Oe = t.value.notes[Y]) == null ? void 0 : Oe.text) ?? "");
+      ko(t.value, Y) && (he && (n.value = [...he]), y.value = null, s.value = Y, r.value = ((Oe = t.value.notes[Y]) == null ? void 0 : Oe.text) ?? "");
     }
     function Ee() {
       s.value = null, r.value = "";
@@ -22365,7 +22365,7 @@ const xB = {
       C((Y) => XF(Y)), Ee(), Ce(), n.value = [], a.value = "map", _("已切回角色卡内置地图，收藏与笔记仍保留");
     }
     function Be() {
-      u.value || (u.value = !0, c.value = {}, n.value = n.value.filter((Y) => bo(t.value, Y) !== null), s.value && !bo(t.value, s.value) && Ee(), y.value && !t.value.characters.some((Y) => {
+      u.value || (u.value = !0, c.value = {}, n.value = n.value.filter((Y) => ko(t.value, Y) !== null), s.value && !ko(t.value, s.value) && Ee(), y.value && !t.value.characters.some((Y) => {
         var he;
         return Y.name === ((he = y.value) == null ? void 0 : he.name);
       }) && Ce(), k && clearTimeout(k), k = setTimeout(() => {
@@ -22394,7 +22394,7 @@ const xB = {
       return ZF(Y);
     }
     function K(Y) {
-      return ya(t.value, Y).slice(0, 2).map((he) => he.name).join("、");
+      return ba(t.value, Y).slice(0, 2).map((he) => he.name).join("、");
     }
     function R(Y, he) {
       if (he <= 1) return { left: "50%", top: "15%" };
@@ -22411,10 +22411,10 @@ const xB = {
     ht(
       t,
       (Y) => {
-        s.value && !bo(Y, s.value) && Ee(), y.value && !Y.characters.some((he) => {
+        s.value && !ko(Y, s.value) && Ee(), y.value && !Y.characters.some((he) => {
           var X;
           return he.name === ((X = y.value) == null ? void 0 : X.name);
-        }) && Ce(), n.value.some((he) => !bo(Y, he)) && (n.value = [], Ee()), a.value === "map" && Y.places.length;
+        }) && Ce(), n.value.some((he) => !ko(Y, he)) && (n.value = [], Ee()), a.value === "map" && Y.places.length;
       },
       { deep: !1 }
     ), ht(
@@ -22661,7 +22661,7 @@ const xB = {
               X.status ? (f(), p("small", tU, g(X.status), 1)) : w("", !0),
               X.event ? (f(), p("small", nU, "事件：" + g(X.event), 1)) : w("", !0)
             ]),
-            i("span", sU, g(xe(T1)(t.value, X) ? "查看 ›" : "›"), 1)
+            i("span", sU, g(we(T1)(t.value, X) ? "查看 ›" : "›"), 1)
           ], 8, GB))), 128))
         ]))
       ])) : (f(), p("div", {
@@ -22732,12 +22732,12 @@ const xB = {
                   K(X.node) ? (f(), p("span", wU, g(K(X.node)), 1)) : w("", !0),
                   X.node.children.length > 0 ? (f(), p("span", AU, "子地点 " + g(X.node.children.length) + " · 进入 ›", 1)) : t.value.notes[X.node.key] ? (f(), p("span", CU, "📝")) : w("", !0)
                 ], 8, vU),
-                xe(ya)(t.value, X.node).length > 0 ? (f(), p("div", SU, [
-                  (f(!0), p(B, null, Me(xe(ya)(t.value, X.node).slice(0, 3), (Oe, Fe) => (f(), p("button", {
+                we(ba)(t.value, X.node).length > 0 ? (f(), p("div", SU, [
+                  (f(!0), p(B, null, Me(we(ba)(t.value, X.node).slice(0, 3), (Oe, Fe) => (f(), p("button", {
                     key: Oe.name,
                     type: "button",
                     class: "cell-marker",
-                    style: tt(R(Fe, xe(ya)(t.value, X.node).length)),
+                    style: tt(R(Fe, we(ba)(t.value, X.node).length)),
                     "data-sp-test": `map-cell-marker-${X.index}-${Fe}`,
                     "data-character-name": Oe.name,
                     "aria-label": `查看人物 ${Oe.name}`,
@@ -22758,11 +22758,11 @@ const xB = {
                       "aria-hidden": "true"
                     }, "📍", -1))
                   ], 12, IU))), 128)),
-                  xe(ya)(t.value, X.node).length > 3 ? (f(), p("span", {
+                  we(ba)(t.value, X.node).length > 3 ? (f(), p("span", {
                     key: 0,
                     class: "cell-marker-more",
-                    "aria-label": `另有 ${xe(ya)(t.value, X.node).length - 3} 人`
-                  }, "+" + g(xe(ya)(t.value, X.node).length - 3), 9, MU)) : w("", !0)
+                    "aria-label": `另有 ${we(ba)(t.value, X.node).length - 3} 人`
+                  }, "+" + g(we(ba)(t.value, X.node).length - 3), 9, MU)) : w("", !0)
                 ])) : w("", !0)
               ], 8, gU)) : (f(), p("div", EU, [...he[18] || (he[18] = [
                 i("span", { class: "empty-q" }, "?", -1),
@@ -23052,7 +23052,7 @@ function qH(e) {
 function ps(e) {
   return typeof e == "string" ? e.trim() : typeof e == "number" && Number.isFinite(e) ? String(e) : "";
 }
-function Ia(e, t) {
+function Ta(e, t) {
   for (const n of t) {
     const s = ps(e[n]);
     if (s) return s;
@@ -23079,7 +23079,7 @@ function R1(e) {
   const t = Array.from(e.trim())[0];
   return t ? t.toUpperCase() : "?";
 }
-function Lo(e, t) {
+function Ro(e, t) {
   return `${e.trim().toLowerCase().replace(/\s+/g, " ")}\0${t.trim().toLowerCase().replace(/\s+/g, " ")}`;
 }
 function Rx(e) {
@@ -23115,11 +23115,11 @@ function Uv(e, t) {
     } : null;
   }
   if (!Un(e)) return null;
-  const n = Ia(e, ["title", "name", "song", "songName", "曲名", "歌曲", "歌名"]), s = Ia(e, ["artist", "singer", "author", "歌手", "演唱"]), a = Ia(e, ["url", "src", "link", "audio", "audioUrl", "musicUrl", "地址"]);
+  const n = Ta(e, ["title", "name", "song", "songName", "曲名", "歌曲", "歌名"]), s = Ta(e, ["artist", "singer", "author", "歌手", "演唱"]), a = Ta(e, ["url", "src", "link", "audio", "audioUrl", "musicUrl", "地址"]);
   if (!n && !a) return null;
-  const o = n || "未命名曲目", r = s || "未知歌手", l = Rx(e.duration ?? e.length ?? e.durationSeconds), c = Ia(e, ["cover", "coverUrl", "image", "pic", "img", "封面"]), u = Ia(e, ["id"]), d = t.source;
+  const o = n || "未命名曲目", r = s || "未知歌手", l = Rx(e.duration ?? e.length ?? e.durationSeconds), c = Ta(e, ["cover", "coverUrl", "image", "pic", "img", "封面"]), u = Ta(e, ["id"]), d = t.source;
   return {
-    id: d === "card" ? `track-${um(`card|${a || Lo(o, r)}`)}` : u && d === "custom" ? u : `track-${um(`${d}|${Lo(o, r)}|${a}`)}`,
+    id: d === "card" ? `track-${um(`card|${a || Ro(o, r)}`)}` : u && d === "custom" ? u : `track-${um(`${d}|${Ro(o, r)}|${a}`)}`,
     title: o,
     artist: r,
     url: a,
@@ -23150,11 +23150,11 @@ function Px(e) {
 }
 function GH(e) {
   if (!Un(e)) return null;
-  const t = Ia(e, ["title", "name", "song"]), n = Ia(e, ["artist", "singer", "author"]), s = Ia(e, ["url", "src", "link"]);
+  const t = Ta(e, ["title", "name", "song"]), n = Ta(e, ["artist", "singer", "author"]), s = Ta(e, ["url", "src", "link"]);
   if (!t && !s) return null;
   const a = Uv(e, { source: e.source === "custom" ? "custom" : "ai", addedAt: pi(e.addedAt, 0) || void 0 });
   if (!a) return null;
-  const o = Ia(e, ["id"]) || a.id, r = a.source === "ai" ? qH(e.sourceRef) : void 0;
+  const o = Ta(e, ["id"]) || a.id, r = a.source === "ai" ? qH(e.sourceRef) : void 0;
   return {
     ...a,
     id: o,
@@ -23184,7 +23184,7 @@ function YH(e = Date.now()) {
 }
 function WH(e) {
   if (!Un(e)) return null;
-  const t = Ia(e, ["partnerName", "name"]);
+  const t = Ta(e, ["partnerName", "name"]);
   return t ? {
     partnerId: ps(e.partnerId),
     partnerName: t,
@@ -23247,11 +23247,11 @@ function JH(e) {
   return Pn(jx(e));
 }
 function XH(e, t) {
-  const n = [...e], s = new Set(n.map((r) => r.id)), a = new Set(n.filter((r) => r.url).map((r) => r.url.trim())), o = new Set(n.map((r) => Lo(r.title, r.artist)));
+  const n = [...e], s = new Set(n.map((r) => r.id)), a = new Set(n.filter((r) => r.url).map((r) => r.url.trim())), o = new Set(n.map((r) => Ro(r.title, r.artist)));
   for (const r of t) {
     if (s.has(r.id) || r.url && a.has(r.url.trim())) continue;
-    const l = Lo(r.title, r.artist);
-    l !== Lo("未命名曲目", "未知歌手") && o.has(l) || (n.push(r), s.add(r.id), r.url && a.add(r.url.trim()), o.add(l));
+    const l = Ro(r.title, r.artist);
+    l !== Ro("未命名曲目", "未知歌手") && o.has(l) || (n.push(r), s.add(r.id), r.url && a.add(r.url.trim()), o.add(l));
   }
   return n;
 }
@@ -23451,7 +23451,7 @@ function dz(e) {
   return t;
 }
 const fz = 200, pz = ["title", "song", "songName", "name", "url", "src", "link", "audio", "audioUrl", "musicUrl", "artist", "singer", "author", "曲名", "歌曲", "歌名", "歌手"], $d = ["songs", "music", "tracks", "playlist", "list", "songList", "song_list", "items", "歌曲", "歌单", "data"], Hx = ["data", "result", "payload", "phone_module", "phoneModule", "output", "content", "body", "snapshot", "tools"];
-function Ro(e) {
+function Po(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 function mz(e, t) {
@@ -23474,8 +23474,8 @@ function Vx(e, t = 0) {
   if (t > 5) return null;
   const n = zx(e);
   if (Array.isArray(n)) return n;
-  if (!Ro(n)) return null;
-  if ($d.some((s) => s in n) || Lc(n) || Object.values(n).some((s) => Ro(s) && Lc(s))) return n;
+  if (!Po(n)) return null;
+  if ($d.some((s) => s in n) || Lc(n) || Object.values(n).some((s) => Po(s) && Lc(s))) return n;
   for (const s of Hx) {
     if (!(s in n)) continue;
     const a = Vx(n[s], t + 1);
@@ -23484,7 +23484,7 @@ function Vx(e, t = 0) {
   return null;
 }
 function hz(e) {
-  return typeof e == "string" ? e.trim() !== "" : Ro(e) ? Lc(e) : !1;
+  return typeof e == "string" ? e.trim() !== "" : Po(e) ? Lc(e) : !1;
 }
 function Lh(e, t = 0, n = []) {
   if (t > 6 || e === null || e === void 0 || n.length >= 400) return n;
@@ -23496,18 +23496,18 @@ function Lh(e, t = 0, n = []) {
   if (Array.isArray(s)) {
     for (const a of s)
       if (hz(a)) n.push(a);
-      else if (Ro(a))
+      else if (Po(a))
         for (const o of $d)
           o in a && Lh(a[o], t + 1, n);
     return n;
   }
-  if (!Ro(s)) return n;
+  if (!Po(s)) return n;
   if (Lc(s))
     return n.push(s), n;
   for (const a of $d)
     a in s && Lh(s[a], t + 1, n);
   for (const [a, o] of Object.entries(s))
-    $d.includes(a) || Hx.includes(a) || (typeof o == "string" ? n.push({ title: a, artist: o }) : Ro(o) && Lc(o) && !("title" in o || "song" in o || "name" in o) && n.push({ ...o, title: a }));
+    $d.includes(a) || Hx.includes(a) || (typeof o == "string" ? n.push({ title: a, artist: o }) : Po(o) && Lc(o) && !("title" in o || "song" in o || "name" in o) && n.push({ ...o, title: a }));
   return n;
 }
 function gz(e, t) {
@@ -23522,7 +23522,7 @@ function vz(e, t) {
   return t.add(n), n;
 }
 function yz(e, t, n) {
-  if (!n || n.type !== "music" || !Ro(e)) return !1;
+  if (!n || n.type !== "music" || !Po(e)) return !1;
   const s = typeof Date.now == "function" ? Date.now() : 0, a = typeof n.timestamp == "number" && Number.isFinite(n.timestamp) && n.timestamp > 0 ? n.timestamp : s, o = Ct(e, "music", void 0), r = Pn(o, a), l = typeof n.blockHash == "string" ? n.blockHash : "";
   if (l && r.appliedHashes.includes(l)) return !0;
   const c = {
@@ -23537,16 +23537,16 @@ function yz(e, t, n) {
     if (h !== null) {
       const v = Lh(h), y = Px(e), b = /* @__PURE__ */ new Map(), k = /* @__PURE__ */ new Map(), _ = /* @__PURE__ */ new Map();
       for (const C of y) {
-        C.url && b.set(C.url.trim(), C), k.set(Lo(C.title, C.artist), C);
+        C.url && b.set(C.url.trim(), C), k.set(Ro(C.title, C.artist), C);
         const A = C.title.trim().toLowerCase(), H = _.get(A) ?? [];
         H.push(C), _.set(A, H);
       }
       for (const C of v) {
         const A = KH(C, "ai", a);
         if (!A) continue;
-        const H = Lo(A.title, A.artist), z = A.title.trim().toLowerCase();
+        const H = Ro(A.title, A.artist), z = A.title.trim().toLowerCase();
         if (A.url && b.has(A.url.trim())) continue;
-        const D = u.findIndex((S) => Lo(S.title, S.artist) === H);
+        const D = u.findIndex((S) => Ro(S.title, S.artist) === H);
         if (D >= 0) {
           const S = u[D];
           let T = !1;
@@ -23573,7 +23573,7 @@ function yz(e, t, n) {
 function bz(e, t) {
   if (!e || typeof e != "object" || !t || typeof t.chatId != "string" || typeof t.floor != "number" || !Number.isFinite(t.floor)) return;
   const n = Ct(e, "music", void 0);
-  if (!Ro(n)) return;
+  if (!Po(n)) return;
   const s = Pn(n), a = new Set(s.favorites), o = /* @__PURE__ */ new Set();
   let r = !1;
   const l = [];
@@ -24362,8 +24362,8 @@ const Mz = ["data-playing", "data-audio-status", "data-simulated"], Ez = { class
               onChange: Ve
             }, null, 44, Yz),
             i("div", Wz, [
-              i("span", Jz, g(xe(Gu)(ie.value)), 1),
-              i("span", Xz, g(xe(Gu)(ce.value)), 1)
+              i("span", Jz, g(we(Gu)(ie.value)), 1),
+              i("span", Xz, g(we(Gu)(ce.value)), 1)
             ])
           ]),
           i("div", Qz, [
@@ -24906,7 +24906,7 @@ function cc(e) {
 function Es(e) {
   return cc(e).replace(/\s+/g, " ").trim();
 }
-function Da(e, t) {
+function Oa(e, t) {
   for (const n of t) {
     const s = e[n];
     if (typeof s == "string") {
@@ -24929,7 +24929,7 @@ function ns(e, t) {
     if (s != null && s !== "") return s;
   }
 }
-function Na(e) {
+function Ma(e) {
   return typeof e == "number" && Number.isFinite(e) ? e : null;
 }
 function z1(e) {
@@ -24942,7 +24942,7 @@ function z1(e) {
   }
   return t;
 }
-function Oa(e) {
+function La(e) {
   if (typeof e == "number")
     return Number.isFinite(e) && e >= 0 ? Math.floor(e) : null;
   if (typeof e != "string") return null;
@@ -25022,12 +25022,12 @@ function ew(e, t) {
   if (!sn(e)) return null;
   const n = mf(Es(ns(e, ["c", "text", "content", "message", "msg", "danmaku"])), Rh);
   if (!n) return null;
-  const s = Da(e, ["name", "user", "from", "nickname", "sender"]) || t;
+  const s = Oa(e, ["name", "user", "from", "nickname", "sender"]) || t;
   return {
     id: typeof e.id == "string" ? e.id.trim() : "",
     name: s,
     text: n,
-    at: Na(e.at) ?? 0,
+    at: Ma(e.at) ?? 0,
     mine: e.mine === !0,
     source: Br(e.source)
   };
@@ -25073,13 +25073,13 @@ function tw(e, t) {
   if (!n) return null;
   const s = Yx(ns(e, ["amount", "money", "price", "value", "score"]));
   if (s === null) return null;
-  const a = Da(e, ["name", "user", "from", "nickname", "sender"]) || t;
+  const a = Oa(e, ["name", "user", "from", "nickname", "sender"]) || t;
   return {
     id: typeof e.id == "string" ? e.id.trim() : "",
     name: a,
     amount: s,
     text: mf(n, Ph),
-    at: Na(e.at) ?? 0,
+    at: Ma(e.at) ?? 0,
     mine: e.mine === !0,
     source: Br(e.source)
   };
@@ -25145,9 +25145,9 @@ function sw(e) {
       const s = Es(n);
       s && t.push({ name: s, score: 0 });
     } else if (sn(n)) {
-      const s = Da(n, ["name", "user", "nickname", "fan", "from"]);
+      const s = Oa(n, ["name", "user", "nickname", "fan", "from"]);
       if (!s) continue;
-      const a = Oa(ns(n, ["score", "points", "amount", "value", "total", "spent"])) ?? 0;
+      const a = La(ns(n, ["score", "points", "amount", "value", "total", "spent"])) ?? 0;
       t.push({ name: s, score: a });
     }
     if (t.length >= U1) break;
@@ -25172,9 +25172,9 @@ function jh(e = Date.now()) {
 }
 function yq(e, t) {
   if (!sn(e)) return null;
-  const n = Da(e, ["streamer", "name", "anchor", "host"]), s = Da(e, ["title", "roomTitle", "room_title"]);
+  const n = Oa(e, ["streamer", "name", "anchor", "host"]), s = Oa(e, ["title", "roomTitle", "room_title"]);
   if (!n && !s) return null;
-  const a = hf(e, ["desc", "roomDesc", "room_desc", "description", "intro"]), o = s || "未命名直播间", r = n || "神秘主播", l = Wx(e.category) ?? Vv(o, a), c = Jx(e.status) ?? (e.ended === !0 ? "ended" : "live"), u = typeof e.id == "string" && e.id.trim() ? e.id.trim() : pa("live-room"), d = e.origin === "demo" ? "demo" : e.origin === "ai" ? "ai" : u.startsWith("live-demo-") ? "demo" : "ai", m = Na(e.tone), h = m === null ? Qx(`${r}|${o}`) : dq(m, 0, qx - 1), v = Na(e.createdAt) ?? t, y = Na(e.updatedAt) ?? v, b = Da(e, ["coverEmoji"]) || su(l, o), k = Br(e.aiSource), _ = Br(e.aiDetailSource);
+  const a = hf(e, ["desc", "roomDesc", "room_desc", "description", "intro"]), o = s || "未命名直播间", r = n || "神秘主播", l = Wx(e.category) ?? Vv(o, a), c = Jx(e.status) ?? (e.ended === !0 ? "ended" : "live"), u = typeof e.id == "string" && e.id.trim() ? e.id.trim() : pa("live-room"), d = e.origin === "demo" ? "demo" : e.origin === "ai" ? "ai" : u.startsWith("live-demo-") ? "demo" : "ai", m = Ma(e.tone), h = m === null ? Qx(`${r}|${o}`) : dq(m, 0, qx - 1), v = Ma(e.createdAt) ?? t, y = Ma(e.updatedAt) ?? v, b = Oa(e, ["coverEmoji"]) || su(l, o), k = Br(e.aiSource), _ = Br(e.aiDetailSource);
   return {
     id: u,
     streamer: r,
@@ -25182,9 +25182,9 @@ function yq(e, t) {
     desc: a,
     status: c,
     category: l,
-    viewers: Oa(e.viewers) ?? 0,
-    likes: Oa(e.likes) ?? 0,
-    followers: Oa(e.followers) ?? 0,
+    viewers: La(e.viewers) ?? 0,
+    likes: La(e.likes) ?? 0,
+    followers: La(e.followers) ?? 0,
     cover: Xx(e.cover ?? e.image),
     coverEmoji: b,
     tone: h,
@@ -25232,18 +25232,18 @@ function bq(e, t, n) {
   if (!sn(e)) return null;
   const s = typeof e.roomId == "string" ? e.roomId.trim() : "";
   if (!s || !t.has(s)) return null;
-  const a = Da(e, ["gift", "name", "giftName", "gift_name"]);
+  const a = Oa(e, ["gift", "name", "giftName", "gift_name"]);
   if (!a) return null;
-  const o = ow(a, e.icon), l = Oa(ns(e, ["price", "amount", "value", "coin", "coins"])) ?? (o == null ? void 0 : o.price) ?? 0, c = typeof e.icon == "string" ? Array.from(e.icon.trim()).slice(0, 4).join("") : "";
+  const o = ow(a, e.icon), l = La(ns(e, ["price", "amount", "value", "coin", "coins"])) ?? (o == null ? void 0 : o.price) ?? 0, c = typeof e.icon == "string" ? Array.from(e.icon.trim()).slice(0, 4).join("") : "";
   return {
     id: typeof e.id == "string" && e.id.trim() ? e.id.trim() : pa("live-gift"),
     roomId: s,
     gift: a,
     icon: c || (o == null ? void 0 : o.icon) || "🎁",
     price: l,
-    name: Da(e, ["name", "user", "from", "nickname", "sender"]) || Hv,
+    name: Oa(e, ["name", "user", "from", "nickname", "sender"]) || Hv,
     anonymous: e.anonymous === !0,
-    at: Na(e.at) ?? n,
+    at: Ma(e.at) ?? n,
     mine: e.mine === !0,
     ...Br(e.source) ? { source: Br(e.source) } : {}
   };
@@ -25262,7 +25262,7 @@ function iw(e, t) {
   if (!sn(e)) return n;
   for (const [s, a] of Object.entries(e)) {
     if (!t.has(s)) continue;
-    const o = Oa(a);
+    const o = La(a);
     o !== null && o > 0 && (n[s] = o);
   }
   return n;
@@ -25283,10 +25283,10 @@ function Ur(e, t = Date.now()) {
   if (a.length === 0) {
     const h = jh(n);
     h.appliedHashes = r;
-    const v = Na(e.createdAt), y = Na(e.updatedAt);
+    const v = Ma(e.createdAt), y = Ma(e.updatedAt);
     return v !== null && (h.createdAt = v), y !== null && (h.updatedAt = y), h;
   }
-  const l = new Set(a.map((h) => h.id)), c = (h) => z1(h).filter((v) => l.has(v)), u = typeof e.selectedRoomId == "string" && l.has(e.selectedRoomId) ? e.selectedRoomId : null, d = Na(e.createdAt) ?? n, m = Na(e.updatedAt) ?? d;
+  const l = new Set(a.map((h) => h.id)), c = (h) => z1(h).filter((v) => l.has(v)), u = typeof e.selectedRoomId == "string" && l.has(e.selectedRoomId) ? e.selectedRoomId : null, d = Ma(e.createdAt) ?? n, m = Ma(e.updatedAt) ?? d;
   return {
     schemaVersion: 1,
     rooms: a,
@@ -25391,7 +25391,7 @@ function xq(e, t) {
     isEnded: a.status === "ended"
   };
 }
-function Wo(e, t) {
+function Jo(e, t) {
   return Number.isFinite(t) ? t : Date.now();
 }
 function lw(e, t, n, s) {
@@ -25401,10 +25401,10 @@ function lw(e, t, n, s) {
   return o[a] = { ...n(o[a]), updatedAt: s }, { ...e, rooms: o, updatedAt: s };
 }
 function wq(e, t, n = Date.now()) {
-  return e.rooms.some((s) => s.id === t) ? { ...e, selectedRoomId: t, updatedAt: Wo(e, n) } : e;
+  return e.rooms.some((s) => s.id === t) ? { ...e, selectedRoomId: t, updatedAt: Jo(e, n) } : e;
 }
 function Aq(e, t = Date.now()) {
-  return e.selectedRoomId === null ? e : { ...e, selectedRoomId: null, updatedAt: Wo(e, t) };
+  return e.selectedRoomId === null ? e : { ...e, selectedRoomId: null, updatedAt: Jo(e, t) };
 }
 function Cq(e, t, n = Date.now()) {
   if (!e.rooms.some((a) => a.id === t)) return e;
@@ -25412,7 +25412,7 @@ function Cq(e, t, n = Date.now()) {
   return {
     ...e,
     followedRoomIds: s ? e.followedRoomIds.filter((a) => a !== t) : [...e.followedRoomIds, t],
-    updatedAt: Wo(e, n)
+    updatedAt: Jo(e, n)
   };
 }
 function Sq(e, t, n = Date.now()) {
@@ -25421,7 +25421,7 @@ function Sq(e, t, n = Date.now()) {
   return {
     ...e,
     likedRoomIds: s ? e.likedRoomIds.filter((a) => a !== t) : [...e.likedRoomIds, t],
-    updatedAt: Wo(e, n)
+    updatedAt: Jo(e, n)
   };
 }
 function Iq(e, t, n = Date.now()) {
@@ -25431,14 +25431,14 @@ function Iq(e, t, n = Date.now()) {
   return {
     ...e,
     contentIndex: { ...e.contentIndex, [t]: o },
-    updatedAt: Wo(e, n)
+    updatedAt: Jo(e, n)
   };
 }
 function Tq(e, t, n, s = {}) {
   if (!e.rooms.some((l) => l.id === t)) return e;
   const a = mf(Es(n), Rh);
   if (!a) return e;
-  const o = Wo(e, s.now ?? Date.now()), r = {
+  const o = Jo(e, s.now ?? Date.now()), r = {
     id: pa("live-barrage"),
     name: Es(s.name) || "我",
     text: a,
@@ -25464,7 +25464,7 @@ function Nq(e, t, n, s = Date.now()) {
   if (!e.rooms.some((u) => u.id === t)) return e;
   const a = cw(n.amount, n.text);
   if (!a.ok) return e;
-  const o = Wo(e, s), r = n.anonymous === !0, l = {
+  const o = Jo(e, s), r = n.anonymous === !0, l = {
     id: pa("live-superchat"),
     name: r ? Hv : Es(n.name) || "我",
     amount: a.amount,
@@ -25492,7 +25492,7 @@ function Mq(e, t, n, s = Date.now()) {
     return { state: e, gift: null, error: "直播间不存在。" };
   const a = Es(n.gift), o = ow(a, n.icon), r = (o == null ? void 0 : o.name) || a;
   if (!r) return { state: e, gift: null, error: "请选择要送出的礼物。" };
-  const l = Oa(n.price) ?? (o == null ? void 0 : o.price) ?? 0, c = Wo(e, s), u = n.anonymous === !0, d = {
+  const l = La(n.price) ?? (o == null ? void 0 : o.price) ?? 0, c = Jo(e, s), u = n.anonymous === !0, d = {
     id: pa("live-gift"),
     roomId: t,
     gift: r,
@@ -25555,16 +25555,16 @@ function Dq(e) {
 }
 function hw(e) {
   if (!sn(e)) return null;
-  const t = Da(e, ["streamer", "name", "anchor", "host"]), n = Da(e, ["roomTitle", "room_title", "title"]);
+  const t = Oa(e, ["streamer", "name", "anchor", "host"]), n = Oa(e, ["roomTitle", "room_title", "title"]);
   return !t && !n ? null : {
     streamer: t,
     title: n,
     desc: hf(e, ["roomDesc", "room_desc", "desc", "description", "intro"]),
     status: Jx(e.status) ?? (e.ended === !0 ? "ended" : e.ended === !1 ? "live" : null),
     category: Wx(e.category ?? e.type ?? e.tab),
-    viewers: Oa(ns(e, ["viewers", "viewerCount", "viewer_count", "online", "watching"])),
-    likes: Oa(ns(e, ["likes", "likeCount", "like_count"])),
-    followers: Oa(ns(e, ["followers", "followerCount", "follower_count", "fans"])),
+    viewers: La(ns(e, ["viewers", "viewerCount", "viewer_count", "online", "watching"])),
+    likes: La(ns(e, ["likes", "likeCount", "like_count"])),
+    followers: La(ns(e, ["followers", "followerCount", "follower_count", "fans"])),
     cover: Xx(ns(e, ["cover", "image", "coverUrl", "cover_url"]))
   };
 }
@@ -26714,14 +26714,14 @@ const nK = {
               class: $e(["sp-live-sc-item", [S(ue.amount), { "is-mine": ue.mine }]]),
               "data-sp-test": "live-superchat-item"
             }, [
-              i("span", MG, g(xe(zv)(ue.name)), 1),
+              i("span", MG, g(we(zv)(ue.name)), 1),
               i("span", EG, [
                 i("span", DG, [
                   i("span", OG, [
                     oe(g(ue.name), 1),
                     ue.mine ? (f(), p("span", LG, "我")) : w("", !0)
                   ]),
-                  i("span", RG, "¥" + g(xe(V1)(ue.amount)), 1)
+                  i("span", RG, "¥" + g(we(V1)(ue.amount)), 1)
                 ]),
                 i("span", PG, g(ue.text), 1)
               ])
@@ -26749,7 +26749,7 @@ const nK = {
             ], -1)),
             i("span", UG, [
               e.detail.contribution > 0 ? (f(), p(B, { key: 0 }, [
-                oe("我的贡献 " + g(xe(Ir)(e.detail.contribution)), 1)
+                oe("我的贡献 " + g(we(Ir)(e.detail.contribution)), 1)
               ], 64)) : (f(), p(B, { key: 1 }, [
                 oe("积分 Top " + g(e.detail.ranking.length), 1)
               ], 64))
@@ -26774,7 +26774,7 @@ const nK = {
           ])) : (f(), p("p", KG, "还没有人上榜，等待后续直播内容补全贡献榜。")),
           e.detail.contribution > 0 ? (f(), p("p", GG, [
             U[26] || (U[26] = oe(" 你在本房间累计贡献 ", -1)),
-            i("b", null, g(xe(Ir)(e.detail.contribution)), 1),
+            i("b", null, g(we(Ir)(e.detail.contribution)), 1),
             U[27] || (U[27] = oe(" 积分（醒目留言 + 礼物，仅本地记录）。 ", -1))
           ])) : w("", !0)
         ]),
@@ -27019,7 +27019,7 @@ const nK = {
             i("div", _Y, [
               U[41] || (U[41] = i("span", { class: "sp-live-field-label" }, "金额（元）", -1)),
               i("div", xY, [
-                (f(!0), p(B, null, Me(xe(cq), (ue) => (f(), p("button", {
+                (f(!0), p(B, null, Me(we(cq), (ue) => (f(), p("button", {
                   key: ue,
                   type: "button",
                   class: $e(["sp-live-amount-chip", { "is-active": Number(l.value) === ue }]),
@@ -27131,7 +27131,7 @@ const nK = {
             U[45] || (U[45] = i("span", { class: "sp-live-anon-text" }, "匿名发送（显示为“匿名用户”）", -1))
           ]),
           i("div", TY, [
-            (f(!0), p(B, null, Me(xe(_d), (ue) => (f(), p("button", {
+            (f(!0), p(B, null, Me(we(_d), (ue) => (f(), p("button", {
               key: ue.name,
               type: "button",
               class: "sp-live-gift-item",
@@ -27179,7 +27179,7 @@ const nK = {
     }
     const r = F(() => Ur(o())), l = F(() => _q(r.value, t.value)), c = F(() => xq(r.value, r.value.selectedRoomId)), u = F(() => {
       var S, T;
-      return Yo((T = (S = j.state) == null ? void 0 : S.profile) == null ? void 0 : T.user);
+      return Wo((T = (S = j.state) == null ? void 0 : S.profile) == null ? void 0 : T.user);
     });
     function d() {
       const S = j.state;
@@ -28148,7 +28148,7 @@ const mp = [
   { id: "photo", label: "照片", hint: "拍下此刻" },
   { id: "portrait", label: "人像", hint: "人像构图" },
   { id: "pano", label: "全景", hint: "更宽的视野" }
-], yf = [0.5, 1, 2, 5], kW = [1, 3, 5, 10], Hr = 120, hp = 8, Po = [
+], yf = [0.5, 1, 2, 5], kW = [1, 3, 5, 10], Hr = 120, hp = 8, jo = [
   { id: "original", label: "原图", swatch: "linear-gradient(135deg,#93b8d4,#f3c89f)" },
   { id: "warm", label: "暖阳", swatch: "linear-gradient(135deg,#ffb35c,#ff7a59)" },
   { id: "cool", label: "清冷", swatch: "linear-gradient(135deg,#7cc4e8,#5966c9)" },
@@ -28192,14 +28192,14 @@ const mp = [
 ], Xv = {
   rear: "campus-dusk",
   front: "classroom"
-}, Rc = "campus-dusk", $W = { skyTop: "#101426", skyBottom: "#4c3450", accent: "#ffc17a", glow: "#ffe2b3", ground: "#0a0a14" }, _W = { 0.5: 0.84, 1: 1, 2: 1.48, 5: 2.3 }, co = 160, xW = 200, wW = 80, AW = 24;
-function uo(e) {
+}, Rc = "campus-dusk", $W = { skyTop: "#101426", skyBottom: "#4c3450", accent: "#ffc17a", glow: "#ffe2b3", ground: "#0a0a14" }, _W = { 0.5: 0.84, 1: 1, 2: 1.48, 5: 2.3 }, uo = 160, xW = 200, wW = 80, AW = 24;
+function fo(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 function gr(e) {
   return String(e).padStart(2, "0");
 }
-function It(e, t = co) {
+function It(e, t = uo) {
   return typeof e == "number" && Number.isFinite(e) ? String(e).slice(0, t) : typeof e != "string" ? "" : e.replace(/\s+/g, " ").trim().slice(0, t);
 }
 function Nw(e) {
@@ -28209,7 +28209,7 @@ function Mw(e) {
   return typeof e == "number" && yf.includes(e);
 }
 function CW(e) {
-  return typeof e == "string" && Po.some((t) => t.id === e);
+  return typeof e == "string" && jo.some((t) => t.id === e);
 }
 function Ew(e) {
   return e === "rear" || e === "front";
@@ -28238,7 +28238,7 @@ function mm(e) {
   return t === 1 ? "单张" : `${t} 连拍`;
 }
 function IW(e) {
-  if (!uo(e)) return { description: "", characters: [] };
+  if (!fo(e)) return { description: "", characters: [] };
   const t = It(e.description, Hr), n = [];
   if (Array.isArray(e.characters))
     for (const s of e.characters) {
@@ -28295,7 +28295,7 @@ function ji(e, t = 1) {
   const s = Number(n);
   return yf.includes(s) ? s : t;
 }
-function Jo(e, t = "original") {
+function Xo(e, t = "original") {
   if (CW(e)) return e;
   if (typeof e != "string") return t;
   const n = e.trim().toLowerCase(), s = {
@@ -28329,7 +28329,7 @@ function Jo(e, t = "original") {
     复古: "film"
   };
   if (s[n]) return s[n];
-  const a = Po.find((o) => o.label === e.trim() || o.id === n);
+  const a = jo.find((o) => o.label === e.trim() || o.id === n);
   return a ? a.id : t;
 }
 function iu(e, t = "rear") {
@@ -28392,7 +28392,7 @@ function gp(e, t = Rc) {
     楼顶: "rooftop"
   }[n] ?? t;
 }
-function Xo(e) {
+function Qo(e) {
   const t = dc.find((n) => n.id === e);
   return t || { id: Rc, name: "校园暮色", subtitle: "", palette: { ...$W } };
 }
@@ -28403,7 +28403,7 @@ function ru(e) {
   return n(["天台", "屋顶", "楼顶", "rooftop", "roof ", "星空", "夜空", "月亮", "新月", "moon", "城市夜景", "霓虹", "city lights", "city light", "night sky"]) ? "rooftop" : n(["图书馆", "阅览室", "书架", "library", "bookshelf", "book shelf", "看书", "书页", "旧书", "bookstore"]) ? "library" : n(["操场", "跑道", "绿茵", "球场", "playground", "running track", "track field", "sports field", "soccer", "足球", "篮球场", "体育馆", "体育课"]) ? "playground" : n(["教室", "课桌", "黑板", "讲台", "classroom", "blackboard", "school desk", "上课", "自习", "课间", "粉笔", "值日"]) ? "classroom" : n(["校园", "教学楼", "晚霞", "暮色", "黄昏", "夕阳", "落日", "放学", "林荫", "campus", "sunset", "dusk", "twilight", "校门口", "学校", "街道", "街边", "路灯", "灯串", "street", "路灯下", "平安夜"]) ? "campus-dusk" : Rc;
 }
 function NW(e) {
-  switch (Jo(e, "original")) {
+  switch (Xo(e, "original")) {
     case "warm":
       return "saturate(1.22) sepia(0.24) brightness(1.07) contrast(1.03)";
     case "cool":
@@ -28417,7 +28417,7 @@ function NW(e) {
   }
 }
 function MW(e) {
-  switch (Jo(e, "original")) {
+  switch (Xo(e, "original")) {
     case "warm":
       return { background: "radial-gradient(120% 90% at 78% 22%, rgba(255,176,92,.42), rgba(255,122,64,.08) 55%, transparent 78%)", mix: "screen" };
     case "cool":
@@ -28442,8 +28442,8 @@ function Wu(e) {
 }
 function Cd(e) {
   var n;
-  const t = Jo(e, "original");
-  return ((n = Po.find((s) => s.id === t)) == null ? void 0 : n.label) ?? "原图";
+  const t = Xo(e, "original");
+  return ((n = jo.find((s) => s.id === t)) == null ? void 0 : n.label) ?? "原图";
 }
 function nr(e) {
   return iu(e, "rear") === "front" ? "前置" : "后置";
@@ -28453,7 +28453,7 @@ function i0(e) {
   return ((t = wd.find((n) => n.id === Lw(e, "auto"))) == null ? void 0 : t.label) ?? "自动";
 }
 function DW(e) {
-  return Po.find((t) => t.id === Jo(e, "original")) ?? Po[0];
+  return jo.find((t) => t.id === Xo(e, "original")) ?? jo[0];
 }
 function Fi(e, t = Date.now()) {
   let n = "";
@@ -28473,7 +28473,7 @@ function Rw(e, t = 1) {
   }
   return Number.isFinite(n) ? Math.min(12 * 3600, Math.max(1, Math.round(n))) : t;
 }
-function Wa(e) {
+function Ja(e) {
   const t = typeof e == "number" && Number.isFinite(e) ? e : Number(e), n = Math.max(0, Math.floor(Number.isFinite(t) ? t : 0)), s = Math.floor(n / 3600), a = Math.floor(n % 3600 / 60), o = n % 60;
   return s > 0 ? `${s}:${gr(a)}:${gr(o)}` : `${gr(a)}:${gr(o)}`;
 }
@@ -28515,7 +28515,7 @@ function zr(e, t = 0) {
   if (typeof e == "number" || typeof e == "boolean") return String(e);
   if (Array.isArray(e))
     return e.slice(0, 24).map((n) => zr(n, t + 1)).filter(Boolean).join(" ").slice(0, 600);
-  if (uo(e)) {
+  if (fo(e)) {
     const n = [];
     let s = 0;
     for (const [a, o] of Object.entries(e)) {
@@ -28534,7 +28534,7 @@ function bf(e, t) {
 }
 const jW = /^#[0-9a-fA-F]{3,8}$/;
 function FW(e, t) {
-  if (!uo(e)) return { ...t };
+  if (!fo(e)) return { ...t };
   const n = (s) => {
     const a = e[s];
     return typeof a == "string" && jW.test(a.trim()) ? a.trim() : t[s];
@@ -28542,13 +28542,13 @@ function FW(e, t) {
   return { skyTop: n("skyTop"), skyBottom: n("skyBottom"), accent: n("accent"), glow: n("glow"), ground: n("ground") };
 }
 function r0(e) {
-  if (!uo(e)) return;
+  if (!fo(e)) return;
   const t = It(e.chatId, 120), n = It(e.blockHash, 80), s = typeof e.floor == "number" && Number.isFinite(e.floor) ? Math.trunc(e.floor) : null;
   if (!(t === "" && n === "" && s === null))
     return { chatId: t, floor: s, blockHash: n };
 }
 function l0(e) {
-  if (!uo(e)) return null;
+  if (!fo(e)) return null;
   const t = bf(e.startedAt, NaN);
   return Number.isFinite(t) ? { startedAt: t } : null;
 }
@@ -28556,19 +28556,19 @@ function Pw(e) {
   return e === !0 || e === 1 || e === "true" || e === "1";
 }
 function BW(e, t, n, s) {
-  if (!uo(e)) return null;
+  if (!fo(e)) return null;
   const a = e.kind;
   if (a != null && a !== t) return null;
   const o = t === "video" ? ["caption", "image", "description", "desc", "content", "text", "title"] : ["caption", "image", "description", "desc", "content", "text", "title"];
   let r = "";
   for (const T of o)
-    if (r = It(e[T], co), r) break;
+    if (r = It(e[T], uo), r) break;
   if (!r) return null;
-  const l = t === "video" ? "video" : ou(e.mode, "photo"), c = ji(e.zoom, 1), u = Jo(e.filter, "original"), d = iu(e.lens, "rear"), m = e.scene, h = typeof m == "string" && Dw(m) ? m : ru(`${r} ${typeof e.prompt == "string" ? e.prompt : zr(e.prompt)}`), v = gp(h, Rc), y = Xo(v), b = FW(e.palette, y.palette), k = bf(e.createdAt, n);
+  const l = t === "video" ? "video" : ou(e.mode, "photo"), c = ji(e.zoom, 1), u = Xo(e.filter, "original"), d = iu(e.lens, "rear"), m = e.scene, h = typeof m == "string" && Dw(m) ? m : ru(`${r} ${typeof e.prompt == "string" ? e.prompt : zr(e.prompt)}`), v = gp(h, Rc), y = Qo(v), b = FW(e.palette, y.palette), k = bf(e.createdAt, n);
   let _ = It(e.id, 96);
   (_ === "" || s.has(_)) && (_ = Fi(t, k)), s.add(_);
   let C = e.source === "ai" ? "ai" : "shutter", A = r0(e.sourceMeta);
-  uo(e.source) && (C = "ai", A || (A = r0({ chatId: e.source.chatId, floor: e.source.floor, blockHash: e.source.blockHash })));
+  fo(e.source) && (C = "ai", A || (A = r0({ chatId: e.source.chatId, floor: e.source.floor, blockHash: e.source.blockHash })));
   const H = typeof e.imageDataUrl == "string" && /^data:image\//i.test(e.imageDataUrl.trim()) ? e.imageDataUrl.trim() : void 0, z = It(e.dateLabel, 40), D = It(e.timeLabel, 20), I = [], O = Array.isArray(e.characters) ? e.characters : [];
   for (const T of O) {
     if (typeof T != "string") continue;
@@ -28629,10 +28629,10 @@ function HW(e = Date.now()) {
 }
 function gt(e, t = Date.now()) {
   const n = Number.isFinite(t) && t > 0 ? Math.round(t) : Date.now(), s = HW(n);
-  if (!uo(e)) return s;
-  const a = uo(e.settings) ? e.settings : {}, o = iu(a.lens, "rear");
+  if (!fo(e)) return s;
+  const a = fo(e.settings) ? e.settings : {}, o = iu(a.lens, "rear");
   let r = ou(a.mode, "photo");
-  const l = gp(a.scene, Xv[o]), c = ji(a.zoom, 1), u = Jo(a.filter, "original"), d = Lw(a.flash, "auto"), m = Pw(a.raw);
+  const l = gp(a.scene, Xv[o]), c = ji(a.zoom, 1), u = Xo(a.filter, "original"), d = Lw(a.flash, "auto"), m = Pw(a.raw);
   let h = l0(e.recording) ?? l0(a.recording);
   h && (r = "video");
   const v = /* @__PURE__ */ new Set(), y = Array.isArray(e.photos) ? e.photos : Array.isArray(e.gallery) ? e.gallery : [], b = c0(y, "photo", n, v, xW), k = c0(e.videos, "video", n, v, wW);
@@ -28686,13 +28686,13 @@ function qW(e, t = Date.now()) {
   return n > 0 ? Math.floor(n / 1e3) : 0;
 }
 function KW(e, t = Date.now()) {
-  return Wa(qW(e, t));
+  return Ja(qW(e, t));
 }
 function jw(e, t, n, s) {
   return `${e.name} · ${Rl(t)} · ${Cd(n)} · ${Zv(s)}`;
 }
 function GW(e, t) {
-  return `${e.name} · ${Wa(t)} 小视频`;
+  return `${e.name} · ${Ja(t)} 小视频`;
 }
 function YW(e, t, n = Date.now()) {
   const s = gt(e, n);
@@ -28705,7 +28705,7 @@ function WW(e, t, n = Date.now()) {
   return !Mw(t) || s.settings.zoom === t ? s : Ht(s, n, { settings: { ...s.settings, zoom: t } });
 }
 function JW(e, t = Date.now()) {
-  const n = gt(e, t), s = Po.findIndex((o) => o.id === n.settings.filter), a = Po[(s + 1) % Po.length];
+  const n = gt(e, t), s = jo.findIndex((o) => o.id === n.settings.filter), a = jo[(s + 1) % jo.length];
   return Ht(n, t, { settings: { ...n.settings, filter: a.id } });
 }
 function XW(e, t = Date.now()) {
@@ -28729,7 +28729,7 @@ function tJ(e, t = Date.now()) {
   return Ht(n, t, { settings: { ...n.settings, scene: a.id } });
 }
 function nJ(e, t = Date.now()) {
-  const n = gt(e, t), s = n.settings, a = n.draft, o = a.description !== "", r = o ? ru(a.description) : s.scene, l = Xo(r), c = o ? It(a.description, co) : jw(l, s.zoom, s.filter, t), u = {
+  const n = gt(e, t), s = n.settings, a = n.draft, o = a.description !== "", r = o ? ru(a.description) : s.scene, l = Qo(r), c = o ? It(a.description, uo) : jw(l, s.zoom, s.filter, t), u = {
     id: Fi("photo", t),
     kind: "photo",
     mode: s.mode,
@@ -28750,7 +28750,7 @@ function nJ(e, t = Date.now()) {
 function sJ(e, t = Date.now()) {
   const n = gt(e, t), s = Qv(n.burstCount, 1);
   if (s <= 1) return nJ(n, t);
-  const a = n.settings, o = n.draft, r = o.description !== "", l = r ? ru(o.description) : a.scene, c = Xo(l), u = r ? It(o.description, co) : jw(c, a.zoom, a.filter, t), d = [];
+  const a = n.settings, o = n.draft, r = o.description !== "", l = r ? ru(o.description) : a.scene, c = Qo(l), u = r ? It(o.description, uo) : jw(c, a.zoom, a.filter, t), d = [];
   for (let m = 0; m < s; m += 1) {
     const h = t + m;
     d.push({
@@ -28801,7 +28801,7 @@ function lJ(e, t = Date.now()) {
 function vp(e, t) {
   const n = e.settings.recording;
   if (!n) return e;
-  const s = e.settings, a = Xo(s.scene), o = Math.max(1, Math.round(Math.max(0, t - n.startedAt) / 1e3)), r = {
+  const s = e.settings, a = Qo(s.scene), o = Math.max(1, Math.round(Math.max(0, t - n.startedAt) / 1e3)), r = {
     id: Fi("video", t),
     kind: "video",
     mode: "video",
@@ -28871,7 +28871,7 @@ function hJ(e, t, n = Date.now()) {
 function d0(e, t, n, s = Date.now()) {
   const a = gt(e, s), o = ey(a, t);
   if (!o) return a;
-  const l = (o.kind === "photo" ? a.photos : a.videos)[o.index], c = o.kind === "video" ? "未命名视频" : "未命名照片", u = It(n, co) || c;
+  const l = (o.kind === "photo" ? a.photos : a.videos)[o.index], c = o.kind === "video" ? "未命名视频" : "未命名照片", u = It(n, uo) || c;
   if (u === l.caption) return a;
   if (o.kind === "photo") {
     const h = a.photos.slice(), v = { ...l, caption: u };
@@ -28906,7 +28906,7 @@ async function bJ(e = {}) {
     return { ok: !1, error: "绘图 API 返回的不是图片数据，请稍后再试。" };
   const l = lt(r);
   if (n.appliedHashes.includes(l)) return { ok: !0, added: !1 };
-  const c = Date.now(), u = ru(s), d = Xo(u), m = It(s, co) || "AI 生成画面", h = { chatId: "", floor: null, blockHash: l }, v = {
+  const c = Date.now(), u = ru(s), d = Qo(u), m = It(s, uo) || "AI 生成画面", h = { chatId: "", floor: null, blockHash: l }, v = {
     id: Fi("photo", c),
     kind: "photo",
     // 正在录制视频时生图：成片仍是照片，不干扰录制。
@@ -29005,8 +29005,8 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
     raw: { type: Boolean, default: !1 }
   },
   setup(e) {
-    const t = e, n = `sa${Math.random().toString(36).slice(2, 9)}`, s = (D) => `${n}-${D}`, a = (D) => `url(#${n}-${D})`, o = /^#[0-9a-fA-F]{3,8}$/, r = F(() => gp(t.scene)), l = F(() => Jo(t.filter)), c = F(() => iu(t.lens)), u = F(() => ji(t.zoom, 1)), d = F(() => {
-      const D = Xo(r.value).palette, I = t.palette;
+    const t = e, n = `sa${Math.random().toString(36).slice(2, 9)}`, s = (D) => `${n}-${D}`, a = (D) => `url(#${n}-${D})`, o = /^#[0-9a-fA-F]{3,8}$/, r = F(() => gp(t.scene)), l = F(() => Xo(t.filter)), c = F(() => iu(t.lens)), u = F(() => ji(t.zoom, 1)), d = F(() => {
+      const D = Qo(r.value).palette, I = t.palette;
       if (!I || typeof I != "object") return D;
       const O = (S) => {
         const T = I[S];
@@ -29578,7 +29578,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
               fill: a("lb-night")
             }, null, 8, cX),
             I[35] || (I[35] = $t('<circle cx="204" cy="162" r="9" fill="#f6eccb" data-v-459c8b86></circle><circle cx="62" cy="62" r="30" fill="#ffd58c" opacity="0.05" data-v-459c8b86></circle><circle cx="52" cy="42" r="1.2" fill="#fff" opacity="0.65" data-v-459c8b86></circle><circle cx="68" cy="70" r="1" fill="#fff" opacity="0.5" data-v-459c8b86></circle><circle cx="214" cy="140" r="1" fill="#fff" opacity="0.6" data-v-459c8b86></circle><path d="M138 300V190Q138 122 180 112Q222 122 222 190V300" fill="none" stroke="#5c3a26" stroke-width="6" data-v-459c8b86></path><path d="M180 114v186M138 200h84" stroke="#5c3a26" stroke-width="4" data-v-459c8b86></path><rect x="126" y="296" width="108" height="9" rx="2" fill="#5c3a26" data-v-459c8b86></rect><path d="M124 110Q146 160 132 302L124 302V108Z" fill="#6b322c" opacity="0.92" data-v-459c8b86></path><path d="M236 110Q214 160 228 302L236 302V108Z" fill="#6b322c" opacity="0.92" data-v-459c8b86></path><rect x="6" y="46" width="108" height="290" rx="3" fill="#2a1811" stroke="#5a3825" stroke-width="4" data-v-459c8b86></rect><rect x="246" y="46" width="108" height="290" rx="3" fill="#2a1811" stroke="#5a3825" stroke-width="4" data-v-459c8b86></rect><path d="M6 96h108M6 144h108M6 192h108M6 240h108M6 288h108M246 96h108M246 144h108M246 192h108M246 240h108M246 288h108" stroke="#5a3825" stroke-width="5" data-v-459c8b86></path>', 13)),
-            (f(!0), p(B, null, Me(xe(_), (O, S) => (f(), p("rect", {
+            (f(!0), p(B, null, Me(we(_), (O, S) => (f(), p("rect", {
               key: "lb" + S,
               x: O.x,
               y: O.y,
@@ -29588,7 +29588,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
               fill: O.color,
               opacity: O.opacity
             }, null, 8, uX))), 128)),
-            (f(!0), p(B, null, Me(xe(C), (O, S) => (f(), p("rect", {
+            (f(!0), p(B, null, Me(we(C), (O, S) => (f(), p("rect", {
               key: "rb" + S,
               x: O.x,
               y: O.y,
@@ -29655,7 +29655,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
               rx: "2",
               fill: "#5b8b7a"
             }, null, -1)),
-            (f(!0), p(B, null, Me(xe(A), (O, S) => (f(), p("rect", {
+            (f(!0), p(B, null, Me(we(A), (O, S) => (f(), p("rect", {
               key: "low" + S,
               x: O.x,
               y: O.y,
@@ -29956,7 +29956,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
     const t = F(() => {
       var ee, E;
       return gt((E = (ee = j.state) == null ? void 0 : ee.modules) == null ? void 0 : E.camera);
-    }), n = F(() => t.value.settings), s = F(() => t.value.albumOpen), a = F(() => n.value.recording !== null), o = F(() => VW(n.value.mode)), r = F(() => n.value.mode), l = F(() => Xo(n.value.scene)), c = F(() => DW(n.value.filter)), u = F(
+    }), n = F(() => t.value.settings), s = F(() => t.value.albumOpen), a = F(() => n.value.recording !== null), o = F(() => VW(n.value.mode)), r = F(() => n.value.mode), l = F(() => Qo(n.value.scene)), c = F(() => DW(n.value.filter)), u = F(
       () => [...t.value.photos, ...t.value.videos].sort((ee, E) => E.createdAt - ee.createdAt)
     ), d = F(() => ({
       photos: t.value.photos.length,
@@ -30069,16 +30069,16 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
       z(aJ(t.value, ee, Date.now())), ce(`连拍：${mm(ee)}`);
     }
     const G = /* @__PURE__ */ N(!1), pe = /* @__PURE__ */ N(""), Ee = /* @__PURE__ */ N(null), se = F(() => t.value.draft), Ce = F(() => TW(se.value)), Te = F(() => Ow(se.value)), L = F(() => {
-      var xn, Ds, Zo, ei;
-      const ee = [], E = (Ds = (xn = j.state) == null ? void 0 : xn.profile) == null ? void 0 : Ds.user, Ne = Yo(E);
+      var xn, Ds, ei, ti;
+      const ee = [], E = (Ds = (xn = j.state) == null ? void 0 : xn.profile) == null ? void 0 : Ds.user, Ne = Wo(E);
       ee.push({ name: Ne, label: Ne, isUser: !0 });
-      const bt = (ei = (Zo = j.state) == null ? void 0 : Zo.profile) == null ? void 0 : ei.contacts;
+      const bt = (ti = (ei = j.state) == null ? void 0 : ei.profile) == null ? void 0 : ti.contacts;
       if (Array.isArray(bt))
         for (const ks of bt) {
           const ga = typeof (ks == null ? void 0 : ks.name) == "string" ? ks.name.trim() : "";
           if (!ga || ga === Ne || ee.some((zi) => zi.name === ga)) continue;
-          const qa = typeof (ks == null ? void 0 : ks.nickname) == "string" ? ks.nickname.trim() : "";
-          ee.push({ name: ga, label: qa || ga, isUser: !1 });
+          const Ka = typeof (ks == null ? void 0 : ks.nickname) == "string" ? ks.nickname.trim() : "";
+          ee.push({ name: ga, label: Ka || ga, isUser: !1 });
         }
       return ee.slice(0, 20);
     });
@@ -30162,7 +30162,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
       const E = a.value, Ne = YW(t.value, ee, Date.now());
       if (z(Ne), E) {
         const bt = Ne.videos[0];
-        ce(`已停止录制并保存视频${bt ? " · " + Wa(bt.durationSeconds) : ""}`);
+        ce(`已停止录制并保存视频${bt ? " · " + Ja(bt.durationSeconds) : ""}`);
       }
     }
     const R = /* @__PURE__ */ N(0), We = /* @__PURE__ */ N(!1), Y = /* @__PURE__ */ N({ x: 50, y: 48 });
@@ -30201,7 +30201,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
           X(), ce("开始录制 · 再按一次停止并保存");
         else if (E.action === "video-stop") {
           const Ne = E.state.videos[0];
-          ce(`视频已保存 · ${Wa((Ne == null ? void 0 : Ne.durationSeconds) ?? 0)}（共 ${E.state.photos.length + E.state.videos.length} 项）`);
+          ce(`视频已保存 · ${Ja((Ne == null ? void 0 : Ne.durationSeconds) ?? 0)}（共 ${E.state.photos.length + E.state.videos.length} 项）`);
         }
       }
     }
@@ -30214,7 +30214,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
       const ee = a.value, E = uJ(t.value, Date.now());
       if (z(E), ee) {
         const Ne = E.videos[0];
-        ce(`已停止录制并保存视频${Ne ? " · " + Wa(Ne.durationSeconds) : ""}`);
+        ce(`已停止录制并保存视频${Ne ? " · " + Ja(Ne.durationSeconds) : ""}`);
       }
     }
     function it() {
@@ -30235,7 +30235,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
     function ge(ee) {
       var Ne;
       const E = ((Ne = ee.target) == null ? void 0 : Ne.value) ?? "";
-      Kt.value = E, h.value && It(E, co) !== "" && z(d0(t.value, h.value.id, E, Date.now()));
+      Kt.value = E, h.value && It(E, uo) !== "" && z(d0(t.value, h.value.id, E, Date.now()));
     }
     function vt(ee = !0) {
       var Ne;
@@ -30249,7 +30249,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
     function bs() {
       vt(!1);
     }
-    function Ha(ee) {
+    function za(ee) {
       ee && (Le.value = { type: "delete", id: ee.id, caption: ee.caption });
     }
     function Ks() {
@@ -30258,11 +30258,11 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
     function ha() {
       Le.value = null;
     }
-    function za() {
+    function Va() {
       var ee;
       return ((ee = Le.value) == null ? void 0 : ee.type) === "clear" ? `清空相册（将删除全部 ${d.value.total} 项，无法恢复）` : "删除";
     }
-    function Va() {
+    function qa() {
       const ee = Le.value;
       ee && (ee.type === "delete" ? (z(gJ(t.value, ee.id, Date.now())), Le.value = null, Se(), ce("已删除")) : (z(vJ(t.value, Date.now())), Le.value = null, Kt.value = "", ce("相册已清空")));
     }
@@ -30353,7 +30353,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
                   palette: h.value.palette,
                   raw: h.value.raw
                 }, null, 8, ["scene", "zoom", "filter", "lens", "palette", "raw"])),
-                h.value.kind === "video" ? (f(), p("span", JQ, "▶ " + g(xe(Wa)(ds(h.value))), 1)) : w("", !0)
+                h.value.kind === "video" ? (f(), p("span", JQ, "▶ " + g(we(Ja)(ds(h.value))), 1)) : w("", !0)
               ], 2),
               u.value.length > 1 ? (f(), p("button", {
                 key: 0,
@@ -30375,25 +30375,25 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
               }, "›")) : w("", !0)
             ]),
             i("div", XQ, [
-              i("span", QQ, g(h.value.kind === "video" ? "视频" : xe(Wu)(h.value.mode)), 1),
-              i("span", ZQ, g(xe(Rl)(h.value.zoom)), 1),
-              i("span", eZ, g(xe(Cd)(h.value.filter)), 1),
-              i("span", tZ, g(xe(nr)(h.value.lens)), 1),
+              i("span", QQ, g(h.value.kind === "video" ? "视频" : we(Wu)(h.value.mode)), 1),
+              i("span", ZQ, g(we(Rl)(h.value.zoom)), 1),
+              i("span", eZ, g(we(Cd)(h.value.filter)), 1),
+              i("span", tZ, g(we(nr)(h.value.lens)), 1),
               i("span", nZ, g(h.value.sceneName), 1),
               h.value.raw ? (f(), p("span", sZ, "RAW")) : w("", !0)
             ]),
             i("dl", aZ, [
               i("div", oZ, [
                 E[31] || (E[31] = i("dt", null, "时间", -1)),
-                i("dd", iZ, g(xe(LW)(h.value)), 1)
+                i("dd", iZ, g(we(LW)(h.value)), 1)
               ]),
               i("div", rZ, [
                 E[32] || (E[32] = i("dt", null, "模式", -1)),
-                i("dd", null, g(h.value.kind === "video" ? "视频" : xe(Wu)(h.value.mode)) + " · " + g(h.value.sceneName) + " · " + g(xe(nr)(h.value.lens)) + g(h.value.lens === "front" ? "（镜像）" : ""), 1)
+                i("dd", null, g(h.value.kind === "video" ? "视频" : we(Wu)(h.value.mode)) + " · " + g(h.value.sceneName) + " · " + g(we(nr)(h.value.lens)) + g(h.value.lens === "front" ? "（镜像）" : ""), 1)
               ]),
               h.value.kind === "video" ? (f(), p("div", lZ, [
                 E[33] || (E[33] = i("dt", null, "时长", -1)),
-                i("dd", cZ, g(xe(Wa)(ds(h.value))), 1)
+                i("dd", cZ, g(we(Ja)(ds(h.value))), 1)
               ])) : w("", !0),
               h.value.characters && h.value.characters.length > 0 ? (f(), p("div", uZ, [
                 E[34] || (E[34] = i("dt", null, "画面人物", -1)),
@@ -30415,7 +30415,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
                 "data-sp-test": "camera-caption-input",
                 type: "text",
                 value: Kt.value,
-                maxlength: xe(co),
+                maxlength: we(uo),
                 placeholder: "给这条回忆写一句话…",
                 autocomplete: "off",
                 autocapitalize: "off",
@@ -30442,7 +30442,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
                 "data-sp-test": "camera-delete",
                 "aria-label": "删除这条回忆",
                 title: "删除这条回忆",
-                onClick: E[5] || (E[5] = (Ne) => Ha(h.value))
+                onClick: E[5] || (E[5] = (Ne) => za(h.value))
               }, [...E[36] || (E[36] = [
                 i("svg", {
                   width: "14",
@@ -30573,13 +30573,13 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
                   palette: Ne.palette,
                   raw: !1
                 }, null, 8, ["scene", "zoom", "filter", "lens", "palette"])),
-                Ne.kind === "video" ? (f(), p("span", TQ, "▶ " + g(xe(Wa)(ds(Ne))), 1)) : w("", !0),
+                Ne.kind === "video" ? (f(), p("span", TQ, "▶ " + g(we(Ja)(ds(Ne))), 1)) : w("", !0),
                 E[26] || (E[26] = i("span", {
                   class: "cam-tile-scrim",
                   "aria-hidden": "true"
                 }, null, -1)),
                 i("span", NQ, g(Ne.caption), 1),
-                i("span", MQ, g(xe(Wu)(Ne.mode)) + " · " + g(xe(Rl)(Ne.zoom)) + " · " + g(xe(Cd)(Ne.filter)), 1)
+                i("span", MQ, g(we(Wu)(Ne.mode)) + " · " + g(we(Rl)(Ne.zoom)) + " · " + g(we(Cd)(Ne.filter)), 1)
               ], 8, SQ))), 128))
             ])) : (f(), p("div", EQ, [
               (f(!0), p(B, null, Me(u.value, (Ne, bt) => (f(), p("button", {
@@ -30616,15 +30616,15 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
                   i("span", FQ, [
                     i("i", {
                       class: $e(["cam-row-kind", { "is-video": Ne.kind === "video" }])
-                    }, g(Ne.kind === "video" ? "视频" : xe(Wu)(Ne.mode)), 3),
-                    i("span", null, g(xe(Rl)(Ne.zoom)), 1),
-                    i("span", null, g(xe(Cd)(Ne.filter)), 1),
-                    i("span", null, g(xe(nr)(Ne.lens)), 1)
+                    }, g(Ne.kind === "video" ? "视频" : we(Wu)(Ne.mode)), 3),
+                    i("span", null, g(we(Rl)(Ne.zoom)), 1),
+                    i("span", null, g(we(Cd)(Ne.filter)), 1),
+                    i("span", null, g(we(nr)(Ne.lens)), 1)
                   ]),
                   i("span", BQ, [
-                    oe(g(xe(RW)(Ne)), 1),
+                    oe(g(we(RW)(Ne)), 1),
                     Ne.kind === "video" ? (f(), p(B, { key: 0 }, [
-                      oe(" · " + g(xe(Wa)(ds(Ne))), 1)
+                      oe(" · " + g(we(Ja)(ds(Ne))), 1)
                     ], 64)) : w("", !0)
                   ])
                 ]),
@@ -30713,7 +30713,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
             }, [
               i("path", { d: "M13.4 1.8 4.2 13.5h6.3L9.2 22.2l9.4-12.4h-6.2l1-8Z" })
             ], -1)),
-            i("span", DX, "闪光灯 · " + g(xe(i0)(n.value.flash)), 1)
+            i("span", DX, "闪光灯 · " + g(we(i0)(n.value.flash)), 1)
           ], 10, EX),
           i("button", {
             type: "button",
@@ -30745,7 +30745,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
             }, [
               i("path", { d: "M20 11a8 8 0 0 0-14.2-4M4 5v5h5M4 13a8 8 0 0 0 14.2 4M20 19v-5h-5" })
             ], -1)),
-            i("span", null, g(xe(nr)(n.value.lens)), 1)
+            i("span", null, g(we(nr)(n.value.lens)), 1)
           ], 8, LX)
         ]),
         i("div", {
@@ -30793,7 +30793,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
                   "aria-hidden": "true"
                 }, "⇄", -1))
               ], 8, UX),
-              i("span", zX, g(l.value.subtitle) + " · " + g(xe(nr)(n.value.lens)) + g(n.value.lens === "front" ? "（镜像）" : ""), 1)
+              i("span", zX, g(l.value.subtitle) + " · " + g(we(nr)(n.value.lens)) + g(n.value.lens === "front" ? "（镜像）" : ""), 1)
             ]),
             i("div", VX, [
               a.value ? (f(), p("span", qX, [
@@ -30816,7 +30816,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
             "aria-hidden": "true"
           }, null, 4)) : w("", !0),
           i("div", JX, [
-            (f(!0), p(B, null, Me(xe(y), (Ne) => (f(), p("button", {
+            (f(!0), p(B, null, Me(we(y), (Ne) => (f(), p("button", {
               key: Ne.value,
               type: "button",
               class: $e(["cam-zoom-btn", { "is-active": n.value.zoom === Ne.value }]),
@@ -30829,17 +30829,17 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
             }, g(Ne.label), 11, XX))), 128))
           ]),
           !o.value && !a.value ? (f(), p("div", QX, [
-            (f(!0), p(B, null, Me(xe(ue), (Ne) => (f(), p("button", {
+            (f(!0), p(B, null, Me(we(ue), (Ne) => (f(), p("button", {
               key: Ne,
               type: "button",
               class: $e(["cam-burst-btn", { "is-active": U.value === Ne }]),
               "data-sp-test": `camera-burst-${Ne}`,
               "data-burst": Ne,
-              "aria-label": `连拍：${xe(mm)(Ne)}`,
+              "aria-label": `连拍：${we(mm)(Ne)}`,
               title: Ne === 1 ? "单张拍摄" : `按一次快门连拍 ${Ne} 张`,
               "aria-pressed": U.value === Ne,
               onClick: Ze((bt) => _e(Ne), ["stop"])
-            }, g(xe(mm)(Ne)), 11, ZX))), 128))
+            }, g(we(mm)(Ne)), 11, ZX))), 128))
           ])) : w("", !0),
           i("button", {
             type: "button",
@@ -30866,7 +30866,7 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
           ], 10, eQ)
         ], 10, RX),
         i("div", nQ, [
-          (f(!0), p(B, null, Me(xe(mp), (Ne) => (f(), p("button", {
+          (f(!0), p(B, null, Me(we(mp), (Ne) => (f(), p("button", {
             key: Ne.id,
             type: "button",
             role: "tab",
@@ -31033,13 +31033,13 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
                 class: "cam-draft-textarea",
                 "data-sp-test": "camera-draft-textarea",
                 rows: "4",
-                maxlength: xe(Hr),
+                maxlength: we(Hr),
                 placeholder: "描述你想拍摄的画面…",
                 "aria-label": "拍摄描述"
               }, null, 8, NZ), [
                 [Pe, pe.value]
               ]),
-              i("span", MZ, g(pe.value.length) + "/" + g(xe(Hr)), 1)
+              i("span", MZ, g(pe.value.length) + "/" + g(we(Hr)), 1)
             ]),
             E[44] || (E[44] = i("p", { class: "cam-draft-hint" }, "描述会作为下一次快门的配文，并按描述自动匹配本地场景；不会调用摄像头或绘图 API。", -1)),
             i("div", EZ, [
@@ -31135,8 +31135,8 @@ const xJ = ["data-scene", "data-filter", "data-lens", "data-zoom"], wJ = {
               type: "button",
               class: "cam-dialog-btn cam-dialog-btn--danger",
               "data-sp-test": Le.value.type === "clear" ? "camera-clear-confirm" : "camera-delete-confirm",
-              "aria-label": za(),
-              onClick: Va
+              "aria-label": Va(),
+              onClick: qa
             }, g(Le.value.type === "clear" ? "清空" : "删除"), 9, BZ)
           ])
         ], 8, LZ)
@@ -31191,7 +31191,7 @@ function Fw(e) {
   for (const t of qZ) {
     const n = e[t];
     if (typeof n != "string" && typeof n != "number") continue;
-    const s = It(n, co);
+    const s = It(n, uo);
     if (s && !KZ.test(s))
       return s;
   }
@@ -31246,7 +31246,7 @@ function QZ(e, t, n, s, a) {
   if (!ty(e)) return null;
   const o = Fw(e);
   if (!o) return null;
-  const r = ou(e.mode ?? t.mode, "photo"), l = XZ(e, r, a), c = ji(e.zoom ?? t.zoom, 1), u = Jo(e.filter ?? t.filter, "original"), d = iu(e.lens ?? e.camera ?? t.lens, "rear"), m = zr(e.prompt ?? t.prompt), h = zr(e.background ?? e.hint ?? e.sceneHint), v = ru(`${o} ${h} ${m}`), y = gp(e.scene ?? t.scene, v), b = Xo(y), k = JZ(e, t, s.now), _ = p0(e, "date", 40), C = p0(e, "time", 20), A = WZ(e.raw ?? t.raw), H = YZ(e, t), z = {
+  const r = ou(e.mode ?? t.mode, "photo"), l = XZ(e, r, a), c = ji(e.zoom ?? t.zoom, 1), u = Xo(e.filter ?? t.filter, "original"), d = iu(e.lens ?? e.camera ?? t.lens, "rear"), m = zr(e.prompt ?? t.prompt), h = zr(e.background ?? e.hint ?? e.sceneHint), v = ru(`${o} ${h} ${m}`), y = gp(e.scene ?? t.scene, v), b = Qo(y), k = JZ(e, t, s.now), _ = p0(e, "date", 40), C = p0(e, "time", 20), A = WZ(e.raw ?? t.raw), H = YZ(e, t), z = {
     mode: r,
     zoom: c,
     filter: u,
@@ -31344,7 +31344,7 @@ const nee = {
   // 消费 AI 回复里的 <phone_module type="camera">（旧 date/time/image/prompt 或 photos/items 数组）。
   ingest: eee,
   resetSource: tee
-}, xs = ["world", "major", "user", "character"], Ja = {
+}, xs = ["world", "major", "user", "character"], Xa = {
   world: { type: "world", label: "世界", fullLabel: "世界事件", color: "#ff6b6b", soft: "#ffe1e1", ink: "#b23b3b" },
   major: { type: "major", label: "大型", fullLabel: "大型事件", color: "#ffb347", soft: "#ffefd4", ink: "#a86412" },
   user: { type: "user", label: "个人", fullLabel: "用户事件", color: "#8fb8ed", soft: "#e4efff", ink: "#3f6aa8" },
@@ -31417,7 +31417,7 @@ function Vr(e) {
   const r = new Date(n, s - 1, a);
   return r.getFullYear() !== n || r.getMonth() !== s - 1 || r.getDate() !== a ? "" : `${n}-${yr(s)}-${yr(a)}`;
 }
-function jo(e) {
+function Fo(e) {
   if (typeof e != "string" && typeof e != "number") return "";
   const t = String(e).trim().replace(/：/g, ":");
   if (!t) return "";
@@ -31432,24 +31432,24 @@ function see(e) {
   if (!t) return "";
   const n = /^(.+?)\s*(?:-|~|—|–|至)\s*(.+)$/.exec(t);
   if (n) {
-    const s = jo(n[1]), a = jo(n[2]);
+    const s = Fo(n[1]), a = Fo(n[2]);
     return s || a ? `${s || "?"} - ${a || "?"}` : t;
   }
-  return jo(t) || t;
+  return Fo(t) || t;
 }
 function aee(e) {
   const t = /^(\d{1,2}:\d{2})\s*(?:-|~|—|–|至)\s*(\d{1,2}:\d{2})$/.exec(e.replace(/：/g, ":").trim());
   if (!t) return null;
-  const n = jo(t[1]), s = jo(t[2]);
+  const n = Fo(t[1]), s = Fo(t[2]);
   return !n || !s ? null : { start: n, end: s };
 }
 function oee(e, t) {
   if (e === "world") return { startTime: "", endTime: "", time: "" };
-  const n = jo(t.startTime ?? t.start ?? t.start_time ?? t.from), s = jo(t.endTime ?? t.end ?? t.end_time ?? t.to), a = see(t.time ?? t.at ?? t.when);
+  const n = Fo(t.startTime ?? t.start ?? t.start_time ?? t.from), s = Fo(t.endTime ?? t.end ?? t.end_time ?? t.to), a = see(t.time ?? t.at ?? t.when);
   let o = n, r = s;
   if (a) {
     const l = aee(a);
-    l ? (o || (o = l.start), r || (r = l.end)) : o || (o = jo(a));
+    l ? (o || (o = l.start), r || (r = l.end)) : o || (o = Fo(a));
   }
   if (e === "character") {
     const l = n || s ? o && r ? `${o} - ${r}` : o || r || "" : a || (o && r ? `${o} - ${r}` : o || r || "");
@@ -31650,7 +31650,7 @@ function cee(e) {
   return n.some((a) => /^fa[-:]/.test(a.toLowerCase())) || Array.from(t).length > 4 || /[<>&"'`\\]/.test(t) ? "" : t;
 }
 function cu(e) {
-  const t = Ja[e.type], n = [];
+  const t = Xa[e.type], n = [];
   return e.location && n.push({ key: "location", label: "地点", value: e.location }), e.participants && n.push({ key: "participants", label: "参与人", value: e.participants }), e.character && n.push({ key: "character", label: "关联角色", value: e.character }), e.thought && n.push({ key: "thought", label: "内心", value: e.thought }), e.state && n.push({ key: "state", label: "状态", value: e.state }), e.emotion && n.push({ key: "emotion", label: "情绪", value: e.emotion }), e.notes && n.push({ key: "notes", label: "备注", value: e.notes }), {
     ...e,
     typeLabel: t.label,
@@ -31766,7 +31766,7 @@ function hee(e, t, n = Date.now()) {
   const [o] = s.events.splice(a, 1);
   return s.updatedAt = n, { state: s, event: o ? cu(o) : null, error: null };
 }
-function Io(e) {
+function To(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 const Uw = [
@@ -31784,7 +31784,7 @@ function Hw(e, t, n) {
   return e.origin === "ai" && ((s = e.source) == null ? void 0 : s.chatId) === t && ((a = e.source) == null ? void 0 : a.floor) === n;
 }
 function gee(e, t) {
-  if (!Io(e) || !Io(t) || typeof t.chatId != "string" || typeof t.floor != "number" || !Number.isFinite(t.floor)) return;
+  if (!To(e) || !To(t) || typeof t.chatId != "string" || typeof t.floor != "number" || !Number.isFinite(t.floor)) return;
   const n = Ct(e, "calendar", void 0);
   if (n == null) return;
   const s = Bi(n), a = s.events.filter((r) => !Hw(r, t.chatId, t.floor));
@@ -31799,7 +31799,7 @@ function gee(e, t) {
   });
 }
 function vee(e) {
-  const t = (n) => Io(n) ? Array.isArray(n.events) || Array.isArray(n.schedule) ? !0 : Uw.some((s) => s.keys.some((a) => Array.isArray(n[a]))) : !1;
+  const t = (n) => To(n) ? Array.isArray(n.events) || Array.isArray(n.schedule) ? !0 : Uw.some((s) => s.keys.some((a) => Array.isArray(n[a]))) : !1;
   for (const n of ["calendar", "data", "payload", "result"]) {
     const s = e[n];
     if (t(s)) return s;
@@ -31807,12 +31807,12 @@ function vee(e) {
   return e;
 }
 function yee(e, t) {
-  if (!Io(e)) return [];
+  if (!To(e)) return [];
   const n = vee(e), s = Vr(
     n.date ?? n.dateKey ?? n.date_key ?? n.generatedFor ?? n.generated_for ?? n.today ?? n.currentDate ?? t.attrs.date ?? t.attrs.datekey
   ) || void 0, a = Date.now(), o = [], r = (c, u, d = 0) => {
     let m = null;
-    if (Io(c) ? m = c : typeof c == "string" && c.trim() && (m = { title: c.trim() }), !m) return;
+    if (To(c) ? m = c : typeof c == "string" && c.trim() && (m = { title: c.trim() }), !m) return;
     const h = xi(m, {
       fallbackType: u ?? Nr(m.type),
       fallbackDate: s,
@@ -31839,12 +31839,12 @@ function yee(e, t) {
     }
   if (Array.isArray(n.events))
     for (const c of n.events) {
-      const u = Io(c) ? c : null, d = u ? Nr(u.type ?? u.kind ?? u.category ?? u.eventType) : null;
+      const u = To(c) ? c : null, d = u ? Nr(u.type ?? u.kind ?? u.category ?? u.eventType) : null;
       !d && u ? r(c, void 0, l++) : r(c, d ?? void 0, l++);
     }
   if (Array.isArray(n.schedule))
     for (const c of n.schedule) {
-      const u = Io(c) ? c : null, d = u ? Nr(u.type ?? u.kind ?? u.category) : null;
+      const u = To(c) ? c : null, d = u ? Nr(u.type ?? u.kind ?? u.category) : null;
       r(c, d ?? "user", l++);
     }
   return o;
@@ -31852,7 +31852,7 @@ function yee(e, t) {
 function zw(e, t, n) {
   if (n.type !== "calendar") return !1;
   const s = Bi(Ct(e, "calendar", void 0));
-  if (s.appliedHashes.includes(n.blockHash) || !Io(t)) return !0;
+  if (s.appliedHashes.includes(n.blockHash) || !To(t)) return !0;
   const a = yee(t, n), o = Date.now();
   let r = s.events;
   n.floor !== null && n.floor !== void 0 && (r = s.events.filter((v) => {
@@ -31901,7 +31901,7 @@ function zw(e, t, n) {
 }
 function bee() {
   return xs.map((e) => {
-    const t = Ja[e];
+    const t = Xa[e];
     return { value: e, label: t.label, color: t.color, soft: t.soft, ink: t.ink };
   });
 }
@@ -31912,7 +31912,7 @@ function _s(e) {
 function Di(e) {
   return `${e.getFullYear()}-${_s(e.getMonth() + 1)}-${_s(e.getDate())}`;
 }
-function fo(e) {
+function po(e) {
   if (typeof e != "string") return null;
   const t = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(e.trim());
   if (!t) return null;
@@ -31923,7 +31923,7 @@ function Vw(e) {
   if (e instanceof Date && Number.isFinite(e.getTime()))
     return { date: Di(e), year: e.getFullYear(), month: e.getMonth() + 1, day: e.getDate() };
   if (typeof e == "string") {
-    const n = fo(e);
+    const n = po(e);
     if (n) return n;
   }
   const t = /* @__PURE__ */ new Date();
@@ -31950,7 +31950,7 @@ function xee(e) {
     if (typeof s != "object" || s === null) continue;
     const a = s;
     if (a.kind !== "private" && a.kind !== "group" || typeof a.text != "string" || typeof a.dateTime != "string") continue;
-    const o = fo(a.dateTime);
+    const o = po(a.dateTime);
     o && t.push({
       id: typeof a.id == "string" ? a.id : "",
       kind: a.kind,
@@ -31967,7 +31967,7 @@ function wee(e, t) {
   return `${e}年 ${t}月`;
 }
 function qw(e) {
-  const t = fo(e);
+  const t = po(e);
   return t ? new Date(t.year, t.month - 1, t.day).getDay() : 0;
 }
 function Aee(e, t, n) {
@@ -31982,7 +31982,7 @@ function Cee(e, t = {}) {
     const V = P.kind === "private" ? l : c;
     V.set(P.dateTime, (V.get(P.dateTime) ?? 0) + 1);
   }
-  const u = (P, V) => V === "private" ? s === "group" ? 0 : l.get(P) ?? 0 : s === "private" ? 0 : c.get(P) ?? 0, d = Array.isArray(t.eventTypes) ? xs.filter((P) => t.eventTypes.includes(P)) : [...xs], m = new Set(d), v = Bi(t.calendarState).events.filter((P) => m.has(P.type)).slice().sort(lu).map(cu), y = uee(v), b = fo(t.selectedDate), k = b ? b.date : Aee(a, o, n), _ = new Date(a, o - 1, 1).getDay(), C = new Date(a, o, 0).getDate(), A = new Date(a, o - 1, 0).getDate(), H = [];
+  const u = (P, V) => V === "private" ? s === "group" ? 0 : l.get(P) ?? 0 : s === "private" ? 0 : c.get(P) ?? 0, d = Array.isArray(t.eventTypes) ? xs.filter((P) => t.eventTypes.includes(P)) : [...xs], m = new Set(d), v = Bi(t.calendarState).events.filter((P) => m.has(P.type)).slice().sort(lu).map(cu), y = uee(v), b = po(t.selectedDate), k = b ? b.date : Aee(a, o, n), _ = new Date(a, o - 1, 1).getDay(), C = new Date(a, o, 0).getDate(), A = new Date(a, o - 1, 0).getDate(), H = [];
   let z = 1 - _;
   for (let P = 0; P < 6; P += 1) {
     const V = [];
@@ -32027,7 +32027,7 @@ function Cee(e, t = {}) {
     time: P.time,
     summary: $ee(P.text),
     fullText: P.text.replace(/\s+/g, " ").trim()
-  })), I = D.length, O = y[k] ?? [], S = fo(k), T = Hh[qw(k)] ?? "", ce = S ? `${S.month}月${S.day}日 周${T}的聊天记录` : "聊天记录";
+  })), I = D.length, O = y[k] ?? [], S = po(k), T = Hh[qw(k)] ?? "", ce = S ? `${S.month}月${S.day}日 周${T}的聊天记录` : "聊天记录";
   let ie = 0, ve = 0;
   for (let P = 1; P <= C; P += 1) {
     const V = `${a}-${_s(o)}-${_s(P)}`;
@@ -32052,11 +32052,11 @@ function Cee(e, t = {}) {
   };
 }
 function k0(e) {
-  const t = fo(e);
+  const t = po(e);
   return t ? { year: t.year, month: t.month } : null;
 }
 function See(e, t = /* @__PURE__ */ new Date()) {
-  const n = fo(e);
+  const n = po(e);
   if (!n) return e;
   const s = Vw(t);
   new Date(s.year, s.month - 1, s.day);
@@ -32068,7 +32068,7 @@ function See(e, t = /* @__PURE__ */ new Date()) {
 }
 function Iee(e, t = {}) {
   const n = Array.isArray(t.eventTypes) ? xs.filter((a) => t.eventTypes.includes(a)) : [...xs], s = Bw(e, { types: n }).map((a) => {
-    const o = fo(a.date);
+    const o = po(a.date);
     return {
       ...a,
       dayBadge: See(a.date, t.today),
@@ -32305,7 +32305,7 @@ const Eee = {
       today: /* @__PURE__ */ new Date(),
       eventTypes: r.value
     })), y = ["日", "一", "二", "三", "四", "五", "六"], b = F(() => {
-      const $ = fo(a.value);
+      const $ = po(a.value);
       if (!$) return "当日日程";
       const x = y[new Date($.year, $.month - 1, $.day).getDay()] ?? "";
       return `${$.month}月${$.day}日 周${x}的日程`;
@@ -32341,7 +32341,7 @@ const Eee = {
       };
     }
     function D($) {
-      const x = Ja[$], M = A($);
+      const x = Xa[$], M = A($);
       return {
         border: M ? `1px solid ${x.color}` : "1px solid #e3eaf5",
         background: M ? x.soft : "#ffffff",
@@ -32519,7 +32519,7 @@ const Eee = {
         ]),
         i("div", Ree, [
           x[14] || (x[14] = i("span", { class: "calv-filter-caption" }, "日程", -1)),
-          (f(!0), p(B, null, Me(xe(l), (M) => (f(), p("button", {
+          (f(!0), p(B, null, Me(we(l), (M) => (f(), p("button", {
             key: M.value,
             type: "button",
             class: "calv-chip calv-event-chip",
@@ -32558,7 +32558,7 @@ const Eee = {
               "aria-hidden": "true"
             }, "🗓️", -1)),
             x[16] || (x[16] = i("span", null, "暂无日程安排", -1)),
-            r.value.length < xe(xs).length ? (f(), p("span", Kee, "已隐藏部分日程类型")) : w("", !0)
+            r.value.length < we(xs).length ? (f(), p("span", Kee, "已隐藏部分日程类型")) : w("", !0)
           ])) : (f(), p("div", Gee, [
             (f(!0), p(B, null, Me(v.value.items, (M) => (f(), p("article", {
               key: M.id,
@@ -32674,7 +32674,7 @@ const Eee = {
                     key: Re,
                     class: "calv-dot",
                     "data-sp-test": "cal-event-dot-" + Re,
-                    style: tt({ background: xe(Ja)[Re].color })
+                    style: tt({ background: we(Xa)[Re].color })
                   }, null, 12, vte))), 128))
                 ])) : (f(), p("span", yte))
               ], 10, fte))), 128))
@@ -32720,7 +32720,7 @@ const Eee = {
               "aria-hidden": "true"
             }, "☕", -1)),
             x[19] || (x[19] = i("span", null, "这一天暂无日程安排", -1)),
-            r.value.length < xe(xs).length ? (f(), p("span", Ite, "已隐藏部分日程类型")) : w("", !0)
+            r.value.length < we(xs).length ? (f(), p("span", Ite, "已隐藏部分日程类型")) : w("", !0)
           ])) : (f(), p("div", Tte, [
             (f(!0), p(B, null, Me(m.value.selectedEvents, (M) => (f(), p("article", {
               key: M.id,
@@ -32842,20 +32842,20 @@ const Eee = {
             i("div", one, [
               x[23] || (x[23] = i("label", { class: "calv-label" }, "类型", -1)),
               i("div", ine, [
-                (f(!0), p(B, null, Me(xe(xs), (M) => (f(), p("button", {
+                (f(!0), p(B, null, Me(we(xs), (M) => (f(), p("button", {
                   key: M,
                   type: "button",
                   class: $e(["calv-type-option", { active: ie.type === M }]),
                   "data-sp-test": "cal-form-type-" + M,
                   "aria-pressed": ie.type === M,
-                  style: tt(ie.type === M ? { background: xe(Ja)[M].soft, borderColor: xe(Ja)[M].color, color: xe(Ja)[M].ink } : {}),
+                  style: tt(ie.type === M ? { background: we(Xa)[M].soft, borderColor: we(Xa)[M].color, color: we(Xa)[M].ink } : {}),
                   onClick: (fe) => S(M)
                 }, [
                   i("span", {
                     class: "calv-chip-dot",
-                    style: tt({ background: xe(Ja)[M].color })
+                    style: tt({ background: we(Xa)[M].color })
                   }, null, 4),
-                  oe(" " + g(xe(Ja)[M].label), 1)
+                  oe(" " + g(we(Xa)[M].label), 1)
                 ], 14, rne))), 128))
               ])
             ]),
@@ -33094,8 +33094,8 @@ const Eee = {
   "handwritten",
   "messy",
   "censored"
-], Kw = 160, sy = 60, po = 80, One = 40;
-function qo(e) {
+], Kw = 160, sy = 60, mo = 80, One = 40;
+function Ko(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 function Wt(e) {
@@ -33103,7 +33103,7 @@ function Wt(e) {
   if (typeof e == "number" && Number.isFinite(e)) return String(e);
   if (typeof e == "boolean") return e ? "是" : "否";
   if (Array.isArray(e)) return e.map(Wt).filter(Boolean).join("、");
-  if (qo(e))
+  if (Ko(e))
     for (const t of ["name", "title", "c", "content", "text", "label", "value", "desc"]) {
       const n = Wt(e[t]);
       if (n) return n;
@@ -33299,17 +33299,17 @@ function Hne(e, t = One) {
 function iy(e) {
   if (e == null || e === "") return;
   if (typeof e == "string") {
-    const s = vs(e.trim(), po);
+    const s = vs(e.trim(), mo);
     return s ? { name: s, desc: "" } : void 0;
   }
-  if (!qo(e)) return;
-  const t = vs(zh(e, ["name", "title", "item"]), po), n = vs(zh(e, ["desc", "description", "note", "notes", "detail"]), Kw);
+  if (!Ko(e)) return;
+  const t = vs(zh(e, ["name", "title", "item"]), mo), n = vs(zh(e, ["desc", "description", "note", "notes", "detail"]), Kw);
   if (!(!t && !n))
     return { name: t, desc: n };
 }
 function ry(e, t, n) {
   if (e !== void 0) return iy(e);
-  const s = vs(Wt(t), po), a = vs(Wt(n), Kw);
+  const s = vs(Wt(t), mo), a = vs(Wt(n), Kw);
   if (!(!s && !a))
     return { name: s, desc: a };
 }
@@ -33322,10 +33322,10 @@ function Vne(e) {
   return typeof e == "string" ? e : Array.isArray(e) ? e.map((t) => typeof t == "string" ? `<p>${t}</p>` : Wt(t)).join("") : Wt(e);
 }
 function Gw(e, t = {}) {
-  if (!qo(e)) return null;
+  if (!Ko(e)) return null;
   const n = fc(t.now) ?? Date.now(), s = vs(
     Wt(t.character) || Wt(e.character) || Wt(e.name) || Wt(e.author) || Wt(e.role) || Wt(t.fallbackCharacter),
-    po
+    mo
   );
   if (!s) return null;
   const a = zne(e), o = oy(Vne(a));
@@ -33336,14 +33336,14 @@ function Gw(e, t = {}) {
       r = e[k].trim();
       break;
     }
-  const l = rl(r), c = l ? yp(l) : r || "日期未注明", u = x0(e.createdAt ?? e.created_at ?? e.timestamp) ?? n, d = x0(e.updatedAt ?? e.updated_at) ?? u, m = e.id ?? e.entryId ?? e.entry_id, h = (typeof m == "string" || typeof m == "number") && String(m).trim() ? String(m).trim() : `diary-${lt(`${s}|${c}|${o.slice(0, 200)}`)}`, v = iy(e.collection) ?? (e.collectionName !== void 0 || e.collectionDesc !== void 0 ? ry(void 0, e.collectionName, e.collectionDesc) : void 0), y = t.source ?? (qo(e.source) ? qne(e.source) : void 0), b = t.origin ?? (e.origin === "local" ? "local" : "ai");
+  const l = rl(r), c = l ? yp(l) : r || "日期未注明", u = x0(e.createdAt ?? e.created_at ?? e.timestamp) ?? n, d = x0(e.updatedAt ?? e.updated_at) ?? u, m = e.id ?? e.entryId ?? e.entry_id, h = (typeof m == "string" || typeof m == "number") && String(m).trim() ? String(m).trim() : `diary-${lt(`${s}|${c}|${o.slice(0, 200)}`)}`, v = iy(e.collection) ?? (e.collectionName !== void 0 || e.collectionDesc !== void 0 ? ry(void 0, e.collectionName, e.collectionDesc) : void 0), y = t.source ?? (Ko(e.source) ? qne(e.source) : void 0), b = t.origin ?? (e.origin === "local" ? "local" : "ai");
   return {
     id: h,
     character: s,
     date: l,
     dateLabel: c,
     weather: vs(Wt(e.weather ?? e.weatherText ?? e.weather_text), sy),
-    title: vs(zh(e, ["title", "subject", "heading"]), po),
+    title: vs(zh(e, ["title", "subject", "heading"]), mo),
     content: o,
     ...v ? { collection: v } : {},
     createdAt: u,
@@ -33359,16 +33359,16 @@ function qne(e) {
 function Kne(e = Date.now()) {
   return { schemaVersion: 1, entries: [], appliedHashes: [], createdAt: e, updatedAt: e };
 }
-function Qo(e, t = Date.now()) {
+function Zo(e, t = Date.now()) {
   const n = Kne(fc(t) ?? Date.now());
   if (e == null) return n;
   const s = [];
   let a = "";
   if (Array.isArray(e))
     s.push(...e);
-  else if (qo(e)) {
+  else if (Ko(e)) {
     const r = Array.isArray(e.appliedHashes) ? e.appliedHashes.filter((l) => typeof l == "string" && l.trim() !== "") : [];
-    n.appliedHashes = [...new Set(r)].slice(-300), n.createdAt = fc(e.createdAt) ?? n.createdAt, n.updatedAt = fc(e.updatedAt) ?? n.updatedAt, a = Wt(e.character ?? e.name ?? e.author), Array.isArray(e.entries) ? s.push(...e.entries) : Array.isArray(e.diaries) ? s.push(...e.diaries) : Array.isArray(e.diary) ? s.push(...e.diary) : qo(e.diary) ? s.push(e.diary) : Array.isArray(e.diaryEntries) ? s.push(...e.diaryEntries) : (e.content !== void 0 || e.html !== void 0) && s.push(e);
+    n.appliedHashes = [...new Set(r)].slice(-300), n.createdAt = fc(e.createdAt) ?? n.createdAt, n.updatedAt = fc(e.updatedAt) ?? n.updatedAt, a = Wt(e.character ?? e.name ?? e.author), Array.isArray(e.entries) ? s.push(...e.entries) : Array.isArray(e.diaries) ? s.push(...e.diaries) : Array.isArray(e.diary) ? s.push(...e.diary) : Ko(e.diary) ? s.push(e.diary) : Array.isArray(e.diaryEntries) ? s.push(...e.diaryEntries) : (e.content !== void 0 || e.html !== void 0) && s.push(e);
   }
   const o = /* @__PURE__ */ new Map();
   for (const r of s) {
@@ -33390,20 +33390,20 @@ function uu(e) {
   };
 }
 function Yw(e, t) {
-  const n = Qo(e), s = typeof t == "string" ? t.trim() : "";
+  const n = Zo(e), s = typeof t == "string" ? t.trim() : "";
   return n.entries.filter((a) => s ? a.character === s : !0).slice().sort((a, o) => o.createdAt - a.createdAt || o.updatedAt - a.updatedAt || (a.id < o.id ? -1 : 1)).map(uu);
 }
 function Gne(e, t) {
   if (!t) return null;
-  const s = Qo(e).entries.find((a) => a.id === t);
+  const s = Zo(e).entries.find((a) => a.id === t);
   return s ? uu(s) : null;
 }
 function Yne(e, t) {
-  const n = Qo(t), s = /* @__PURE__ */ new Map();
+  const n = Zo(t), s = /* @__PURE__ */ new Map();
   for (const l of n.entries) s.set(l.character, (s.get(l.character) ?? 0) + 1);
   const a = [], o = /* @__PURE__ */ new Set();
-  (qo(e) && Array.isArray(e.contacts) ? e.contacts : []).forEach((l, c) => {
-    if (!qo(l)) return;
+  (Ko(e) && Array.isArray(e.contacts) ? e.contacts : []).forEach((l, c) => {
+    if (!Ko(l)) return;
     const u = Wt(l.name) || Wt(l.nickname);
     !u || o.has(u) || (o.add(u), a.push({
       id: typeof l.id == "string" && l.id.trim() || `diary-contact-${c}`,
@@ -33457,7 +33457,7 @@ function ly(e) {
   };
 }
 function Xne(e, t, n = Date.now()) {
-  const s = ly(Qo(e, n)), a = vs(Wt(t == null ? void 0 : t.character), po);
+  const s = ly(Zo(e, n)), a = vs(Wt(t == null ? void 0 : t.character), mo);
   if (!a) return { state: s, entry: null, error: "请选择角色" };
   const o = rl(t == null ? void 0 : t.date);
   if (!o) return { state: s, entry: null, error: "请选择有效的日期" };
@@ -33469,7 +33469,7 @@ function Xne(e, t, n = Date.now()) {
     date: o,
     dateLabel: yp(o),
     weather: vs(Wt(t == null ? void 0 : t.weather), sy),
-    title: vs(Wt(t == null ? void 0 : t.title), po),
+    title: vs(Wt(t == null ? void 0 : t.title), mo),
     content: r,
     ...l ? { collection: l } : {},
     createdAt: n,
@@ -33479,9 +33479,9 @@ function Xne(e, t, n = Date.now()) {
   return s.entries.push(c), s.updatedAt = n, { state: s, entry: uu(c), error: null };
 }
 function Qne(e, t, n, s = Date.now()) {
-  const a = ly(Qo(e, s)), o = a.entries.findIndex((h) => h.id === t);
+  const a = ly(Zo(e, s)), o = a.entries.findIndex((h) => h.id === t);
   if (o < 0) return { state: a, entry: null, error: "日记不存在或已被删除" };
-  const r = a.entries[o], l = n.character !== void 0 ? vs(Wt(n.character), po) : r.character;
+  const r = a.entries[o], l = n.character !== void 0 ? vs(Wt(n.character), mo) : r.character;
   if (!l) return { state: a, entry: null, error: "请选择角色" };
   const c = n.date !== void 0 ? rl(n.date) : r.date;
   if (!c) return { state: a, entry: null, error: "请选择有效的日期" };
@@ -33499,7 +33499,7 @@ function Qne(e, t, n, s = Date.now()) {
     date: c,
     dateLabel: yp(c),
     weather: n.weather !== void 0 ? vs(Wt(n.weather), sy) : r.weather,
-    title: n.title !== void 0 ? vs(Wt(n.title), po) : r.title,
+    title: n.title !== void 0 ? vs(Wt(n.title), mo) : r.title,
     content: u,
     ...d ? { collection: { ...d } } : {},
     updatedAt: s
@@ -33507,7 +33507,7 @@ function Qne(e, t, n, s = Date.now()) {
   return d || delete m.collection, a.entries[o] = m, a.updatedAt = s, { state: a, entry: uu(m), error: null };
 }
 function Zne(e, t, n = Date.now()) {
-  const s = ly(Qo(e, n)), a = s.entries.findIndex((r) => r.id === t);
+  const s = ly(Zo(e, n)), a = s.entries.findIndex((r) => r.id === t);
   if (a < 0) return { state: s, entry: null, error: "日记不存在或已被删除" };
   const [o] = s.entries.splice(a, 1);
   return s.updatedAt = n, { state: s, entry: o ? uu(o) : null, error: null };
@@ -33526,7 +33526,7 @@ function ese(e, t) {
   if (!Zs(e) || !Zs(t) || typeof t.chatId != "string" || typeof t.floor != "number" || !Number.isFinite(t.floor)) return;
   const n = Ct(e, "diary", void 0);
   if (n == null) return;
-  const s = Qo(n), a = s.entries.filter((r) => !Ww(r, t.chatId, t.floor));
+  const s = Zo(n), a = s.entries.filter((r) => !Ww(r, t.chatId, t.floor));
   if (a.length === s.entries.length) return;
   const o = Date.now();
   st(e, "diary", {
@@ -33559,7 +33559,7 @@ function tse(e, t) {
 function Jw(e, t, n) {
   if (n.type !== "diary") return !1;
   if (!Zs(t)) return !0;
-  const s = Qo(Ct(e, "diary", void 0));
+  const s = Zo(Ct(e, "diary", void 0));
   if (s.appliedHashes.includes(n.blockHash)) return !0;
   const a = Date.now(), o = tse(t, n), r = {
     chatId: n.chatId,
@@ -34993,7 +34993,7 @@ function ot(e, t) {
   const n = Array.from(e);
   return n.length > t ? n.slice(0, t).join("") : e;
 }
-function Co(e) {
+function So(e) {
   if (typeof e == "number" && Number.isFinite(e)) return e;
   if (typeof e == "string" && /^\d{10,}$/.test(e.trim())) {
     const t = Number(e.trim());
@@ -35009,9 +35009,9 @@ function Vae(e) {
   }
   return `${e}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
-function La(e) {
+function Ra(e) {
   if (Array.isArray(e))
-    return e.flatMap((t) => La(t));
+    return e.flatMap((t) => Ra(t));
   if (typeof e != "string") {
     const t = jt(e);
     return t ? [t] : [];
@@ -35058,7 +35058,7 @@ function qae(e) {
       });
     }
   else if (typeof e == "string")
-    for (const s of La(e)) n({ with: "", type: "", status: "", notes: s });
+    for (const s of Ra(e)) n({ with: "", type: "", status: "", notes: s });
   else if ($n(e))
     for (const [s, a] of Object.entries(e))
       typeof a == "string" ? n({ with: s, type: "", status: "", notes: a }) : $n(a) && n({
@@ -35092,10 +35092,10 @@ function Gae(e) {
 }
 function s4(e, t = {}) {
   if (!$n(e)) return null;
-  const n = Co(t.now) ?? Date.now();
+  const n = So(t.now) ?? Date.now();
   let s = ot(jt(e.name ?? e.realName ?? e.real_name), 80), a = ot(jt(e.nickname ?? e.nickName ?? e.nick_name ?? e.screenName ?? e.screen_name), 80);
   if (!s && a && (s = a), !a && s && (a = s), !s && !a) return null;
-  const o = Kae(e, e), r = Gae(e), l = (Array.isArray(e.experience) ? La(e.experience) : La(e.experience ?? e.experiences ?? e.backstory ?? e.background)).map((C) => ot(C, 600)).filter(Boolean).slice(0, 20), c = qae(e.relationships ?? e.relations ?? e.relationship), u = $n(e.imageGen) ? e.imageGen : $n(e.image_gen) ? e.image_gen : {}, d = t.origin ?? (e.origin === "local" ? "local" : "ai"), h = (t.id ?? (typeof e.id == "string" || typeof e.id == "number" ? String(e.id).trim() : "")) || `util-draft-${lt(`${s}|${a}|${jt(e.identity)}`)}`, v = Co(e.createdAt) ?? Co(e.created_at) ?? n, y = Co(e.updatedAt) ?? v, b = typeof e.addedContactId == "string" && e.addedContactId.trim() ? e.addedContactId.trim() : void 0, k = Co(e.addedAt), _ = t.source ?? ($n(e.source) ? {
+  const o = Kae(e, e), r = Gae(e), l = (Array.isArray(e.experience) ? Ra(e.experience) : Ra(e.experience ?? e.experiences ?? e.backstory ?? e.background)).map((C) => ot(C, 600)).filter(Boolean).slice(0, 20), c = qae(e.relationships ?? e.relations ?? e.relationship), u = $n(e.imageGen) ? e.imageGen : $n(e.image_gen) ? e.image_gen : {}, d = t.origin ?? (e.origin === "local" ? "local" : "ai"), h = (t.id ?? (typeof e.id == "string" || typeof e.id == "number" ? String(e.id).trim() : "")) || `util-draft-${lt(`${s}|${a}|${jt(e.identity)}`)}`, v = So(e.createdAt) ?? So(e.created_at) ?? n, y = So(e.updatedAt) ?? v, b = typeof e.addedContactId == "string" && e.addedContactId.trim() ? e.addedContactId.trim() : void 0, k = So(e.addedAt), _ = t.source ?? ($n(e.source) ? {
     chatId: typeof e.source.chatId == "string" ? e.source.chatId : void 0,
     floor: typeof e.source.floor == "number" ? e.source.floor : e.source.floor === null ? null : void 0,
     messageHash: typeof e.source.messageHash == "string" ? e.source.messageHash : void 0,
@@ -35128,15 +35128,15 @@ function s4(e, t = {}) {
 function Yae(e = Date.now()) {
   return { schemaVersion: 1, drafts: [], appliedHashes: [], createdAt: e, updatedAt: e };
 }
-function Ua(e, t = Date.now()) {
+function Ha(e, t = Date.now()) {
   var r;
-  const n = Yae(Co(t) ?? Date.now());
+  const n = Yae(So(t) ?? Date.now());
   if (e == null) return n;
   const s = [];
   if (Array.isArray(e)) s.push(...e);
   else if ($n(e)) {
     const l = Array.isArray(e.appliedHashes) ? e.appliedHashes.filter((c) => typeof c == "string" && c.trim() !== "") : [];
-    n.appliedHashes = [...new Set(l)].slice(-300), n.createdAt = Co(e.createdAt) ?? n.createdAt, n.updatedAt = Co(e.updatedAt) ?? n.updatedAt, Array.isArray(e.drafts) ? s.push(...e.drafts) : Array.isArray(e.history) ? s.push(...e.history) : $n(e.draft) ? s.push(e.draft) : (e.name !== void 0 || e.nickname !== void 0) && s.push(e);
+    n.appliedHashes = [...new Set(l)].slice(-300), n.createdAt = So(e.createdAt) ?? n.createdAt, n.updatedAt = So(e.updatedAt) ?? n.updatedAt, Array.isArray(e.drafts) ? s.push(...e.drafts) : Array.isArray(e.history) ? s.push(...e.history) : $n(e.draft) ? s.push(e.draft) : (e.name !== void 0 || e.nickname !== void 0) && s.push(e);
   }
   const a = /* @__PURE__ */ new Map();
   for (const l of s) {
@@ -35149,7 +35149,7 @@ function Ua(e, t = Date.now()) {
 }
 function Wae(e) {
   const t = [];
-  for (const n of La(e)) {
+  for (const n of Ra(e)) {
     const s = n.split(/\s*[|｜]\s*/).map((a) => a.trim());
     s.length >= 2 ? t.push({
       with: ot(s[0] ?? "", 80),
@@ -35183,7 +35183,7 @@ function a4(e) {
         height: ot(t.height.trim(), 120),
         build: ot(t.build.trim(), 120)
       },
-      traits: La(t.traits).map((l) => ot(l, 160)).slice(0, 12)
+      traits: Ra(t.traits).map((l) => ot(l, 160)).slice(0, 12)
     },
     personality: {
       mbti: ot(t.mbti.trim(), 16),
@@ -35191,7 +35191,7 @@ function a4(e) {
       flaw: ot(t.flaw.trim(), 300),
       contradiction: ot(t.contradiction.trim(), 300)
     },
-    experience: La(t.experience).map((l) => ot(l, 600)).slice(0, 20),
+    experience: Ra(t.experience).map((l) => ot(l, 600)).slice(0, 20),
     relationships: r,
     email: ot(t.email.trim(), 120),
     onlineStyle: ot(t.onlineStyle.trim(), Fc),
@@ -35213,7 +35213,7 @@ function Jae(e) {
 function S0(e) {
   return e.slice().sort((t, n) => n.createdAt - t.createdAt || n.updatedAt - t.updatedAt).slice(0, uy);
 }
-function Fo(e) {
+function Bo(e) {
   return {
     ...e,
     appearance: {
@@ -35229,17 +35229,17 @@ function Fo(e) {
   };
 }
 function o4(e, t, n = Date.now()) {
-  const s = Ua(e, n), a = a4(t), o = {
+  const s = Ha(e, n), a = a4(t), o = {
     id: Vae("util-draft"),
     ...a,
     createdAt: n,
     updatedAt: n,
     origin: "local"
   };
-  return s.drafts = S0([o, ...s.drafts.map(Fo)]), s.drafts.some((r) => r.id === o.id) || (s.drafts = S0([o, ...s.drafts])), s.selectedDraftId = o.id, s.updatedAt = n, { state: s, draft: Fo(o), error: null };
+  return s.drafts = S0([o, ...s.drafts.map(Bo)]), s.drafts.some((r) => r.id === o.id) || (s.drafts = S0([o, ...s.drafts])), s.selectedDraftId = o.id, s.updatedAt = n, { state: s, draft: Bo(o), error: null };
 }
 function Xae(e, t, n, s = Date.now()) {
-  const a = Ua(e, s), o = a.drafts.findIndex((u) => u.id === t);
+  const a = Ha(e, s), o = a.drafts.findIndex((u) => u.id === t);
   if (o < 0) return { state: a, draft: null, error: "草稿不存在或已被删除" };
   const r = a.drafts[o];
   if (!t) return { state: a, draft: null, error: "草稿不存在或已被删除" };
@@ -35254,18 +35254,18 @@ function Xae(e, t, n, s = Date.now()) {
     ...r.addedAt !== void 0 ? { addedAt: r.addedAt } : {},
     ...r.source ? { source: r.source } : {}
   };
-  return a.drafts[o] = c, a.selectedDraftId = c.id, a.updatedAt = s, { state: a, draft: Fo(c), error: null };
+  return a.drafts[o] = c, a.selectedDraftId = c.id, a.updatedAt = s, { state: a, draft: Bo(c), error: null };
 }
 function Qae(e, t, n = Date.now()) {
   var r;
-  const s = Ua(e, n), a = s.drafts.findIndex((l) => l.id === t);
+  const s = Ha(e, n), a = s.drafts.findIndex((l) => l.id === t);
   if (a < 0) return { state: s, draft: null, error: "草稿不存在或已被删除" };
   const [o] = s.drafts.splice(a, 1);
-  return s.selectedDraftId === t && (s.selectedDraftId = (r = s.drafts[0]) == null ? void 0 : r.id), s.updatedAt = n, { state: s, draft: o ? Fo(o) : null, error: null };
+  return s.selectedDraftId === t && (s.selectedDraftId = (r = s.drafts[0]) == null ? void 0 : r.id), s.updatedAt = n, { state: s, draft: o ? Bo(o) : null, error: null };
 }
 function Zae(e, t, n = Date.now()) {
-  const s = Ua(e, n), a = s.drafts.find((o) => o.id === t) ?? null;
-  return a ? (s.selectedDraftId = t, s.updatedAt = n, { state: s, draft: Fo(a), error: null }) : { state: s, draft: null, error: "草稿不存在或已被删除" };
+  const s = Ha(e, n), a = s.drafts.find((o) => o.id === t) ?? null;
+  return a ? (s.selectedDraftId = t, s.updatedAt = n, { state: s, draft: Bo(a), error: null }) : { state: s, draft: null, error: "草稿不存在或已被删除" };
 }
 function Bl(e) {
   return e && (e.name.trim() || e.nickname.trim()) || "未命名角色";
@@ -35375,17 +35375,17 @@ function soe(e, t, n = {}) {
 }
 function aoe(e, t, n = Date.now()) {
   var u, d;
-  const s = Ua(Ct(e, "utility", void 0), n), a = s.drafts.findIndex((m) => m.id === t);
+  const s = Ha(Ct(e, "utility", void 0), n), a = s.drafts.findIndex((m) => m.id === t);
   if (a < 0)
     return { state: e, draft: null, contact: null, error: "草稿不存在或已被删除", added: !1, already: !1, filled: [] };
   const o = s.drafts[a], r = Array.isArray((u = e.profile) == null ? void 0 : u.contacts) ? e.profile.contacts : [], l = (d = e.assets) == null ? void 0 : d.backgrounds, c = soe(r, o, { backgrounds: l });
   if (s.selectedDraftId = t, c.error)
-    return { state: e, draft: Fo(o), contact: null, error: c.error, added: !1, already: !1, filled: [] };
+    return { state: e, draft: Bo(o), contact: null, error: c.error, added: !1, already: !1, filled: [] };
   if (c.already) {
     const m = c.contact;
     return c.filled.length > 0 && (e.profile.contacts = c.contacts), m && m.id && !o.addedContactId && (o.addedContactId = m.id, o.addedAt = n, o.updatedAt = n, s.drafts[a] = o), s.updatedAt = n, st(e, "utility", s), {
       state: e,
-      draft: Fo(o),
+      draft: Bo(o),
       contact: m,
       error: null,
       added: !1,
@@ -35395,7 +35395,7 @@ function aoe(e, t, n = Date.now()) {
   }
   return e.profile.contacts = c.contacts, c.contact && (o.addedContactId = c.contact.id, o.addedAt = n, o.updatedAt = n, s.drafts[a] = o), s.updatedAt = n, st(e, "utility", s), {
     state: e,
-    draft: Fo(o),
+    draft: Bo(o),
     contact: c.contact,
     error: null,
     added: !0,
@@ -35430,7 +35430,7 @@ function ioe(e) {
   const t = fy(e), n = {}, s = (a, o) => {
     o.trim() && (n[a] = o.trim());
   };
-  return s("整体要求", t.overallRequirement), s("真实姓名", t.name), s("网名/昵称", t.nickname), s("身份", t.identity), s("整体印象", t.impression), s("发色", t.hairColor), s("发型", t.hairStyle), s("刘海", t.bangs), s("瞳色", t.eyeColor), s("肤色", t.skinTone), s("身高/比例", t.height), s("体型", t.build), t.traits.trim() && (n.显著特征 = La(t.traits)), s("MBTI", t.mbti), t.keywords.trim() && (n.性格关键词 = dy(t.keywords)), s("核心弱点", t.flaw), s("内在矛盾", t.contradiction), t.experience.trim() && (n.关键经历 = La(t.experience)), (t.relType.trim() || t.relStatus.trim() || t.relNotes.trim()) && (n["与{{user}}的关系"] = { type: t.relType.trim(), status: t.relStatus.trim(), notes: t.relNotes.trim() }), t.otherRelations.trim() && (n.其他关键关系 = La(t.otherRelations)), s("邮箱", t.email), s("网络聊天风格", t.onlineStyle), s("绘图 traitsTags", t.traitsTags), s("绘图 traitsNatural", t.traitsNatural), [
+  return s("整体要求", t.overallRequirement), s("真实姓名", t.name), s("网名/昵称", t.nickname), s("身份", t.identity), s("整体印象", t.impression), s("发色", t.hairColor), s("发型", t.hairStyle), s("刘海", t.bangs), s("瞳色", t.eyeColor), s("肤色", t.skinTone), s("身高/比例", t.height), s("体型", t.build), t.traits.trim() && (n.显著特征 = Ra(t.traits)), s("MBTI", t.mbti), t.keywords.trim() && (n.性格关键词 = dy(t.keywords)), s("核心弱点", t.flaw), s("内在矛盾", t.contradiction), t.experience.trim() && (n.关键经历 = Ra(t.experience)), (t.relType.trim() || t.relStatus.trim() || t.relNotes.trim()) && (n["与{{user}}的关系"] = { type: t.relType.trim(), status: t.relStatus.trim(), notes: t.relNotes.trim() }), t.otherRelations.trim() && (n.其他关键关系 = Ra(t.otherRelations)), s("邮箱", t.email), s("网络聊天风格", t.onlineStyle), s("绘图 traitsTags", t.traitsTags), s("绘图 traitsNatural", t.traitsNatural), [
     "请为剧情生成一个丰满立体的剧情人物。可以补全未填写的设定；不要输出解释文字。",
     "以下是已知信息（未填写的字段可自行发挥）：",
     "```json",
@@ -35462,7 +35462,7 @@ function roe() {
 }
 function loe() {
   var s;
-  const t = Ua(j.state ? (s = j.state.modules) == null ? void 0 : s.utility : void 0).drafts[0] ?? null;
+  const t = Ha(j.state ? (s = j.state.modules) == null ? void 0 : s.utility : void 0).drafts[0] ?? null;
   if (!t) return "目前没有已填写的设定，请按剧情自由发挥。";
   const n = [
     t.name && `姓名：${t.name}`,
@@ -35539,7 +35539,7 @@ async function doe(e = {}) {
     }, o);
     h.draft && (r = h.state, l += 1);
   }
-  return l === 0 ? { ok: !1, error: "AI 返回的人物缺少姓名/网名，无法写入草稿，请重试。" } : (st(t, "utility", Ua(r, o)), Xe(), { ok: !0, characters: a });
+  return l === 0 ? { ok: !1, error: "AI 返回的人物缺少姓名/网名，无法写入草稿，请重试。" } : (st(t, "utility", Ha(r, o)), Xe(), { ok: !0, characters: a });
 }
 function E0(e) {
   return ["plot_characters_output:", "  plot_characters:", ...foe(e).map((n, s) => s === 0 ? `- ${n}` : `  ${n}`)].join(`
@@ -35702,7 +35702,7 @@ const hoe = {
     const n = F(() => {
       var J, W;
       return (W = (J = j.state) == null ? void 0 : J.modules) == null ? void 0 : W.utility;
-    }), s = F(() => Ua(n.value)), a = F(() => s.value.drafts), o = F(
+    }), s = F(() => Ha(n.value)), a = F(() => s.value.drafts), o = F(
       () => a.value.find((J) => J.id === s.value.selectedDraftId) ?? a.value[0] ?? null
     ), r = F(() => {
       var W, de;
@@ -36012,7 +36012,7 @@ const hoe = {
             ])]),
             i("div", voe, [
               i("span", null, "通讯录 " + g(r.value.length) + " 人", 1),
-              i("span", null, "已用角色码 " + g(c.value) + " / " + g(xe(bp)), 1),
+              i("span", null, "已用角色码 " + g(c.value) + " / " + g(we(bp)), 1),
               i("span", null, "下一可用 " + g(u.value), 1)
             ])
           ]),
@@ -36161,7 +36161,7 @@ const hoe = {
               i("div", Eoe, [
                 W[11] || (W[11] = i("div", { class: "util-preview-kicker" }, "草稿预览", -1)),
                 i("h3", Doe, [
-                  oe(g(xe(Bl)(o.value)), 1),
+                  oe(g(we(Bl)(o.value)), 1),
                   o.value.nickname && o.value.nickname !== o.value.name ? (f(), p("span", Ooe, "（" + g(o.value.nickname) + "）", 1)) : w("", !0)
                 ]),
                 i("div", Loe, [
@@ -36282,10 +36282,10 @@ const hoe = {
                   "data-sp-test": "utility-history-open",
                   onClick: (R) => $(de)
                 }, [
-                  i("span", sie, g(Ve(xe(Bl)(de))), 1),
+                  i("span", sie, g(Ve(we(Bl)(de))), 1),
                   i("span", aie, [
                     i("span", oie, [
-                      oe(g(xe(Bl)(de)), 1),
+                      oe(g(we(Bl)(de)), 1),
                       de.nickname && de.nickname !== de.name ? (f(), p(B, { key: 0 }, [
                         oe(" · " + g(de.nickname), 1)
                       ], 64)) : w("", !0)
@@ -36336,7 +36336,7 @@ const hoe = {
     ]));
   }
 }), hie = /* @__PURE__ */ Tt(mie, [["__scopeId", "data-v-8612a1a4"]]);
-function _a(e) {
+function xa(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 function gn(e) {
@@ -36348,10 +36348,10 @@ function l4(e, t, n) {
 }
 function gie(e, t) {
   var c;
-  if (!_a(e) || !_a(t) || typeof t.chatId != "string" || typeof t.floor != "number" || !Number.isFinite(t.floor)) return;
+  if (!xa(e) || !xa(t) || typeof t.chatId != "string" || typeof t.floor != "number" || !Number.isFinite(t.floor)) return;
   const n = Ct(e, "utility", void 0);
   if (n == null) return;
-  const s = Ua(n), a = s.drafts.filter((u) => !l4(u, t.chatId, t.floor));
+  const s = Ha(n), a = s.drafts.filter((u) => !l4(u, t.chatId, t.floor));
   if (a.length === s.drafts.length) return;
   const o = s.selectedDraftId && a.some((u) => u.id === s.selectedDraftId) ? s.selectedDraftId : (c = a[0]) == null ? void 0 : c.id, r = Date.now(), l = {
     schemaVersion: 1,
@@ -36376,13 +36376,13 @@ function kie(e) {
   const t = [], n = [], s = /* @__PURE__ */ new WeakSet(), a = /* @__PURE__ */ new WeakSet(), o = /* @__PURE__ */ new WeakSet(), r = (u) => {
     if (Array.isArray(u))
       for (const d of u)
-        !_a(d) || s.has(d) || (s.add(d), t.push(d));
+        !xa(d) || s.has(d) || (s.add(d), t.push(d));
   }, l = (u) => {
     if (Array.isArray(u))
       for (const d of u)
-        !_a(d) || a.has(d) || (a.add(d), n.push(d));
+        !xa(d) || a.has(d) || (a.add(d), n.push(d));
   }, c = (u, d) => {
-    if (d > 5 || !_a(u) || o.has(u)) return;
+    if (d > 5 || !xa(u) || o.has(u)) return;
     o.add(u);
     for (const h of vm) r(u[h]);
     for (const h of vie) l(u[h]);
@@ -36390,17 +36390,17 @@ function kie(e) {
       const v = u[h];
       if (Array.isArray(v))
         for (const y of v)
-          _a(y) && (D0(y) ? r([y]) : O0(y) ? l([y]) : (gn(y.name) || gn(y.nickname)) && r([y]));
+          xa(y) && (D0(y) ? r([y]) : O0(y) ? l([y]) : (gn(y.name) || gn(y.nickname)) && r([y]));
     }
     for (const h of yie) {
       const v = u[h];
-      if (_a(v)) c(v, d + 1);
+      if (xa(v)) c(v, d + 1);
       else if (Array.isArray(v))
-        for (const y of v) _a(y) && c(y, d + 1);
+        for (const y of v) xa(y) && c(y, d + 1);
     }
     for (const h of vm) {
       const v = u[h];
-      _a(v) && c(v, d + 1);
+      xa(v) && c(v, d + 1);
     }
     const m = vm.some((h) => u[h] !== void 0) || py(u, ["phone_data_characters", "phoneDataCharacters", "plot_characters_output", "plotCharactersOutput"]);
     !m && D0(u) ? r([u]) : !m && O0(u) && l([u]);
@@ -36450,8 +36450,8 @@ function _ie(e, t, n) {
   var _;
   const s = String(n.type || "").toLowerCase();
   if (s !== "plot_characters" && s !== "plot_characters_output" && s !== "utility") return !1;
-  if (!_a(t)) return !0;
-  const a = Ua(Ct(e, "utility", void 0));
+  if (!xa(t)) return !0;
+  const a = Ha(Ct(e, "utility", void 0));
   if (a.appliedHashes.includes(n.blockHash)) return !0;
   const o = Date.now(), r = kie(t), l = $ie(r, n);
   let c = a.drafts;
@@ -37157,7 +37157,7 @@ const Oie = { style: { height: "100%", "min-height": "0", display: "flex", "flex
               onClick: ie
             }, "取消")) : w("", !0)
           ]),
-          i("div", Bie, " 只保留最近一次删除（最多 " + g(xe(J$)) + " 条、" + g(xe(m)) + " 分钟内有效）；恢复后编号会重新出现在消息总账，墓碑同时清除。 ", 1)
+          i("div", Bie, " 只保留最近一次删除（最多 " + g(we(J$)) + " 条、" + g(we(m)) + " 分钟内有效）；恢复后编号会重新出现在消息总账，墓碑同时清除。 ", 1)
         ])) : w("", !0),
         c.value ? (f(), p("div", Uie, "✅ " + g(c.value), 1)) : w("", !0),
         v.value.readable && v.value.total > 0 ? (f(), p(B, { key: 2 }, [
@@ -37233,7 +37233,7 @@ const Oie = { style: { height: "100%", "min-height": "0", display: "flex", "flex
               key: Ke.key,
               "data-sp-test": "mm-card",
               "data-card-type": Ke.type,
-              open: xe(nm)(Q.value, Ke.type),
+              open: we(nm)(Q.value, Ke.type),
               style: { border: "1px solid #dbe7fb", "border-radius": "13px", background: "#f8fbff", overflow: "hidden" },
               onToggle: (at) => Ge(Ke.type, at)
             }, [
@@ -37564,7 +37564,7 @@ const Oie = { style: { height: "100%", "min-height": "0", display: "flex", "flex
               Ie(i("input", {
                 "onUpdate:modelValue": De[6] || (De[6] = (Ke) => me.value = Ke),
                 type: "number",
-                min: xe(pd),
+                min: we(pd),
                 "data-sp-test": "mm-scan-count",
                 "aria-label": "扫描最近多少层",
                 style: { width: "64px", padding: "3px 7px", border: "1px solid #e2e8f0", "border-radius": "8px", background: "#f8fafc", color: "#0f172a", "font-size": "12px", "font-family": "inherit" }
@@ -37576,7 +37576,7 @@ const Oie = { style: { height: "100%", "min-height": "0", display: "flex", "flex
                   { number: !0 }
                 ]
               ]),
-              oe(" 层（最小 " + g(xe(pd)) + " 层） ", 1)
+              oe(" 层（最小 " + g(we(pd)) + " 层） ", 1)
             ]),
             i("label", rle, [
               Ie(i("input", {
@@ -38127,7 +38127,7 @@ const Ile = { style: { height: "100%", "min-height": "0", display: "flex", "flex
               type: "button",
               "data-sp-test": "prompt-inject-toggle",
               "aria-pressed": l.value,
-              disabled: !xe(j).state,
+              disabled: !we(j).state,
               style: tt([{ flex: "0 0 auto", width: "52px", height: "30px", "border-radius": "999px", border: "1px solid transparent", cursor: "pointer", position: "relative", transition: "background 0.15s ease" }, l.value ? "background:#6366f1;" : "background:#cbd5e1;"]),
               onClick: V
             }, [
@@ -38153,7 +38153,7 @@ const Ile = { style: { height: "100%", "min-height": "0", display: "flex", "flex
               style: tt(r.value ? "font-size:12px;font-weight:600;color:#b45309;" : Qu)
             }, [
               oe(g(o.value) + " 字符", 1),
-              i("span", Fle, "（上限 " + g(xe(a)) + "）", 1)
+              i("span", Fle, "（上限 " + g(we(a)) + "）", 1)
             ], 4)
           ]),
           i("div", Ble, [
@@ -38199,7 +38199,7 @@ const Ile = { style: { height: "100%", "min-height": "0", display: "flex", "flex
             i("span", {
               "data-sp-test": "prompt-main-count",
               style: tt(D.value ? "font-weight:700;color:#b91c1c;" : "color:#94a3b8;")
-            }, g(Array.from(m.value).length) + " / " + g(xe(a)), 5)
+            }, g(Array.from(m.value).length) + " / " + g(we(a)), 5)
           ]),
           i("div", Gle, [
             ke[10] || (ke[10] = i("span", { style: { "font-size": "12px", "font-weight": "600", color: "#0f172a" } }, "附加约束提示词", -1)),
@@ -38222,9 +38222,9 @@ const Ile = { style: { height: "100%", "min-height": "0", display: "flex", "flex
             i("span", {
               "data-sp-test": "prompt-note-count",
               style: tt(I.value ? "font-weight:700;color:#b91c1c;" : "color:#94a3b8;")
-            }, g(Array.from(h.value).length) + " / " + g(xe(mc)), 5)
+            }, g(Array.from(h.value).length) + " / " + g(we(mc)), 5)
           ]),
-          D.value || I.value || O.value ? (f(), p("div", Wle, " 内容超过上限（主提示词 " + g(xe(a)) + " 字 / 附加约束 " + g(xe(mc)) + " 字）：注入时会按上限截断，请删减后保存。 ", 1)) : w("", !0),
+          D.value || I.value || O.value ? (f(), p("div", Wle, " 内容超过上限（主提示词 " + g(we(a)) + " 字 / 附加约束 " + g(we(mc)) + " 字）：注入时会按上限截断，请删减后保存。 ", 1)) : w("", !0),
           d.value ? (f(), p("div", Jle, g(d.value), 1)) : w("", !0)
         ]),
         i("div", Xle, [
@@ -38232,21 +38232,21 @@ const Ile = { style: { height: "100%", "min-height": "0", display: "flex", "flex
             type: "button",
             "data-sp-test": "prompt-save",
             style: V0,
-            disabled: !xe(j).state,
+            disabled: !we(j).state,
             onClick: ce
           }, "保存", 8, Qle),
           i("button", {
             type: "button",
             "data-sp-test": "prompt-restore-default",
             style: ace,
-            disabled: !xe(j).state,
+            disabled: !we(j).state,
             onClick: ie
           }, "恢复默认", 8, Zle),
           i("button", {
             type: "button",
             "data-sp-test": "prompt-fill-default",
             style: oce,
-            disabled: !xe(j).state,
+            disabled: !we(j).state,
             onClick: ve
           }, "填入默认内容", 8, ece)
         ]),
@@ -38291,7 +38291,7 @@ function Zn(e, t) {
   }
   return "";
 }
-function no(e, t) {
+function so(e, t) {
   const n = typeof e == "number" ? e : typeof e == "string" && e.trim() !== "" ? Number(e) : NaN;
   return Number.isFinite(n) ? n : t;
 }
@@ -38359,14 +38359,14 @@ function pce(e) {
     phone: s,
     source: e.source === "user" ? "user" : "ai",
     ...o ? { sourceRef: o } : {},
-    createdAt: no(e.createdAt, 0)
+    createdAt: so(e.createdAt, 0)
   };
 }
 function mce(e, t = 0) {
   if (!qn(e)) return null;
   const n = Zn(e, ["contactName", "contact", "name", "character", "target", "caller", "peer", "联系人", "姓名"]);
   if (!n) return null;
-  const s = no(e.startedAt ?? e.timestamp ?? e.callTime ?? e.time ?? e.date, t), a = ["outgoing", "incoming", "missed", "unknown"].includes(String(e.direction)) ? e.direction : "outgoing", o = ["connected", "cancelled", "missed", "declined", "unknown"].includes(String(e.status)) ? e.status : "unknown", r = Math.max(0, Math.round(no(e.duration, 0))), l = no(e.endedAt, s + r * 1e3), c = Zn(e, ["id"]) || `call-rec-${$p(`${n}|${s}|${r}|${o}`).toString(16)}`, u = vy(e.sourceRef);
+  const s = so(e.startedAt ?? e.timestamp ?? e.callTime ?? e.time ?? e.date, t), a = ["outgoing", "incoming", "missed", "unknown"].includes(String(e.direction)) ? e.direction : "outgoing", o = ["connected", "cancelled", "missed", "declined", "unknown"].includes(String(e.status)) ? e.status : "unknown", r = Math.max(0, Math.round(so(e.duration, 0))), l = so(e.endedAt, s + r * 1e3), c = Zn(e, ["id"]) || `call-rec-${$p(`${n}|${s}|${r}|${o}`).toString(16)}`, u = vy(e.sourceRef);
   return {
     id: c,
     contactId: Zn(e, ["contactId", "contact_id"]),
@@ -38381,14 +38381,14 @@ function mce(e, t = 0) {
     emotion: Zn(e, ["emotion", "mood", "feeling", "情绪"]).slice(0, 40),
     source: e.source === "ai" ? "ai" : "local",
     ...u ? { sourceRef: u } : {},
-    createdAt: no(e.createdAt, t)
+    createdAt: so(e.createdAt, t)
   };
 }
 function hce(e, t = 0) {
   if (!qn(e)) return null;
   const n = Zn(e, ["name", "contactName", "contact", "character", "target", "姓名", "联系人"]), s = Dt(e.content ?? e.c ?? e.text ?? e.message ?? e.dialogue), a = Dt(e.thought ?? e.inner ?? e.内心);
   if (!n && !s && !a) return null;
-  const o = no(e.timestamp ?? e.startedAt ?? e.time, t), r = Zn(e, ["id"]) || `dialogue-${$p(`${n}|${a}|${s}|${o}`).toString(16)}`, l = vy(e.sourceRef);
+  const o = so(e.timestamp ?? e.startedAt ?? e.time, t), r = Zn(e, ["id"]) || `dialogue-${$p(`${n}|${a}|${s}|${o}`).toString(16)}`, l = vy(e.sourceRef);
   return {
     id: r,
     name: n || "未知联系人",
@@ -38403,7 +38403,7 @@ function vce(e) {
   if (!qn(e)) return null;
   const t = gce.has(String(e.phase)) ? e.phase : "dialing", n = Zn(e, ["contactName", "name"]);
   if (!n) return null;
-  const s = Math.max(0, no(e.startedAt, 0)), a = e.connectedAt, o = typeof a == "number" && Number.isFinite(a) && a > 0 ? a : null, r = t === "connected" ? o ?? s + ag : null;
+  const s = Math.max(0, so(e.startedAt, 0)), a = e.connectedAt, o = typeof a == "number" && Number.isFinite(a) && a > 0 ? a : null, r = t === "connected" ? o ?? s + ag : null;
   return {
     id: Dt(e.id) || `call-${s}`,
     contactId: Dt(e.contactId) || null,
@@ -38492,7 +38492,7 @@ function fn(e, t = Date.now()) {
       const d = u.trim();
       d && !l.includes(d) && l.push(d);
     }
-  const c = no(e.updatedAt, n.updatedAt);
+  const c = so(e.updatedAt, n.updatedAt);
   return {
     schemaVersion: 1,
     contacts: s,
@@ -38502,7 +38502,7 @@ function fn(e, t = Date.now()) {
     activeCall: vce(e.activeCall),
     dialogues: r.slice(0, lce),
     appliedHashes: l.slice(-120),
-    createdAt: no(e.createdAt, n.createdAt),
+    createdAt: so(e.createdAt, n.createdAt),
     updatedAt: c
   };
 }
@@ -38970,12 +38970,12 @@ const Gce = [
 function ss(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
-function Ma(e) {
+function Ea(e) {
   return typeof e == "string" ? e.trim() : typeof e == "number" && Number.isFinite(e) ? String(e) : "";
 }
 function Sn(e, t) {
   for (const n of t) {
-    const s = Ma(e[n]);
+    const s = Ea(e[n]);
     if (s) return s;
   }
   return "";
@@ -39077,7 +39077,7 @@ function ig(e) {
   return n || (typeof t == "string" ? t.trim() : "");
 }
 function td(e) {
-  return Ma(e.thought) !== "" ? !["duration", "status", "direction", "startedAt", "callTime", "endedAt", "records", "calls"].some((s) => s in e) : !1;
+  return Ea(e.thought) !== "" ? !["duration", "status", "direction", "startedAt", "callTime", "endedAt", "records", "calls"].some((s) => s in e) : !1;
 }
 function wm(e) {
   return ["duration", "status", "direction", "startedAt", "callTime", "endedAt", "time", "date", "timestamp", "number", "phone", "note", "emotion"].some((t) => t in e);
@@ -39151,7 +39151,7 @@ function nue(e, t, n) {
   const a = ss(e.contact) ? e.contact : {}, o = Sn(e, ["number", "phone", "mobile", "tel", "号码", "电话"]) || Sn(a, ["phone", "number", "mobile", "tel"]), r = Xce(e.direction ?? e.type ?? a.direction, "outgoing");
   let l = gc(e.startedAt ?? e.callTime ?? e.beginTime ?? e.timestamp ?? e.dateTime ?? e.time ?? e.date);
   if (l === null) {
-    const k = Ma(e.date), _ = Ma(e.time);
+    const k = Ea(e.date), _ = Ea(e.time);
     if (k || _) {
       const C = gc(`${k} ${_}`.trim());
       if (C !== null) l = C;
@@ -39165,7 +39165,7 @@ function nue(e, t, n) {
     }
   }
   l === null && (l = n);
-  const c = M4(e.duration ?? e.callDuration ?? e.length), u = c === null ? 0 : c, d = Qce(e.status ?? e.state ?? e.result ?? e.connected, c, r), m = gc(e.endedAt ?? e.endTime ?? e.endTimeStamp) ?? l + u * 1e3, h = Ma(e.note ?? e.remarks ?? e.remark ?? e.summary ?? e.content ?? e.c ?? e.description).slice(0, 240), v = Sn(e, ["emotion", "mood", "feeling", "情绪"]).slice(0, 40);
+  const c = M4(e.duration ?? e.callDuration ?? e.length), u = c === null ? 0 : c, d = Qce(e.status ?? e.state ?? e.result ?? e.connected, c, r), m = gc(e.endedAt ?? e.endTime ?? e.endTimeStamp) ?? l + u * 1e3, h = Ea(e.note ?? e.remarks ?? e.remark ?? e.summary ?? e.content ?? e.c ?? e.description).slice(0, 240), v = Sn(e, ["emotion", "mood", "feeling", "情绪"]).slice(0, 40);
   return {
     id: Sn(e, ["id", "recordId", "callId"]) || `ai-call-${Bc(`${s}|${l}|${u}|${d}|${r}|${o}|${h}`)}`,
     contactId: Sn(e, ["contactId", "contact_id"]) || Sn(a, ["id"]),
@@ -39202,7 +39202,7 @@ function oue(e) {
   if (!ss(a) || !Array.isArray(a.contacts)) return { ids: t, names: n, phones: s };
   for (const o of a.contacts) {
     if (!ss(o)) continue;
-    const r = Ma(o.id), l = Ma(o.name), c = Ma(o.nickname), u = Ma(o.phone);
+    const r = Ea(o.id), l = Ea(o.name), c = Ea(o.nickname), u = Ea(o.phone);
     r && t.add(r), l && n.add(l.toLowerCase()), c && n.add(c.toLowerCase()), u && s.add(u);
   }
   return { ids: t, names: n, phones: s };
@@ -39246,7 +39246,7 @@ function iue(e, t, n) {
         D || ig(u) && wm(u) && !td(u) && z(u);
       else {
         const S = ["phone", "number", "mobile", "tel", "email", "nickname"].some((ie) => ie in u), T = ig(u);
-        (td(u) || Ma(u.content) !== "" && !wm(u)) && T ? H(u) : T && wm(u) && z(u), S && b(u);
+        (td(u) || Ea(u.content) !== "" && !wm(u)) && T ? H(u) : T && wm(u) && z(u), S && b(u);
       }
       k.sort((S, T) => T.startedAt - S.startedAt || T.endedAt - S.endedAt), C.sort((S, T) => T.timestamp - S.timestamp);
       const I = o.activeCall, O = I && I.waitingReply === !0 && I.phase === "connected" && aue(I.contactName, I.number, C) ? { ...I, waitingReply: !1 } : I;
@@ -39312,7 +39312,7 @@ function ik(e) {
 }
 function yy() {
   var s;
-  const e = j.state, t = ((s = e == null ? void 0 : e.profile) == null ? void 0 : s.user) ?? null, n = Yo(t);
+  const e = j.state, t = ((s = e == null ? void 0 : e.profile) == null ? void 0 : s.user) ?? null, n = Wo(t);
   return n ? `用户${n}` : "用户我";
 }
 function fue(e, t) {
@@ -39676,7 +39676,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
       return ee.length === 0 ? !1 : Dce(ee, $.value) > 0;
     }), fe = F(() => {
       var ee, E;
-      return Yo((E = (ee = j.state) == null ? void 0 : ee.profile) == null ? void 0 : E.user);
+      return Wo((E = (ee = j.state) == null ? void 0 : ee.profile) == null ? void 0 : E.user);
     }), Re = F(() => {
       const ee = _.value;
       return ee ? J0(a.value, ee.contactName, ee.number) : null;
@@ -39909,7 +39909,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
     function bs(ee) {
       U((E) => Pce(E, ee, Date.now())), _.value && _.value.id === ee && (_.value = null, o.value = "history"), ke("已删除一条通话记录");
     }
-    function Ha(ee) {
+    function za(ee) {
       _.value = ee, o.value = "callDetail";
     }
     function Ks() {
@@ -39930,10 +39930,10 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
       };
       _.value = null, he(Ne);
     }
-    function za() {
+    function Va() {
       S.value = !0;
     }
-    function Va() {
+    function qa() {
       S.value = !1;
     }
     function ds() {
@@ -39980,7 +39980,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
     }), ln(() => {
       le = !1, be && (clearInterval(be), be = null), me && (clearTimeout(me), me = null);
     }), (ee, E) => {
-      var Ne, bt, xn, Ds, Zo, ei, ks, ga, qa, zi, gu, Gt, pl, vu, yu, bu, ku, $s, go, $u, _u, xu, ti, vo, Ka, wu, Vi;
+      var Ne, bt, xn, Ds, ei, ti, ks, ga, Ka, zi, gu, Gt, pl, vu, yu, bu, ku, $s, vo, $u, _u, xu, ni, yo, Ga, wu, Vi;
       return f(), p("div", {
         class: $e(["sp-phone", { "sp-phone--call": o.value === "call" }]),
         "data-sp-test": "phone-app"
@@ -40274,7 +40274,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                   type: "button",
                   class: "text-btn danger",
                   "data-sp-test": "phone-history-clear",
-                  onClick: za
+                  onClick: Va
                 }, "清空记录")
               ])) : w("", !0),
               S.value && a.value.history.length > 0 ? (f(), p("div", ude, [
@@ -40284,7 +40284,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                     type: "button",
                     class: "btn btn-ghost",
                     "data-sp-test": "phone-history-clear-cancel",
-                    onClick: Va
+                    onClick: qa
                   }, "取消"),
                   i("button", {
                     type: "button",
@@ -40307,7 +40307,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                     class: "history-open",
                     "data-sp-test": `phone-history-open-${Rt}`,
                     "aria-label": `查看与 ${qe.contactName} 的通话详情`,
-                    onClick: (Nn) => Ha(qe)
+                    onClick: (Nn) => za(qe)
                   }, [
                     i("span", {
                       class: "history-avatar",
@@ -40318,19 +40318,19 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                         i("strong", vde, g(qe.contactName), 1),
                         i("span", {
                           class: $e(["status-pill", `status-${qe.status}`])
-                        }, g(xe(sk)(qe.status)), 3),
+                        }, g(we(sk)(qe.status)), 3),
                         i("span", {
                           class: $e(["history-dir", `dir-${qe.direction}`]),
-                          title: xe(xm)(qe.direction)
-                        }, g(xe(ak)(qe.direction)) + " " + g(xe(xm)(qe.direction)), 11, yde)
+                          title: we(xm)(qe.direction)
+                        }, g(we(ak)(qe.direction)) + " " + g(we(xm)(qe.direction)), 11, yde)
                       ]),
                       i("div", bde, [
-                        i("span", null, g(xe(Al)(qe.startedAt)), 1),
+                        i("span", null, g(we(Al)(qe.startedAt)), 1),
                         E[41] || (E[41] = i("span", {
                           class: "meta-dot",
                           "aria-hidden": "true"
                         }, "·", -1)),
-                        i("span", null, "时长 " + g(xe(nk)(qe)), 1),
+                        i("span", null, "时长 " + g(we(nk)(qe)), 1),
                         qe.number ? (f(), p(B, { key: 0 }, [
                           E[40] || (E[40] = i("span", {
                             class: "meta-dot",
@@ -40375,7 +40375,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                   }, [
                     i("div", Tde, [
                       i("strong", null, g(qe.name), 1),
-                      i("small", null, g(xe(Al)(qe.timestamp)), 1)
+                      i("small", null, g(we(Al)(qe.timestamp)), 1)
                     ]),
                     qe.content ? (f(), p("p", Nde, g(qe.content), 1)) : w("", !0),
                     qe.thought ? (f(), p("p", Mde, "内心：" + g(qe.thought), 1)) : w("", !0)
@@ -40396,10 +40396,10 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                   i("div", Fde, [
                     i("span", {
                       class: $e(["status-pill", `status-${_.value.status}`])
-                    }, g(xe(sk)(_.value.status)), 3),
+                    }, g(we(sk)(_.value.status)), 3),
                     i("span", {
                       class: $e(["history-dir", `dir-${_.value.direction}`])
-                    }, g(xe(ak)(_.value.direction)) + " " + g(xe(xm)(_.value.direction)), 3)
+                    }, g(we(ak)(_.value.direction)) + " " + g(we(xm)(_.value.direction)), 3)
                   ])
                 ])
               ]),
@@ -40422,11 +40422,11 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                 i("dl", Ude, [
                   i("div", Hde, [
                     E[45] || (E[45] = i("dt", null, "时间", -1)),
-                    i("dd", zde, g(xe(Al)(_.value.startedAt)), 1)
+                    i("dd", zde, g(we(Al)(_.value.startedAt)), 1)
                   ]),
                   i("div", Vde, [
                     E[46] || (E[46] = i("dt", null, "时长", -1)),
-                    i("dd", qde, g(xe(nk)(_.value)), 1)
+                    i("dd", qde, g(we(nk)(_.value)), 1)
                   ]),
                   i("div", Kde, [
                     E[47] || (E[47] = i("dt", null, "号码", -1)),
@@ -40443,7 +40443,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                 E[50] || (E[50] = i("h3", { class: "card-title" }, "AI 通话对白回放", -1)),
                 i("div", Jde, [
                   i("strong", null, g(Re.value.name), 1),
-                  i("small", null, g(xe(Al)(Re.value.timestamp)), 1)
+                  i("small", null, g(we(Al)(Re.value.timestamp)), 1)
                 ]),
                 Re.value.content ? (f(), p("p", Xde, g(Re.value.content), 1)) : w("", !0),
                 Re.value.thought ? (f(), p("p", Qde, "内心：" + g(Re.value.thought), 1)) : w("", !0)
@@ -40640,7 +40640,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                 }, [
                   i("div", Efe, [
                     i("strong", null, g(qe.name), 1),
-                    i("small", null, g(xe(Al)(qe.timestamp)), 1)
+                    i("small", null, g(we(Al)(qe.timestamp)), 1)
                   ]),
                   qe.content ? (f(), p("p", Dfe, g(qe.content), 1)) : w("", !0),
                   qe.thought ? (f(), p("p", Ofe, "内心：" + g(qe.thought), 1)) : w("", !0)
@@ -40706,7 +40706,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
               class: "call-avatar",
               style: tt({ background: ((Ds = se.value) == null ? void 0 : Ds.tint) || "#5b8fe0" })
             }, [
-              (Zo = se.value) != null && Zo.avatar && !c.value["call:avatar"] ? (f(), p("img", {
+              (ei = se.value) != null && ei.avatar && !c.value["call:avatar"] ? (f(), p("img", {
                 key: 0,
                 src: se.value.avatar,
                 alt: "",
@@ -40714,11 +40714,11 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                 decoding: "async",
                 referrerpolicy: "no-referrer",
                 onError: E[17] || (E[17] = (qe) => Ue("call:avatar"))
-              }, null, 40, Vfe)) : (f(), p("span", qfe, g(((ei = se.value) == null ? void 0 : ei.initial) || "?"), 1))
+              }, null, 40, Vfe)) : (f(), p("span", qfe, g(((ti = se.value) == null ? void 0 : ti.initial) || "?"), 1))
             ], 4),
             i("h2", Kfe, g((ks = se.value) == null ? void 0 : ks.contactName), 1),
-            i("div", Gfe, g(((ga = se.value) == null ? void 0 : ga.number) || ((qa = se.value) != null && qa.contactId ? "联系人未登记号码" : "临时号码")), 1),
-            i("div", Yfe, g(xe(Vce)(Ce.value)), 1),
+            i("div", Gfe, g(((ga = se.value) == null ? void 0 : ga.number) || ((Ka = se.value) != null && Ka.contactId ? "联系人未登记号码" : "临时号码")), 1),
+            i("div", Yfe, g(we(Vce)(Ce.value)), 1),
             i("div", Wfe, [
               E[68] || (E[68] = i("span", {
                 class: "pulse-dot",
@@ -40808,7 +40808,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
             ])], 10, lpe),
             i("button", {
               type: "button",
-              class: $e(["call-toggle", { active: (go = se.value) == null ? void 0 : go.speakerOn }]),
+              class: $e(["call-toggle", { active: (vo = se.value) == null ? void 0 : vo.speakerOn }]),
               "aria-pressed": ($u = se.value) == null ? void 0 : $u.speakerOn,
               "data-sp-test": "phone-call-speaker",
               onClick: ae
@@ -40827,7 +40827,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
                 return Le(((Rt = se.value) == null ? void 0 : Rt.contactName) ?? "");
               })
             }, " 复制「发起通话」提示词 "),
-            (((vo = (ti = se.value) == null ? void 0 : ti.saidLines) == null ? void 0 : vo.length) ?? 0) > 0 ? (f(), p("button", {
+            (((yo = (ni = se.value) == null ? void 0 : ni.saidLines) == null ? void 0 : yo.length) ?? 0) > 0 ? (f(), p("button", {
               key: 0,
               type: "button",
               class: "link-btn",
@@ -40835,7 +40835,7 @@ const yue = { class: "phone-header" }, bue = ["aria-label"], kue = {
               onClick: Kt
             }, " 复制「我说话」提示词 ")) : w("", !0)
           ]),
-          ((Ka = se.value) == null ? void 0 : Ka.phase) === "connected" ? (f(), p("div", ppe, [
+          ((Ga = se.value) == null ? void 0 : Ga.phase) === "connected" ? (f(), p("div", ppe, [
             Lt.value ? (f(), p("div", hpe, [
               Ie(i("input", {
                 "onUpdate:modelValue": E[19] || (E[19] = (qe) => k.value = qe),
@@ -41304,7 +41304,7 @@ function zpe(e, t = {}) {
 function Vpe(e, t = "") {
   return B4(wp(e.emails.filter((n) => n.archived)), t);
 }
-function ko(e) {
+function $o(e) {
   return e.direction === "sent" ? e.toName || e.toEmail || "收件人" : e.sender || e.senderEmail || "未知发件人";
 }
 function Cl(e) {
@@ -42444,7 +42444,7 @@ const wme = {
                 i("div", Eme, [
                   i("span", {
                     class: "em-avatar em-avatar--lg",
-                    style: tt(D.value ? void 0 : { background: xe(rr)(xe(ko)(_.value)) }),
+                    style: tt(D.value ? void 0 : { background: we(rr)(we($o)(_.value)) }),
                     "aria-hidden": "true"
                   }, [
                     D.value ? (f(), p("img", {
@@ -42454,12 +42454,12 @@ const wme = {
                       loading: "lazy",
                       draggable: "false"
                     }, null, 8, Dme)) : (f(), p(B, { key: 1 }, [
-                      oe(g(xe(ir)(xe(ko)(_.value))), 1)
+                      oe(g(we(ir)(we($o)(_.value))), 1)
                     ], 64))
                   ], 4),
                   i("div", Ome, [
-                    i("div", Lme, g(xe(Cl)(_.value)), 1),
-                    i("div", Rme, g(xe(Cm)(_.value)), 1),
+                    i("div", Lme, g(we(Cl)(_.value)), 1),
+                    i("div", Rme, g(we(Cm)(_.value)), 1),
                     _.value.direction === "sent" && _.value.toEmail ? (f(), p("div", Pme, "收件人：" + g(_.value.toName || _.value.toEmail) + " <" + g(_.value.toEmail) + ">", 1)) : w("", !0)
                   ]),
                   i("button", {
@@ -42521,7 +42521,7 @@ const wme = {
                   onClick: R[1] || (R[1] = (Y) => ve(_.value))
                 }, "复制附件信息")
               ])) : (f(), p("p", Jme, "这封邮件没有附件。")),
-              _.value.attachment ? (f(), p("p", Xme, g(xe(S)), 1)) : w("", !0),
+              _.value.attachment ? (f(), p("p", Xme, g(we(S)), 1)) : w("", !0),
               i("div", Qme, [
                 i("button", {
                   type: "button",
@@ -42605,7 +42605,7 @@ const wme = {
                 }, "×")) : w("", !0)
               ]),
               i("div", ahe, [
-                (f(!0), p(B, null, Me(xe(Rpe), (Y) => (f(), p("button", {
+                (f(!0), p(B, null, Me(we(Rpe), (Y) => (f(), p("button", {
                   key: Y.value,
                   type: "button",
                   class: $e(["em-chip", { active: o.filter === Y.value }]),
@@ -42654,7 +42654,7 @@ const wme = {
                 role: "button",
                 tabindex: "0",
                 "data-sp-test": `email-item-${he}`,
-                "aria-label": `${Y.read ? "已读" : "未读"}邮件：${Y.subject}，来自 ${xe(Cl)(Y)}`,
+                "aria-label": `${Y.read ? "已读" : "未读"}邮件：${Y.subject}，来自 ${we(Cl)(Y)}`,
                 onClick: (X) => G(Y),
                 onKeydown: [
                   Xt(Ze((X) => G(Y), ["prevent"]), ["enter"]),
@@ -42664,16 +42664,16 @@ const wme = {
                 i("div", ghe, [
                   i("span", {
                     class: "em-avatar",
-                    style: tt({ background: xe(rr)(xe(ko)(Y)) }),
+                    style: tt({ background: we(rr)(we($o)(Y)) }),
                     "aria-hidden": "true"
-                  }, g(xe(ir)(xe(ko)(Y))), 5),
+                  }, g(we(ir)(we($o)(Y))), 5),
                   i("div", vhe, [
                     i("div", yhe, [
-                      i("span", bhe, g(xe(Cl)(Y)), 1),
+                      i("span", bhe, g(we(Cl)(Y)), 1),
                       !Y.read && Y.direction === "incoming" ? (f(), p("span", khe)) : w("", !0),
                       Y.attachment ? (f(), p("span", $he, "📎")) : w("", !0)
                     ]),
-                    i("div", _he, g(xe(Cm)(Y)), 1)
+                    i("div", _he, g(we(Cm)(Y)), 1)
                   ]),
                   i("div", xhe, [
                     i("button", {
@@ -42778,16 +42778,16 @@ const wme = {
                   i("div", tge, [
                     i("span", {
                       class: "em-avatar em-avatar--sm",
-                      style: tt({ background: xe(rr)(xe(ko)(Y)) }),
+                      style: tt({ background: we(rr)(we($o)(Y)) }),
                       "aria-hidden": "true"
-                    }, g(xe(ir)(xe(ko)(Y))), 5),
+                    }, g(we(ir)(we($o)(Y))), 5),
                     i("div", nge, [
                       i("div", sge, [
-                        i("span", age, g(Y.direction === "sent" ? `我 → ${Y.toName || Y.toEmail || "收件人"}` : xe(Cl)(Y)), 1),
+                        i("span", age, g(Y.direction === "sent" ? `我 → ${Y.toName || Y.toEmail || "收件人"}` : we(Cl)(Y)), 1),
                         Y.direction === "sent" ? (f(), p("span", oge, "我发出")) : Y.read ? w("", !0) : (f(), p("span", ige))
                       ])
                     ]),
-                    i("span", rge, g(Y.date && Y.date !== xe(Lpe) ? Y.date + " " : "") + g(Y.time), 1)
+                    i("span", rge, g(Y.date && Y.date !== we(Lpe) ? Y.date + " " : "") + g(Y.time), 1)
                   ]),
                   i("div", lge, g(Y.subject), 1),
                   i("div", cge, g(Y.preview), 1)
@@ -42905,15 +42905,15 @@ const wme = {
                 i("div", Ige, [
                   i("span", {
                     class: "em-avatar",
-                    style: tt({ background: xe(rr)(xe(ko)(Y)) }),
+                    style: tt({ background: we(rr)(we($o)(Y)) }),
                     "aria-hidden": "true"
-                  }, g(xe(ir)(xe(ko)(Y))), 5),
+                  }, g(we(ir)(we($o)(Y))), 5),
                   i("div", Tge, [
                     i("div", Nge, [
-                      i("span", Mge, g(xe(Cl)(Y)), 1),
+                      i("span", Mge, g(we(Cl)(Y)), 1),
                       !Y.read && Y.direction === "incoming" ? (f(), p("span", Ege)) : w("", !0)
                     ]),
-                    i("div", Dge, g(xe(Cm)(Y)), 1)
+                    i("div", Dge, g(we(Cm)(Y)), 1)
                   ]),
                   i("div", Oge, [
                     i("button", {
@@ -42959,9 +42959,9 @@ const wme = {
             i("article", Gge, [
               i("span", {
                 class: "em-avatar em-avatar--lg",
-                style: tt({ background: xe(rr)(n.value.name) }),
+                style: tt({ background: we(rr)(n.value.name) }),
                 "aria-hidden": "true"
-              }, g(xe(ir)(n.value.name)), 5),
+              }, g(we(ir)(n.value.name)), 5),
               i("div", Yge, [
                 R[38] || (R[38] = i("div", { class: "em-account-caption" }, "当前账户 · 本机角色卡", -1)),
                 i("div", Wge, g(n.value.name), 1),
@@ -43024,7 +43024,7 @@ const wme = {
                   value: t.value.settings.pageSize,
                   onChange: Be
                 }, [
-                  (f(!0), p(B, null, Me(xe(O4), (Y) => (f(), p("option", {
+                  (f(!0), p(B, null, Me(we(O4), (Y) => (f(), p("option", {
                     key: Y,
                     value: Y
                   }, g(Y) + " 封 / 页", 9, sve))), 128))
@@ -44600,13 +44600,13 @@ const Mye = {
             ])
           ], 32),
           r.value ? (f(), p("div", qye, g(r.value), 1)) : w("", !0),
-          xe(ar).length > 0 ? (f(), p(B, { key: 1 }, [
+          we(ar).length > 0 ? (f(), p(B, { key: 1 }, [
             X[8] || (X[8] = i("div", { class: "br-section-title" }, [
               oe("快速入口 "),
               i("span", null, "本地入口")
             ], -1)),
             i("div", Kye, [
-              (f(!0), p(B, null, Me(xe(ar), (Oe, Fe) => (f(), p("button", {
+              (f(!0), p(B, null, Me(we(ar), (Oe, Fe) => (f(), p("button", {
                 key: Oe.query,
                 type: "button",
                 class: "br-quick-card",
@@ -44708,13 +44708,13 @@ const Mye = {
           ], 32),
           o.value ? (f(), p("div", lbe, g(o.value), 1)) : w("", !0),
           h.value ? (f(), p("p", cbe, "生成中…")) : v.value ? (f(), p("p", ube, g(v.value), 1)) : w("", !0),
-          xe(ar).length > 0 ? (f(), p(B, { key: 3 }, [
+          we(ar).length > 0 ? (f(), p(B, { key: 3 }, [
             X[15] || (X[15] = i("div", { class: "br-section-title" }, [
               oe("快速搜索 "),
               i("span", null, "本地入口")
             ], -1)),
             i("div", dbe, [
-              (f(!0), p(B, null, Me(xe(ar), (Oe, Fe) => (f(), p("button", {
+              (f(!0), p(B, null, Me(we(ar), (Oe, Fe) => (f(), p("button", {
                 key: Oe.query,
                 type: "button",
                 class: "br-quick-chip",
@@ -44823,8 +44823,8 @@ const Mye = {
             }, "🔍", -1)),
             i("div", Rbe, "没有找到与「" + g(n.current.query) + "」相关的本地结果", 1),
             X[21] || (X[21] = i("div", { class: "br-empty-desc" }, "试试更短的关键词，或修改搜索词；也可以让主 AI 在剧情里写入新的网页内容。", -1)),
-            xe(ar).length > 0 ? (f(), p("div", Pbe, [
-              (f(!0), p(B, null, Me(xe(ar).slice(0, 4), (Oe, Fe) => (f(), p("button", {
+            we(ar).length > 0 ? (f(), p("div", Pbe, [
+              (f(!0), p(B, null, Me(we(ar).slice(0, 4), (Oe, Fe) => (f(), p("button", {
                 key: Oe.query,
                 type: "button",
                 class: "br-quick-chip",
@@ -45410,7 +45410,7 @@ function e0e() {
   }
   Md === e && t || (t || (t = document.createElement("style"), t.id = hg, t.setAttribute("data-smallphone", "legacy-chat-css"), document.head.appendChild(t)), t.textContent = oA(e), Md = e);
 }
-function Bo() {
+function Uo() {
   try {
     Z1e(), e0e();
   } catch (e) {
@@ -45418,10 +45418,10 @@ function Bo() {
   }
 }
 function Ck() {
-  gg(), Bo();
+  gg(), Uo();
   for (const e of ["CHAT_CHANGED", "CHARACTER_EDITED"])
     try {
-      sA.push(aa(e, () => Bo()));
+      sA.push(aa(e, () => Uo()));
     } catch {
     }
   return gg;
@@ -45476,7 +45476,7 @@ function Sk(e, t = rA()) {
       s = !1;
     }
   try {
-    Bo();
+    Uo();
   } catch {
   }
   return s;
@@ -45586,7 +45586,7 @@ function l0e(e) {
     });
   }), n;
 }
-function Ra(e) {
+function Pa(e) {
   let t = [];
   Array.isArray(e) ? t = e.filter((s) => typeof s == "string") : typeof e == "string" && (t = e.split(/[,，、;；\n]+/));
   const n = [];
@@ -45608,7 +45608,7 @@ function Yr(e, t) {
 function c0e(e) {
   const t = Qt(Ye(Ye(e).profile).groups), n = [];
   return t.forEach((s, a) => {
-    const o = Ye(s), r = Ra(o.mainMembers).length;
+    const o = Ye(s), r = Pa(o.mainMembers).length;
     n.push({
       index: a,
       id: Qe(o.id),
@@ -45680,7 +45680,7 @@ function f0e(e, t, n) {
   if (!(t === "" || t === n))
     for (const s of e) {
       if (!s || typeof s != "object" || Array.isArray(s)) continue;
-      const a = s, o = Ra(a.mainMembers);
+      const a = s, o = Pa(a.mainMembers);
       o.includes(t) && (Array.isArray(a.mainMembers) ? a.mainMembers = Yr(
         o.map((r) => r === t ? n : r),
         o[0] === t ? n : o[0] ?? ""
@@ -45691,7 +45691,7 @@ function p0e(e, t, n) {
   if (!(t === "" || n))
     for (const s of e) {
       if (!s || typeof s != "object" || Array.isArray(s)) continue;
-      const a = s, o = Ra(a.mainMembers);
+      const a = s, o = Pa(a.mainMembers);
       if (!o.includes(t)) continue;
       const r = o.filter((l) => l !== t);
       Array.isArray(a.mainMembers) ? a.mainMembers = r : typeof a.mainMembers == "string" && (a.mainMembers = r.join("、"));
@@ -45740,11 +45740,11 @@ function h0e(e, t) {
 function Mk(e, t) {
   const n = Qt(Ye(Ye(e).profile).groups)[t];
   if (!n || typeof n != "object" || Array.isArray(n)) return null;
-  const s = Ye(n), a = pu(e), o = Yr(Ra(s.mainMembers), a), r = Qt(Ye(Ye(e).profile).contacts).map((u) => ms(Ye(u).name)).filter((u) => u !== ""), l = [];
+  const s = Ye(n), a = pu(e), o = Yr(Pa(s.mainMembers), a), r = Qt(Ye(Ye(e).profile).contacts).map((u) => ms(Ye(u).name)).filter((u) => u !== ""), l = [];
   for (const u of [a, ...r, ...o])
     u !== "" && !l.includes(u) && l.push(u);
   let c = "";
-  return Array.isArray(s.otherMembers) ? c = Ra(s.otherMembers).join("、") : c = Qe(s.otherMembers), {
+  return Array.isArray(s.otherMembers) ? c = Pa(s.otherMembers).join("、") : c = Qe(s.otherMembers), {
     index: t,
     name: Qe(s.name),
     avatar: Qe(s.avatar),
@@ -45789,11 +45789,11 @@ function v0e(e, t, n) {
     Qe(o[c]) !== u && (o[c] = u, l.push(c));
   }
   if ("otherMembers" in n) {
-    const c = n.otherMembers, u = Array.isArray(c) ? Ra(c).join("、") : ms(c);
-    (Array.isArray(o.otherMembers) ? Ra(o.otherMembers).join("、") : Qe(o.otherMembers)) !== u && (o.otherMembers = u, l.push("otherMembers"));
+    const c = n.otherMembers, u = Array.isArray(c) ? Pa(c).join("、") : ms(c);
+    (Array.isArray(o.otherMembers) ? Pa(o.otherMembers).join("、") : Qe(o.otherMembers)) !== u && (o.otherMembers = u, l.push("otherMembers"));
   }
   if ("mainMembers" in n) {
-    const c = Yr(Ra(n.mainMembers), r), u = o.mainMembers;
+    const c = Yr(Pa(n.mainMembers), r), u = o.mainMembers;
     Array.isArray(u) && JSON.stringify(u) === JSON.stringify(c) || (o.mainMembers = c, l.push("mainMembers"));
   }
   return { ok: !0, changed: l };
@@ -45837,7 +45837,7 @@ function b0e(e) {
   }
   return { accepted: n, invalid: s, duplicatesInInput: a };
 }
-function Ko(e, t) {
+function Go(e, t) {
   const n = Ye(Ye(e).assets);
   return Qt(n[Ty[t]]).filter((s) => typeof s == "string" && s.trim() !== "").map((s) => s.trim());
 }
@@ -45851,7 +45851,7 @@ function k0e(e, t, n) {
       duplicates: [...s.duplicatesInInput],
       invalid: [...s.invalid]
     };
-  const a = Ko(e, t), o = new Set(a), r = [], l = [...s.duplicatesInInput];
+  const a = Go(e, t), o = new Set(a), r = [], l = [...s.duplicatesInInput];
   for (const c of s.accepted) {
     if (o.has(c)) {
       l.includes(c) || l.push(c);
@@ -45868,7 +45868,7 @@ function k0e(e, t, n) {
 function $0e(e, t, n) {
   if (!e || typeof e != "object")
     return { ok: !1, error: "还没有读取到角色卡状态，稍后再试。" };
-  const s = Ko(e, t);
+  const s = Go(e, t);
   if (!Number.isInteger(n) || n < 0 || n >= s.length)
     return { ok: !1, error: "要删除的图片不存在，可能已被删除。" };
   const [a] = s.splice(n, 1), o = Ny(e);
@@ -46161,7 +46161,7 @@ function V0e(e) {
     t.push({
       name: o,
       avatar: vc(bn(a.avatar)),
-      mainMembers: Ra(a.mainMembers),
+      mainMembers: Pa(a.mainMembers),
       otherMembers: Array.isArray(r) ? r.filter((l) => typeof l == "string" && l.trim() !== "").map((l) => l.trim()).join("、") : bn(r),
       description: bn(a.description),
       chatBg: vc(bn(a.chatBg))
@@ -46303,7 +46303,7 @@ function $A(e, t, n = {}) {
     const O = y.get(I);
     if (O) {
       let ce = !1;
-      const ie = Ra(O.mainMembers);
+      const ie = Pa(O.mainMembers);
       let ve = !1;
       for (const P of D.mainMembers)
         ie.includes(P) || (ie.push(P), ve = !0);
@@ -46453,7 +46453,7 @@ const eke = {
     const b = F(() => {
       const U = j.state;
       return !!U && typeof U == "object" && !!U.profile && typeof U.profile == "object" && !!U.profile.user && typeof U.profile.user == "object";
-    }), k = F(() => t.value.fonts), _ = F(() => Ko(j.state, "avatars")), C = F(() => Ko(j.state, "backgrounds")), A = F(() => {
+    }), k = F(() => t.value.fonts), _ = F(() => Go(j.state, "avatars")), C = F(() => Go(j.state, "backgrounds")), A = F(() => {
       const U = t.value.values.font;
       return U === "" ? "默认字体" : T0e(t.value, U) ? U : `${U}（不在字体库，将按默认字体显示）`;
     });
@@ -46477,7 +46477,7 @@ const eke = {
         H("没有改动，无需保存。");
         return;
       }
-      Xe(), Bo(), z(), H(`已保存 ${U.changed.length} 项（角色卡）。`);
+      Xe(), Uo(), z(), H(`已保存 ${U.changed.length} 项（角色卡）。`);
     }
     function O() {
       z(), a.value = "", o.value = "", r.value = "", H("已重置为上次保存的数据。");
@@ -46506,7 +46506,7 @@ const eke = {
         t.value.values.font = ue.name, a.value = "", o.value = "", r.value = "", H(`字体「${ue.name}」已在字体库中，已选为当前字体。`);
         return;
       }
-      Xe(), D(), t.value.values.font = ue.name, Bo(), a.value = "", o.value = "", r.value = "", l.value = null, H(U.updated ? `已更新字体「${ue.name}」的 CSS 链接，点「保存」后生效。` : `已添加字体「${ue.name}」，已选为当前字体；点「保存」后生效。`);
+      Xe(), D(), t.value.values.font = ue.name, Uo(), a.value = "", o.value = "", r.value = "", l.value = null, H(U.updated ? `已更新字体「${ue.name}」的 CSS 链接，点「保存」后生效。` : `已添加字体「${ue.name}」，已选为当前字体；点「保存」后生效。`);
     }
     function ve(U) {
       if (l.value !== U) {
@@ -46518,7 +46518,7 @@ const eke = {
         H(ue.error ?? "删除字体失败。", !0);
         return;
       }
-      Xe(), Bo(), D(), t.value.values.font === U && (t.value.values.font = ""), H(ue.wasCurrent ? `已删除字体「${U}」，并已恢复默认字体。` : `已删除字体「${U}」。`);
+      Xe(), Uo(), D(), t.value.values.font === U && (t.value.values.font = ""), H(ue.wasCurrent ? `已删除字体「${U}」，并已恢复默认字体。` : `已删除字体「${U}」。`);
     }
     const P = F(() => {
       var U;
@@ -46634,7 +46634,7 @@ const eke = {
             ])) : w("", !0),
             ue[9] || (ue[9] = i("span", { class: "settings-field-hint" }, "可直接填图片链接，或点随机头像快速选择（来自「头像背景库」）。", -1))
           ]),
-          (f(!0), p(B, null, Me(xe(C0e), (_e) => (f(), p("label", {
+          (f(!0), p(B, null, Me(we(C0e), (_e) => (f(), p("label", {
             key: _e.key,
             class: "settings-field"
           }, [
@@ -46652,12 +46652,12 @@ const eke = {
             i("span", fke, g(_e.hint), 1)
           ]))), 128)),
           i("label", pke, [
-            i("span", mke, g(xe(Ek).label), 1),
+            i("span", mke, g(we(Ek).label), 1),
             Ie(i("textarea", {
               "onUpdate:modelValue": ue[1] || (ue[1] = (_e) => t.value.values.bio = _e),
               class: "settings-input settings-textarea",
               rows: "3",
-              placeholder: xe(Ek).placeholder,
+              placeholder: we(Ek).placeholder,
               "data-sp-test": "user-field-bio",
               "aria-label": "个人简介"
             }, null, 8, hke), [
@@ -46667,7 +46667,7 @@ const eke = {
         ]),
         ue[21] || (ue[21] = i("div", { class: "settings-detail-subtitle" }, "背景", -1)),
         i("div", gke, [
-          (f(!0), p(B, null, Me(xe(S0e), (_e) => (f(), p("div", {
+          (f(!0), p(B, null, Me(we(S0e), (_e) => (f(), p("div", {
             key: _e.key,
             class: "settings-field"
           }, [
@@ -46811,7 +46811,7 @@ const eke = {
                       onClick: (se) => S(_e.name)
                     }, g(_e.name), 9, qke),
                     t.value.values.font === _e.name ? (f(), p("span", Kke, "当前选择")) : w("", !0),
-                    ((Ee = (pe = (G = xe(j).state) == null ? void 0 : G.profile) == null ? void 0 : pe.user) == null ? void 0 : Ee.font) === _e.name ? (f(), p("span", Gke, "已生效")) : w("", !0)
+                    ((Ee = (pe = (G = we(j).state) == null ? void 0 : G.profile) == null ? void 0 : pe.user) == null ? void 0 : Ee.font) === _e.name ? (f(), p("span", Gke, "已生效")) : w("", !0)
                   ]),
                   i("span", {
                     class: "settings-font-url",
@@ -46960,7 +46960,7 @@ font-family: '字体名称';`,
     const t = /* @__PURE__ */ N("list"), n = /* @__PURE__ */ N(0), s = /* @__PURE__ */ N(null), a = /* @__PURE__ */ N(null), o = /* @__PURE__ */ N(null), r = /* @__PURE__ */ N(null), l = /* @__PURE__ */ N(!1), c = [
       { key: "chatBg", label: "聊天背景", hook: "character-chat-bg" },
       { key: "dynamicBg", label: "动态背景", hook: "character-dynamic-bg" }
-    ], u = F(() => (n.value, l0e(j.state))), d = F(() => (n.value, c0e(j.state))), m = F(() => (n.value, Ko(j.state, "avatars"))), h = F(() => (n.value, Ko(j.state, "backgrounds"))), v = F(() => {
+    ], u = F(() => (n.value, l0e(j.state))), d = F(() => (n.value, c0e(j.state))), m = F(() => (n.value, Go(j.state, "avatars"))), h = F(() => (n.value, Go(j.state, "backgrounds"))), v = F(() => {
       const P = j.state;
       return !!P && typeof P == "object" && !!P.profile && typeof P.profile == "object" && !!P.profile.user && typeof P.profile.user == "object";
     }), y = ["#f78fa7", "#7da2f5", "#f6b56b", "#71cfa4", "#b39df5", "#66c2e6"];
@@ -47615,7 +47615,7 @@ font-family: '字体名称';`,
 }, H$e = /* @__PURE__ */ ft({
   __name: "AvatarsPage",
   setup(e) {
-    const t = /* @__PURE__ */ N(0), n = /* @__PURE__ */ N(null), s = /* @__PURE__ */ N(!1), a = /* @__PURE__ */ N(""), o = /* @__PURE__ */ N(""), r = /* @__PURE__ */ N(null), l = /* @__PURE__ */ N(null), c = F(() => (t.value, Ko(j.state, "avatars"))), u = F(() => (t.value, Ko(j.state, "backgrounds"))), d = F(() => !!j.state && typeof j.state == "object");
+    const t = /* @__PURE__ */ N(0), n = /* @__PURE__ */ N(null), s = /* @__PURE__ */ N(!1), a = /* @__PURE__ */ N(""), o = /* @__PURE__ */ N(""), r = /* @__PURE__ */ N(null), l = /* @__PURE__ */ N(null), c = F(() => (t.value, Go(j.state, "avatars"))), u = F(() => (t.value, Go(j.state, "backgrounds"))), d = F(() => !!j.state && typeof j.state == "object");
     function m(C, A = !1) {
       n.value = C, s.value = A;
     }
@@ -49529,7 +49529,7 @@ const ewe = {
         role: "status"
       }, g(I.value ? "⚠️" : "✅") + " " + g(D.value), 3)) : w("", !0),
       i("div", twe, [
-        (f(!0), p(B, null, Me(xe(Hxe), (Ee) => (f(), p("button", {
+        (f(!0), p(B, null, Me(we(Hxe), (Ee) => (f(), p("button", {
           key: Ee.id,
           type: "button",
           role: "tab",
@@ -49575,7 +49575,7 @@ const ewe = {
             (f(!0), p(B, null, Me(y.value, (Ee) => (f(), p("option", {
               key: Ee,
               value: Ee
-            }, g(S(Ee)) + g(Ee === xe(gi) ? "（" + Ee + "）" : "") + " · " + g(ce(Ee)) + " 张 ", 9, mwe))), 128))
+            }, g(S(Ee)) + g(Ee === we(gi) ? "（" + Ee + "）" : "") + " · " + g(ce(Ee)) + " 张 ", 9, mwe))), 128))
           ], 40, fwe)
         ]),
         a.value !== "common" ? (f(), p("div", hwe, [
@@ -49778,7 +49778,7 @@ function rd(e) {
   const n = t.startsWith("fa-") ? t : `fa-${t}`;
   return id[n] ? id[n] : !/^fa[- ]/.test(t) && Array.from(t).length <= 4 ? t : "•";
 }
-const ta = 9, Uo = 9, Kk = [1, 2, 3, 4, 5, 6, 7, 8, 9], MA = "新地区", Bwe = "fa-map-marker-alt", EA = "新地点", Uwe = "fa-location-dot", Gk = [
+const ta = 9, Ho = 9, Kk = [1, 2, 3, 4, 5, 6, 7, 8, 9], MA = "新地区", Bwe = "fa-map-marker-alt", EA = "新地点", Uwe = "fa-location-dot", Gk = [
   { icon: "📍", label: "定位" },
   { icon: "🏠", label: "家" },
   { icon: "🏫", label: "学校" },
@@ -49920,16 +49920,16 @@ function Gwe(e, t, n) {
 function Ywe(e, t) {
   const n = e.districts[t];
   if (!n) return { ok: !1, message: "找不到要添加子地点的地区。" };
-  if (n.subLocations.length >= Uo)
+  if (n.subLocations.length >= Ho)
     return {
       ok: !1,
-      message: `每个地区最多只能有 ${Uo} 个子地点，请先删除一个再添加。`
+      message: `每个地区最多只能有 ${Ho} 个子地点，请先删除一个再添加。`
     };
   const s = Dy(RA(n.subLocations));
   if (s === null)
     return {
       ok: !1,
-      message: `每个地区最多只能有 ${Uo} 个子地点，请先删除一个再添加。`
+      message: `每个地区最多只能有 ${Ho} 个子地点，请先删除一个再添加。`
     };
   const a = zwe(s);
   return n.subLocations = jA(n.subLocations, a), {
@@ -49960,7 +49960,7 @@ function Qwe(e) {
   const n = /* @__PURE__ */ new Set();
   return e.districts.forEach((s, a) => {
     const o = `第 ${a + 1} 个地区`;
-    s.name.trim() === "" && t.push(`${o}缺少名称。`), !Number.isInteger(s.position) || s.position < 1 || s.position > 9 ? t.push(`${o}的位置必须在 1–9 之间。`) : n.has(s.position) ? t.push(`地区位置 ${s.position} 重复，位置必须 1–9 内唯一。`) : n.add(s.position), s.subLocations.length > Uo && t.push(`${o}最多只能有 ${Uo} 个子地点，请先删除多余项再保存。`);
+    s.name.trim() === "" && t.push(`${o}缺少名称。`), !Number.isInteger(s.position) || s.position < 1 || s.position > 9 ? t.push(`${o}的位置必须在 1–9 之间。`) : n.has(s.position) ? t.push(`地区位置 ${s.position} 重复，位置必须 1–9 内唯一。`) : n.add(s.position), s.subLocations.length > Ho && t.push(`${o}最多只能有 ${Ho} 个子地点，请先删除多余项再保存。`);
     const r = /* @__PURE__ */ new Set();
     s.subLocations.forEach((l, c) => {
       const u = `${o}的第 ${c + 1} 个子地点`;
@@ -50185,10 +50185,10 @@ const t4e = {
         ], -1))
       ]),
       i("div", a4e, [
-        i("div", o4e, "地区（" + g(t.districts.length) + " / " + g(xe(ta)) + "）", 1),
-        i("span", i4e, g(t.districts.length) + " / " + g(xe(ta)), 1)
+        i("div", o4e, "地区（" + g(t.districts.length) + " / " + g(we(ta)) + "）", 1),
+        i("span", i4e, g(t.districts.length) + " / " + g(we(ta)), 1)
       ]),
-      o.value ? (f(), p("p", r4e, " ⚠️ 地区数量已达上限 " + g(xe(ta)) + " 个；要再加需先删除一个。" + g(r.value ? "当前超过上限，保存前请先删到 9 个以内。" : ""), 1)) : w("", !0),
+      o.value ? (f(), p("p", r4e, " ⚠️ 地区数量已达上限 " + g(we(ta)) + " 个；要再加需先删除一个。" + g(r.value ? "当前超过上限，保存前请先删到 9 个以内。" : ""), 1)) : w("", !0),
       a.value && t.districts.length === 0 ? (f(), p("p", l4e, " 地图里还没有地区。空地图也可以直接点「添加地区」开始编辑。 ")) : w("", !0),
       (f(!0), p(B, null, Me(t.districts, (ce, ie) => (f(), p("div", {
         key: "district-" + ie,
@@ -50199,7 +50199,7 @@ const t4e = {
         "data-position": ce.position
       }, [
         i("div", u4e, [
-          i("span", d4e, g(xe(rd)(ce.icon) || "📍"), 1),
+          i("span", d4e, g(we(rd)(ce.icon) || "📍"), 1),
           i("span", f4e, "地区 " + g(ie + 1) + " · 位置 " + g(ce.position), 1),
           i("span", p4e, [
             i("button", {
@@ -50251,7 +50251,7 @@ const t4e = {
               "aria-label": "地区位置 " + (ie + 1),
               onChange: (ve) => k(ie, ve)
             }, [
-              (f(!0), p(B, null, Me(xe(Kk), (ve) => (f(), p("option", {
+              (f(!0), p(B, null, Me(we(Kk), (ve) => (f(), p("option", {
                 key: ve,
                 value: ve
               }, g(ve), 9, _4e))), 128))
@@ -50276,11 +50276,11 @@ const t4e = {
               class: "sp-preview",
               title: ce.icon || "未设置",
               "data-sp-test": "map-district-icon-preview"
-            }, g(xe(rd)(ce.icon) || "📍"), 9, C4e)
+            }, g(we(rd)(ce.icon) || "📍"), 9, C4e)
           ])
         ]),
         i("div", S4e, [
-          (f(!0), p(B, null, Me(xe(Gk), (ve) => (f(), p("button", {
+          (f(!0), p(B, null, Me(we(Gk), (ve) => (f(), p("button", {
             key: "d-icon-" + ve.icon,
             type: "button",
             class: $e(["sp-icon-btn", { "sp-icon-btn--active": ce.icon === ve.icon }]),
@@ -50308,7 +50308,7 @@ const t4e = {
           ])
         ]),
         i("div", M4e, [
-          i("span", E4e, "子地点（" + g(ce.subLocations.length) + " / " + g(xe(Uo)) + "）", 1),
+          i("span", E4e, "子地点（" + g(ce.subLocations.length) + " / " + g(we(Ho)) + "）", 1),
           i("button", {
             type: "button",
             class: "settings-btn settings-btn--ghost sp-small-btn",
@@ -50317,7 +50317,7 @@ const t4e = {
             onClick: (ve) => A(ie)
           }, "＋ 添加子地点", 8, D4e)
         ]),
-        ce.subLocations.length >= xe(Uo) ? (f(), p("p", O4e, " ⚠️ 每个地区最多 " + g(xe(Uo)) + " 个子地点；要再加需先删一个。 ", 1)) : w("", !0),
+        ce.subLocations.length >= we(Ho) ? (f(), p("p", O4e, " ⚠️ 每个地区最多 " + g(we(Ho)) + " 个子地点；要再加需先删一个。 ", 1)) : w("", !0),
         ce.subLocations.length === 0 ? (f(), p("p", L4e, "这个地区还没有子地点。")) : w("", !0),
         (f(!0), p(B, null, Me(ce.subLocations, (ve, P) => (f(), p("div", {
           key: "sub-" + ie + "-" + P,
@@ -50329,7 +50329,7 @@ const t4e = {
           "data-position": ve.position
         }, [
           i("div", P4e, [
-            i("span", j4e, g(xe(rd)(ve.icon) || "•"), 1),
+            i("span", j4e, g(we(rd)(ve.icon) || "•"), 1),
             i("span", F4e, "子地点 " + g(P + 1) + " · 位置 " + g(ve.position), 1),
             i("span", B4e, [
               i("button", {
@@ -50386,7 +50386,7 @@ const t4e = {
                 "aria-label": "子地点位置 " + (P + 1),
                 onChange: (V) => z(ie, P, V)
               }, [
-                (f(!0), p(B, null, Me(xe(Kk), (V) => (f(), p("option", {
+                (f(!0), p(B, null, Me(we(Kk), (V) => (f(), p("option", {
                   key: V,
                   value: V
                 }, g(V), 9, W4e))), 128))
@@ -50411,11 +50411,11 @@ const t4e = {
               i("span", {
                 class: "sp-preview",
                 title: ve.icon || "未设置"
-              }, g(xe(rd)(ve.icon) || "📍"), 9, Z4e)
+              }, g(we(rd)(ve.icon) || "📍"), 9, Z4e)
             ])
           ]),
           i("div", eAe, [
-            (f(!0), p(B, null, Me(xe(Gk), (V) => (f(), p("button", {
+            (f(!0), p(B, null, Me(we(Gk), (V) => (f(), p("button", {
               key: "s-icon-" + V.icon,
               type: "button",
               class: $e(["sp-icon-btn", { "sp-icon-btn--active": ve.icon === V.icon }]),
@@ -50507,7 +50507,7 @@ const t4e = {
   key: e,
   label: oAe[e]
 }));
-function To(e) {
+function No(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
 function Ed(...e) {
@@ -50566,7 +50566,7 @@ function rAe(e) {
   return typeof e != "number" || !Number.isFinite(e) ? 1 : Math.min(2, Math.max(0, e));
 }
 function Lm(e) {
-  const t = To(e) ? e : {};
+  const t = No(e) ? e : {};
   return {
     url: typeof t.url == "string" ? t.url : "",
     key: typeof t.key == "string" ? t.key : "",
@@ -50577,10 +50577,10 @@ function Lm(e) {
   };
 }
 function HA(e) {
-  const t = To(e) ? e : {};
+  const t = No(e) ? e : {};
   if ("primary" in t) {
     const n = xg();
-    if (To(t.viewApiMap))
+    if (No(t.viewApiMap))
       for (const s of Ly)
         n[s] = t.viewApiMap[s] === "secondary" ? "secondary" : "primary";
     return {
@@ -50622,7 +50622,7 @@ function zA(e) {
   if (!Array.isArray(e)) return [];
   const t = [], n = /* @__PURE__ */ new Set();
   for (const s of e) {
-    const a = typeof s == "string" ? s.trim() : To(s) ? Ed(s.id, s.name, s.model) : "";
+    const a = typeof s == "string" ? s.trim() : No(s) ? Ed(s.id, s.name, s.model) : "";
     a && !n.has(a) && (n.add(a), t.push(a));
   }
   return t;
@@ -50661,16 +50661,16 @@ function dAe(e) {
 }
 function fAe(e) {
   const t = [];
-  if (To(e)) {
+  if (No(e)) {
     if (Array.isArray(e.models))
       for (const s of e.models)
-        typeof s == "string" ? t.push(s.trim()) : To(s) && t.push(Ed(s.name, s.id, s.displayName));
+        typeof s == "string" ? t.push(s.trim()) : No(s) && t.push(Ed(s.name, s.id, s.displayName));
     else if (Array.isArray(e.data))
       for (const s of e.data)
-        typeof s == "string" ? t.push(s.trim()) : To(s) && t.push(Ed(s.id, s.name));
+        typeof s == "string" ? t.push(s.trim()) : No(s) && t.push(Ed(s.id, s.name));
   } else if (Array.isArray(e))
     for (const s of e)
-      typeof s == "string" ? t.push(s.trim()) : To(s) && t.push(Ed(s.id, s.name));
+      typeof s == "string" ? t.push(s.trim()) : No(s) && t.push(Ed(s.id, s.name));
   const n = Array.from(new Set(t.filter(Boolean)));
   return n.sort(), n;
 }
@@ -50966,7 +50966,7 @@ const mAe = {
         ]),
         n.enableSecondApi ? w("", !0) : (f(), p("p", KAe, " 未启用副 API 时，所有界面实际都使用主 API；这里选「副」会保存下来，启用副 API 后生效。 ")),
         i("div", GAe, [
-          (f(!0), p(B, null, Me(xe(Jk), (A) => (f(), p("div", {
+          (f(!0), p(B, null, Me(we(Jk), (A) => (f(), p("div", {
             key: A.key,
             class: "api-view-row",
             "data-view-key": A.key
@@ -51419,7 +51419,7 @@ const mAe = {
             "data-sp-test": "imagegen-aspect-ratio",
             "aria-label": "OpenAI 图片比例"
           }, [
-            (f(!0), p(B, null, Me(xe(Fh), (x) => (f(), p("option", {
+            (f(!0), p(B, null, Me(we(Fh), (x) => (f(), p("option", {
               key: x,
               value: x
             }, g(x === "auto" ? "自适应（不传）" : x), 9, w8e))), 128))
@@ -51436,7 +51436,7 @@ const mAe = {
               "data-sp-test": "imagegen-aspect-ratio",
               "aria-label": "Gemini 图片比例"
             }, [
-              (f(!0), p(B, null, Me(xe(Fh), (x) => (f(), p("option", {
+              (f(!0), p(B, null, Me(we(Fh), (x) => (f(), p("option", {
                 key: x,
                 value: x
               }, g(x === "auto" ? "自适应（不传）" : x), 9, C8e))), 128))
@@ -51453,7 +51453,7 @@ const mAe = {
               "data-sp-test": "imagegen-image-size",
               "aria-label": "Gemini Image Size"
             }, [
-              (f(!0), p(B, null, Me(xe($w), (x) => (f(), p("option", {
+              (f(!0), p(B, null, Me(we($w), (x) => (f(), p("option", {
                 key: x,
                 value: x
               }, g(x === "auto" ? "自适应（不传）" : x), 9, I8e))), 128))
@@ -51476,7 +51476,7 @@ const mAe = {
               "aria-label": "分辨率预设"
             }, [
               $[54] || ($[54] = i("option", { value: "" }, "自定义（手动填写宽高）", -1)),
-              (f(!0), p(B, null, Me(xe(Bh), (x) => (f(), p("optgroup", {
+              (f(!0), p(B, null, Me(we(Bh), (x) => (f(), p("optgroup", {
                 key: x.id,
                 label: x.label
               }, [
@@ -51579,7 +51579,7 @@ const mAe = {
                 "data-sp-test": "imagegen-sampler",
                 "aria-label": "Sampler 采样器"
               }, [
-                (f(!0), p(B, null, Me(xe(VY), (x) => (f(), p("option", {
+                (f(!0), p(B, null, Me(we(VY), (x) => (f(), p("option", {
                   key: x.id,
                   value: x.id
                 }, g(x.name), 9, j8e))), 128))
@@ -51595,7 +51595,7 @@ const mAe = {
                 "data-sp-test": "imagegen-scheduler",
                 "aria-label": "Scheduler 调度器"
               }, [
-                (f(!0), p(B, null, Me(xe(qY), (x) => (f(), p("option", {
+                (f(!0), p(B, null, Me(we(qY), (x) => (f(), p("option", {
                   key: x.id,
                   value: x.id
                 }, g(x.name), 9, B8e))), 128))
@@ -52179,7 +52179,7 @@ const mAe = {
       };
       d.value = [...d.value, ye], m.value = ye.id, y.value = "", v.value = ye.name, k.value = "", _.value = null;
       const Ue = Zi(d.value, m.value);
-      Ue.ok ? a(`已新建预设「${te}」并保存到本机（${Ao}）。`) : o(Ue.error ?? "保存失败。");
+      Ue.ok ? a(`已新建预设「${te}」并保存到本机（${Co}）。`) : o(Ue.error ?? "保存失败。");
     }
     function ce() {
       const Q = C.value;
@@ -52193,7 +52193,7 @@ const mAe = {
       }
       Q.blocks = l(h.value), Q.updatedAt = Date.now(), v.value = Q.name;
       const te = Zi(d.value, m.value);
-      te.ok ? a(`已保存预设「${Q.name}」（${Q.blocks.length} 个提示词块）到本机 ${Ao}。`) : o(te.error ?? "保存失败。");
+      te.ok ? a(`已保存预设「${Q.name}」（${Q.blocks.length} 个提示词块）到本机 ${Co}。`) : o(te.error ?? "保存失败。");
     }
     function ie() {
       const Q = C.value;
@@ -52230,7 +52230,7 @@ const mAe = {
         return;
       }
       if (_.value !== Q.id) {
-        _.value = Q.id, a(`再点一次「确认删除」将删除预设「${Q.name}」（只删本机 ${Ao} 里的这一项）。`);
+        _.value = Q.id, a(`再点一次「确认删除」将删除预设「${Q.name}」（只删本机 ${Co} 里的这一项）。`);
         return;
       }
       const te = Q.name;
@@ -52273,7 +52273,7 @@ const mAe = {
       let te = Q.preset;
       d.value.some((Ue) => Ue.id === te.id) && (te = { ...te, id: O() }), d.value = [...d.value, te], m.value = te.id, _.value = null, k.value = "", b.value = "", H();
       const ye = Zi(d.value, m.value);
-      ye.ok ? a(`已导入预设「${te.name}」并保存到本机 ${Ao}。`) : o(ye.error ?? "导入后保存失败。");
+      ye.ok ? a(`已导入预设「${te.name}」并保存到本机 ${Co}。`) : o(ye.error ?? "导入后保存失败。");
     }
     function re(Q, te) {
       const ye = Q + te;
@@ -52283,7 +52283,7 @@ const mAe = {
     }
     const le = /* @__PURE__ */ N([]), me = /* @__PURE__ */ N(Ni), be = /* @__PURE__ */ N(""), ke = /* @__PURE__ */ N(""), Ae = /* @__PURE__ */ N(null), U = /* @__PURE__ */ N(oc()), ue = /* @__PURE__ */ N(ea(null)), _e = F(
       () => le.value.find((Q) => Q.id === me.value) ?? null
-    ), G = F(() => xo(me.value));
+    ), G = F(() => wo(me.value));
     function pe(Q) {
       U.value = { ...oc(), ...c(Q.formatGuide) }, ue.value = ea(Q.historyConfig), be.value = Q.name;
     }
@@ -52311,7 +52311,7 @@ const mAe = {
       if (!te) return;
       me.value = Q, Ae.value = null, r(), pe(te);
       const ye = er(se());
-      ye.ok ? a(`已切换到自动填充「${te.name}」，当前格式指导 / 历史配置已写入本机 ${ka}。`) : o(ye.error ?? "保存失败。");
+      ye.ok ? a(`已切换到自动填充「${te.name}」，当前格式指导 / 历史配置已写入本机 ${$a}。`) : o(ye.error ?? "保存失败。");
     }
     function L() {
       const Q = `autofill_${Date.now()}`;
@@ -52337,7 +52337,7 @@ const mAe = {
       };
       le.value = [...le.value, ye], me.value = ye.id, ke.value = "", be.value = ye.name, Ae.value = null;
       const Ue = er(se());
-      Ue.ok ? a(`已新建自动填充「${te}」并保存到本机（${pr} + ${ka}）。`) : o(Ue.error ?? "保存失败。");
+      Ue.ok ? a(`已新建自动填充「${te}」并保存到本机（${pr} + ${$a}）。`) : o(Ue.error ?? "保存失败。");
     }
     function x() {
       const Q = _e.value;
@@ -52345,18 +52345,18 @@ const mAe = {
         o("请先选择一个自动填充。");
         return;
       }
-      if (xo(Q.id)) {
+      if (wo(Q.id)) {
         o("内置默认自动填充不可直接覆盖，请先点「新建自动填充」另存；本次修改尚未写入预设。");
         return;
       }
       Q.formatGuide = c(U.value), Q.historyConfig = ea(ue.value), Q.updatedAt = Date.now(), be.value = Q.name;
       const te = er(se());
-      te.ok ? a(`自动填充「${Q.name}」已保存到本机（${pr} + ${ka}）。`) : o(te.error ?? "保存失败。");
+      te.ok ? a(`自动填充「${Q.name}」已保存到本机（${pr} + ${$a}）。`) : o(te.error ?? "保存失败。");
     }
     function M() {
       const Q = _e.value;
       let te;
-      Q && !xo(Q.id) ? (Q.formatGuide = c(U.value), Q.historyConfig = ea(ue.value), Q.updatedAt = Date.now(), te = `已保存当前自动填充「${Q.name}」及本机设置（${pr} + ${ka}）。`) : te = `已把当前格式指导 / 历史配置保存到本机 ${ka}（内置默认自动填充未被改写；如需保留为预设请点「新建自动填充」）。`;
+      Q && !wo(Q.id) ? (Q.formatGuide = c(U.value), Q.historyConfig = ea(ue.value), Q.updatedAt = Date.now(), te = `已保存当前自动填充「${Q.name}」及本机设置（${pr} + ${$a}）。`) : te = `已把当前格式指导 / 历史配置保存到本机 ${$a}（内置默认自动填充未被改写；如需保留为预设请点「新建自动填充」）。`;
       const ye = er(se());
       ye.ok ? a(te) : o(ye.error ?? "保存失败。");
     }
@@ -52366,7 +52366,7 @@ const mAe = {
         o("请先选择一个自动填充。");
         return;
       }
-      if (xo(Q.id)) {
+      if (wo(Q.id)) {
         o("内置默认自动填充不可重命名。");
         return;
       }
@@ -52390,7 +52390,7 @@ const mAe = {
         o("请先选择一个自动填充。");
         return;
       }
-      if (xo(Q.id)) {
+      if (wo(Q.id)) {
         o("内置默认自动填充不可删除。");
         return;
       }
@@ -52446,7 +52446,7 @@ const mAe = {
             (f(!0), p(B, null, Me(d.value, (ye) => (f(), p("option", {
               key: ye.id,
               value: ye.id
-            }, g(ye.name) + g(xe(fi)(ye.id) ? "（内置）" : ""), 9, e6e))), 128))
+            }, g(ye.name) + g(we(fi)(ye.id) ? "（内置）" : ""), 9, e6e))), 128))
           ], 40, Z3e),
           i("div", t6e, [
             Ie(i("input", {
@@ -52564,7 +52564,7 @@ const mAe = {
                 "data-sp-test": "preset-block-" + ye.id + "-role",
                 "aria-label": ye.name + "角色"
               }, [
-                (f(!0), p(B, null, Me(xe(sT), (Ve) => (f(), p("option", {
+                (f(!0), p(B, null, Me(we(sT), (Ve) => (f(), p("option", {
                   key: Ve.value,
                   value: Ve.value
                 }, g(Ve.label), 9, h6e))), 128))
@@ -52604,7 +52604,7 @@ const mAe = {
         ]),
         i("p", b6e, [
           te[11] || (te[11] = oe(" 这些预设按旧版 localStorage 键 ", -1)),
-          i("code", null, g(xe(Ao)), 1),
+          i("code", null, g(we(Co)), 1),
           te[12] || (te[12] = oe(" 保存（只存在当前浏览器）。新版主剧情仍由酒馆当前模型生成，本页数据供后续本机 AI 生成功能使用，不代表已立即生效。 ", -1))
         ])
       ], 64)) : (f(), p(B, { key: 3 }, [
@@ -52620,7 +52620,7 @@ const mAe = {
             (f(!0), p(B, null, Me(le.value, (ye) => (f(), p("option", {
               key: ye.id,
               value: ye.id
-            }, g(ye.name) + g(xe(xo)(ye.id) ? "（内置）" : ""), 9, _6e))), 128))
+            }, g(ye.name) + g(we(wo)(ye.id) ? "（内置）" : ""), 9, _6e))), 128))
           ], 40, $6e),
           i("div", x6e, [
             Ie(i("input", {
@@ -52689,9 +52689,9 @@ const mAe = {
             ], 64))
           ])
         ]),
-        i("div", S6e, "格式指导（" + g(xe(a1).length) + " 项）", 1),
+        i("div", S6e, "格式指导（" + g(we(a1).length) + " 项）", 1),
         i("div", I6e, [
-          (f(!0), p(B, null, Me(xe(a1), (ye) => (f(), p("label", {
+          (f(!0), p(B, null, Me(we(a1), (ye) => (f(), p("label", {
             key: ye.key,
             class: "settings-field"
           }, [
@@ -52750,11 +52750,11 @@ const mAe = {
         ]),
         i("p", j6e, [
           te[17] || (te[17] = oe(" 自动填充按旧版 localStorage 键 ", -1)),
-          i("code", null, g(xe(pr)), 1),
+          i("code", null, g(we(pr)), 1),
           te[18] || (te[18] = oe(" 与 ", -1)),
-          i("code", null, g(xe(ka)), 1),
+          i("code", null, g(we($a)), 1),
           te[19] || (te[19] = oe(" 保存（只存在当前浏览器）。「保存全部设置」会把当前格式指导 / 历史配置写入 ", -1)),
-          i("code", null, g(xe(ka)), 1),
+          i("code", null, g(we($a)), 1),
           te[20] || (te[20] = oe("；新版主剧情仍由酒馆当前模型生成，这些数据供后续本机 AI 生成功能使用，不代表已立即生效。 ", -1))
         ])
       ], 64))
@@ -53270,7 +53270,7 @@ const mAe = {
                         class: $e(["sp-pill", M.enabled ? "sp-pill--on" : "sp-pill--off"])
                       }, g(M.enabled ? "启用" : "停用"), 3),
                       i("span", CCe, g(M.strategyType === "constant" ? "永久" : "关键词"), 1),
-                      i("span", SCe, g(((fe = xe(Vh).find((Re) => Re.value === M.positionType)) == null ? void 0 : fe.label) || M.positionType), 1)
+                      i("span", SCe, g(((fe = we(Vh).find((Re) => Re.value === M.positionType)) == null ? void 0 : fe.label) || M.positionType), 1)
                     ])
                   ], 8, xCe)
                 ], 10, $Ce);
@@ -53392,7 +53392,7 @@ const mAe = {
                       "aria-label": "插入位置",
                       onChange: U
                     }, [
-                      (f(!0), p(B, null, Me(xe(Vh), (M) => (f(), p("option", {
+                      (f(!0), p(B, null, Me(we(Vh), (M) => (f(), p("option", {
                         key: M.value,
                         value: M.value
                       }, g(M.label), 9, KCe))), 128))
@@ -53407,7 +53407,7 @@ const mAe = {
                       "aria-label": "角色",
                       onChange: ue
                     }, [
-                      (f(!0), p(B, null, Me(xe($ae), (M) => (f(), p("option", {
+                      (f(!0), p(B, null, Me(we($ae), (M) => (f(), p("option", {
                         key: M.value,
                         value: M.value
                       }, g(M.label), 9, WCe))), 128))
@@ -54015,7 +54015,7 @@ const Pm = [
             ]),
             i("p", G5e, [
               me[14] || (me[14] = oe(" 对应主世界书中的「", -1)),
-              i("code", null, g(xe(Fl)), 1),
+              i("code", null, g(we(Fl)), 1),
               me[15] || (me[15] = oe("」条目。 ", -1))
             ])
           ]),
@@ -54698,7 +54698,7 @@ const _Se = {
       ]),
       le[9] || (le[9] = i("div", { class: "settings-detail-subtitle" }, "主动发消息（4 个应用开关）", -1)),
       i("div", USe, [
-        (f(!0), p(B, null, Me(xe(r5e), (me) => (f(), p("label", {
+        (f(!0), p(B, null, Me(we(r5e), (me) => (f(), p("label", {
           key: me.key,
           class: "sp-toggle-row",
           "data-app-key": me.key
@@ -54724,7 +54724,7 @@ const _Se = {
       ]),
       le[10] || (le[10] = i("div", { class: "settings-detail-subtitle" }, "文中插入手机内容（4 个开关）", -1)),
       i("div", GSe, [
-        (f(!0), p(B, null, Me(xe(l5e), (me) => (f(), p("label", {
+        (f(!0), p(B, null, Me(we(l5e), (me) => (f(), p("label", {
           key: me.key,
           class: "sp-toggle-row",
           "data-app-key": me.key
@@ -54884,7 +54884,7 @@ const _Se = {
     const d = F(() => {
       var G;
       const _e = (G = j.state) == null ? void 0 : G.profile.user;
-      return _e ? `当前用户：${Yo(_e)}${_e.font ? " · 字体 " + _e.font : ""}` : "未读取到用户数据";
+      return _e ? `当前用户：${Wo(_e)}${_e.font ? " · 字体 " + _e.font : ""}` : "未读取到用户数据";
     }), m = /* @__PURE__ */ N({ enabled: !0, cssText: "" }), h = /* @__PURE__ */ N(!0);
     function v() {
       m.value = t0e(), h.value = !0;
@@ -55016,7 +55016,7 @@ const _Se = {
           "data-sp-test": n.value ? "settings-back" : "settings-home",
           "aria-label": n.value ? "返回设置菜单" : "返回首页",
           title: n.value ? "返回设置菜单" : "返回首页",
-          onClick: G[0] || (G[0] = (pe) => n.value ? u() : xe(is)())
+          onClick: G[0] || (G[0] = (pe) => n.value ? u() : we(is)())
         }, [...G[8] || (G[8] = [
           i("svg", {
             width: "18",
@@ -55080,8 +55080,8 @@ const _Se = {
             i("p", {
               class: "sp-version",
               "data-sp-test": "version",
-              "data-version": xe(wk)
-            }, "小手机 " + g(xe(wk)), 9, $Ie),
+              "data-version": we(wk)
+            }, "小手机 " + g(we(wk)), 9, $Ie),
             G[12] || (G[12] = i("p", { class: "settings-foot-note" }, " 只有 AI 楼层写出的手机消息会入库；我发出的手机消息只在预发送时展开，不进入消息总账。 ", -1))
           ])
         ], 64)) : (f(), p(B, { key: 1 }, [
@@ -55158,7 +55158,7 @@ const _Se = {
             G[24] || (G[24] = i("div", { class: "settings-detail-subtitle" }, "显示设置", -1)),
             i("p", MIe, [
               G[16] || (G[16] = oe("与旧版共用 localStorage 键 ", -1)),
-              i("code", null, g(xe(Wg)), 1),
+              i("code", null, g(we(Wg)), 1),
               G[17] || (G[17] = oe("；改动即时保存。", -1))
             ]),
             i("div", EIe, [
@@ -55169,7 +55169,7 @@ const _Se = {
                 i("input", {
                   type: "checkbox",
                   "data-sp-test": "display-" + pe.key,
-                  checked: xe(Qn)[pe.key] === !0,
+                  checked: we(Qn)[pe.key] === !0,
                   "aria-label": pe.label,
                   onChange: (Ee) => le(pe.key, Ee)
                 }, null, 40, DIe),
@@ -55274,10 +55274,10 @@ const _Se = {
           ])) : n.value === "modules" ? (f(), p("section", HIe, [
             i("h3", zIe, [
               G[28] || (G[28] = oe("模块开关 ", -1)),
-              i("small", null, "已开启 " + g(Ae.value) + " / " + g(xe(nc).length), 1)
+              i("small", null, "已开启 " + g(Ae.value) + " / " + g(we(nc).length), 1)
             ]),
             i("div", VIe, [
-              (f(!0), p(B, null, Me(xe(nc), (pe) => (f(), p("label", {
+              (f(!0), p(B, null, Me(we(nc), (pe) => (f(), p("label", {
                 key: pe.id,
                 class: "settings-row settings-row--toggle sp-toggle-row",
                 "data-module-id": pe.id
@@ -55649,7 +55649,7 @@ const oTe = { class: "home-scroll" }, iTe = {
             "data-module-id": y.id,
             "aria-label": "打开" + y.title,
             title: "打开" + y.title,
-            onClick: (b) => xe(Ml)(y.id)
+            onClick: (b) => we(Ml)(y.id)
           }, [
             i("span", fTe, [
               Vt(u2, {
@@ -55677,7 +55677,7 @@ const oTe = { class: "home-scroll" }, iTe = {
             class: "home-restore-btn",
             "data-sp-test": "restore-settings",
             "aria-label": "重新打开设置",
-            onClick: v[0] || (v[0] = (y) => xe(Ml)("settings"))
+            onClick: v[0] || (v[0] = (y) => we(Ml)("settings"))
           }, "重新打开设置")
         ]))
       ]),
@@ -55688,7 +55688,7 @@ const oTe = { class: "home-scroll" }, iTe = {
           class: "home-restore-link",
           "data-sp-test": "restore-settings",
           "aria-label": "重新打开设置",
-          onClick: v[1] || (v[1] = (y) => xe(Ml)("settings"))
+          onClick: v[1] || (v[1] = (y) => we(Ml)("settings"))
         }, "⚙ 重新打开设置")) : w("", !0),
         l.value.length > 0 ? (f(), p("nav", vTe, [
           (f(!0), p(B, null, Me(l.value, (y) => (f(), p("button", {
@@ -55699,7 +55699,7 @@ const oTe = { class: "home-scroll" }, iTe = {
             "data-module-id": y.id,
             "aria-label": "打开" + y.title,
             title: "打开" + y.title,
-            onClick: (b) => xe(Ml)(y.id)
+            onClick: (b) => we(Ml)(y.id)
           }, [
             i("span", bTe, [
               Vt(u2, {
@@ -55742,7 +55742,7 @@ const oTe = { class: "home-scroll" }, iTe = {
           "aria-label": "返回首页",
           title: "返回首页",
           onClick: n[0] || (n[0] = //@ts-ignore
-          (...s) => xe(is) && xe(is)(...s))
+          (...s) => we(is) && we(is)(...s))
         }, [...n[1] || (n[1] = [
           i("svg", {
             width: "18",
@@ -55929,7 +55929,7 @@ const MTe = { class: "phone-frame" }, ETe = { class: "phone-screen sp-screen" },
       "--phone-drag-y": `${C.value}px`
     }));
     return (S, T) => (f(), p("div", {
-      class: $e(["phone-wrapper sp-phone", { "controls-in-notch": xe(Qn).controlsInNotchArea }]),
+      class: $e(["phone-wrapper sp-phone", { "controls-in-notch": we(Qn).controlsInNotchArea }]),
       "data-sp-test": "phone",
       role: "dialog",
       "aria-label": "小手机",
@@ -55994,19 +55994,19 @@ const MTe = { class: "phone-frame" }, ETe = { class: "phone-screen sp-screen" },
                 ])
               ])
             ])) : w("", !0),
-            xe(j).error ? (f(), p("div", UTe, [
+            we(j).error ? (f(), p("div", UTe, [
               T[4] || (T[4] = i("span", {
                 class: "sp-banner-icon",
                 "aria-hidden": "true"
               }, "⚠️", -1)),
-              i("span", HTe, g(xe(j).error), 1)
+              i("span", HTe, g(we(j).error), 1)
             ])) : w("", !0),
-            xe(j).saveError ? (f(), p("div", zTe, [
+            we(j).saveError ? (f(), p("div", zTe, [
               T[5] || (T[5] = i("span", {
                 class: "sp-banner-icon",
                 "aria-hidden": "true"
               }, "💾", -1)),
-              i("span", VTe, "保存失败：" + g(xe(j).saveError), 1)
+              i("span", VTe, "保存失败：" + g(we(j).saveError), 1)
             ])) : w("", !0),
             i("div", {
               class: $e(["sp-body", { "sp-body--own-chrome": r.value }])
@@ -56014,7 +56014,7 @@ const MTe = { class: "phone-frame" }, ETe = { class: "phone-screen sp-screen" },
               o.value ? (f(), In(STe, {
                 key: 0,
                 module: o.value
-              }, null, 8, ["module"])) : xe(j).state ? (f(), In(_Te, { key: 1 })) : xe(j).ready ? (f(), p("div", KTe, [...T[7] || (T[7] = [
+              }, null, 8, ["module"])) : we(j).state ? (f(), In(_Te, { key: 1 })) : we(j).ready ? (f(), p("div", KTe, [...T[7] || (T[7] = [
                 i("div", {
                   class: "sp-placeholder-icon",
                   "aria-hidden": "true"
@@ -56041,7 +56041,7 @@ const MTe = { class: "phone-frame" }, ETe = { class: "phone-screen sp-screen" },
         "aria-label": "关闭小手机",
         title: "关闭小手机",
         onClick: T[0] || (T[0] = //@ts-ignore
-        (...ce) => xe(Hp) && xe(Hp)(...ce))
+        (...ce) => we(Hp) && we(Hp)(...ce))
       }, [...T[10] || (T[10] = [
         i("svg", {
           width: "14",
@@ -56091,7 +56091,7 @@ const MTe = { class: "phone-frame" }, ETe = { class: "phone-screen sp-screen" },
       { immediate: !0 }
     );
     const n = F(() => !Qn.showFloatingButton);
-    return (s, a) => xe(j).visible ? (f(), In(YTe, { key: 0 })) : (f(), In(P5, {
+    return (s, a) => we(j).visible ? (f(), In(YTe, { key: 0 })) : (f(), In(P5, {
       key: 1,
       compact: n.value
     }, null, 8, ["compact"]));
@@ -56561,12 +56561,12 @@ async function vNe() {
     }
   };
   c = E5(), F$().then(() => {
-    Ck(), Bo(), m = ht(
+    Ck(), Uo(), m = ht(
       () => {
         var b, k;
         return [j.state, (k = (b = j.state) == null ? void 0 : b.profile.user) == null ? void 0 : k.font];
       },
-      () => Bo(),
+      () => Uo(),
       { flush: "post" }
     ), v();
   }).catch((b) => {

@@ -1105,6 +1105,11 @@ function scheduleAutoReplyAfterSend(): void {
 }
 
 async function handleAiReply(auto = false): Promise<void> {
+  // 手动点「AI 回复」时取消尚未触发的「发消息后自动回复」，避免同一轮生成两次。
+  if (!auto && autoReplyTimer !== null) {
+    clearTimeout(autoReplyTimer);
+    autoReplyTimer = null;
+  }
   if (aiReplyLoading.value) return;
   aiReplyLoading.value = true;
   aiReplyNotice.value = null;
