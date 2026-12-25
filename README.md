@@ -14,7 +14,7 @@
 > - **在小手机里发消息 → 自动回复**：聊天页发消息成功后（文本 / 语音 / 图片 / 转账 / 文件 / 位置 / 链接 / 图库 / 一起听邀请都算），约 0.8 秒防抖后自动调用外部 AI 生成对方回复（私聊 / 群聊；群发言人仍走白名单），直接进手机消息总账并带未读；开关「设置 → 自动回复 → 发消息后自动生成回复」存 `state.settings.chatReplyOnSend`，**默认开启**；关闭后仍可用「AI 回复」按钮手动生成；未配置 API 时只提示一次、不发请求。
 > - **尾部追加（旧版兼容）**：当「其他设置 → 聊天追加到最后楼层（AI 回复写进正文尾部并渲染）」开启时，AI 回复/发消息自动回复成功后还会把同一份回复以 `<chat_history>` 包在 `<abphone_tail_7f3c91>` 里追加到最后一楼正文末尾（旧版 `abTail` 语义；已有尾部包装会合并，不重复标签）；随后正文渲染显示成带「尾部追加」徽标的聊天卡。**默认关闭**（只存手机）；开启后才写正文。
 > - **数据保存仍与原版不同**：手机消息总账 / 各 App 数据全部在角色卡 `data.extensions.smallphone`（不写旧 `phone_data` / `phone_message_store` 聊天变量）；尾部追加只是「聊天正文显示/主剧情可见」的旧版兼容输出，不写回手机数据、不被消息捕获重复入库（`<chat_history>` 不是新版消息格式）。
-> - **质量门禁**：`npx vue-tsc --noEmit` exit 0；`npx vitest run` → **113 files / 1552 passed**（新增 chat-body 32 条 + reply-on-send 4 条 + 自动回复 UI 2 条等）；`npm run build` 通过（315 modules；`dist/index.js` 2,236.77 kB / gzip 547.14 kB，`index.css` 403.33 kB / gzip 62.89 kB）。
+> - **质量门禁**：`npx vue-tsc --noEmit` exit 0；`npx vitest run` → **113 files / 1552 passed**（新增 chat-body 24 条（render 16 + append 8）+ reply-on-send 4 条 + 自动回复 UI 2 条等）；`npm run build` 通过（315 modules；`dist/index.js` 2,236.77 kB / gzip 547.14 kB，`index.css` 403.33 kB / gzip 62.89 kB）。
 > - **真酒馆 QA**：注入真实 AI 楼层（论坛/动态/邮箱/日历/日记 + 私聊/群聊 + chat_history + 尾部追加）→ 9 张卡片全部渲染、尾部徽标 1 个；手机内发消息 → 自动回复 2 条（`✅ 已自动生成 2 条回复`）；开启「聊天追加到最后楼层」后 → 最后一楼尾部追加 2 条 `chat_history` 并渲染成带「尾部追加」徽标的卡片。截图 `测试截图_1.2.0/`。
 > - 边界：正文渲染只作用于当前打开聊天的 `.mes_text` 显示；不改写楼层原文；主剧情仍由酒馆当前模型生成；外部 AI 配置只存本机；未配置时不发请求。
 
