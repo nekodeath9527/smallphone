@@ -256,6 +256,27 @@ function cardStateReader() {
   };
 }
 
+/**
+ * 正文卡片默认展开状态（V0.2.1，观感对齐小手机脚本）：
+ * - 正文里的卡片（不在尾部追加包装里）默认**展开**；
+ * - 尾部追加包装（<abphone_tail_7f3c91> / <phone_append>）里的卡片默认**折叠**；
+ * - 用户在 ab-phone-v4-expand 里显式设置过的类型按用户偏好（true 展开 / false 收起）；
+ *   追加的聊天卡沿用旧版 batchPrivate / batchGroup 偏好键。
+ */
+export function resolveCardOpen(
+  block: ChatBodyBlock,
+  prefs: Record<string, boolean>,
+  normalizedType: string = normalizeChatBodyType(block.type),
+): boolean {
+  if (block.appended && (block.kind === 'chat_history' || block.kind === 'chat' || block.kind === 'phone_message')) {
+    const batchKey = block.type === 'group' ? 'batchGroup' : 'batchPrivate';
+    if (typeof prefs[batchKey] === 'boolean') return prefs[batchKey]!;
+  }
+  if (typeof prefs[block.type] === 'boolean') return prefs[block.type]!;
+  if (typeof prefs[normalizedType] === 'boolean') return prefs[normalizedType]!;
+  return !block.appended;
+}
+
 /** 构造一张正文卡片的 DOM（导出供测试与渲染器使用）。 */
 export function buildChatBodyCard(block: ChatBodyBlock, options: RenderOptions = {}): HTMLDetailsElement {
   const doc = options.doc ?? document;
@@ -292,8 +313,9 @@ export function buildChatBodyCard(block: ChatBodyBlock, options: RenderOptions =
 
   if (label === '') label = '手机内容';
   const normalizedType = normalizeChatBodyType(block.type);
-  const openByPref = prefs[block.type] === true || prefs[normalizedType] === true;
-  details.open = block.kind === 'chat' || block.kind === 'chat_history' || block.kind === 'phone_message' || openByPref;
+  // 默认展开规则（观感对齐小手机脚本）：正文里的卡片默认展开；尾部追加包装里的卡片默认折叠；
+  // 用户在 ab-phone-v4-expand 里显式设置过的类型按用户偏好（true 展开 / false 收起）。
+  details.open = resolveCardOpen(block, prefs, normalizedType);
 
   const summary = createEl(doc, 'summary', 'sp-chat-summary');
   const iconEl = createEl(doc, 'span', 'sp-chat-icon');

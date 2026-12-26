@@ -1,6 +1,15 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`1.3.1`（V0.2 标签协议与世界书注入：`phone_` 前缀标签 + 20 位消息编号 + 正文直删 + 提示词隐藏 + 世界书静默回流 + 正文定制卡片；1.3.1 补充：提示词每条消息带时间 + 用户预发送消息手机自存）
+版本：`1.3.2`（V0.2 标签协议与世界书注入 + 正文卡片默认展开/尾部追加默认折叠，对齐小手机脚本观感）
+
+> **1.3.2 重点（2026-12-26，用户要求：正文里的小卡片默认展开、追加在尾部的默认折叠，效果跟小手机脚本一样）**
+> - `chat-body-render.ts` 新增 `resolveCardOpen(block, prefs)`：
+>   - 正文里的卡片（不在尾部追加包装内）默认 **展开**（`<phone_message>` 气泡卡、各 `phone_*` 模块卡、旧 `phone_module` 兼容卡、纯文本聊天卡、chat_history 卡全部）；
+>   - 尾部追加包装（`<abphone_tail_7f3c91>` / `<phone_append>`，即 `block.appended`）里的卡片默认 **折叠**；
+>   - `ab-phone-v4-expand` 显式偏好优先（`true` 展开 / `false` 收起）；追加的聊天卡沿用旧版 `batchPrivate` / `batchGroup` 偏好键。
+> - 设置 → 其他设置 →「正文卡片 · 默认展开」：复选框默认反映新默认（正文类勾选、追加类不勾选）；勾选/取消只写被切换的那一项（true=强制展开 / false=强制收起），未碰过的类型继续跟随默认。
+> - 门禁：`vue-tsc` 0；`vitest run` **1665 passed**；build index.js 2,328.39 kB / gzip 570.53 kB，index.css 409.60 kB / gzip 64.25 kB。
+> - 真酒馆 QA：现有 16 张正文卡全展开；新注入一层（正文 phone_message + 正文 forum + `<abphone_tail_7f3c91>` 内 chat_history）→ 前两张 `open=true`、尾部那张 `open=false` 且带「尾部追加」徽标；控制台 0 错误（截图 `19-default-open-body-closed-tail.png`）。
 
 > **1.3.1 重点（2026-12-26，用户补充要求）**
 > - **「带时间」= 插入提示词里的每条消息都带时间**：

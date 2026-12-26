@@ -185,6 +185,9 @@ function prefsStorage(): Storage | null {
   }
 }
 
+/** 追加类卡片（旧版 batchPrivate / batchGroup）：默认折叠；其余正文卡片默认展开（与旧脚本观感一致）。 */
+const CARD_PREF_DEFAULT_OFF = new Set(['batchPrivate', 'batchGroup']);
+
 function initCardPrefs(): void {
   const storage = prefsStorage();
   let parsed: Record<string, unknown> = {};
@@ -198,7 +201,12 @@ function initCardPrefs(): void {
     parsed = {};
   }
   const next: Record<string, boolean> = {};
-  for (const option of CARD_PREF_OPTIONS) next[option.key] = parsed[option.key] === true;
+  for (const option of CARD_PREF_OPTIONS) {
+    // 显式偏好优先；没设置过的按默认（正文卡片展开 / 追加卡片折叠）。
+    next[option.key] = typeof parsed[option.key] === 'boolean'
+      ? parsed[option.key] === true
+      : !CARD_PREF_DEFAULT_OFF.has(option.key);
+  }
   cardPrefs.value = next;
 }
 
@@ -206,11 +214,18 @@ function setCardPref(key: string, event: Event): void {
   const target = event.target as HTMLInputElement | null;
   const checked = target?.checked === true;
   cardPrefs.value = { ...cardPrefs.value, [key]: checked };
-  // 只存展开（true）的项，和旧版 `{type: true}` 的写法一致，也避免 localStorage 里堆一堆 false。
-  const stored: Record<string, boolean> = {};
-  for (const option of CARD_PREF_OPTIONS) {
-    if (cardPrefs.value[option.key] === true) stored[option.key] = true;
+  // 只写被切换的这一项（true=强制展开 / false=强制收起），未碰过的类型继续跟随默认。
+  let stored: Record<string, boolean> = {};
+  try {
+    const raw = prefsStorage()?.getItem(CARD_PREF_KEY);
+    if (typeof raw === 'string' && raw.trim() !== '') {
+      const value: unknown = JSON.parse(raw);
+      if (value && typeof value === 'object' && !Array.isArray(value)) stored = value as Record<string, boolean>;
+    }
+  } catch {
+    stored = {};
   }
+  stored[key] = checked;
   try {
     prefsStorage()?.setItem(CARD_PREF_KEY, JSON.stringify(stored));
   } catch {
@@ -417,7 +432,7 @@ function setEnabled(id: ModuleId, event: Event): void {
         <!-- 其他设置（可编辑：正文卡片默认展开 + 显示设置 + 时间设置） -->
         <section v-else-if="page === 'other'" class="settings-section" data-sp-test="settings-subpage" data-settings-page="other">
           <div class="settings-detail-subtitle">正文卡片 · 默认展开</div>
-          <p class="settings-field-hint">勾选后对应类型的卡片默认展开；未勾选时收起（与旧版同一份偏好，存 localStorage <code>ab-phone-v4-expand</code>）。</p>
+          <p class="settings-field-hint">正文里的卡片默认展开，追加在尾部的卡片默认折叠（与小手机脚本观感一致）。这里可以按类型强制展开 / 收起：勾选 = 展开，取消勾选 = 收起；偏好存 localStorage <code>ab-phone-v4-expand</code>。</p>
           <div class="settings-card settings-checks" data-sp-test="card-prefs">
             <label v-for="option in CARD_PREF_OPTIONS" :key="option.key" class="settings-check">
               <input

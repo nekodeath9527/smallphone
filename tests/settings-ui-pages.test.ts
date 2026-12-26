@@ -215,11 +215,12 @@ describe('设置页 · 可编辑项', () => {
     q(host, 'settings-row-other')!.click();
     await nextTick();
     const box = q(host, 'card-pref-forum') as HTMLInputElement;
-    expect(box.checked).toBe(false);
-    box.checked = true;
+    // 正文卡片默认展开（新默认），复选框默认勾选；取消勾选 → 显式收起。
+    expect(box.checked).toBe(true);
+    box.checked = false;
     box.dispatchEvent(new Event('change', { bubbles: true }));
     await nextTick();
-    expect(JSON.parse(localStorage.getItem('ab-phone-v4-expand') ?? '{}')).toEqual({ forum: true });
+    expect(JSON.parse(localStorage.getItem('ab-phone-v4-expand') ?? '{}')).toEqual({ forum: false });
     app.unmount();
   });
 

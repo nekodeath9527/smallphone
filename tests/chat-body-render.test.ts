@@ -246,10 +246,31 @@ describe('chat-body-render · 卡片 DOM', () => {
     expect(card.querySelector('.sp-chat-pre')?.textContent).toContain('broken json');
   });
 
-  it('折叠偏好：ab-phone-v4-expand 里为 true 的模块默认展开', () => {
-    const block = parseChatBodyBlocks(SAMPLE_RAW).find(item => item.kind === 'module')!;
-    expect(buildChatBodyCard(block, { prefs: {} }).open).toBe(false);
-    expect(buildChatBodyCard(block, { prefs: { forum: true } }).open).toBe(true);
+  it('默认展开规则：正文卡片默认展开；尾部追加默认折叠；ab-phone-v4-expand 显式偏好可覆盖', () => {
+    const bodyBlock = parseChatBodyBlocks(SAMPLE_RAW).find(item => item.kind === 'module')!;
+    expect(bodyBlock.appended).toBe(false);
+    // 正文卡片默认展开（与小手机脚本观感一致）。
+    expect(buildChatBodyCard(bodyBlock, { prefs: {} }).open).toBe(true);
+    // 显式收起偏好 → 折叠。
+    expect(buildChatBodyCard(bodyBlock, { prefs: { forum: false } }).open).toBe(false);
+    // 尾部追加的聊天卡默认折叠。
+    const tailChat = parseChatBodyBlocks(SAMPLE_RAW).filter(block => block.kind === 'chat').at(-1)!;
+    expect(tailChat.appended).toBe(true);
+    expect(buildChatBodyCard(tailChat, { prefs: {} }).open).toBe(false);
+    // 旧版「追加私聊」偏好为 true 时展开。
+    expect(buildChatBodyCard(tailChat, { prefs: { batchPrivate: true } }).open).toBe(true);
+    // 尾部追加的模块卡也默认折叠。
+    const tailModuleRaw = '<abphone_tail_7f3c91><phone_module type="diary">{"character":"奈奈","date":"2026-12-25","content":"尾部的日记"}</phone_module></abphone_tail_7f3c91>';
+    const tailModule = parseChatBodyBlocks(tailModuleRaw)[0]!;
+    expect(buildChatBodyCard(tailModule, { prefs: {} }).open).toBe(false);
+    // 正文里的 phone_message 气泡卡默认展开。
+    const phoneMsg = parseChatBodyBlocks('<phone_message>\n私聊:0001 时间:21:34\n01:你好\n</phone_message>')[0]!;
+    expect(buildChatBodyCard(phoneMsg, { prefs: {} }).open).toBe(true);
+    // 尾部追加包装里的 phone_message 也默认折叠。
+    const tailPhoneRaw = '<abphone_tail_7f3c91><phone_message>\n私聊:0001 时间:21:34\n01:你好\n</phone_message></abphone_tail_7f3c91>';
+    const tailPhone = parseChatBodyBlocks(tailPhoneRaw)[0]!;
+    expect(tailPhone.appended).toBe(true);
+    expect(buildChatBodyCard(tailPhone, { prefs: {} }).open).toBe(false);
   });
 
   it('hydrateChatBody 把占位节点替换为卡片，且不重复处理遗留占位', () => {
