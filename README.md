@@ -1,6 +1,26 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`1.2.0`（酒馆正文正则渲染：AI 输出的手机消息 / 所有小模块 / 尾部追加块 + 手机内发消息后自动回复；数据仍存角色卡 `smallphone`）
+版本：`1.3.0`（V0.2 标签协议与世界书注入：`phone_` 前缀标签 + 20 位消息编号 + 正文直删 + 提示词隐藏 + 世界书静默回流 + 正文定制卡片）
+
+> **1.3.0 重点（V0.2 · 按《V0.2-标签协议与世界书注入要求.md》重构）**
+> - **标签协议**（`modules/messages/core/phone-protocol.ts` + `core/app-content.ts`）：
+>   - AI 正文里的手机内容改为 `<phone_*>…</phone_*>` 块：`<phone_message>`（行格式）+ 各模块 JSON 标签（`phone_forum` / `phone_forum_post` / `phone_forum_comment` / `phone_dynamic` / `phone_dynamic_home` / `phone_dynamic_reply` / `phone_live_list` / `phone_live` / `phone_music` / `phone_call` / `phone_listen_together` / `phone_calendar` / `phone_diary` / `phone_email` / `phone_browser` / `phone_map` / `phone_plot_characters`；辅助映射 `phone_camera` / `phone_forum_reply` / `phone_dyn` / `phone_dcm`）。
+>   - 只认闭合标签；代码围栏内的标签不处理；未知 `phone_*` 标签：捕获忽略、提示词隐藏照常剥、不报错不猜类型。
+>   - 旧 `<phone_module type=…>` / `<phone_app>` **停止解析入库与生成**（§6）；旧楼层正文仍按只读显示兼容渲染成卡片（`parseLegacyPhoneModuleBlocks`）。
+> - **`<phone_message>` 块**：头行 `私聊:<聊天编号|新> 主视角:<序号> 时间:HH:mm` + `序号:正文` 行；`私聊:新` 需 `名字:<网名>`，`群聊:新` 需 `群名:<群名>`（可选 `成员:<序号,…>`）；主视角非 00 且 00 不在参与者里 = 偷看。
+> - **聊天注册表**（`modules/messages/core/chat-registry.ts`）：每个聊天首次创建时分配 4 位 hex 聊天编号（0001 起、0000 保留、不回收）；新人物分配 01–FF 首个未占用角色码并登记联系人，新群登记进 `profile.groups`；`私聊:新` 块内非 00 行自动重映射到新人物角色码并改写正文序号。
+> - **20 位消息编号**（`FFFF` 楼层 + `YYMMDDHHMMSS` + `CCCC` 聊天编号）：插件自动派生并**写回楼层正文**（行首 `20位编号 序号:正文`；同块同分钟按行序秒 +1 顺延，满 60 顺延下一分钟）；`私聊:新` 的「新」写回实际编号；写回后编号固定，后续扫描以正文编号为准不再重算（AI 复述用户消息时沿用原编号）。
+> - **预发送**（§2.6）：手机内发消息 → 预发送码 `(20位编号)` → 展开为纯文本 `【我发出的手机消息】` + `私聊:0001 主视角:00 时间:HH:mm` + `20位编号 00:正文`（行首编号）；AI 转写复述 `phone_message` 块时沿用原 20 位编号 → 入库；用户楼层本身永不入库。
+> - **删除 = 直接删楼层正文**（§2.7）：消息管理删除 20 位消息时先改楼层正文（删掉该编号行）→ 成功后才移出总账 → 即时保存；正文写回失败不动总账。编号行优先取 `record.sourceFloor`（转写用户的记录：编号里的楼层是用户楼层，编号行在 AI 转写楼层）。墓碑（ignoredIds）废弃；旧 18 位历史记录仍走旧只读/墓碑路径。
+> - **提示词隐藏**（`app/prompt-stripper.ts`）：订阅 `GENERATE_AFTER_COMBINE_PROMPTS`（文本补全）与 `CHAT_COMPLETION_PROMPT_READY`（聊天补全）——两者都在酒馆全部正则之后 → 最后一步剥掉所有 `<phone_*>` 块（未知标签也剥、围栏内不剥）；不影响正文 DOM 渲染。
+> - **世界书静默回流**（`app/worldbook-content.ts` + `app/worldbook-sync.ts`）：固定条目「小手机2数据」（constant）写进角色主世界书；无世界书时自动创建「小手机2世界书」并绑为角色主书（merge-attributes 写 `data.extensions.world`）；已有世界书只 upsert 自己这一条。内容 = 写法说明（精炼版，遵循 §4.1 写作原则）+ 联系人表（`序号 - 网名（线上风格）`）+ 群聊表（`聊天编号 群名（成员:…）`）+ 各模块摘要（楼层窗口默认 50 楼；0=不限；无楼层归属始终包含）+ 可引用编号（`20位编号 序号 时间 摘要`，默认 20 条）+ 每个聊天最后消息时间。兜底字数 4000：先砍最旧模块段 → 再砍最旧引用 → 再压行长度 → 硬截断。指纹没变不写；条目被删按名自动重建；保存成功后与防抖同节奏同步 + `GENERATION_ENDED`/`CHAT_CHANGED` 兜底。两个 `setExtensionPrompt` key（smallphone / smallphone_apps）**退役**，启动时清理残留，全插件只剩世界书一个注入点。
+> - **保存层哨兵协议**（§8）：`saveCardState` 对比上次持久化快照，被删除的普通对象键在网络请求里写成 `__@@UNSET@@__`（服务端 `processUnsetSentinels` 真正删除），内存/live 对象保持干净；`beforeunload` 在存在未保存改动时拦截并 keepalive 尽力补发最后一次保存（§7）；删除类操作即时 `saveNow`。
+> - **内部 AI 同规则**（§5）：`ingestAutoReplyMessages` 改为 V0.2 入库（20 位编号 + 聊天编号 + 时间强制晚于该会话最后一条，不满足自动顺延分钟）；auto-reply 提示词新增「各聊天最后一条消息时间」；reply-generation 原本已有 last-time 规则。
+> - **正文定制卡片**（`app/chat-body-cards-v2.ts`）：`<phone_message>` → 聊天气泡卡（主视角靠右、序号→网名解析、语音/图片/转账等标记徽标、`@20位编号` 引用小条、按行序秒顺延显示时间）；`phone_forum(_post/_comment)` → 帖子卡（板块、作者、正文、互动数、评论楼中楼）；`phone_dynamic(_home/_reply)` → 动态流卡；`phone_live_list`/`phone_live` → 直播间卡（弹幕/排行/SC）；`phone_email` → 邮件卡（未读点/星标）；`phone_calendar`/`phone_diary`/`phone_browser`/`phone_map`/`phone_plot_characters`/`phone_music`/`phone_call`/`phone_listen_together`/`phone_camera` → 各自原生排版；未定制类型回退通用字段渲染；深色模式同步。
+> - **设置页**：设置 → 世界书回流（`WorldbookSyncPage.vue`）：启用开关、条目位置/depth/order、楼层窗口 X、字数上限、可引用条数 N、条目全文预览（与写入同源）、同步状态/指纹/上次错误、立即同步。提示词页（`modules/prompts/View.vue`）改为 V0.2 世界书条目只读预览 + 复制。
+> - **质量门禁**：`vue-tsc --noEmit` 0；`vitest run` → **122 files / 1653 passed**（新增 V0.2 测试 ~150 条并迁移旧测试）；`npm run build` → index.js 2,315.02 kB / gzip 566.44 kB，index.css 409.51 kB / gzip 64.23 kB；版本 1.3.0。
+> - **真酒馆 QA（Tavern 18769 + Edge 19269，隔离数据 `.smallphone-qa`）**：注入含 phone_message ×2（私聊:新 / 群聊:新）/ 10 个 phone_* 模块块 / 未知 phone_zzz 的 AI 楼层 → 20 位编号写回（`私聊:0001` / `群聊:0002`，4 行编号，`05:` 序号重映射）；4 条记录、聊天注册表 2 个、联系人 05-遇露、摄影社群落卡；13 张卡片（含 2 张气泡卡 4 气泡、语音徽标、论坛帖、头像等）；世界书条目 1525 字含 05-遇露 / 0002 摄影社 / 可引用编号 / 最后时间；提示词隐藏两路均剥；删除（正文行消失+总账-1+即时保存）；预发送 `(20位)` → 展开纯文本行 → 模拟用户楼层不入账 → AI 转写沿用原 20 位编号入库 + 回复 05 遇露；删除转写消息（AI 楼层行删、用户楼层原文保留）；设置页/提示词页/preview/立即同步（fingerprint-unchanged）逐项通过。截图 `测试截图_1.3.0/`。
+> - 已知边界：QA 酒馆没有可用外部 API，`Generate()` 在提示词阶段卡住，所以「点击酒馆发送后 ST 真发用户楼层」这一步用 `TavernHelper.createChatMessages([{role:'user',…}])` 模拟（与真实发送同一条 user 楼层存盘/读取路径）；所有手机内/外部 AI 生成链路仍走既有 mock/单测；§5「各 App 生成提示词携带上一版数据时间」只在 auto-reply / reply-generation 落地，其余 App 生成提示词待下一轮补齐。
 
 > **1.2.0 重点**：用户要求「给酒馆正文里 AI 输出的消息和尾部追加的消息做正则渲染（包括所有的小模块），以及在小手机里发消息回复」。
 > - **酒馆正文渲染** `app/chat-body-render.ts` + `app/chat-body-format.ts`：
