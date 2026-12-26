@@ -1205,6 +1205,11 @@
 .phone-wrapper .msg-row--out {
   justify-content: flex-end;
 }
+/* V0.2：AI 写的「我」的消息（seq 00）记录：与本地气泡一样靠右（DOM 顺序是头像在前，用 row-reverse 翻到右侧）。 */
+.phone-wrapper .msg-row--out-record {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
 .phone-wrapper .msg-row .sp-avatar {
   width: 34px;
   height: 34px;

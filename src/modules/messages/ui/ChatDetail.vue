@@ -33,6 +33,7 @@ import {
   type StoredMessage,
 } from '../service';
 import { displayMessageText, formatTimeFromTimestamp, quoteLabel } from './helpers';
+import { getSentUserMessagesForConversation, type SentUserMessage } from '../outgoing-store';
 import { generateChatReply } from '../reply-generation';
 import {
   buildGroupSpeakingState,
@@ -123,7 +124,13 @@ function avatarForSender(sender: string): string {
   return contact?.avatar ?? '';
 }
 
+/** 是否「我」发的消息（V0.2 seq 00 / 旧记录 roleCode 0）：靠右气泡。 */
+function isOwnRecord(record: StoredMessage): boolean {
+  return record.roleCode === 0 || record.seq === '00';
+}
+
 function avatarForRecord(record: StoredMessage): string {
+  if (isOwnRecord(record)) return userAvatar.value;
   if (record.kind === 'private') return props.conversation.avatar;
   return avatarForSender(record.sender);
 }
@@ -198,56 +205,111 @@ interface ChatItemBase {
 
 type ChatItem =
   | (ChatItemBase & { type: 'record'; record: StoredMessage })
-  | (ChatItemBase & { type: 'local'; bubble: LocalOutgoingBubble });
+  | (ChatItemBase & { type: 'local'; bubble: LocalOutgoingBubble; persisted?: boolean });
 
-/** 已入库消息 + 本地未保存气泡按时间顺序合并成一列，并计算日期分隔与媒体序号。 */
+/** 已入库消息 + 手机本机保存的用户预发送消息 + 本地未保存气泡，按时间顺序合并成一列。 */
 const items = computed<ChatItem[]>(() => {
   const list: ChatItem[] = [];
   let lastDate = '';
   let voiceSeq = 0;
   let imageSeq = 0;
 
-  for (const record of records.value) {
-    const parsed = parseMediaBody(record.text);
-    const messageType: PhoneMessageType = record.messageType;
-    let voice: VoiceMedia | null = null;
-    let image: ImageMedia | null = null;
-    let content = parsed.content;
-    if (messageType === 'voice') {
-      voice = record.media !== null && record.media.type === 'voice'
-        ? record.media
-        : parsed.media !== null && parsed.media.type === 'voice'
-          ? parsed.media
-          : { type: 'voice', durationSec: 0 };
-      content = parsed.messageType === 'voice' ? parsed.content : record.text;
-    } else if (messageType === 'image') {
-      image = record.media !== null && record.media.type === 'image'
-        ? record.media
-        : parsed.media !== null && parsed.media.type === 'image'
-          ? parsed.media
-          : { type: 'image' };
-      content = parsed.messageType === 'image' ? parsed.content : record.text;
+  // V0.2：手机自己保存的用户预发送消息（不写总账；刷新后仍在手机里显示）。
+  const sentCopies = getSentUserMessagesForConversation(props.conversation.kind, props.conversation.name);
+  const recordIds = new Set(records.value.map(record => record.id));
+  type MergedEntry =
+    | { kind: 'record'; record: StoredMessage; sortKey: string; sortId: string }
+    | { kind: 'sent'; msg: SentUserMessage; sortKey: string; sortId: string };
+  const merged: MergedEntry[] = [
+    ...records.value.map(record => ({ kind: 'record' as const, record, sortKey: record.dateTime, sortId: record.id })),
+    // 若 records 里已有同编号（AI 复述转写了用户消息），以 records 为准，避免重复显示。
+    ...sentCopies.filter(msg => !recordIds.has(msg.id)).map(msg => ({ kind: 'sent' as const, msg, sortKey: msg.dateTime, sortId: msg.id })),
+  ];
+  merged.sort((left, right) => {
+    if (left.sortKey !== right.sortKey) return left.sortKey < right.sortKey ? -1 : 1;
+    return left.sortId < right.sortId ? -1 : left.sortId > right.sortId ? 1 : 0;
+  });
+
+  for (const entry of merged) {
+    if (entry.kind === 'record') {
+      const record = entry.record;
+      const parsed = parseMediaBody(record.text);
+      const messageType: PhoneMessageType = record.messageType;
+      let voice: VoiceMedia | null = null;
+      let image: ImageMedia | null = null;
+      let content = parsed.content;
+      if (messageType === 'voice') {
+        voice = record.media !== null && record.media.type === 'voice'
+          ? record.media
+          : parsed.media !== null && parsed.media.type === 'voice'
+            ? parsed.media
+            : { type: 'voice', durationSec: 0 };
+        content = parsed.messageType === 'voice' ? parsed.content : record.text;
+      } else if (messageType === 'image') {
+        image = record.media !== null && record.media.type === 'image'
+          ? record.media
+          : parsed.media !== null && parsed.media.type === 'image'
+            ? parsed.media
+            : { type: 'image' };
+        content = parsed.messageType === 'image' ? parsed.content : record.text;
+      }
+      const mediaIndex = messageType === 'voice' ? voiceSeq++ : messageType === 'image' ? imageSeq++ : -1;
+      const dateLabel = dateLabelOfRecord(record);
+      const showDate = dateLabel !== lastDate;
+      if (dateLabel !== '') lastDate = dateLabel;
+      list.push({
+        type: 'record',
+        key: 'r-' + record.id,
+        record,
+        dateLabel,
+        showDate,
+        messageType,
+        mediaIndex,
+        voice,
+        image,
+        content,
+        extra: parseMessageKind(record.text),
+      });
+      continue;
     }
+    // 手机本机保存的用户预发送消息：按本地气泡（右侧）渲染，persisted=true。
+    const msg = entry.msg;
+    const bubble: LocalOutgoingBubble = {
+      id: msg.id,
+      kind: msg.kind,
+      conversationName: msg.conversationName,
+      text: msg.text,
+      createdAt: msg.createdAt,
+      status: 'sent',
+    };
+    const parsed = parseMediaBody(msg.text);
+    const messageType: PhoneMessageType = parsed.messageType;
+    const voice = parsed.media !== null && parsed.media.type === 'voice' ? parsed.media : null;
+    const image = parsed.media !== null && parsed.media.type === 'image' ? parsed.media : null;
     const mediaIndex = messageType === 'voice' ? voiceSeq++ : messageType === 'image' ? imageSeq++ : -1;
-    const dateLabel = dateLabelOfRecord(record);
+    const dateLabel = dateLabelOfRecord({ dateTime: msg.dateTime } as StoredMessage);
     const showDate = dateLabel !== lastDate;
     if (dateLabel !== '') lastDate = dateLabel;
     list.push({
-      type: 'record',
-      key: 'r-' + record.id,
-      record,
+      type: 'local',
+      key: 's-' + msg.id,
+      bubble,
+      persisted: true,
       dateLabel,
       showDate,
       messageType,
       mediaIndex,
       voice,
       image,
-      content,
-      extra: parseMessageKind(record.text),
+      content: parsed.content,
+      extra: parseMessageKind(msg.text),
     });
   }
 
+  const sentIds = new Set(sentCopies.map(msg => msg.id));
   for (const bubble of bubbles.value) {
+    // 已由本机保存副本渲染过的（status sent 且已落本机）不重复显示。
+    if (sentIds.has(bubble.id)) continue;
     const parsed = parseMediaBody(bubble.text);
     const messageType: PhoneMessageType = parsed.messageType;
     const voice = parsed.media !== null && parsed.media.type === 'voice' ? parsed.media : null;
@@ -1210,29 +1272,36 @@ async function handleAiReply(auto = false): Promise<void> {
         <!-- 收到的消息（AI 楼层入库） -->
         <div
           v-if="item.type === 'record'"
-          class="msg-row msg-row--in sp-msg sp-msg--in message received"
+          :class="[
+            'msg-row',
+            'sp-msg',
+            isOwnRecord(item.record) ? 'msg-row--out msg-row--out-record sp-msg--out sent' : 'msg-row--in sp-msg--in received',
+            'message',
+          ]"
           data-sp-test="message"
           :data-message-id="item.record.id"
           :data-message-type="item.messageType"
           :data-conversation-kind="item.record.kind"
           :data-sender="item.record.sender"
           :data-raw-text="item.record.text"
+          :data-own="isOwnRecord(item.record) ? '1' : '0'"
           :title="'消息编号：' + item.record.id"
         >
           <MessageAvatar :src="avatarForRecord(item.record)" :name="item.record.sender" size="md" />
-          <div class="msg-stack message-wrapper">
-            <span v-if="isGroup || isPeek" class="msg-sender message-sender-name" data-sp-test="message-sender">{{ item.record.sender }}</span>
+          <div :class="['msg-stack', 'message-wrapper', { 'msg-stack--out': isOwnRecord(item.record) }]">
+            <span v-if="(isGroup || isPeek) && !isOwnRecord(item.record)" class="msg-sender message-sender-name" data-sp-test="message-sender">{{ item.record.sender }}</span>
             <div
               v-if="isCenteredKind(item.extra.kind)"
               class="msg-center"
               :data-sp-test="'message-center-' + item.extra.kind"
             >
-              <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="false" />
+              <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="isOwnRecord(item.record)" />
             </div>
             <div
               v-else
               class="msg-bubble sp-msg-bubble message-content"
               :class="{
+                'msg-bubble--out': isOwnRecord(item.record),
                 'msg-bubble--media': item.messageType !== 'text',
                 'msg-bubble--voice': item.messageType === 'voice',
                 'msg-bubble--image': item.messageType === 'image',
@@ -1344,7 +1413,7 @@ async function handleAiReply(auto = false): Promise<void> {
 
               <!-- 普通文本 -->
               <template v-else-if="item.extra.kind !== 'text'">
-                <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="false" />
+                <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="isOwnRecord(item.record)" />
               </template>
 
               <div v-else class="msg-text sp-msg-text" data-sp-test="message-text">
@@ -1544,7 +1613,8 @@ async function handleAiReply(auto = false): Promise<void> {
                 @click="handleRecall(item.bubble.id)"
               >撤回</button>
             </div>
-            <div class="sp-local-note msg-local-note">本机气泡 · 不写入总账、不保存到角色卡</div>
+            <div v-if="item.persisted" class="sp-local-note msg-local-note" data-sp-test="sent-local-note">已发送 · 小手机本机保存（不写入总账/角色卡）</div>
+            <div v-else class="sp-local-note msg-local-note">本机气泡 · 不写入总账、不保存到角色卡</div>
           </div>
           <MessageAvatar class="user-avatar" :src="userAvatar" name="我" size="md" />
         </div>

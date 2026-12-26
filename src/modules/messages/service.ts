@@ -35,6 +35,7 @@ import {
   encodeMessageId20,
   isValidMessageId20,
 } from './core/phone-protocol';
+import { saveSentUserMessage } from './outgoing-store';
 import { upsertChatEntry } from './core/chat-registry';
 import {
   findConflicts,
@@ -96,6 +97,16 @@ export interface StoredMessage {
    */
   sourceChatId?: string;
   sourceFloor?: number;
+  /** V0.2：20 位编号消息的聊天编号（4 位 hex）。旧 18 位记录没有。 */
+  chatCode?: string;
+  /** V0.2：发送者序号（2 位 hex；00=我）。旧 18 位记录没有。 */
+  seq?: string;
+  /** V0.2：主视角序号（2 位 hex）。 */
+  perspective?: string;
+  /** V0.2：true = 20 位新协议记录。 */
+  v20?: true;
+  /** V0.2：编号是从正文行首读回的（写回后固定）。 */
+  fixedFromText?: boolean;
 }
 
 /** `state.modules.messages` 的形状。 */
@@ -180,16 +191,28 @@ function sameMedia(left: PhoneMedia | null | undefined, right: PhoneMedia | null
 function normalizeStoredMessage(value: unknown): StoredMessage | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== 'string' || value.id === '') return null;
-  if (value.kind !== 'private' && value.kind !== 'group') return null;
+  // V0.2：偷看块记录 kind='peek'（会话名「主视角,对方」）；与旧版一致归为 private，
+  // UI 按会话名里的逗号识别偷看。其余记录只接受 private / group。
+  if (value.kind !== 'private' && value.kind !== 'group' && value.kind !== 'peek') return null;
+  const kind: ConversationKind = value.kind === 'group' ? 'group' : 'private';
   if (typeof value.conversationName !== 'string' || typeof value.sender !== 'string') return null;
   if (typeof value.text !== 'string') return null;
   if (typeof value.dateTime !== 'string' || typeof value.time !== 'string') return null;
   if (typeof value.floor !== 'number' || !Number.isFinite(value.floor)) return null;
-  if (typeof value.roleCode !== 'number' || !Number.isFinite(value.roleCode)) return null;
+  const seq = typeof value.seq === 'string' ? value.seq : '';
+  // V0.2 的 20 位记录没有 roleCode：由 seq（2 位 hex 序号）推出；旧记录必须有 roleCode。
+  let roleCode: number;
+  if (typeof value.roleCode === 'number' && Number.isFinite(value.roleCode)) {
+    roleCode = value.roleCode;
+  } else if (/^[0-9A-Fa-f]{1,2}$/.test(seq)) {
+    roleCode = parseInt(seq, 16);
+  } else {
+    return null;
+  }
   const meta = resolveMessageMeta(value.text, value.messageType, value.media);
   return {
     id: value.id,
-    kind: value.kind,
+    kind,
     conversationName: value.conversationName,
     sender: value.sender,
     text: value.text,
@@ -201,7 +224,7 @@ function normalizeStoredMessage(value: unknown): StoredMessage | null {
     dateTime: value.dateTime,
     time: value.time,
     floor: value.floor,
-    roleCode: value.roleCode,
+    roleCode,
     messageType: meta.messageType,
     media: meta.media,
     ...(typeof value.editedAt === 'number' && Number.isFinite(value.editedAt) && value.editedAt > 0
@@ -213,6 +236,12 @@ function normalizeStoredMessage(value: unknown): StoredMessage | null {
     ...(typeof value.sourceFloor === 'number' && Number.isFinite(value.sourceFloor)
       ? { sourceFloor: value.sourceFloor }
       : {}),
+    // V0.2 字段原样保留（20 位编号、序号、聊天编号、主视角、来源固定标记）。
+    ...(typeof value.chatCode === 'string' ? { chatCode: value.chatCode } : {}),
+    ...(seq !== '' ? { seq } : {}),
+    ...(typeof value.perspective === 'string' ? { perspective: value.perspective } : {}),
+    ...(value.v20 === true ? { v20: true as const } : {}),
+    ...(value.fixedFromText === true ? { fixedFromText: true as const } : {}),
   };
 }
 
@@ -1961,15 +1990,53 @@ export function getOutboxSize(): number {
 }
 
 /**
- * 酒馆真正发出用户楼层（MESSAGE_SENT 事件）时调用：把所有已展开的本地气泡标成已发送。
- * 待发送（输入栏还挂着编号）的气泡不受影响；返回本次标记的数量。
+ * 酒馆真正发出用户楼层（MESSAGE_SENT 事件）时调用：
+ * - 把所有已展开的本地气泡标成已发送；
+ * - **手机自己保存一份用户预发送消息**（20 位编号 + 与正文 `<phone_message>` 块同格式的副本；
+ *   不写入消息总账 records / 角色卡数据，只存本机 localStorage，见 outgoing-store.ts）；
+ * - 待发送（输入栏还挂着编号）的气泡不受影响；返回本次标记的数量。
+ *
+ * @param userFloorIndex 酒馆 MESSAGE_SENT 传的用户楼层下标（0 基）；缺省用当前 chat 长度。
  */
-export function markExpandedBubblesSent(): number {
+export function markExpandedBubblesSent(userFloorIndex?: number): number {
   let count = 0;
+  let chatLength = 0;
+  let chatId = '';
+  try {
+    const context = getContext() as unknown as { chat?: unknown[]; chatId?: string };
+    chatLength = Array.isArray(context.chat) ? context.chat.length : 0;
+    chatId = typeof context.chatId === 'string' ? context.chatId : '';
+  } catch {
+    chatLength = 0;
+  }
+  const avatar = phoneStore.character?.avatar ?? '';
   for (const bubble of localOutgoingBubbles) {
-    if (bubble.status === 'expanded') {
-      bubble.status = 'sent';
-      count += 1;
+    if (bubble.status !== 'expanded') continue;
+    bubble.status = 'sent';
+    count += 1;
+    // 手机自己保存一份：只有 20 位编号（V0.2）才保存；旧 18 位预发送没有副本。
+    if (!isValidMessageId20(bubble.id)) continue;
+    const decoded = decodeMessageId20(bubble.id);
+    if (decoded === null) continue;
+    const floor = typeof userFloorIndex === 'number' && Number.isFinite(userFloorIndex) && userFloorIndex >= 0
+      ? Math.floor(userFloorIndex) + 1
+      : Math.max(chatLength, decoded.floor);
+    try {
+      saveSentUserMessage({
+        id: bubble.id,
+        chatCode: decoded.chatHex,
+        kind: bubble.kind,
+        conversationName: bubble.conversationName,
+        text: bubble.text,
+        time: decoded.time,
+        dateTime: decoded.dateTime,
+        floor,
+        createdAt: bubble.createdAt,
+        avatar,
+        chatId,
+      });
+    } catch (error) {
+      console.warn('[小手机] 保存用户预发送消息副本失败：', error);
     }
   }
   return count;

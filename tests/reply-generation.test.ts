@@ -213,9 +213,10 @@ describe('generateChatReply · 私聊', () => {
     expect(result).toMatchObject({ ok: true, added: 1 });
     const user = contentOf(bodyOf(fetchImpl), 'user');
     expect(user).toContain('和奈奈的私聊');
-    expect(user).toContain('（我方）发送：\n我去接你');
+    // V0.2：插入提示词里的每条消息都带时间。
+    expect(user).toContain('（我方）发送：\n02:20 我去接你');
     expect(user).toContain('请按照格式要求生成回复内容');
-    expect(user).toContain('奈奈: 刚才那家店关了'); // 最近对话上下文
+    expect(user).toContain('02:10 奈奈: 刚才那家店关了'); // 最近对话上下文（每条带时间）
     expect(user).toContain('现在时间 02:25');
     expect(user).toContain('最后一条消息时间是 02:10');
     expect(user).toContain('"messages"');

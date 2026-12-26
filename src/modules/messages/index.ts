@@ -45,3 +45,11 @@ export type {
   ResolveStoredConflictResult,
 } from './service';
 export type { ConflictGroup, ConflictSummary } from './core/conflicts';
+
+/** V0.2：用户预发送消息的本机保存（不进总账；其它模块通过公开入口读取，避免深引用内部文件）。 */
+export {
+  buildSentUserMessageBlock,
+  getSentUserMessagesForCharacter,
+  getSentUserMessagesForConversation,
+} from './outgoing-store';
+export type { SentUserMessage } from './outgoing-store';

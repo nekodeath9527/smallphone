@@ -100,7 +100,15 @@ function summarizeRecentSubjects(state: CardState): string[] {
   const out: string[] = [];
   for (const item of emails.slice(0, 5)) {
     const subject = typeof item.subject === 'string' ? item.subject : '';
-    if (subject) out.push(subject);
+    if (subject) {
+      // 每条带时间（邮件有 time 用 time，否则用 timestamp 的 HH:mm）。
+      let time = typeof item.time === 'string' ? item.time.trim() : '';
+      if (time === '' && typeof item.timestamp === 'number' && item.timestamp > 0) {
+        const d = new Date(item.timestamp);
+        time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+      out.push(time !== '' ? `[${time}] ${subject}` : subject);
+    }
   }
   return out;
 }

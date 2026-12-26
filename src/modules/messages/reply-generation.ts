@@ -31,6 +31,7 @@ import {
   getLocalOutgoingBubbles,
   ingestAutoReplyMessages,
 } from './service';
+import { getSentUserMessagesForConversation } from './outgoing-store';
 
 /** 一次「AI 回复」的结果（成功 / 失败都如实返回，绝不抛未捕获异常）。 */
 export interface ChatReplyResult {
@@ -268,19 +269,30 @@ function readContactStyle(conversationName: string): string {
   return '';
 }
 
-/** 我方待发送/已展开/已发送的本地气泡，按时间升序、最多最近 10 条。 */
+/** 我方待发送/已展开/已发送的本地气泡 + 本机保存的用户预发送消息，按时间升序、最多最近 10 条（每条带 HH:mm 时间）。 */
 function collectMyBubbles(kind: ConversationKind, conversationName: string): string[] {
-  const bubbles = getLocalOutgoingBubbles(kind, conversationName)
-    .slice()
-    .sort((left, right) => left.createdAt - right.createdAt);
-  return bubbles.slice(-10).map(bubble => bubble.text).filter(text => text.trim() !== '');
+  const byId = new Map<string, { createdAt: number; time: string; text: string }>();
+  for (const bubble of getLocalOutgoingBubbles(kind, conversationName)) {
+    const text = bubble.text.trim();
+    if (text === '') continue;
+    byId.set(bubble.id, { createdAt: bubble.createdAt, time: hhmm(new Date(bubble.createdAt)), text });
+  }
+  for (const msg of getSentUserMessagesForConversation(kind, conversationName)) {
+    const text = msg.text.trim();
+    if (text === '') continue;
+    byId.set(msg.id, { createdAt: msg.createdAt, time: msg.time.slice(0, 5), text });
+  }
+  return [...byId.values()]
+    .sort((left, right) => left.createdAt - right.createdAt)
+    .slice(-10)
+    .map(line => `${line.time} ${line.text}`);
 }
 
-/** 最近 8 条已入库消息的上下文（`对方网名: 正文`，群聊带发言人）。 */
+/** 最近 8 条已入库消息的上下文（`HH:mm 发言人: 正文`，每条都带时间；群聊带发言人）。 */
 function collectRecentContext(kind: ConversationKind, conversationName: string): string[] {
   const records = getConversationRecords(kind, conversationName);
-  // 格式 `发言人: 正文`（私聊发言人即对方网名；群聊带发言人名字）。
-  return records.slice(-8).map(record => `${record.sender}: ${record.text}`);
+  // 格式 `HH:mm 发言人: 正文`（私聊发言人即对方网名；群聊带发言人名字）。
+  return records.slice(-8).map(record => `${record.time} ${record.sender}: ${record.text}`);
 }
 
 function hhmm(now: Date): string {
@@ -374,11 +386,21 @@ function buildUserPrompt(input: {
   return lines.join('\n');
 }
 
-/** 最近一条已入库消息的 HH:mm（时间基准 hint 用）；没有返回空串。 */
+/** 最近一条消息（总账 + 本机保存的用户预发送消息）的时间；没有返回空串。 */
 function latestRecordTime(kind: ConversationKind, conversationName: string): string {
-  const records = getConversationRecords(kind, conversationName);
-  const last = records[records.length - 1];
-  return last ? last.time : '';
+  const candidates: Array<{ time: string; dateTime: string; id: string }> = [];
+  for (const record of getConversationRecords(kind, conversationName)) {
+    candidates.push({ time: record.time, dateTime: record.dateTime ?? '', id: record.id });
+  }
+  for (const msg of getSentUserMessagesForConversation(kind, conversationName)) {
+    candidates.push({ time: msg.time.slice(0, 5), dateTime: msg.dateTime, id: msg.id });
+  }
+  if (candidates.length === 0) return '';
+  candidates.sort((left, right) => {
+    if (left.dateTime !== right.dateTime) return left.dateTime < right.dateTime ? -1 : 1;
+    return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+  });
+  return candidates[candidates.length - 1]!.time;
 }
 
 /**

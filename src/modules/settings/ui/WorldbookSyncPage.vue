@@ -24,6 +24,7 @@ import {
   requestWorldbookSync,
   uninstallWorldbookSyncEvents,
 } from '../../../app/worldbook-sync';
+import { getSentUserMessagesForCharacter } from '../../messages';
 
 const saving = ref(false);
 const syncing = ref(false);
@@ -55,7 +56,11 @@ const preview = computed<string>(() => {
   const state = phoneStore.state;
   if (!state) return '（还没有读取到角色卡状态）';
   try {
-    return buildWorldbookEntryContent(state, { chatFloorCount: chatFloorCount.value, settings: draft.value });
+    return buildWorldbookEntryContent(state, {
+      chatFloorCount: chatFloorCount.value,
+      settings: draft.value,
+      userMessages: getSentUserMessagesForCharacter(phoneStore.character?.avatar ?? ''),
+    });
   } catch (err) {
     return `（预览生成失败：${err instanceof Error ? err.message : String(err)}）`;
   }

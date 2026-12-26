@@ -52,13 +52,29 @@ function contactNames(): string[] {
   return names;
 }
 
-/** 已有帖子标题最近 5 条，供 AI 避免重复。 */
+/** 毫秒时间戳 → HH:mm（无效返回空串）。 */
+function hmFromMs(value: unknown): string {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+/** 已有帖子标题最近 5 条（每条带时间），供 AI 避免重复。 */
 function recentPostTitles(): string[] {
   const card = phoneStore.state as unknown as { modules?: { forum?: { posts?: UnknownRecord } } } | null;
   const posts = card?.modules?.forum?.posts;
   if (!posts || typeof posts !== 'object') return [];
   return Object.values(posts)
-    .map(raw => (typeof asRecord(raw).title === 'string' ? String(asRecord(raw).title) : ''))
+    .map(raw => {
+      const record = asRecord(raw);
+      const title = typeof record.title === 'string' ? record.title.trim() : '';
+      if (title === '') return '';
+      const time = typeof record.time === 'string' && record.time.trim() !== ''
+        ? record.time.trim()
+        : hmFromMs(record.createdAt);
+      return time !== '' ? `[${time}] ${title}` : title;
+    })
     .filter(title => title.trim() !== '')
     .slice(0, 5);
 }

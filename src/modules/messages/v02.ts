@@ -16,6 +16,8 @@
 import { phoneStore, scheduleSave } from '../../app/store';
 import { getContext, onTavernEvent } from '../../platform/tavern';
 import type { CardState } from '../../core/card-state';
+import { markExpandedBubblesSent } from './service';
+import { requestWorldbookSync } from '../../app/worldbook-sync';
 import {
   decodeMessageId20,
   isValidMessageId20,
@@ -770,6 +772,16 @@ export function setupMessageCaptureV02(): () => void {
   for (const eventName of ['MESSAGE_RECEIVED', 'GENERATION_ENDED', 'CHARACTER_MESSAGE_RENDERED']) {
     subscribe(eventName, (...args: unknown[]) => captureFromEventArgsV02(args));
   }
+  // 用户楼层真的发出去了（MESSAGE_SENT 传 0 基用户楼层下标）：
+  // 手机自己保存一份用户预发送消息副本（不写总账、不读 user 楼层）。
+  subscribe('MESSAGE_SENT', (...args: unknown[]) => {
+    const index = typeof args[0] === 'number' && Number.isFinite(args[0]) ? Math.floor(args[0]) : undefined;
+    const saved = markExpandedBubblesSent(index);
+    if (saved > 0) {
+      // 用户消息带时间进世界书的「可引用编号 / 最后消息时间」→ 立刻回流一次。
+      void requestWorldbookSync();
+    }
+  });
   subscribe('CHAT_CHANGED', () => {
     void rescanPhoneMessagesV02(30);
   });

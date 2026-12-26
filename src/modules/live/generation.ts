@@ -82,7 +82,15 @@ function summarizeExistingRooms(state: CardState): string[] {
     const record = item as UnknownRecord;
     const streamer = typeof record.streamer === 'string' ? record.streamer : '';
     const title = typeof record.title === 'string' ? record.title : '';
-    if (streamer || title) out.push(`${streamer || '?'}《${title || '?'}》`);
+    if (streamer || title) {
+      // 每条带时间（房间有 time 用 time，否则用 createdAt 的 HH:mm）。
+      let time = typeof record.time === 'string' ? record.time.trim() : '';
+      if (time === '' && typeof record.createdAt === 'number' && record.createdAt > 0) {
+        const d = new Date(record.createdAt);
+        time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+      out.push(`${streamer || '?'}《${title || '?'}》${time !== '' ? `（${time}）` : ''}`);
+    }
   }
   return out;
 }

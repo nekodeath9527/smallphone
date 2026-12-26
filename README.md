@@ -1,6 +1,23 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`1.3.0`（V0.2 标签协议与世界书注入：`phone_` 前缀标签 + 20 位消息编号 + 正文直删 + 提示词隐藏 + 世界书静默回流 + 正文定制卡片）
+版本：`1.3.1`（V0.2 标签协议与世界书注入：`phone_` 前缀标签 + 20 位消息编号 + 正文直删 + 提示词隐藏 + 世界书静默回流 + 正文定制卡片；1.3.1 补充：提示词每条消息带时间 + 用户预发送消息手机自存）
+
+> **1.3.1 重点（2026-12-26，用户补充要求）**
+> - **「带时间」= 插入提示词里的每条消息都带时间**：
+>   - 世界书条目「可引用编号」行：`20位编号 序号 时间 摘要`（每条都带 HH:mm / HH:mm:ss）；
+>   - 世界书「各模块摘要」每条加时间标签：`[HH:mm] …` / `[YYYY-MM-DD] …`（论坛/动态/直播/邮箱/日历/日记/浏览器/地图/电话/人物…）；
+>   - 内部 AI 提示词：`reply-generation` 的最近对话上下文改为 `HH:mm 发言人: 正文`、我方气泡 `HH:mm 正文`；`auto-reply` 新增「最近消息（每条都带时间）」上下文（每会话最近 3 条，含本机保存的用户消息）；`listen-dialogue` 原本就带时间；论坛/直播/邮箱的「已有内容」列表也带时间；
+>   - 世界书「每个聊天最后一条消息时间」+ 内部 AI 的 last-time 基准都包含本机保存的用户预发送消息。
+> - **用户预发送消息由手机自己保存一份**（`modules/messages/outgoing-store.ts`，localStorage `smallphone_sent_user_messages_v1`）：
+>   - 预发送消息在酒馆真正发出（`MESSAGE_SENT`，0 基用户楼层下标）后：手机保存副本，**不写消息总账 records / 角色卡数据**（用户楼层永不入库、不读 user 楼层、不再依赖 AI 转写）；
+>   - 副本格式与正文输出 `<phone_message>` 块一致：头行 `私聊:聊天编号 主视角:00 时间:HH:mm` + `20位编号 00:正文`（`block` 字段存整块文本，`parsePhoneMessageBlock` 可解析）；带 `time/dateTime/floor/avatar/chatId`；
+>   - 手机聊天里显示为右侧气泡（`已发送 · 小手机本机保存（不写入总账/角色卡）`），刷新/切聊天后仍在；与 records 同编号去重（以 records 为准）；
+>   - 世界书回流把本机保存的用户消息带时间写进「可引用编号」「最后消息时间」（`userMessages` 选项）；`MESSAGE_SENT` 保存后立刻触发一次回流；
+>   - 写法说明改为：用户楼层里「【我发出的手机消息】」是用户自己发的，手机已自动保存，不要在回复里重复输出成 `<phone_message>` 块（删除原来的「必须转写」规则）。
+> - **QA 中发现并修复的 V0.2 关键 bug**：`normalizeStoredMessage` 曾拒绝 20 位记录（缺 `roleCode`、偷看 `kind='peek'`）→ `getMessageRecords()/getConversationRecords()` 读不到任何 V0.2 记录 → 聊天详情/未读/会话列表「暂无消息」都看不到记录（消息管理直读原始数组所以正常）。已修：`roleCode` 由 `seq` 推出；`peek` 归一为 `private`（会话名含逗号）；保留 `chatCode/seq/perspective/v20/fixedFromText` 字段。
+> - **聊天详情**：`seq 00`/`roleCode 0` 的「我」记录也按右侧气泡显示（`.msg-row--out-record`，头像在右）；records 与本机保存的用户消息按时间合并排序。
+> - 门禁：`vue-tsc` 0；`vitest run` **1665 passed**（新增 sent-user-messages 9 + sent-user-message-ui 2 + normalize 回归 1）；build index.js 2,327.66 kB / gzip 570.58 kB，index.css 409.60 kB / gzip 64.25 kB。
+> - 真酒馆 QA：发消息→`(20位编号)`→展开→模拟用户楼层+MESSAGE_SENT→手机保存副本（block 同 `<phone_message>`、floor 9、avatar 1-20.png）→records 仍 7 条不变→世界书含 `00092612261030130001 00 10:30:13 QA补充：我十分钟后到`→刷新后气泡仍在（本机保存）→聊天详情可见 6 条 records + 1 条本机用户消息（「我」记录靠右）。截图 `15/16/17`。
 
 > **1.3.0 重点（V0.2 · 按《V0.2-标签协议与世界书注入要求.md》重构）**
 > - **标签协议**（`modules/messages/core/phone-protocol.ts` + `core/app-content.ts`）：

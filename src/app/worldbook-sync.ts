@@ -28,6 +28,7 @@ import {
   type WorldbookSyncSettings,
 } from './worldbook-content';
 import { stableContentHash } from '../core/app-content';
+import { getSentUserMessagesForCharacter } from '../modules/messages/outgoing-store';
 import type { CardState } from '../core/card-state';
 
 type UnknownRecord = Record<string, unknown>;
@@ -205,6 +206,8 @@ export async function syncWorldbookEntry(): Promise<SyncWorldbookEntryResult> {
   const content = buildWorldbookEntryContent(state, {
     chatFloorCount: currentChatFloorCount(),
     settings,
+    // 手机本机保存的用户预发送消息（不写总账；带时间进可引用编号/最后时间）。
+    userMessages: getSentUserMessagesForCharacter(phoneStore.character?.avatar ?? ''),
   });
   const fingerprint = stableContentHash(`${bookName}\u0000${content}`);
   const syncState = readSyncState(state);

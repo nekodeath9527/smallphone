@@ -18,6 +18,7 @@ import {
   WORLDBOOK_BOOK_NAME,
   WORLDBOOK_ENTRY_NAME,
 } from '../../app/worldbook-content';
+import { getSentUserMessagesForCharacter } from '../messages';
 
 const copyState = ref<'idle' | 'copied' | 'failed'>('idle');
 const notice = ref('');
@@ -41,6 +42,7 @@ const promptText = computed<string>(() => {
     return buildWorldbookEntryContent(phoneStore.state, {
       chatFloorCount: chatFloorCount.value,
       settings: settings.value,
+      userMessages: getSentUserMessagesForCharacter(phoneStore.character?.avatar ?? ''),
     });
   } catch (error) {
     return `（预览生成失败：${error instanceof Error ? error.message : String(error)}）`;

@@ -8,6 +8,7 @@ import {
   finishDeleteV02,
   ingestPhoneMessagesV02,
 } from '../src/modules/messages/v02';
+import { getConversationRecords, getMessageRecords } from '../src/modules/messages/service';
 import { phoneStore } from '../src/app/store';
 import { createInitialCardState, type CardState } from '../src/core/card-state';
 
@@ -261,6 +262,39 @@ describe('ingestPhoneMessagesV02（入库）', () => {
       expect((record as any).kind).toBe('peek');
       expect((record as any).unread).toBeUndefined();
     }
+  });
+
+  it('V0.2 记录能被 getMessageRecords / getConversationRecords 读出（roleCode 由 seq 推出；偷看 kind 归一）', () => {
+    // 先有 05 号联系人遇露（否则私聊会话名回退成聊天编号）。
+    (phoneStore.state!.profile.contacts as any[]).push({ id: 'c5', name: '遇露', nickname: '遇露', roleCode: 5, avatar: '', chatBg: '', dynamicBg: '' });
+    // 普通私聊 + 偷看
+    const raw = [
+      '<phone_message>',
+      '私聊:0007 主视角:00 时间:21:34',
+      '05:你好呀',
+      '00:刚下课',
+      '</phone_message>',
+      '<phone_message>',
+      '私聊:000C 主视角:03 时间:23:59',
+      '01:她说什么',
+      '03:他说这个',
+      '</phone_message>',
+    ].join('\n');
+    ingestPhoneMessagesV02(raw, { floor: 2, date: '2026-01-02' });
+    // 归一化读取（旧 normalizeStoredMessage 要求 roleCode → 曾把 20 位记录全丢掉）。
+    const all = getMessageRecords();
+    expect(all).toHaveLength(4);
+    const chat = getConversationRecords('private', '遇露');
+    expect(chat).toHaveLength(2);
+    expect(chat[0]!.roleCode).toBe(0x05);
+    expect(chat[0]!.seq).toBe('05');
+    expect(chat[0]!.chatCode).toBe('0007');
+    expect(chat[0]!.v20).toBe(true);
+    expect(chat[1]!.roleCode).toBe(0);
+    // 偷看记录 kind='peek' 归一为 private（会话名「主视角,对方」由 UI 按逗号识别；无联系人时用「序号NN」）。
+    const peek = getConversationRecords('private', '序号03,序号01');
+    expect(peek.length).toBe(2);
+    expect(peek[0]!.kind).toBe('private');
   });
 
   it('坏块（缺时间/坏编号）不入库也不崩', () => {

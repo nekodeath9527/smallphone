@@ -23,6 +23,7 @@ import { getContext, getTavernEvents, isTavernAvailable, onTavernEvent, type Tav
 import { getPhoneModule } from '../modules/registry';
 import { stableContentHash } from '../core/app-content';
 import { ingestAutoReplyMessages } from '../modules/messages/service';
+import { getSentUserMessagesForCharacter } from '../modules/messages/outgoing-store';
 import { readAutoReplySettings, enabledAutoReplyApps } from '../modules/settings/auto-reply-settings';
 import type { AutoReplyAppKey } from '../modules/settings/auto-reply-settings';
 import type { PhoneAppIngestContext } from '../modules/types';
@@ -192,27 +193,87 @@ function collectGroupNames(): string[] {
 
 /**
  * V0.2 §5：每个会话最后一条消息时间（`私聊 网名 最后 HH:mm` / `群聊 群名 最后 HH:mm`）。
- * 从消息总账里取最近一条（按编号升序的最后一条有效记录）；没有记录的会话不列。
+ * 从消息总账 + 本机保存的用户预发送消息里取最近一条；没有消息的会话不列。
  */
 function collectLastMessageTimes(): string[] {
   const modules: unknown = phoneStore.state?.modules;
   const messages = isRecord(modules) ? modules.messages : undefined;
   const records = isRecord(messages) && Array.isArray(messages.records) ? messages.records : [];
-  const latest = new Map<string, { label: string; time: string; id: string }>();
+  const latest = new Map<string, { label: string; time: string; dateTime: string; id: string }>();
+  const consider = (kindLabel: string, name: string, time: string, id: string, dateTime: string): void => {
+    if (id === '' || name === '' || time === '') return;
+    const key = `${kindLabel}:${name}`;
+    const existing = latest.get(key);
+    if (existing === undefined || dateTime > existing.dateTime || (dateTime === existing.dateTime && id > existing.id)) {
+      latest.set(key, { label: `${kindLabel} ${name}`, time, dateTime, id });
+    }
+  };
   for (const raw of records) {
     if (!isRecord(raw)) continue;
-    const id = str(raw.id);
-    const name = str(raw.conversationName);
-    const time = str(raw.time);
-    if (id === '' || name === '' || time === '') continue;
-    const kind = raw.kind === 'group' ? '群聊' : raw.kind === 'peek' ? '偷看' : '私聊';
-    const key = `${kind}:${name}`;
-    const existing = latest.get(key);
-    if (existing === undefined || id > existing.id) {
-      latest.set(key, { label: `${kind} ${name}`, time, id });
-    }
+    const kindLabel = raw.kind === 'group' ? '群聊' : raw.kind === 'peek' ? '偷看' : '私聊';
+    consider(kindLabel, str(raw.conversationName), str(raw.time), str(raw.id), str(raw.dateTime));
+  }
+  for (const msg of getSentUserMessagesForCharacter(phoneStore.character?.avatar ?? '')) {
+    consider(msg.kind === 'group' ? '群聊' : '私聊', msg.conversationName, msg.time.slice(0, 5), msg.id, msg.dateTime);
   }
   return [...latest.values()].map(item => `${item.label} 最后 ${item.time}`);
+}
+
+/**
+ * V0.2 §5：最近消息（每条都带时间）。每个会话取最近 3 条（总账 + 本机保存的用户消息），
+ * 格式：`- 私聊 网名｜21:34 遇露：正文`。给自动回复提供带时间的对话上下文。
+ */
+function collectRecentMessagesWithTime(): string[] {
+  const modules: unknown = phoneStore.state?.modules;
+  const messages = isRecord(modules) ? modules.messages : undefined;
+  const records = isRecord(messages) && Array.isArray(messages.records) ? messages.records : [];
+  interface RecentLine { kindLabel: string; name: string; dateTime: string; id: string; time: string; sender: string; text: string }
+  const all: RecentLine[] = [];
+  for (const raw of records) {
+    if (!isRecord(raw)) continue;
+    const text = str(raw.text);
+    const name = str(raw.conversationName);
+    const time = str(raw.time);
+    if (text === '' || name === '' || time === '') continue;
+    all.push({
+      kindLabel: raw.kind === 'group' ? '群聊' : raw.kind === 'peek' ? '偷看' : '私聊',
+      name,
+      dateTime: str(raw.dateTime),
+      id: str(raw.id),
+      time,
+      sender: str(raw.sender) || '对方',
+      text,
+    });
+  }
+  for (const msg of getSentUserMessagesForCharacter(phoneStore.character?.avatar ?? '')) {
+    if (msg.text.trim() === '') continue;
+    all.push({
+      kindLabel: msg.kind === 'group' ? '群聊' : '私聊',
+      name: msg.conversationName,
+      dateTime: msg.dateTime,
+      id: msg.id,
+      time: msg.time.slice(0, 5),
+      sender: '我',
+      text: msg.text,
+    });
+  }
+  const groups = new Map<string, RecentLine[]>();
+  for (const line of all) {
+    const key = `${line.kindLabel}:${line.name}`;
+    const bucket = groups.get(key) ?? [];
+    bucket.push(line);
+    groups.set(key, bucket);
+  }
+  const out: string[] = [];
+  for (const bucket of groups.values()) {
+    bucket.sort((left, right) => (left.dateTime < right.dateTime ? -1 : left.dateTime > right.dateTime ? 1 : left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+    for (const line of bucket.slice(-3)) {
+      const text = line.text.replace(/\s+/g, ' ').trim();
+      const clipped = text.length > 36 ? `${text.slice(0, 36)}…` : text;
+      out.push(`- ${line.kindLabel} ${line.name}｜${line.time} ${line.sender}：${clipped}`);
+    }
+  }
+  return out;
 }
 
 interface PromptPlan {
@@ -273,6 +334,11 @@ function buildAutoReplyPrompt(keys: AutoReplyAppKey[]): PromptPlan | null {
   const lastTimes = collectLastMessageTimes();
   if (lastTimes.length > 0) {
     parts.push(`各聊天最后一条消息时间（新消息的 time 必须晚于对应聊天的最后时间）：\n${lastTimes.map(item => `- ${item}`).join('\n')}`);
+  }
+  // 每条消息都带时间：最近消息上下文（每会话最近 3 条）。
+  const recentMessages = collectRecentMessagesWithTime();
+  if (recentMessages.length > 0) {
+    parts.push(`最近消息（每条都带时间；新消息的 time 必须晚于同一聊天的最后一条）：\n${recentMessages.join('\n')}`);
   }
 
   const sections: string[] = [];
