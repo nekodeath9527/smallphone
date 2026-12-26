@@ -1179,7 +1179,12 @@ async function handleAiReply(auto = false): Promise<void> {
     const result = await generateChatReply(props.conversation.kind, props.conversation.name);
     if (!aiReplyAlive) return;
     if (result.ok) {
-      aiReplyNotice.value = { kind: 'ok', text: `${auto ? '已自动生成' : '已生成'} ${result.added} 条回复` };
+      const tailNote = result.appended
+        ? '，已追加到最后一楼正文'
+        : result.tailError
+          ? `；未追加到正文：${result.tailError}`
+          : '';
+      aiReplyNotice.value = { kind: 'ok', text: `${auto ? '已自动生成' : '已生成'} ${result.added} 条回复${tailNote}` };
       await nextTick();
       if (aiReplyAlive) scrollToBottom();
     } else {

@@ -51,5 +51,6 @@ export {
   buildSentUserMessageBlock,
   getSentUserMessagesForCharacter,
   getSentUserMessagesForConversation,
+  removeSentUserMessage,
 } from './outgoing-store';
 export type { SentUserMessage } from './outgoing-store';

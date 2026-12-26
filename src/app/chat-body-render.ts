@@ -373,14 +373,49 @@ export function buildChatBodyCard(block: ChatBodyBlock, options: RenderOptions =
 }
 
 /**
+ * V0.2 §6：尾部追加现在直接是一个带 20 位编号的 `<phone_message>` 块（没有尾包装标签）。
+ * 用总账记录上的 `tailAppended` 标记 + 块内行首编号来识别：只要块里有一行固定编号属于
+ * 尾部追加记录，整张卡就按「尾部追加」处理（默认折叠 + 「尾部追加」徽标），
+ * 观感与旧版尾包装里的卡片一致。返回被标记的块数。
+ */
+export function markTailAppendedBlocks(blocks: ChatBodyBlock[]): number {
+  const state = phoneStore.state;
+  if (!state) return 0;
+  const modules = (state as unknown as { modules?: unknown }).modules;
+  const messages = modules && typeof modules === 'object' ? (modules as { messages?: unknown }).messages : null;
+  const records = messages && typeof messages === 'object' && Array.isArray((messages as { records?: unknown }).records)
+    ? ((messages as { records: unknown[] }).records)
+    : [];
+  const tailIds = new Set<string>();
+  for (const raw of records) {
+    if (!raw || typeof raw !== 'object') continue;
+    const record = raw as { id?: unknown; tailAppended?: unknown };
+    if (record.tailAppended === true && typeof record.id === 'string') tailIds.add(record.id);
+  }
+  if (tailIds.size === 0) return 0;
+  let marked = 0;
+  for (const block of blocks) {
+    if (block.kind !== 'phone_message' || block.appended || !block.phoneChat) continue;
+    const hit = block.phoneChat.rows.some(row => row.id !== '' && tailIds.has(row.id));
+    if (hit) {
+      block.appended = true;
+      marked += 1;
+    }
+  }
+  return marked;
+}
+
+/**
  * 把 `.mes_text` 里的占位节点替换成卡片。返回替换数量。
  * 占位节点由 `renderChatBodyText` 生成，带 block.index；按 index 对应回数据。
  */
 export function hydrateChatBody(
   container: HTMLElement,
-  blocks: readonly ChatBodyBlock[],
+  blocks: ChatBodyBlock[],
   prefs: Record<string, boolean> = {},
 ): number {
+  // 尾部追加的 phone_message 块靠总账记录标记 + 行首编号识别（见 markTailAppendedBlocks）。
+  markTailAppendedBlocks(blocks);
   const byIndex = new Map<number, ChatBodyBlock>();
   for (const block of blocks) byIndex.set(block.index, block);
   const slots = Array.from(container.querySelectorAll<HTMLElement>('[data-sp-chat-slot][data-sp-block-index]'));

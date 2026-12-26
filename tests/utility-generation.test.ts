@@ -248,6 +248,58 @@ describe('utility generation · AI 生成人物设定（草稿路径）', () => 
   });
 });
 
+describe('utility generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    storeState.appState = makeCard();
+    removeWorldbook();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+    removeWorldbook();
+  });
+
+  function captureBodies(): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(CHARACTERS_PAYLOAD) } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无已有草稿：提示词带当前时间，以当前剧情时间为基准', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    const result = await generatePlotCharacters({ fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('当前时间 2026-12-26 15:00；目前没有上一批人物草稿，以当前剧情时间为基准');
+    expect(user).toContain('人物设定不要早于当前时间');
+  });
+
+  it('已有草稿：提示词携带上一批草稿时间，并要求新人物设定晚于它', async () => {
+    configureApi();
+    await generatePlotCharacters({ fetchImpl: captureBodies().fetchImpl, now: FIXED_NOW });
+    const later = new Date(2026, 11, 26, 16, 0, 0).getTime();
+    const second = captureBodies();
+    const result = await generatePlotCharacters({ fetchImpl: second.fetchImpl, now: later });
+    expect(result.ok).toBe(true);
+    const user = userOf(second.bodies[0]!);
+    expect(user).toContain('当前时间 2026-12-26 16:00；已有最新人物草稿的时间是 2026-12-26 15:00');
+    expect(user).toContain('必须晚于上一批草稿的时间（2026-12-26 15:00），不要早于它');
+  });
+});
+
 describe('utility generation · 同时写入世界书（constant 条目，与旧版一致）', () => {
   beforeEach(() => {
     localStorage.clear();

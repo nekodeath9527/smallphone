@@ -198,6 +198,73 @@ describe('email generation · AI 取信入库', () => {
   });
 });
 
+describe('email generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    storeState.appState = makeCard(createEmptyEmailState(1));
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+  });
+
+  function captureFor(payload: unknown): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无已有邮件：提示词带当前剧情时间并要求新邮件日期时间晚于它', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureFor(EMAILS_PAYLOAD);
+    await generateEmails({ fetchImpl, now: FIXED_NOW });
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('收件箱当前为空；当前剧情时间：2026年12月26日 15:00');
+    expect(user).toContain('新邮件的日期时间必须晚于当前剧情时间（date 更晚，或 date 相同且 time 更晚；跨天按剧情合理顺延）');
+    expect(user).toContain('不能只把 time 写晚而 date 更早或相同');
+  });
+
+  it('已有邮件早于当前时间：提示词带上已有最新时间，并要求晚于当前时间', async () => {
+    configureApi();
+    const first = captureFor(EMAILS_PAYLOAD);
+    await generateEmails({ fetchImpl: first.fetchImpl, now: FIXED_NOW });
+    const second = captureFor(EMAILS_PAYLOAD);
+    await generateEmails({ fetchImpl: second.fetchImpl, now: FIXED_NOW });
+    const user = userOf(second.bodies[0]!);
+    // EMAILS_PAYLOAD 最新一封是 2026年12月25日 10:02，早于当前剧情时间。
+    expect(user).toContain('已有邮件的最新时间是 2026年12月25日 10:02');
+    expect(user).toContain('新邮件的日期时间必须晚于 2026年12月26日 15:00');
+    expect(user).toContain('已有邮件主题（最近 2 封，按时间从新到旧，不要重复，可延续话题）');
+  });
+
+  it('已有邮件晚于当前时间：以已有最新邮件时间为基准要求新邮件晚于它', async () => {
+    configureApi();
+    const futurePayload = {
+      emails: [
+        { sender: '栀子花开了', email: 'zzh@school.example', subject: '未来第一封', preview: '一', content: '内容一。', date: '2026年12月28日', time: '09:10' },
+        { sender: '陆行舟', email: 'luxz@mail.example', subject: '未来第二封', preview: '二', content: '内容二。', date: '2026年12月29日', time: '10:02' },
+      ],
+    };
+    await generateEmails({ fetchImpl: captureFor(futurePayload).fetchImpl, now: FIXED_NOW });
+    const second = captureFor(EMAILS_PAYLOAD);
+    await generateEmails({ fetchImpl: second.fetchImpl, now: FIXED_NOW });
+    const user = userOf(second.bodies[0]!);
+    expect(user).toContain('已有邮件的最新时间是 2026年12月29日 10:02');
+    expect(user).toContain('新邮件的日期时间必须晚于 2026年12月29日 10:02');
+  });
+});
+
 describe('email generation · View 冒烟（AI 取信按钮 + notice）', () => {
   let app: App | null = null;
   let host: HTMLDivElement | null = null;

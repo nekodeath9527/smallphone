@@ -92,25 +92,71 @@ function readContactProfileHints(state: CardState): string[] {
   return out;
 }
 
-function summarizeRecentSubjects(state: CardState): string[] {
+interface ExistingEmailsSummary {
+  lines: string[];
+  /** 已有邮件里最新一封的时间（上一版数据时间）；没有可识别时间返回 null。 */
+  latest: { at: number; label: string } | null;
+}
+
+function hhmmOf(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const match = /(\d{1,2})\s*[:：]\s*(\d{1,2})/.exec(value.trim());
+  if (!match) return '';
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return '';
+  return `${pad2(hour)}:${pad2(minute)}`;
+}
+
+/** 邮件日期 → 本地毫秒时间；支持 YYYY-MM-DD / YYYY年M月D日 / YYYY/MM/DD；非法返回 0。 */
+function parseEmailMoment(dateText: unknown, timeText: unknown): number {
+  if (typeof dateText !== 'string') return 0;
+  const match = /^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/.exec(dateText.trim());
+  if (!match) return 0;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hm = hhmmOf(timeText) || '00:00';
+  const [hour, minute] = hm.split(':').map(Number) as [number, number];
+  const moment = new Date(year, month - 1, day, hour, minute, 0, 0).getTime();
+  return Number.isFinite(moment) ? moment : 0;
+}
+
+function dateTextOfMs(ms: number): string {
+  const dt = new Date(ms);
+  if (Number.isNaN(dt.getTime())) return '';
+  return `${dt.getFullYear()}年${dt.getMonth() + 1}月${dt.getDate()}日`;
+}
+
+function timeTextOfMs(ms: number): string {
+  const dt = new Date(ms);
+  if (Number.isNaN(dt.getTime())) return '';
+  return `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`;
+}
+
+function summarizeRecentSubjects(state: CardState): ExistingEmailsSummary {
   const email = (state.modules as UnknownRecord | undefined)?.email;
   const emails = email && typeof email === 'object' && Array.isArray((email as UnknownRecord).emails)
     ? (email as UnknownRecord).emails as Array<UnknownRecord>
     : [];
-  const out: string[] = [];
-  for (const item of emails.slice(0, 5)) {
+  const rows: Array<{ at: number; text: string }> = [];
+  let latest: { at: number; label: string } | null = null;
+  for (const item of emails) {
     const subject = typeof item.subject === 'string' ? item.subject : '';
-    if (subject) {
-      // 每条带时间（邮件有 time 用 time，否则用 timestamp 的 HH:mm）。
-      let time = typeof item.time === 'string' ? item.time.trim() : '';
-      if (time === '' && typeof item.timestamp === 'number' && item.timestamp > 0) {
-        const d = new Date(item.timestamp);
-        time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-      }
-      out.push(time !== '' ? `[${time}] ${subject}` : subject);
-    }
+    const timestamp = typeof item.timestamp === 'number' && Number.isFinite(item.timestamp) && item.timestamp > 0
+      ? item.timestamp
+      : 0;
+    const parsedMoment = parseEmailMoment(item.date, item.time);
+    const at = timestamp || parsedMoment;
+    const date = typeof item.date === 'string' && item.date.trim() !== '' ? item.date.trim() : (at > 0 ? dateTextOfMs(at) : '');
+    const time = hhmmOf(item.time) || (at > 0 ? timeTextOfMs(at) : '');
+    const label = date !== '' && time !== '' ? `${date} ${time}` : (date || time);
+    if (at > 0 && label !== '' && (latest === null || at > latest.at)) latest = { at, label };
+    if (subject === '') continue;
+    rows.push({ at, text: label !== '' ? `[${label}] ${subject}` : subject });
   }
-  return out;
+  rows.sort((left, right) => right.at - left.at);
+  return { lines: rows.slice(0, 5).map(row => row.text), latest };
 }
 
 function generationContext(payload: UnknownRecord, now: number): PhoneAppIngestContext {
@@ -147,16 +193,23 @@ export async function generateEmails(options: GenerationRunOptions = {}): Promis
   const stamp = formatStamp(now);
   const names = readContactNames(state);
   const hints = readContactProfileHints(state);
-  const recent = summarizeRecentSubjects(state);
+  const existing = summarizeRecentSubjects(state);
+  const nowLabel = `${stamp.date} ${stamp.time}`;
+  // §5：新邮件日期时间必须晚于已有最新邮件时间；无已有数据时以当前剧情时间为基准。
+  const baselineLabel = existing.latest !== null && existing.latest.at > now ? existing.latest.label : nowLabel;
+  const timeRule = existing.latest !== null
+    ? `已有邮件的最新时间是 ${existing.latest.label}；当前剧情时间：${nowLabel}。新邮件的日期时间必须晚于 ${baselineLabel}（date 更晚，或 date 相同且 time 更晚；跨天按剧情合理顺延）。`
+    : `收件箱当前为空；当前剧情时间：${nowLabel}。新邮件的日期时间必须晚于当前剧情时间（date 更晚，或 date 相同且 time 更晚；跨天按剧情合理顺延）。`;
   const userParts = [
     '任务：为手机邮箱生成 1–3 封新收到的邮件，内容要贴合当前剧情进展与人物关系。',
-    `当前剧情时间：${stamp.date} ${stamp.time}。`,
+    timeRule,
     names.length > 0
       ? `发件人只能是这些联系人：${names.join('、')}；邮箱地址若没有就起一个贴合人物的虚构地址。`
       : '没有联系人信息：发件人请使用中性的昵称或地址名（如「校园广播站」「newsletter@school.local」），不要编造现实人物。',
     hints.length > 0 ? `联系人备注（发件人 / 风格参考）：${hints.join('；')}。` : '',
-    recent.length > 0 ? `已有邮件主题（不要重复，可延续话题）：${recent.join('、')}。` : '收件箱当前为空，生成第一批新收件。',
+    existing.lines.length > 0 ? `已有邮件主题（最近 ${existing.lines.length} 封，按时间从新到旧，不要重复，可延续话题）：${existing.lines.join('、')}。` : '生成第一批新收件。',
     '每封邮件字段：sender（发件人昵称）、email（发件人地址）、subject（主题）、preview（一行预览）、content（正文，2–5 句）、date（如「2026年12月25日」）、time（HH:mm）。',
+    '- 新邮件的 date 用「YYYY年M月D日」、time 用两位 HH:mm；日期时间必须晚于上面给出的基准（不能只把 time 写晚而 date 更早或相同）。',
     '严格输出契约：只输出一个 JSON 对象，不要 Markdown 以外的解释，形状为 {"emails":[{"sender":"...","email":"...","subject":"...","preview":"...","content":"...","date":"...","time":"..."}]}，emails 数组 1–3 项。',
   ];
   const result = await callExternalAi({

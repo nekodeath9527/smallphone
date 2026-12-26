@@ -71,28 +71,44 @@ export function readContactNames(state: CardState): string[] {
   return out;
 }
 
-function summarizeExistingRooms(state: CardState): string[] {
+interface ExistingRoomsSummary {
+  lines: string[];
+  /** 已有直播间里最新的开播时间（上一版数据时间）；没有可识别时间返回 null。 */
+  latest: { at: number; label: string } | null;
+}
+
+function summarizeExistingRooms(state: CardState): ExistingRoomsSummary {
   const live = (state.modules as UnknownRecord | undefined)?.live;
   const rooms = live && typeof live === 'object' && Array.isArray((live as UnknownRecord).rooms)
     ? (live as UnknownRecord).rooms as unknown[]
     : [];
   const out: string[] = [];
-  for (const item of rooms.slice(0, 6)) {
+  let latest: { at: number; label: string } | null = null;
+  for (const item of rooms) {
     if (!item || typeof item !== 'object') continue;
     const record = item as UnknownRecord;
+    const createdAt = typeof record.createdAt === 'number' && Number.isFinite(record.createdAt) && record.createdAt > 0
+      ? record.createdAt
+      : (typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt) && record.updatedAt > 0 ? record.updatedAt : 0);
+    if (createdAt > 0) {
+      const stamp = formatStamp(createdAt);
+      const label = `${stamp.date} ${stamp.time}`;
+      if (latest === null || createdAt > latest.at) latest = { at: createdAt, label };
+    }
+    if (out.length >= 6) continue;
     const streamer = typeof record.streamer === 'string' ? record.streamer : '';
     const title = typeof record.title === 'string' ? record.title : '';
     if (streamer || title) {
-      // 每条带时间（房间有 time 用 time，否则用 createdAt 的 HH:mm）。
+      // 每条带时间（房间有 createdAt 用完整日期 + HH:mm；旧数据没有时回退 time 字段）。
       let time = typeof record.time === 'string' ? record.time.trim() : '';
-      if (time === '' && typeof record.createdAt === 'number' && record.createdAt > 0) {
-        const d = new Date(record.createdAt);
-        time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      if (time === '' && createdAt > 0) {
+        const stamp = formatStamp(createdAt);
+        time = `${stamp.date} ${stamp.time}`;
       }
       out.push(`${streamer || '?'}《${title || '?'}》${time !== '' ? `（${time}）` : ''}`);
     }
   }
-  return out;
+  return { lines: out, latest };
 }
 
 function generationContext(type: string, payload: UnknownRecord, now: number): PhoneAppIngestContext {
@@ -129,15 +145,20 @@ export async function generateLiveRooms(options: GenerationRunOptions = {}): Pro
   const stamp = formatStamp(now);
   const names = readContactNames(state);
   const existing = summarizeExistingRooms(state);
+  // §5：新直播间的时间必须晚于已有直播间的最新开播时间（当前剧情时间作为基准一并带上）。
+  const timeRule = existing.latest !== null
+    ? `已有直播间的最新开播时间是 ${existing.latest.label}；新直播间的时间必须晚于它并按剧情合理顺延，不要早于已有直播间（本次生成时间：${stamp.date} ${stamp.time}）。`
+    : `直播广场当前为空，生成第一批直播间；以当前剧情时间 ${stamp.date} ${stamp.time} 为基准。`;
   const userParts = [
     '任务：为「直播广场」生成 2–4 间新的直播间，内容要贴合当前剧情与人物关系。',
     `当前剧情时间：${stamp.date} ${stamp.time}。`,
+    timeRule,
     names.length > 0
       ? `主播名只能从这些联系人昵称里选：${names.join('、')}。`
       : '没有联系人信息：主播名请使用中性的网络昵称（如「清风有点甜」「深夜食堂主理人」），不要编造现实人物。',
-    existing.length > 0
-      ? `已有直播间（不要重复，可补充新的）：${existing.join('、')}。`
-      : '直播广场当前为空，生成第一批直播间。',
+    existing.lines.length > 0
+      ? `已有直播间（不要重复，可补充新的）：${existing.lines.join('、')}。`
+      : '已有直播间：暂无。',
     '每间直播间字段：streamer（主播名）、title（直播间标题）、desc（一句话简介）、category（"game" | "music" | "chat" 之一）、viewers（观看人数整数）、likes（点赞整数）、followers（粉丝整数）、status（固定 "live"）。',
     '严格输出契约：只输出一个 JSON 对象，不要 Markdown 以外的解释，形状为 {"rooms":[{"streamer":"...","title":"...","desc":"...","category":"chat","viewers":1234,"likes":89,"followers":456,"status":"live"}]}，rooms 数组 2–4 项。',
   ];

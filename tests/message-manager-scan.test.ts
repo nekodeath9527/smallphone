@@ -27,7 +27,9 @@ vi.mock('../src/modules/messages', () => ({
   deleteStoredMessage: () => ({ ok: true }),
   deleteStoredMessages: () => ({ ok: true, deleted: [], failed: [] }),
   getPendingUndo: () => state.undo,
+  getSentUserMessagesForCharacter: () => [],
   listMessageConflicts: () => state.conflicts,
+  removeSentUserMessage: () => false,
   resolveMessageConflict: (key: string, ids: string[]) => {
     state.resolveCalls.push({ key, ids });
     return state.resolveResult;

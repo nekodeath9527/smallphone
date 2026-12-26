@@ -11,14 +11,18 @@
  *
  * 与旧版有意不同的（1.1.0 数据约定，见 _work/generation-plan-1.1.0.md）：
  * - 输出契约从 `<message>` YAML 改成纯 JSON `{"messages":[{"t","c","time","sender?"}],…}`；
- * - 不写酒馆楼层、不写 `<chat_history>`：响应直接组块成 `私聊：网名\n…` /
- *   `群聊：群名\n…` 文本，经 `ingestAutoReplyMessages` 写进角色卡
- *   `data.extensions.smallphone` 的手机消息总账（不挂楼层、不会被重生成清掉），
- *   最后统一 `scheduleSave()` 一次。
+ * - 响应经 `ingestAutoReplyMessages` 写进角色卡 `data.extensions.smallphone` 的手机消息总账；
+ *   只有开启「聊天追加到最后楼层」时，才额外把同一批消息组成一个**已带 20 位编号**的
+ *   `<phone_message>` 块直接追加到最后一楼正文末尾（V0.2 §6；不再用 `<chat_history>` / 尾包装），
+ *   并在追加成功后给总账记录补上来源楼层；最后统一 `scheduleSave()` 一次。
  */
 import { phoneStore, scheduleSave } from '../../app/store';
 import { displaySettings } from '../../app/display-settings';
-import { appendChatHistoryToLastMessage } from '../../app/chat-body-append';
+import {
+  appendPhoneMessageBlockToLastMessage,
+  buildPhoneMessageBlock,
+  resolveAppendTargetFloor,
+} from '../../app/chat-body-append';
 import {
   callExternalAi,
   extractJsonPayload,
@@ -30,6 +34,7 @@ import {
   getConversationRecords,
   getLocalOutgoingBubbles,
   ingestAutoReplyMessages,
+  linkAppendedMessagesToFloor,
 } from './service';
 import { getSentUserMessagesForConversation } from './outgoing-store';
 
@@ -469,37 +474,55 @@ export async function generateChatReply(
       ? `${reply.time} ${reply.text}`
       : `${reply.time} ${reply.sender} ${reply.text}`);
   }
-  const ingest = ingestAutoReplyMessages(blockLines.join('\n'), { date: nowMs });
+  // V0.2 §6：开启「聊天追加到最后楼层」时，回复直接以带编号的 `<phone_message>` 块追加到最后一楼；
+  // 编号里的楼层 = 追加到的楼层，因此入库前先解析目标楼层。
+  const tailWanted = displaySettings.chatAppendToLastMessage === true;
+  const tailFloor = tailWanted ? resolveAppendTargetFloor() : null;
+  const ingest = ingestAutoReplyMessages(blockLines.join('\n'), {
+    date: nowMs,
+    ...(tailFloor !== null ? { floor: tailFloor, tailAppended: true } : {}),
+  });
   if (ingest.added === 0) {
     return { ok: false, added: 0, error: 'AI 返回的消息没有变化（可能与已有消息重复），未入库。' };
   }
-  // ingestAutoReplyMessages 不 scheduleSave（见 service.ts）：这里统一保存一次。
-  scheduleSave();
-  // 旧版「聊天追加到最后楼层」：把同一份回复以 <chat_history> 尾部追加到最后一楼，
-  // 由正文渲染显示成「尾部追加」卡片；不开启则完全不动酒馆聊天（只留在手机里）。
-  if (displaySettings.chatAppendToLastMessage === true) {
-    try {
-      const appended = await appendChatHistoryToLastMessage({
-        kind: kind === 'group' ? 'group' : 'private',
-        target: name,
-        messages: vetted.replies.map(reply => ({
-          sender: reply.sender,
-          time: reply.time,
-          text: reply.text,
-          kind: 'text',
-        })),
-        nowMs,
-      });
-      if (appended.ok) return { ok: true, added: ingest.added, appended: true };
-      return { ok: true, added: ingest.added, appended: false, tailError: appended.error };
-    } catch (error) {
-      return {
-        ok: true,
-        added: ingest.added,
-        appended: false,
-        tailError: error instanceof Error ? error.message : String(error),
-      };
+
+  // 尾部追加：把同一批已入库消息拼成一个已带 20 位编号的 `<phone_message>` 块，直接追加到最后一楼
+  // 正文末尾（不再包 `<abphone_tail_7f3c91>`，也不再用 `<chat_history>`）。不开启则完全不动酒馆聊天。
+  let appended = false;
+  let tailError: string | undefined;
+  if (tailWanted) {
+    if (tailFloor === null) {
+      tailError = '没有可追加的聊天楼层。';
+    } else {
+      try {
+        const block = buildPhoneMessageBlock({
+          kind: kind === 'group' ? 'group' : 'private',
+          chatCode: ingest.messages[0]?.chatCode ?? '',
+          messages: ingest.messages.map(message => ({
+            id: message.id,
+            seq: message.seq,
+            text: message.text,
+            time: message.time,
+          })),
+        });
+        const appendResult = await appendPhoneMessageBlockToLastMessage({ block, expectedFloor: tailFloor, nowMs });
+        if (appendResult.ok) {
+          // 追加成功才挂来源楼层：删除时先删正文编号行、再删总账；楼层重生成按来源对账。
+          linkAppendedMessagesToFloor(ingest.messages.map(message => message.id), appendResult.floor ?? tailFloor);
+          appended = true;
+        } else {
+          tailError = appendResult.error ?? '追加到酒馆正文失败。';
+        }
+      } catch (error) {
+        tailError = error instanceof Error ? error.message : String(error);
+      }
     }
+  }
+  // ingestAutoReplyMessages 不 scheduleSave（见 service.ts）：这里统一保存一次（含追加后的来源字段）。
+  scheduleSave();
+  if (tailWanted) {
+    if (appended) return { ok: true, added: ingest.added, appended: true };
+    return { ok: true, added: ingest.added, appended: false, ...(tailError !== undefined ? { tailError } : {}) };
   }
   return { ok: true, added: ingest.added };
 }

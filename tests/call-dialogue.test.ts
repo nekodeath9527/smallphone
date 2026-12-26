@@ -124,6 +124,11 @@ function userMessageOf(body: string): string {
   return parsed.messages.filter(item => item.role === 'user').map(item => item.content).join('\n---\n');
 }
 
+function systemMessageOf(body: string): string {
+  const parsed = JSON.parse(body) as { messages: Array<{ role: string; content: string }> };
+  return parsed.messages.filter(item => item.role === 'system').map(item => item.content).join('\n---\n');
+}
+
 function phoneOf(card: CardState): PhoneState {
   return normalizePhoneState((card.modules as UnknownRecord).phone);
 }
@@ -297,6 +302,62 @@ describe('generateCallReply · 用户说话后的回复', () => {
     expect(result.ok).toBe(false);
     expect(result.error).toContain('请先输入你想说的话');
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('call-dialogue · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  it('无上一句对白：system 提示词带当前时间基准，user 措辞保持旧契约', async () => {
+    const card = connectedCard();
+    phoneStore.state = card;
+    installApiConfig();
+    const fetchImpl = makeAiFetch({ thought: '', content: '喂？' });
+    const result = await generateCallGreeting('沐遇露', { fetchImpl, now: FIXED_NOW });
+    expect(result).toMatchObject({ ok: true, applied: true });
+    const sys = systemMessageOf(bodyOf(fetchImpl));
+    expect(sys).toContain('时间规则：没有上一句对白；以当前时间 2026-12-26 15:00 为基准，新对白发生在当前时间。');
+    expect(userMessageOf(bodyOf(fetchImpl))).toContain('向沐遇露发起语音通话，按照格式要求生成语音通话内容');
+  });
+
+  it('已有上一句对白：system 提示词携带上一句时间并要求新对白晚于它', async () => {
+    const card = connectedCard();
+    const old = new Date(2026, 11, 26, 14, 0, 0).getTime();
+    ((card.modules as UnknownRecord).phone as PhoneState).dialogues = [
+      { id: 'old-dialogue', name: '沐遇露', thought: '', content: '上次通话', timestamp: old },
+    ];
+    phoneStore.state = card;
+    installApiConfig();
+    const fetchImpl = makeAiFetch({ thought: '', content: '喂？' });
+    const result = await generateCallGreeting('沐遇露', { fetchImpl, now: FIXED_NOW });
+    expect(result).toMatchObject({ ok: true, applied: true });
+    const sys = systemMessageOf(bodyOf(fetchImpl));
+    expect(sys).toContain('上一句对白时间是 2026-12-26 14:00');
+    expect(sys).toContain('新对白必须发生在它之后（当前时间 2026-12-26 15:00）');
+    const state = phoneOf(card);
+    const latest = state.dialogues[0]!;
+    expect(latest.content).toBe('喂？');
+    expect(latest.timestamp).toBe(FIXED_NOW);
+  });
+
+  it('接听后回复：携带刚生成那一句的时间；新对白时间戳晚于上一句', async () => {
+    const card = connectedCard();
+    phoneStore.state = card;
+    installApiConfig();
+    await generateCallGreeting('沐遇露', { fetchImpl: makeAiFetch({ thought: '', content: '喂？' }), now: FIXED_NOW });
+    const replyFetch = makeAiFetch({ thought: '（在呢）', content: '在呢。' });
+    const later = FIXED_NOW + 60_000;
+    const result = await generateCallReply('沐遇露', '在吗', { fetchImpl: replyFetch, now: later });
+    expect(result).toMatchObject({ ok: true, applied: true });
+    const sys = systemMessageOf(bodyOf(replyFetch));
+    expect(sys).toContain('上一句对白时间是 2026-12-26 15:00');
+    expect(sys).toContain('新对白必须发生在它之后（当前时间 2026-12-26 15:01）');
+    const state = phoneOf(card);
+    expect(state.dialogues).toHaveLength(2);
+    expect(state.dialogues[0]!.content).toBe('在呢。');
+    expect(state.dialogues[0]!.timestamp).toBeGreaterThan(state.dialogues[1]!.timestamp);
+    // user 措辞仍然是旧版同款
+    expect(userMessageOf(bodyOf(replyFetch))).toContain('正在与沐遇露进行语音通话，用户小明说：在吗');
   });
 });
 

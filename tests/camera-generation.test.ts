@@ -168,6 +168,90 @@ describe('camera generation · AI 生成画面（纯生成，不 ingest）', () 
   });
 });
 
+describe('camera generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    const state = createInitialCameraState();
+    state.draft.description = '天台上林小满看晚霞';
+    state.draft.characters = ['林小满'];
+    storeState.appState = makeCard(state);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+  });
+
+  function captureBodies(): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: scenePayload() } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无相册内容：以当前时间为新照片日期与时间基准', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    const result = await generateCameraScene({ fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('相册里还没有照片或视频；新照片的日期与时间以当前时间（2026年12月26日 15:00）为准');
+    expect(user).toContain('"date":"2026年12月26日","time":"15:00"');
+  });
+
+  it('已有照片：提示词携带最新照片时间，新照片日期时间必须晚于它', async () => {
+    configureApi();
+    const state = createInitialCameraState();
+    state.draft.description = '天台上林小满看晚霞';
+    state.draft.characters = ['林小满'];
+    state.photos = [{
+      id: 'old-photo',
+      kind: 'photo',
+      caption: '旧照片',
+      createdAt: new Date(2026, 11, 26, 14, 0, 0).getTime(),
+    } as never];
+    storeState.appState = makeCard(state);
+    const { fetchImpl, bodies } = captureBodies();
+    const result = await generateCameraScene({ fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('已有最新照片/视频的时间是 2026年12月26日 14:00');
+    expect(user).toContain('新照片的日期与时间（2026年12月26日 15:00）必须晚于它');
+    expect(user).toContain('按时间合理顺延');
+    expect(user).toContain('"date":"2026年12月26日","time":"15:00"');
+  });
+
+  it('已有照片与当前时间同一分钟：新照片时间顺延到下一分钟', async () => {
+    configureApi();
+    const state = createInitialCameraState();
+    state.draft.description = '天台上林小满看晚霞';
+    state.draft.characters = ['林小满'];
+    state.photos = [{
+      id: 'old-photo',
+      kind: 'photo',
+      caption: '刚拍的旧照片',
+      createdAt: new Date(2026, 11, 26, 15, 0, 20).getTime(),
+    } as never];
+    storeState.appState = makeCard(state);
+    const { fetchImpl, bodies } = captureBodies();
+    const now = new Date(2026, 11, 26, 15, 0, 40).getTime();
+    const result = await generateCameraScene({ fetchImpl, now });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('已有最新照片/视频的时间是 2026年12月26日 15:00');
+    expect(user).toContain('新照片的日期与时间（2026年12月26日 15:01）必须晚于它');
+  });
+});
+
 describe('camera generation · View 冒烟（拍摄描述面板的 AI 生成按钮）', () => {
   let app: App | null = null;
   let host: HTMLDivElement | null = null;

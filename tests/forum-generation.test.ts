@@ -208,6 +208,78 @@ describe('forum generation · AI 刷新入库', () => {
   });
 });
 
+describe('forum generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    storeState.appState = makeCard();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+  });
+
+  function captureBodies(): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(FORUM_PAYLOAD) } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无已有帖子：提示词带当前时间并要求新帖晚于当前时间', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    await generateForumPosts({ fetchImpl, now: FIXED_NOW });
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('当前时间 2026-12-26 15:00');
+    expect(user).toContain('论坛里目前还没有帖子，新帖的 time 必须晚于 15:00');
+    expect(user).toContain('评论的 time 必须晚于所属帖子的 time');
+  });
+
+  it('已有帖子：提示词携带最新帖子时间（日期 + HH:mm）并要求新帖晚于它', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    await generateForumPosts({ fetchImpl, now: FIXED_NOW });
+    await generateForumPosts({ fetchImpl, now: FIXED_NOW });
+    const second = userOf(bodies[1]!);
+    // FORUM_PAYLOAD 最新一条是 21:00，落库时 createdAt 为 2026-12-26 15:00。
+    expect(second).toContain('已有最新帖子时间是 2026-12-26 21:00');
+    expect(second).toContain('新帖的 time 必须晚于 21:00');
+    expect(second).toContain('按剧情合理顺延');
+    expect(second).toContain('不要生成与它们相同/相近的标题');
+  });
+
+  it('已有帖子早于今天：跨天后基准为当前时间，提示词仍带上上一版时间', async () => {
+    configureApi();
+    (storeState.appState!.modules as Record<string, unknown>).forum = {
+      posts: {
+        old: {
+          title: '跨夜旧帖',
+          time: '23:50',
+          date: '2026-12-25',
+          createdAt: new Date(2026, 11, 25, 23, 50, 0).getTime(),
+        },
+      },
+    };
+    const later = new Date(2026, 11, 26, 0, 10, 0).getTime();
+    const { fetchImpl, bodies } = captureBodies();
+    await generateForumPosts({ fetchImpl, now: later });
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('当前时间 2026-12-26 00:10');
+    expect(user).toContain('已有最新帖子时间是 2026-12-25 23:50');
+    expect(user).toContain('新帖的 time 必须晚于 00:10');
+  });
+});
+
 describe('forum generation · View 冒烟（AI 刷新按钮存在）', () => {
   let app: App | null = null;
   let host: HTMLDivElement | null = null;

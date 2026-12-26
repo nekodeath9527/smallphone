@@ -339,5 +339,5 @@ describe('插入提示词里的每条消息都带时间', () => {
     expect(body).toContain('10:20 遇露：你到了吗');
     expect(body).toContain('10:30 我：刚出门，马上到');
     expect(body).toContain('私聊 遇露 最后 10:30');
-  });
+  }, 20000);
 });

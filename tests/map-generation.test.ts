@@ -224,6 +224,59 @@ describe('map generation · AI 刷新入库', () => {
   });
 });
 
+describe('map generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    storeState.appState = makeCard();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+  });
+
+  function captureBodies(): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(MAP_PAYLOAD) } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无上一版快照：提示词带当前剧情时间，并要求新快照与 events 时间晚于当前时间', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    const result = await generateMapSnapshot({ fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('目前没有上一版地图快照；当前剧情时间：2026年12月26日 15:00');
+    expect(user).toContain('新快照对应的时间必须晚于当前时间');
+    expect(user).toContain('events 的 time 若填写也必须晚于当前时间');
+  });
+
+  it('已有上一版快照：提示词带上上一版快照时间，并要求新快照晚于基准', async () => {
+    configureApi();
+    await generateMapSnapshot({ fetchImpl: captureBodies().fetchImpl, now: FIXED_NOW });
+    const later = new Date(2026, 11, 26, 16, 0, 0).getTime();
+    const second = captureBodies();
+    const result = await generateMapSnapshot({ fetchImpl: second.fetchImpl, now: later });
+    expect(result.ok).toBe(true);
+    const user = userOf(second.bodies[0]!);
+    expect(user).toContain('上一版地图快照时间是 2026年12月26日 15:00');
+    expect(user).toContain('当前剧情时间：2026年12月26日 16:00');
+    expect(user).toContain('新快照对应的时间必须晚于 2026年12月26日 16:00');
+    expect(user).toContain('events 的 time 若填写也必须晚于该基准');
+  });
+});
+
 describe('map generation · View 冒烟（AI 刷新按钮 + notice）', () => {
   let app: App | null = null;
   let host: HTMLDivElement | null = null;

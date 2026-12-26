@@ -88,6 +88,61 @@ function moduleSnapshotInfo(state: CardState): { mapName: string; places: string
   return { mapName, places: names };
 }
 
+/** YYYY-MM-DD / YYYY年M月D日 → 本地日期键；非法返回空串。 */
+function parseDateKey(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const match = /^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/.exec(value.trim());
+  if (!match) return '';
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return '';
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function normalizeHm(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const match = /(\d{1,2})\s*[:：]\s*(\d{1,2})/.exec(value.trim());
+  if (!match) return '';
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return '';
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+interface SnapshotTimeInfo {
+  at: number;
+  label: string;
+}
+
+/** 上一版地图快照的时间：优先快照自带的 date/time，缺省回退到快照 updatedAt。 */
+function readSnapshotTime(state: CardState): SnapshotTimeInfo | null {
+  const raw = (state.modules as UnknownRecord | undefined)?.map;
+  if (!raw || typeof raw !== 'object') return null;
+  const snapshot = (raw as UnknownRecord).snapshot;
+  if (!snapshot || typeof snapshot !== 'object') return null;
+  const record = snapshot as UnknownRecord;
+  const updatedAt = typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt) && record.updatedAt > 0
+    ? record.updatedAt
+    : 0;
+  const rawDate = typeof record.date === 'string' ? record.date.trim() : '';
+  const rawTime = typeof record.time === 'string' ? record.time.trim() : '';
+  const dateKey = parseDateKey(rawDate);
+  const hm = normalizeHm(rawTime);
+  let at = 0;
+  if (dateKey !== '') {
+    const [year, month, day] = dateKey.split('-').map(Number) as [number, number, number];
+    const [hour, minute] = (hm || '00:00').split(':').map(Number) as [number, number];
+    at = new Date(year, month - 1, day, hour, minute, 0, 0).getTime();
+  }
+  if (!Number.isFinite(at) || at <= 0) at = updatedAt;
+  if (at <= 0) return null;
+  const fallback = formatStamp(at);
+  const label = `${rawDate || fallback.date} ${rawTime || fallback.time}`;
+  return { at, label };
+}
+
 /** 当前地图上下文：优先 AI 快照，其次角色卡内置 assets.map（名字 + 地点名）。 */
 export function readCurrentMapContext(state: CardState): { name: string; places: string[]; fromCard: boolean } {
   const snapshotInfo = moduleSnapshotInfo(state);
@@ -125,18 +180,25 @@ export async function generateMapSnapshot(options: GenerationRunOptions = {}): P
   }
   const now = options.now ?? Date.now();
   const stamp = formatStamp(now);
+  const nowLabel = `${stamp.date} ${stamp.time}`;
   const names = readContactNames(state);
   const current = readCurrentMapContext(state);
+  const previous = readSnapshotTime(state);
+  // §5：新快照时间必须晚于上一版快照时间（无快照时以当前剧情时间为基准）。
+  const baselineLabel = previous !== null && previous.at > now ? previous.label : nowLabel;
+  const timeRule = previous !== null
+    ? `上一版地图快照时间是 ${previous.label}；当前剧情时间：${nowLabel}。新快照对应的时间必须晚于 ${baselineLabel}，events 的 time 若填写也必须晚于该基准，并按剧情合理顺延。`
+    : `目前没有上一版地图快照；当前剧情时间：${nowLabel}。本次生成以当前时间为基准，新快照对应的时间必须晚于当前时间，不要写早于当前时间的旧状态；events 的 time 若填写也必须晚于当前时间。`;
   const userParts = [
     '任务：生成手机地图的当前全量快照（覆盖旧快照），要贴合当前剧情时间与人物位置。',
-    `当前剧情时间：${stamp.date} ${stamp.time}。`,
+    timeRule,
     current.name || current.places.length > 0
       ? `当前地图叫「${current.name || '未命名'}」，已有地点：${current.places.join('、')}。请沿用同一世界观，可保留这些地点并补充新地点与最新人物位置。`
       : '当前没有地图数据：请自由创作一个校园或城市的小地图（6–10 个地点，可带 1–2 层子地点）。',
     names.length > 0
       ? `characters 里的人物名只能从这些联系人昵称里选：${names.join('、')}。`
       : '没有联系人信息：characters 可以为空，或只写与地点相关的一般人物，不要编造具体现实人物。',
-    '字段说明：mapName（地图名）；locations 是地点数组，每项 {name, description, status?, icon?, position?, characters?: [{name, location, status?, emotion?, event?}], otherCharacters?: ["..."], subLocations?: [子地点…]}；events 是可选事件数组 [{title, description?, time?, location?}]。',
+    '字段说明：mapName（地图名）；locations 是地点数组，每项 {name, description, status?, icon?, position?, characters?: [{name, location, status?, emotion?, event?}], otherCharacters?: ["..."], subLocations?: [子地点…]}；events 是可选事件数组 [{title, description?, time?, location?}]，time 若填写必须晚于上面的时间基准。',
     '严格输出契约：只输出一个 JSON 对象，不要 Markdown 以外的解释，形状为 {"mapName":"...","locations":[...],"characters":[...],"events":[...]}；locations 6–10 项，characters 0–6 项。',
   ];
   const result = await callExternalAi({

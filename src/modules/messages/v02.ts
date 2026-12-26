@@ -20,7 +20,9 @@ import { markExpandedBubblesSent } from './service';
 import { requestWorldbookSync } from '../../app/worldbook-sync';
 import {
   decodeMessageId20,
+  extractPhoneBlocks,
   isValidMessageId20,
+  parsePhoneMessageBlock,
 } from './core/phone-protocol';
 import {
   derivePhoneMessageBlocks,
@@ -59,6 +61,8 @@ export interface StoredMessage20 {
   sourceFloor?: number;
   /** 编号是从正文行首读回的（写回后固定）；首次派生为 false。 */
   fixedFromText?: boolean;
+  /** V0.2 §6：手机内部生成、直接追加到最后一楼正文 `<phone_message>` 块里的消息（尾部追加）。 */
+  tailAppended?: true;
   unread?: boolean;
   editedAt?: number;
   originalText?: string;
@@ -267,6 +271,7 @@ function normalizeStoredMessage20(value: unknown): StoredMessage20 | null {
     ...(typeof value.sourceChatId === 'string' ? { sourceChatId: value.sourceChatId } : {}),
     ...(typeof value.sourceFloor === 'number' ? { sourceFloor: value.sourceFloor } : {}),
     ...(value.fixedFromText === true ? { fixedFromText: true as const } : {}),
+    ...(value.tailAppended === true ? { tailAppended: true as const } : {}),
     ...(value.unread === true ? { unread: true as const } : {}),
     ...(typeof value.editedAt === 'number' ? { editedAt: value.editedAt } : {}),
     ...(typeof value.originalText === 'string' ? { originalText: value.originalText } : {}),
@@ -307,12 +312,17 @@ export function ingestPhoneMessagesV02(
   },
 ): IngestV02Result {
   const empty: IngestV02Result = { parsed: 0, added: 0, updated: 0, removed: 0, floorTextDirty: false, nextFloorText: null };
-  if (typeof text !== 'string' || !text.includes('<phone_message')) return empty;
+  if (typeof text !== 'string') return empty;
 
   const state = phoneStore.state;
   const floor = Math.min(Math.max(Math.floor(options.floor), 1), 0xffff);
   const date = options.date ?? new Date();
   const sourceChatId = options.sourceChatId ?? readChatId();
+  // 没有 `<phone_message>` 的纯剧情楼层：不派生/不写回编号，但仍要对账——
+  // 整层重新生成/编辑后旧版本的手机消息（尤其 V0.2 §6 尾部追加到该楼的块）应从总账移除。
+  // 没有 chatId（非酒馆环境/单元测试）时保持旧行为：直接跳过。
+  const hasPhoneBlock = text.includes('<phone_message');
+  if (!hasPhoneBlock && sourceChatId === '') return empty;
 
   const derived = derivePhoneMessageBlocks(text, {
     floor,
@@ -452,13 +462,23 @@ export function ingestPhoneMessagesV02(
     }
     // 已存在：仅当正文内容变化时更新（编号固定，一般只会有 fixedFromText 标记差异）。
     const fixedNow = message.fixedId !== null;
+    let touched = false;
     if (existing.text !== message.text || existing.sender !== sender || (existing.fixedFromText === true) !== fixedNow) {
       existing.text = message.text;
       existing.sender = sender;
       existing.conversationName = message.conversationName;
       if (fixedNow) existing.fixedFromText = true;
-      result.updated += 1;
+      touched = true;
     }
+    // 内部生成的消息（自动回复 / AI 回复）原先没有来源；尾部追加后它们出现在楼层正文里，
+    // 首次回扫/捕获时补上来源楼层，之后删除才会按「正文编号行 → 总账」走、楼层重生成也能对账。
+    if (typeof existing.sourceFloor !== 'number' && sourceChatId !== '') {
+      existing.sourceFloor = floor;
+      existing.sourceChatId = sourceChatId;
+      if (fixedNow) existing.fixedFromText = true;
+      touched = true;
+    }
+    if (touched) result.updated += 1;
   }
 
   writeBackRecords(messagesModule, byId);
@@ -566,8 +586,33 @@ export function deleteMessageV02(id: string): DeleteV02Result & { pendingFloor?:
     ok: true,
     floorUpdated: false,
     removed: 0,
-    pendingFloor: { floor: targetFloor, nextText: nextLines.join('\n') },
+    pendingFloor: { floor: targetFloor, nextText: pruneEmptyPhoneMessageBlocks(nextLines.join('\n')) },
   };
+}
+
+/**
+ * 删掉一条消息后，如果它所在的 `<phone_message>` 块已经没有消息行（典型：尾部追加块里只有这一条），
+ * 把空块（头行 + 空壳标签）一并从正文移除，避免正文里残留「0 条消息」的空卡片。
+ * 解析失败 / 头行无效的块不动（留给用户/渲染报错）。没有移除时原样返回。
+ */
+function pruneEmptyPhoneMessageBlocks(text: string): string {
+  let output = text;
+  let changed = false;
+  for (;;) {
+    let removed = false;
+    for (const block of extractPhoneBlocks(output)) {
+      if (block.tag !== 'phone_message') continue;
+      const parsed = parsePhoneMessageBlock(block.body);
+      if (parsed.header === null || parsed.headerError !== null || parsed.rows.length > 0) continue;
+      output = `${output.slice(0, block.start)}${output.slice(block.end)}`;
+      removed = true;
+      changed = true;
+      break;
+    }
+    if (!removed) break;
+  }
+  if (!changed) return text;
+  return output.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /**

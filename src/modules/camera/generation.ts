@@ -26,6 +26,8 @@ export interface CameraSceneResult {
 export interface CameraSceneOptions {
   /** 注入 fetch（测试用）；缺省 globalThis.fetch。 */
   fetchImpl?: ExternalAiFetch;
+  /** 覆盖当前时间（测试用）；缺省 Date.now()。 */
+  now?: number;
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -45,12 +47,53 @@ function contactNames(): string[] {
   return names;
 }
 
-/** 构造用户提示：把拍摄描述扩写成画面文本 + 严格输出契约。 */
-function buildUserPrompt(description: string, characters: string[], contacts: string[]): string {
-  const now = new Date();
-  const dateText = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function formatDateLabel(ms: number): string {
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+interface LatestAlbumTime {
+  at: number;
+  label: string;
+}
+
+/** 相册里最新一张照片/视频的时间（上一版数据时间）；相册为空返回 null。 */
+function readLatestAlbumTime(): LatestAlbumTime | null {
+  const state = phoneStore.state;
+  if (!state) return null;
+  const camera = normalizeCameraState(state.modules?.camera);
+  let latest: LatestAlbumTime | null = null;
+  for (const item of [...camera.photos, ...camera.videos]) {
+    const at = typeof item.createdAt === 'number' && Number.isFinite(item.createdAt) && item.createdAt > 0 ? item.createdAt : 0;
+    if (at <= 0) continue;
+    if (latest === null || at > latest.at) latest = { at, label: formatDateLabel(at) };
+  }
+  return latest;
+}
+
+/** 构造用户提示：时间规则（已有最新照片/视频时间 / 新照片晚于它）+ 拍摄描述 + 严格输出契约。 */
+function buildUserPrompt(
+  description: string,
+  characters: string[],
+  contacts: string[],
+  now: number,
+  latest: LatestAlbumTime | null,
+): string {
+  // 新照片时间必须晚于相册最新一张（分钟粒度严格更晚）且不早于当前时间。
+  const nowMinute = Math.floor(now / 60_000) * 60_000;
+  const latestMinute = latest !== null ? Math.floor(latest.at / 60_000) * 60_000 : null;
+  const baseMs = latestMinute !== null && latestMinute >= nowMinute ? latestMinute + 60_000 : now;
+  const base = new Date(baseMs);
+  const dateText = `${base.getFullYear()}年${base.getMonth() + 1}月${base.getDate()}日`;
+  const timeText = `${pad2(base.getHours())}:${pad2(base.getMinutes())}`;
+  const timeRule = latest !== null
+    ? `已有最新照片/视频的时间是 ${latest.label}；新照片的日期与时间（${dateText} ${timeText}）必须晚于它，按时间合理顺延。`
+    : `相册里还没有照片或视频；新照片的日期与时间以当前时间（${dateText} ${timeText}）为准。`;
   const contactText = contacts.length > 0
     ? `可用人物名（优先从这里选）：${contacts.join('、')}`
     : '可用人物名：没有联系人，画面里不要写具体人名。';
@@ -58,14 +101,15 @@ function buildUserPrompt(description: string, characters: string[], contacts: st
     ? `拍摄者已选中画面人物：${characters.join('、')}（画面要写到这些人）。`
     : '';
   return [
-    `你是手机相机的画面描述器。请把下面这条拍摄描述扩写成一段可直接当照片配文的画面文本，要包含日期（${dateText}）、时间（${hh}:${mm}）与画面细节（光线、场景、人物动作）。`,
+    `你是手机相机的画面描述器。请把下面这条拍摄描述扩写成一段可直接当照片配文的画面文本，要包含日期（${dateText}）、时间（${timeText}）与画面细节（光线、场景、人物动作）。`,
+    timeRule,
     peopleText,
     contactText,
     '拍摄描述：',
     description,
     '要求：',
     '- 只输出一个 JSON 对象，不要输出 Markdown 围栏以外的任何解释或多余文本。',
-    '- JSON 结构：{"date":"' + dateText + '","time":"' + `${hh}:${mm}` + '","image":"扩写后的画面文本（60 字以内，一段话）"}。',
+    '- JSON 结构：{"date":"' + dateText + '","time":"' + timeText + '","image":"扩写后的画面文本（60 字以内，一段话）"}。',
     '- image 为纯文本，不要 HTML/Markdown；人物只能用上面给出的人物名或「我」。',
   ].filter(item => item !== '').join('\n');
 }
@@ -84,9 +128,10 @@ export async function generateCameraScene(options: CameraSceneOptions = {}): Pro
   if (!isExternalAiConfigured('camera')) {
     return { ok: false, error: '未配置外部 API：请到「设置 → API 配置」填写地址、密钥与模型并保存后再试。' };
   }
+  const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
   const result = await callExternalAi({
     view: 'camera',
-    user: buildUserPrompt(draft.description.trim(), draft.characters, contactNames()),
+    user: buildUserPrompt(draft.description.trim(), draft.characters, contactNames(), now, readLatestAlbumTime()),
     timeoutMs: 45_000,
     fetchImpl: options.fetchImpl,
   });

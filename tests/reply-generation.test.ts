@@ -53,6 +53,8 @@ import { phoneStore, scheduleSave } from '../src/app/store';
 import { reactive } from 'vue';
 import ChatDetail from '../src/modules/messages/ui/ChatDetail.vue';
 import { generateChatReply } from '../src/modules/messages/reply-generation';
+import { displaySettings } from '../src/app/display-settings';
+import { parseChatBodyBlocks } from '../src/app/chat-body-format';
 import {
   getConversationRecords,
   getLocalOutgoingBubbles,
@@ -675,5 +677,115 @@ describe('ChatDetail · 1.2.0 发消息后自动回复', () => {
       globalThis.fetch = originalFetch;
       app.unmount();
     }
+  });
+});
+
+describe('generateChatReply · V0.2 §6 尾部追加直接写带编号的 phone_message 块', () => {
+  function setChat(messages: Array<Record<string, unknown>>): void {
+    hoisted.getContextMock.mockReturnValue({
+      chatId: 'chat-reply-1',
+      chat: messages,
+      eventSource: { on: () => {}, removeListener: () => {} },
+      eventTypes: { GENERATION_ENDED: 'generation_ended' },
+    } as any);
+  }
+
+  afterEach(() => {
+    displaySettings.chatAppendToLastMessage = false;
+  });
+
+  it('开启：最后一楼末尾直接追加带 20 位编号的 phone_message 块；编号=总账编号、来源楼层回填、无尾包装', async () => {
+    const state = makeState({ contacts: [{ name: '沐遇露', nickname: '奈奈', roleCode: 0x01 }] });
+    phoneStore.state = state;
+    records = recordsOf(state);
+    seedRecord({});
+    const chat: Array<Record<string, unknown>> = [{ mes: '上一楼剧情正文。', is_system: false }];
+    setChat(chat);
+    displaySettings.chatAppendToLastMessage = true;
+    installApiConfig('privateChat');
+    const fetchImpl = makeAiFetch({ messages: [{ t: 'text', c: '嗯', time: '02:30' }, { t: 'text', c: '那我在楼下等你', time: '02:31' }] });
+    const result = await generateChatReply('private', '奈奈', { fetchImpl, now: new Date('2025-09-05T02:25:00').getTime() });
+
+    expect(result).toMatchObject({ ok: true, added: 2, appended: true });
+    const mes = chat[0]!.mes as string;
+    expect(mes.startsWith('上一楼剧情正文。\n\n<phone_message>')).toBe(true);
+    expect(mes).not.toContain('abphone_tail');
+    expect(mes).not.toContain('chat_history');
+    const blocks = parseChatBodyBlocks(mes);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]!.kind).toBe('phone_message');
+    const phoneChat = blocks[0]!.phoneChat!;
+    expect(phoneChat.kind).toBe('private');
+    expect(phoneChat.chatCode).toBe('0001');
+    expect(phoneChat.rows).toHaveLength(2);
+    expect(phoneChat.rows.map(row => row.text)).toEqual(['嗯', '那我在楼下等你']);
+    // 联系人发言不能被当成「我」：seq 不是 00、me=false。
+    expect(phoneChat.rows.map(row => row.seq)).toEqual(['01', '01']);
+    expect(phoneChat.rows.every(row => row.me === false)).toBe(true);
+
+    const added = getConversationRecords('private', '奈奈').filter(record => record.v20 === true);
+    expect(added).toHaveLength(2);
+    // 正文行首编号 = 总账记录编号（后续回扫以正文编号为准，不再重算）。
+    expect(phoneChat.rows.map(row => row.id)).toEqual(added.map(record => record.id));
+    expect(added.map(record => record.seq)).toEqual(['01', '01']);
+    expect(added.map(record => record.roleCode)).toEqual([1, 1]);
+    for (const record of added) {
+      expect(record.sourceChatId).toBe('chat-reply-1');
+      expect(record.sourceFloor).toBe(1);
+      expect(record.tailAppended).toBe(true);
+      expect(record.fixedFromText).toBe(true);
+    }
+    expect(scheduleSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('群聊：追加块是群聊头行 + 发言人序号；同样带编号、无尾包装', async () => {
+    const state = makeState({
+      contacts: [
+        { name: '张鹏', nickname: '张鹏', roleCode: 0x02 },
+        { name: '沐遇露', nickname: '奈奈', roleCode: 0x01 },
+      ],
+      groups: [{ name: '摄影社', mainMembers: ['张鹏', '奈奈'] }],
+    });
+    (state.modules as UnknownRecord).chats = { entries: {} };
+    phoneStore.state = state;
+    records = recordsOf(state);
+    const chat: Array<Record<string, unknown>> = [{ mes: '社团活动正文。', is_system: false }];
+    setChat(chat);
+    displaySettings.chatAppendToLastMessage = true;
+    installApiConfig('groupChat');
+    const fetchImpl = makeAiFetch({ messages: [{ t: 'text', c: '今晚拍夜景吗？', sender: '张鹏', time: '02:30' }, { t: 'text', c: '好啊', sender: '奈奈', time: '02:31' }] });
+    const result = await generateChatReply('group', '摄影社', { fetchImpl, now: new Date('2025-09-05T02:25:00').getTime() });
+    expect(result).toMatchObject({ ok: true, added: 2, appended: true });
+    const mes = chat[0]!.mes as string;
+    expect(mes).toContain('</phone_message>');
+    const blocks = parseChatBodyBlocks(mes);
+    expect(blocks).toHaveLength(1);
+    const phoneChat = blocks[0]!.phoneChat!;
+    expect(phoneChat.kind).toBe('group');
+    expect(phoneChat.rows.map(row => row.seq)).toEqual(['02', '01']);
+    expect(phoneChat.rows.map(row => row.me)).toEqual([false, false]);
+    const added = getConversationRecords('group', '摄影社');
+    expect(added).toHaveLength(2);
+    expect(added.map(record => record.seq)).toEqual(['02', '01']);
+    expect(phoneChat.rows.map(row => row.id)).toEqual(added.map(record => record.id));
+  });
+
+  it('未开启：最后一楼正文保持原样，不追加也不改楼层', async () => {
+    const state = makeState({ contacts: [{ name: '沐遇露', nickname: '奈奈', roleCode: 0x01 }] });
+    phoneStore.state = state;
+    records = recordsOf(state);
+    const chat: Array<Record<string, unknown>> = [{ mes: '上一楼剧情正文。', is_system: false }];
+    setChat(chat);
+    installApiConfig('privateChat');
+    const fetchImpl = makeAiFetch({ messages: [{ t: 'text', c: '嗯', time: '02:30' }] });
+    const result = await generateChatReply('private', '奈奈', { fetchImpl, now: new Date('2025-09-05T02:25:00').getTime() });
+    expect(result).toMatchObject({ ok: true, added: 1 });
+    expect(result.appended).toBeUndefined();
+    expect(chat[0]!.mes).toBe('上一楼剧情正文。');
+    const added = getConversationRecords('private', '奈奈');
+    expect(added).toHaveLength(1);
+    expect(added[0]!.seq).toBe('01');
+    expect(added[0]!.tailAppended).toBeUndefined();
+    expect('sourceFloor' in added[0]!).toBe(false);
   });
 });

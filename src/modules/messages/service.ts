@@ -18,6 +18,7 @@ import { reactive } from 'vue';
 import { phoneStore, scheduleSave } from '../../app/store';
 import { readHistoryReadCount } from '../../app/display-settings';
 import type { ConversationKind } from '../../shared/types';
+import type { CardState } from '../../core/card-state';
 import { getContext, onTavernEvent, type TavernUnsubscribe } from '../../platform/tavern';
 import {
   encodeMessageId,
@@ -36,7 +37,7 @@ import {
   isValidMessageId20,
 } from './core/phone-protocol';
 import { saveSentUserMessage } from './outgoing-store';
-import { upsertChatEntry } from './core/chat-registry';
+import { contactSeqByName, upsertChatEntry } from './core/chat-registry';
 import {
   findConflicts,
   planConflictResolution,
@@ -107,6 +108,11 @@ export interface StoredMessage {
   v20?: true;
   /** V0.2：编号是从正文行首读回的（写回后固定）。 */
   fixedFromText?: boolean;
+  /**
+   * V0.2 §6：这条消息是手机内部生成、直接追加到最后一楼正文的 `<phone_message>` 块里的。
+   * 正文卡片的「尾部追加」徽标 / 默认折叠靠它识别（格式本身不再有尾包装）。
+   */
+  tailAppended?: boolean;
 }
 
 /** `state.modules.messages` 的形状。 */
@@ -242,6 +248,7 @@ function normalizeStoredMessage(value: unknown): StoredMessage | null {
     ...(typeof value.perspective === 'string' ? { perspective: value.perspective } : {}),
     ...(value.v20 === true ? { v20: true as const } : {}),
     ...(value.fixedFromText === true ? { fixedFromText: true as const } : {}),
+    ...(value.tailAppended === true ? { tailAppended: true as const } : {}),
   };
 }
 
@@ -1277,11 +1284,89 @@ export function captureAssistantMessageText(text: string, options: CaptureTextOp
 export interface IngestAutoReplyMessagesOptions {
   /** 消息只写 HH:mm，日期取这一天的本地墙上日期；缺省用当前时间。 */
   date?: number | string | Date;
+  /**
+   * 20 位编号里的楼层（1 开始）。缺省用当前聊天长度 + 1。
+   * V0.2 §6 尾部追加：消息块直接追加到最后一楼正文，编号楼层 = 该楼层，由调用方传入。
+   */
+  floor?: number;
+  /** 这批消息会直接追加到最后一楼正文的 `<phone_message>` 块（带编号）→ 标为尾部追加。 */
+  tailAppended?: boolean;
+}
+
+/** 内部生成并入库的一条消息（供调用方拼尾部 `<phone_message>` 块 / 回写来源）。 */
+export interface IngestedInternalMessage {
+  /** 20 位消息编号。 */
+  id: string;
+  /** 4 位 hex 聊天编号。 */
+  chatCode: string;
+  /** 发送者序号（2 位 hex；00=我）。 */
+  seq: string;
+  /** 发送者网名。 */
+  sender: string;
+  text: string;
+  /** 展示时间（HH:mm 或 HH:mm:ss）。 */
+  time: string;
+  type: 'private' | 'group';
+  conversationName: string;
 }
 
 export interface IngestAutoReplyMessagesResult {
   /** 实际新增的条数。 */
   added: number;
+  /** 本次新增的消息（按入库顺序；供尾部追加块使用）。 */
+  messages: IngestedInternalMessage[];
+}
+
+/**
+ * 内部生成消息的发送者序号（V0.2：seq 00 = 我；联系人消息不能标成 00，否则聊天详情会当「我」靠右显示）。
+ * 优先联系人自己的 roleCode；找不到（或 roleCode 误为 0）时用与旧管线一致的稳定哈希码（10–FF）。
+ */
+function internalSenderSeq(state: CardState, sender: string): string {
+  const direct = contactSeqByName(state, sender);
+  if (direct !== null && direct !== '00') return direct;
+  let hash = 0x811c9dc5;
+  for (const char of sender) {
+    hash ^= char.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return (0x10 + (hash % 0xf0)).toString(16).toUpperCase().padStart(2, '0');
+}
+
+/**
+ * 尾部追加成功后，把刚入库的消息挂上来源楼层（sourceChatId / sourceFloor）。
+ * 这样删除走「先删楼层正文里的编号行、再删总账」，楼层重新生成时也会按来源对账清掉。
+ * 返回成功挂上来源的条数。
+ */
+export function linkAppendedMessagesToFloor(
+  ids: readonly string[],
+  floor: number,
+  chatId?: string,
+): number {
+  const state = phoneStore.state;
+  if (!state || !Array.isArray(ids) || ids.length === 0) return 0;
+  const messagesModule = ensureMessagesState();
+  if (!messagesModule) return 0;
+  const wanted = new Set(ids);
+  const sourceChatId = typeof chatId === 'string' ? chatId : readChatId();
+  let linked = 0;
+  for (const raw of messagesModule.records as unknown[]) {
+    if (!isRecord(raw) || typeof raw.id !== 'string' || !wanted.has(raw.id)) continue;
+    let changed = false;
+    if (typeof raw.sourceFloor !== 'number' || !Number.isFinite(raw.sourceFloor)) {
+      raw.sourceFloor = floor;
+      changed = true;
+    }
+    if (sourceChatId !== '' && raw.sourceChatId !== sourceChatId) {
+      raw.sourceChatId = sourceChatId;
+      changed = true;
+    }
+    if (raw.tailAppended !== true) {
+      raw.tailAppended = true;
+      changed = true;
+    }
+    if (changed) linked += 1;
+  }
+  return linked;
 }
 
 /** 内部生成的一条消息（解析后的结构化形态）。 */
@@ -1361,14 +1446,16 @@ function lastMinuteOfConversation(
  * - 每条消息 20 位编号（楼层 + 时间 + 聊天编号）；聊天编号取会话注册表（没有则分配）；
  * - **时间强制顺延（§5）**：每条消息的时间必须晚于该会话最后一条消息（含本批前面的），
  *   不满足时自动 +1 分钟顺延；
- * - 不写 sourceChatId / sourceFloor（不挂楼层，不被重生成对账清掉）；
+ * - 默认不写 sourceChatId / sourceFloor（不挂楼层，不被重生成对账清掉）；
+ *   V0.2 §6 尾部追加时会直接写进最后一楼正文（带编号的 `<phone_message>` 块），
+ *   调用方在追加成功后用 `linkAppendedMessagesToFloor` 补上来源楼层；
  * - 一律标未读；只写内存总账，不调用 scheduleSave（调用方统一保存）。
  */
 export function ingestAutoReplyMessages(
   text: string,
   options: IngestAutoReplyMessagesOptions = {},
 ): IngestAutoReplyMessagesResult {
-  const empty: IngestAutoReplyMessagesResult = { added: 0 };
+  const empty: IngestAutoReplyMessagesResult = { added: 0, messages: [] };
   if (typeof text !== 'string' || text.trim() === '') return empty;
   if (!phoneStore.state) return empty;
   const state = phoneStore.state;
@@ -1403,14 +1490,20 @@ export function ingestAutoReplyMessages(
   const date = typeof rawDate === 'number' ? new Date(rawDate) : rawDate instanceof Date ? rawDate : new Date();
   const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   let floor = 1;
-  try {
-    const context = getContext();
-    floor = Math.min(Math.max(Array.isArray(context.chat) ? context.chat.length + 1 : 1, 1), 0xffff);
-  } catch {
-    floor = 1;
+  if (typeof options.floor === 'number' && Number.isFinite(options.floor)) {
+    floor = Math.min(Math.max(Math.floor(options.floor), 1), 0xffff);
+  } else {
+    try {
+      const context = getContext();
+      floor = Math.min(Math.max(Array.isArray(context.chat) ? context.chat.length + 1 : 1, 1), 0xffff);
+    } catch {
+      floor = 1;
+    }
   }
+  const tailAppended = options.tailAppended === true;
 
   let added = 0;
+  const addedMessages: IngestedInternalMessage[] = [];
   for (const row of rows) {
     // 聊天编号（注册表分配；分配后不变）。
     const upsert = upsertChatEntry(state, {
@@ -1451,6 +1544,10 @@ export function ingestAutoReplyMessages(
       ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
       : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
     const dateTime = `${day} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
+    // V0.2：发送者序号 = 发言人自己的角色码（00=我）。联系人/群成员的消息不能用 00，
+    // 否则聊天详情按「seq 00 = 我」把它显示到我方右侧气泡里。
+    const seq = internalSenderSeq(state, row.sender);
+    const roleCode = parseInt(seq, 16);
 
     const record: Record<string, unknown> = {
       id,
@@ -1466,16 +1563,27 @@ export function ingestAutoReplyMessages(
       dateTime,
       time: displayTime,
       floor,
-      roleCode: row.kind === 'group' ? 0 : 0,
+      roleCode,
       chatCode,
-      seq: '00',
+      seq,
       perspective: '00',
       v20: true,
       unread: true,
+      ...(tailAppended ? { tailAppended: true as const, fixedFromText: true as const } : {}),
     };
     records.push(record);
     lastByKey.set(key, { lastMinute: hour * 60 + minute, lastId: id });
     added += 1;
+    addedMessages.push({
+      id,
+      chatCode,
+      seq,
+      sender: row.sender,
+      text: row.text,
+      time: displayTime,
+      type: row.kind === 'group' ? 'group' : 'private',
+      conversationName: row.conversationName,
+    });
   }
 
   if (added > 0) {
@@ -1486,7 +1594,7 @@ export function ingestAutoReplyMessages(
       return l < r ? -1 : l > r ? 1 : 0;
     });
   }
-  return { added };
+  return { added, messages: addedMessages };
 }
 
 interface ChatMessageLike {

@@ -187,6 +187,55 @@ describe('live generation · AI 刷新入库', () => {
   });
 });
 
+describe('live generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    storeState.appState = makeCard();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+  });
+
+  function captureBodies(): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(ROOMS_PAYLOAD) } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无已有直播间：提示词以当前剧情时间为基准', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    await generateLiveRooms({ fetchImpl, now: FIXED_NOW });
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('当前剧情时间：2026年12月26日 15:00');
+    expect(user).toContain('直播广场当前为空，生成第一批直播间；以当前剧情时间 2026年12月26日 15:00 为基准');
+  });
+
+  it('已有直播间：提示词携带最新开播时间并要求新直播间晚于它', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    await generateLiveRooms({ fetchImpl, now: FIXED_NOW });
+    await generateLiveRooms({ fetchImpl, now: new Date(2026, 11, 26, 16, 0, 0).getTime() });
+    const second = userOf(bodies[1]!);
+    expect(second).toContain('已有直播间的最新开播时间是 2026年12月26日 15:00');
+    expect(second).toContain('新直播间的时间必须晚于它并按剧情合理顺延');
+    expect(second).toContain('已有直播间（不要重复，可补充新的）');
+    expect(second).toContain('2026年12月26日 15:00');
+  });
+});
+
 describe('live generation · View 冒烟（AI 刷新按钮 + notice）', () => {
   let app: App | null = null;
   let host: HTMLDivElement | null = null;

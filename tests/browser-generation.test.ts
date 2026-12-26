@@ -257,6 +257,97 @@ describe('browser generation · AI 搜索入库', () => {
   });
 });
 
+describe('browser generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    storeState.appState = makeCard();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+  });
+
+  function captureBodies(): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(SEARCH_PAYLOAD) } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无搜索记录：提示词带当前剧情时间，并约束 publishedAt 不得晚于当前剧情日期', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    const result = await generateSearchResults('期末复习', { fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('当前剧情时间：2026年12月26日 15:00；此前没有搜索记录，本次搜索以当前剧情时间为基准');
+    expect(user).toContain('publishedAt（可选）是发布时间：不得晚于当前剧情日期 2026年12月26日');
+    expect(user).not.toContain('上次搜索时间是');
+  });
+
+  it('已有搜索记录：提示词带上上次搜索时间并要求新搜索晚于它', async () => {
+    configureApi();
+    storeState.appState = makeCard(seedBrowser());
+    const { fetchImpl, bodies } = captureBodies();
+    const result = await generateSearchResults('期末复习', { fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('上次搜索时间是 2026年12月1日 08:00');
+    expect(user).toContain('新搜索的时间必须晚于它');
+    expect(user).toContain('最近搜索记录（从新到旧，供参考）：[2026年12月1日 08:00] 期末复习');
+    expect(user).toContain('若描述的是上次搜索之后新发布/更新的内容，publishedAt 应晚于上次搜索时间 2026年12月1日 08:00');
+    expect(user).toContain('不得晚于当前剧情日期 2026年12月26日');
+  });
+
+  it('View 先写入的本次本地搜索记录不算上一版数据（排除 in-flight 当前词）', async () => {
+    configureApi();
+    const seeded = seedBrowser();
+    const oldAt = new Date(2026, 11, 26, 14, 0, 0).getTime();
+    storeState.appState = makeCard({
+      ...seeded,
+      searches: [
+        {
+          id: 'bsearch-current',
+          query: '期末复习',
+          normalizedQuery: '期末复习',
+          resultIds: seeded.searches[0]!.resultIds,
+          at: FIXED_NOW - 200,
+          date: '2026年12月26日',
+          time: '15:00',
+          source: 'local',
+        },
+        {
+          id: 'bsearch-old',
+          query: '校园地图',
+          normalizedQuery: '校园地图',
+          resultIds: [],
+          at: oldAt,
+          date: '2026年12月26日',
+          time: '14:00',
+          source: 'local',
+        },
+      ],
+    });
+    const { fetchImpl, bodies } = captureBodies();
+    const result = await generateSearchResults('期末复习', { fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('上次搜索时间是 2026年12月26日 14:00');
+    expect(user).not.toContain('上次搜索时间是 2026年12月26日 15:00');
+    expect(user).toContain('最近搜索记录（从新到旧，供参考）：[2026年12月26日 14:00] 校园地图');
+  });
+});
+
 describe('browser generation · View 冒烟（搜索 → AI 结果展示 / 未配置提示）', () => {
   let app: App | null = null;
   let host: HTMLDivElement | null = null;

@@ -22,7 +22,9 @@ vi.mock('../src/modules/messages', () => ({
   deleteStoredMessage: () => ({ ok: true }),
   deleteStoredMessages: () => ({ ok: true, deleted: [], failed: [] }),
   getPendingUndo: () => null,
+  getSentUserMessagesForCharacter: () => [],
   listMessageConflicts: () => [],
+  removeSentUserMessage: () => false,
   resolveMessageConflict: () => ({ ok: true, changed: 0 }),
   scanAssistantMessagesForPhone: () => ({
     scanned: 0, parsed: 0, added: 0, updated: 0,

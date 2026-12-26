@@ -57,6 +57,8 @@ export interface UtilityWorldbookResult {
 export interface UtilityGenerationOptions {
   /** 注入 fetch（测试用）；缺省 globalThis.fetch。 */
   fetchImpl?: ExternalAiFetch;
+  /** 覆盖当前时间（测试用）；缺省 Date.now()。 */
+  now?: number;
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -67,6 +69,36 @@ function asRecord(value: unknown): UnknownRecord {
 
 function textOf(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function formatDateTime(ms: number): string {
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+interface ExistingDraftTimeInfo {
+  at: number;
+  label: string;
+}
+
+/** 上一版数据时间：已有最新人物草稿的创建/更新时间；没有草稿返回 null。 */
+function readExistingDraftTime(): ExistingDraftTimeInfo | null {
+  const raw = phoneStore.state ? (phoneStore.state.modules as UnknownRecord | undefined)?.utility : undefined;
+  const utility = normalizeUtilityState(raw);
+  let latest: ExistingDraftTimeInfo | null = null;
+  for (const draft of utility.drafts) {
+    const created = typeof draft.createdAt === 'number' && Number.isFinite(draft.createdAt) && draft.createdAt > 0 ? draft.createdAt : 0;
+    const updated = typeof draft.updatedAt === 'number' && Number.isFinite(draft.updatedAt) && draft.updatedAt > 0 ? draft.updatedAt : 0;
+    const at = Math.max(created, updated);
+    if (at <= 0) continue;
+    if (latest === null || at > latest.at) latest = { at, label: formatDateTime(at) };
+  }
+  return latest;
 }
 
 /** 当前联系人昵称列表（供 AI 参考避免撞名）；只读，不改 state。 */
@@ -96,13 +128,18 @@ function knownInfoText(): string {
   return parts.length > 0 ? parts.join('；') : '目前没有已填写的设定，请按剧情自由发挥。';
 }
 
-/** 构造用户提示：生成 1–3 个剧情人物 + 严格输出契约。 */
-function buildUserPrompt(contacts: string[]): string {
+/** 构造用户提示：当前时间 + 上一批草稿时间 / 晚于它 + 生成 1–3 个剧情人物 + 严格输出契约。 */
+function buildUserPrompt(contacts: string[], previous: ExistingDraftTimeInfo | null, now: number): string {
   const contactText = contacts.length > 0
     ? `现有手机联系人（避免重名）：${contacts.join('、')}`
     : '现有手机联系人：暂无。';
+  const nowLabel = formatDateTime(now);
+  const timeRule = previous !== null
+    ? `当前时间 ${nowLabel}；已有最新人物草稿的时间是 ${previous.label}。本次生成的新人物设定属于当前剧情，必须晚于上一批草稿的时间（${previous.label}），不要早于它。`
+    : `当前时间 ${nowLabel}；目前没有上一批人物草稿，以当前剧情时间为基准，人物设定不要早于当前时间。`;
   return [
     '你是剧情人物设定生成器。请根据当前剧情生成 1 到 3 个丰满立体的剧情人物（新配角即可，不要照抄现有联系人）。',
+    timeRule,
     contactText,
     `已知信息：${knownInfoText()}`,
     '要求：',
@@ -158,9 +195,10 @@ export async function generatePlotCharacters(options: UtilityGenerationOptions =
   if (!isExternalAiConfigured('plotCharacters')) {
     return { ok: false, error: '未配置外部 API：请到「设置 → API 配置」填写地址、密钥与模型并保存后再试。' };
   }
+  const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
   const result = await callExternalAi({
     view: 'plotCharacters',
-    user: buildUserPrompt(contactNames()),
+    user: buildUserPrompt(contactNames(), readExistingDraftTime(), now),
     timeoutMs: 45_000,
     fetchImpl: options.fetchImpl,
   });
@@ -176,7 +214,6 @@ export async function generatePlotCharacters(options: UtilityGenerationOptions =
 
   // 走现有草稿/预览路径：每个 AI 人物经 normalizeCharacterDraft 校验后本地生成草稿
   // （origin='local'，与本地「生成草稿」一致——加入通讯录仍由用户在预览里确认）。
-  const now = Date.now();
   let lastState: unknown = state.modules?.utility;
   let savedNames = 0;
   for (const character of characters) {

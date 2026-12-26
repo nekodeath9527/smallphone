@@ -1,12 +1,16 @@
 /**
- * 消息管理（只读）的视图模型。
+ * 消息管理（只读总账 + 当前角色本机用户消息）的视图模型。
  *
- * 数据源：`state.modules.messages.records`（task-3 的 StoredMessage[]，按 id 升序稳定排序）。
- * 字段（以 ui-shell 回复为准）：
- *   { id, kind: 'private'|'group', conversationName, sender, text, quotedId, quotedIds,
- *     quotedSender, mentions, mentionedNames, dateTime, time, floor, roleCode }
+ * 数据源：
+ *  - `state.modules.messages.records`（task-3 的 StoredMessage[]，按 id 升序稳定排序）；
+ *  - 当前角色本机保存的用户预发送消息（outgoing-store，只在本机 localStorage，不进总账/角色卡）。
  *
- * 本文件只读取并整理为显示行；不修改 records，也不提供删除/编辑。
+ * 合并规则（与 ChatDetail 一致）：
+ *  - 总账记录与本机副本同编号时以总账为准（只显示 records 那条，避免 AI 转写/复述后重复）；
+ *  - 本机消息不算未读（`unread` 恒为 false，「只看未读」时排除）；
+ *  - 搜索范围：编号 / 会话名 / 正文 / 发言人（本机消息的发言人为「我」）。
+ *
+ * 本文件只读取并整理为显示行；不修改 records，也不改本机存储（删除由 View 调 removeSentUserMessage）。
  */
 
 export interface MessageManagerRow {
@@ -19,6 +23,8 @@ export interface MessageManagerRow {
   summary: string;
   fullText: string;
   unread: boolean;
+  /** true = 当前角色本机保存的用户预发送消息（不进总账；删除只移除本机副本）。 */
+  local: boolean;
 }
 
 export type MessageManagerKindFilter = 'all' | 'private' | 'group';
@@ -30,11 +36,34 @@ export interface MessageManagerFilters {
   unreadOnly?: boolean;
 }
 
+/**
+ * 视图模型需要的最小「本机用户消息」形状（`SentUserMessage` 满足）。
+ * 只读取展示所需字段；`avatar` 归属由调用方先通过 `getSentUserMessagesForCharacter` 过滤。
+ */
+export interface MessageManagerLocalMessage {
+  id: string;
+  kind?: 'private' | 'group' | string;
+  conversationName?: string;
+  text?: string;
+  time?: string;
+  dateTime?: string;
+  createdAt?: number;
+  avatar?: string;
+}
+
 export interface MessageManagerViewModel {
-  /** 总账里的全部记录数（不受筛选影响）。 */
+  /** 总账里的全部记录数（不受筛选影响；不含本机用户消息）。 */
   total: number;
-  /** 符合当前搜索/筛选条件的记录数（未截断前）。 */
+  /** 当前角色本机保存、且与总账去重后的用户消息数（不含在 total 里；不受筛选影响）。 */
+  localTotal: number;
+  /** 总账 + 本机用户消息（去重后）的总条数，即列表可显示的基数。 */
+  combinedTotal: number;
+  /** 符合当前搜索/筛选条件的条数（未截断前，含本机用户消息；「只看未读」时不含本机）。 */
   matched: number;
+  /** 匹配的总账记录数。 */
+  matchedRecords: number;
+  /** 匹配的本机用户消息数。 */
+  matchedLocal: number;
   rows: MessageManagerRow[];
   hasMore: boolean;
   readable: boolean;
@@ -190,6 +219,7 @@ function normalizeRecord(raw: unknown, index: number): PreparedRow | null {
       summary,
       fullText,
       unread: false,
+      local: false,
       kind: 'all',
       sortMs: 0,
       order: index,
@@ -248,6 +278,65 @@ function normalizeRecord(raw: unknown, index: number): PreparedRow | null {
     summary,
     fullText,
     unread: raw.unread === true,
+    local: false,
+    kind,
+    sortMs,
+    order: index,
+  };
+}
+
+/** 把一条本机保存的用户预发送消息整理成显示行；形状不对/没有编号返回 null。 */
+function normalizeLocalMessage(raw: unknown, index: number): PreparedRow | null {
+  if (!isRecord(raw)) return null;
+  const id = text(raw.id);
+  if (!id) return null;
+  const kindRaw = text(raw.kind);
+  const kind: MessageManagerKindFilter = kindRaw === 'group' ? 'group' : kindRaw === 'private' ? 'private' : 'all';
+  const kindLabel = kind === 'group' ? '群聊' : kind === 'private' ? '私聊' : '';
+  const conversation = text(raw.conversationName) || '未命名会话';
+  const body = text(raw.text);
+  const decoded = decodeIdTime(id);
+  const numeric = numericMs(raw.createdAt);
+  const dateTimeField = text(raw.dateTime).replace('T', ' ');
+  const timeField = text(raw.time);
+
+  let sortMs = 0;
+  if (dateTimeField) sortMs = parseDateTimeMs(dateTimeField);
+  if (!sortMs && numeric) sortMs = numeric;
+  if (!sortMs && decoded) sortMs = decoded.timeMs;
+
+  let timeLabel = '';
+  if (dateTimeField) {
+    const datePart = dateTimeField.slice(0, 10);
+    const hasDate = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(datePart);
+    if (hasDate) {
+      const clock = timeField || timeFromDateTime(dateTimeField) || decoded?.time || '';
+      timeLabel = clock ? `${datePart} ${clock}` : dateTimeField;
+    } else {
+      timeLabel = timeField && dateTimeField !== timeField ? `${dateTimeField} ${timeField}` : dateTimeField;
+    }
+  } else if (decoded) {
+    timeLabel = `${decoded.dateTime.slice(0, 10)} ${timeField || decoded.time}`;
+  } else if (numeric) {
+    timeLabel = formatMs(numeric);
+  } else if (timeField) {
+    timeLabel = timeField;
+  }
+  if (!timeLabel) timeLabel = '时间未知';
+
+  const { summary, fullText } = summarize(body);
+  return {
+    key: `local-${id}-${index}`,
+    id,
+    kindLabel,
+    conversation,
+    // 本机用户消息的发言人固定为「我」，与聊天详情右侧气泡一致；搜索「我」也能命中。
+    sender: '我',
+    timeLabel,
+    summary,
+    fullText,
+    unread: false,
+    local: true,
     kind,
     sortMs,
     order: index,
@@ -271,6 +360,7 @@ export function buildMessageManagerViewModel(
   moduleState: unknown,
   limit = 50,
   filters: MessageManagerFilters = {},
+  localMessages: readonly MessageManagerLocalMessage[] = [],
 ): MessageManagerViewModel {
   const { list, readable } = extractRecords(moduleState);
   const total = list.length;
@@ -279,28 +369,65 @@ export function buildMessageManagerViewModel(
     filters.kind === 'private' || filters.kind === 'group' ? filters.kind : 'all';
   const unreadOnly = filters.unreadOnly === true;
   const filtered = query !== '' || kindFilter !== 'all' || unreadOnly;
-  if (!readable || total === 0) return { total, matched: 0, rows: [], hasMore: false, readable, filtered };
+  if (!readable) {
+    return {
+      total,
+      localTotal: 0,
+      combinedTotal: total,
+      matched: 0,
+      matchedRecords: 0,
+      matchedLocal: 0,
+      rows: [],
+      hasMore: false,
+      readable: false,
+      filtered,
+    };
+  }
 
   const prepared: PreparedRow[] = [];
+  const recordIds = new Set<string>();
   for (let index = 0; index < list.length; index++) {
     const row = normalizeRecord(list[index], index);
-    if (row) prepared.push(row);
+    if (row) {
+      prepared.push(row);
+      if (row.id) recordIds.add(row.id);
+    }
   }
+
+  // 合并当前角色的本机用户消息：
+  // - 同编号在总账已存在（AI 转写/复述了用户消息）→ 以 records 为准，跳过本机副本；
+  // - 本机条目自身重复只留第一条；
+  // - 本机消息永远不算未读。
+  const localRows: PreparedRow[] = [];
+  const seenLocal = new Set<string>();
+  const localList: readonly unknown[] = Array.isArray(localMessages) ? localMessages : [];
+  for (let index = 0; index < localList.length; index++) {
+    const row = normalizeLocalMessage(localList[index], index);
+    if (!row) continue;
+    if (recordIds.has(row.id) || seenLocal.has(row.id)) continue;
+    seenLocal.add(row.id);
+    localRows.push(row);
+  }
+  prepared.push(...localRows);
+  const localTotal = localRows.length;
 
   // 先按搜索词 / 会话类型 / 只看未读筛选，再排序与截断；total 始终是总账全部条数。
   const matchedRows = prepared.filter(row => {
     if (kindFilter !== 'all' && row.kind !== kindFilter) return false;
-    if (unreadOnly && !row.unread) return false;
+    if (unreadOnly && !row.unread) return false; // 本机用户消息 unread=false → 「只看未读」时被排除
     if (query !== '') {
       const haystack = [row.id, row.conversation, row.sender, row.fullText, row.summary].join('\n').toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     return true;
   });
+  const matchedRecords = matchedRows.filter(row => !row.local).length;
+  const matchedLocal = matchedRows.length - matchedRecords;
 
-  // 最近的消息排在最上面；时间相同或缺失时，后写入的排在前面。
+  // 最近的消息排在最上面；时间相同或缺失时，后写入的排在前面（同一时刻总账记录排在本机消息前）。
   matchedRows.sort((left, right) => {
     if (left.sortMs !== right.sortMs) return right.sortMs - left.sortMs;
+    if (left.local !== right.local) return left.local ? 1 : -1;
     return right.order - left.order;
   });
 
@@ -315,11 +442,16 @@ export function buildMessageManagerViewModel(
     summary: row.summary,
     fullText: row.fullText,
     unread: row.unread,
+    local: row.local,
   }));
 
   return {
     total,
+    localTotal,
+    combinedTotal: total + localTotal,
     matched: matchedRows.length,
+    matchedRecords,
+    matchedLocal,
     rows,
     hasMore: matchedRows.length > safeLimit,
     readable: true,

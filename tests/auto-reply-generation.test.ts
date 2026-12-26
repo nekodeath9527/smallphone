@@ -350,20 +350,33 @@ describe('ingestAutoReplyMessages（消息模块内部导出）', () => {
       '20:02 睡了吗',
     ].join('\n');
     const result = ingestAutoReplyMessages(text, { date: new Date('2025-09-05T20:00:00').getTime() });
-    expect(result).toEqual({ added: 3 });
+    expect(result.added).toBe(3);
+    // 本次新增的消息明细（尾部追加 / 来源回写用）：带 20 位编号、聊天编号、发送者序号。
+    expect(result.messages).toHaveLength(3);
+    expect(result.messages.map(item => item.sender)).toEqual(['露露', '张鹏', '露露']);
+    expect(result.messages.map(item => item.type)).toEqual(['private', 'group', 'private']);
+    for (const item of result.messages) {
+      expect(item.id).toMatch(/^[0-9A-F]{20}$/);
+      expect(item.chatCode).toMatch(/^[0-9A-F]{4}$/);
+      expect(item.text).not.toBe('');
+    }
     const records = recordsOf(phoneStore.state!);
     expect(records.map(record => record.time)).toEqual(['20:00', '20:01', '20:02']);
     expect(records.every(record => record.unread === true)).toBe(true);
     expect(records.every(record => !('sourceChatId' in record) && !('sourceFloor' in record))).toBe(true);
+    // V0.2：内部生成的联系人消息必须用发送者自己的角色码（不能是 00=我），否则聊天详情会当「我」靠右显示。
+    expect(records.map(record => record.seq)).toEqual(['01', '02', '01']);
+    expect(records.map(record => record.roleCode)).toEqual([1, 2, 1]);
+    expect(records.map(record => record.sender)).toEqual(['露露', '张鹏', '露露']);
     // scheduleSave 由 runAutoReplyGeneration 统一调用；这里没调用。
     expect(scheduleSave).not.toHaveBeenCalled();
   });
 
   it('空文本 / 无 state 返回 added 0', () => {
     phoneStore.state = null;
-    expect(ingestAutoReplyMessages('私聊：露露\n20:00 嗨')).toEqual({ added: 0 });
+    expect(ingestAutoReplyMessages('私聊：露露\n20:00 嗨')).toEqual({ added: 0, messages: [] });
     phoneStore.state = makeState();
-    expect(ingestAutoReplyMessages('  ')).toEqual({ added: 0 });
+    expect(ingestAutoReplyMessages('  ')).toEqual({ added: 0, messages: [] });
   });
 });
 

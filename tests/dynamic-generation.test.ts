@@ -201,6 +201,58 @@ describe('dynamic generation · AI 刷新入库', () => {
   });
 });
 
+describe('dynamic generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    storeState.appState = makeCard();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+  });
+
+  function captureBodies(): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(DYNAMIC_PAYLOAD) } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无已有动态：提示词带当前时间并要求新动态晚于当前时间', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    await generateDynamicPosts({ fetchImpl, now: FIXED_NOW });
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('当前时间 2026-12-26 15:00');
+    expect(user).toContain('动态流里目前还没有动态，新动态的 time 必须晚于 15:00');
+    expect(user).toContain('评论的 time 必须晚于所属动态的 time');
+  });
+
+  it('已有动态：提示词携带最新动态时间并要求新动态晚于它', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureBodies();
+    await generateDynamicPosts({ fetchImpl, now: FIXED_NOW });
+    await generateDynamicPosts({ fetchImpl, now: FIXED_NOW });
+    const second = userOf(bodies[1]!);
+    // DYNAMIC_PAYLOAD 最新一条是 20:15，落库时 createdAt 为 2026-12-26 15:00。
+    expect(second).toContain('已有最新动态时间是 2026-12-26 20:15');
+    expect(second).toContain('新动态的 time 必须晚于 20:15');
+    expect(second).toContain('按剧情合理顺延');
+    expect(second).toContain('最近已有动态（按时间从新到旧，不要重复）');
+    expect(second).toContain('晚霞是粉色的');
+  });
+});
+
 describe('dynamic generation · View 冒烟（AI 刷新按钮存在）', () => {
   let app: App | null = null;
   let host: HTMLDivElement | null = null;

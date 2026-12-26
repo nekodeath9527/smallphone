@@ -188,6 +188,74 @@ describe('diary generation · AI 生成日记入库', () => {
   });
 });
 
+describe('diary generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    storeState.appState = makeCard();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+  });
+
+  function captureFor(payload: unknown): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无已有日记：提示词带当前日期，新日记 date 为今天', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureFor({ ...DIARY_PAYLOAD, date: '2026-12-26' });
+    const result = await generateDiaryEntry({ fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('日记里目前还没有日记，当前日期是 2026-12-26。新日记的 date 必须是今天（2026-12-26）');
+    expect(user).toContain('写一篇 2026-12-26 的日记');
+    expect(user).toContain('"date":"2026-12-26"');
+  });
+
+  it('已有今天的日记：新日记日期必须晚于最新日期并顺延到次日', async () => {
+    configureApi();
+    await generateDiaryEntry({ fetchImpl: captureFor({ ...DIARY_PAYLOAD, date: '2026-12-26' }).fetchImpl, now: FIXED_NOW });
+    const second = captureFor({ ...DIARY_PAYLOAD, date: '2026-12-27' });
+    const result = await generateDiaryEntry({ fetchImpl: second.fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(second.bodies[0]!);
+    expect(user).toContain('已有最新日记日期是 2026-12-26，当前日期是 2026-12-26');
+    expect(user).toContain('新日记的 date 必须晚于已有最新日记日期');
+    expect(user).toContain('本次写 2026-12-27');
+    expect(user).toContain('已有日记（最近 1 篇，按日期从新到旧）：林小满（2026-12-26）');
+    expect(user).toContain('"date":"2026-12-27"');
+    expect(user).toContain('日期必须是 2026-12-27');
+  });
+
+  it('已有日记早于今天：新日记日期必须晚于已有最新日期且不早于今天', async () => {
+    configureApi();
+    (storeState.appState!.modules as Record<string, unknown>).diary = {
+      entries: [{ character: '陈默', date: '2026-12-24', content: '旧日记' }],
+    };
+    const { fetchImpl, bodies } = captureFor({ ...DIARY_PAYLOAD, date: '2026-12-26' });
+    const result = await generateDiaryEntry({ fetchImpl, now: FIXED_NOW });
+    expect(result.ok).toBe(true);
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('已有最新日记日期是 2026-12-24，当前日期是 2026-12-26');
+    expect(user).toContain('本次写 2026-12-26');
+    expect(user).toContain('日期必须是 2026-12-26');
+  });
+});
+
 describe('diary generation · View 冒烟（AI 生成按钮）', () => {
   let app: App | null = null;
   let host: HTMLDivElement | null = null;

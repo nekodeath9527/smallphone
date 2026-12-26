@@ -181,6 +181,72 @@ describe('calendar generation · AI 生成日程入库', () => {
   });
 });
 
+describe('calendar generation · §5 时间上下文', () => {
+  const FIXED_NOW = new Date(2026, 11, 26, 15, 0, 0).getTime();
+
+  beforeEach(() => {
+    localStorage.clear();
+    storeState.saves = 0;
+    storeState.appState = makeCard();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    storeState.appState = null;
+  });
+
+  function captureFor(payload: unknown): { fetchImpl: ExternalAiFetch; bodies: string[] } {
+    const bodies: string[] = [];
+    const fetchImpl: ExternalAiFetch = async (_input, init) => {
+      bodies.push(init?.body ?? '');
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(payload) } }] }) };
+    };
+    return { fetchImpl, bodies };
+  }
+
+  function userOf(body: string): string {
+    return JSON.parse(body).messages.find((m: { role: string }) => m.role === 'user').content as string;
+  }
+
+  it('无已有日程：提示词带当前日期时间并要求新日程晚于当前时间', async () => {
+    configureApi();
+    const { fetchImpl, bodies } = captureFor(EVENTS_PAYLOAD);
+    await generateCalendarEvents({ fetchImpl, now: FIXED_NOW });
+    const user = userOf(bodies[0]!);
+    expect(user).toContain('当前时间 15:00');
+    expect(user).toContain('日历里目前还没有日程；当前时间 2026-12-26 15:00。新日程必须晚于当前时间');
+    expect(user).toContain('world 全天事件请安排在明天或更晚的日期');
+  });
+
+  it('已有日程：提示词携带最新日程（date + startTime）并要求新日程晚于它', async () => {
+    configureApi();
+    const first = captureFor(EVENTS_PAYLOAD);
+    await generateCalendarEvents({ fetchImpl: first.fetchImpl, now: FIXED_NOW });
+    const second = captureFor(EVENTS_PAYLOAD);
+    await generateCalendarEvents({ fetchImpl: second.fetchImpl, now: FIXED_NOW });
+    const user = userOf(second.bodies[0]!);
+    // EVENTS_PAYLOAD 最新一条是 2026-12-27 19:00（角色事件 time='19:00 - 21:00'）。
+    expect(user).toContain('已有最新日程时间是 2026-12-27 19:00');
+    expect(user).toContain('新日程必须晚于 2026-12-27 19:00：date 更晚，或 date 相同且 startTime 更晚');
+    expect(user).toContain('已有日程（最近 4 条，按时间从新到旧，不要重复）');
+    expect(user).toContain('[2026-12-27 19:00-21:00] 和林小满一起自习');
+    expect(user).toContain('新日程的日期与时间必须晚于上面时间规则给出的基准');
+  });
+
+  it('已有最新日程是未来全天事件：新日程的 date 必须晚于该日期', async () => {
+    configureApi();
+    const allDayPayload = {
+      events: [{ type: 'world', date: '2026-12-28', title: '全市初雪', description: '今晨全市落雪。' }],
+    };
+    await generateCalendarEvents({ fetchImpl: captureFor(allDayPayload).fetchImpl, now: FIXED_NOW });
+    const second = captureFor(EVENTS_PAYLOAD);
+    await generateCalendarEvents({ fetchImpl: second.fetchImpl, now: FIXED_NOW });
+    const user = userOf(second.bodies[0]!);
+    expect(user).toContain('已有最新日程时间是 2026-12-28（全天）');
+    expect(user).toContain('新日程的 date 必须晚于 2026-12-28（已有最新日程为全天事件，不能同日）');
+  });
+});
+
 describe('calendar generation · View 冒烟（AI 生成按钮）', () => {
   let app: App | null = null;
   let host: HTMLDivElement | null = null;

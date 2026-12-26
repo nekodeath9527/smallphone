@@ -10,7 +10,7 @@
  */
 import { parse as parseYaml } from 'yaml';
 import { parsePhoneAppAttributes, parseLegacyPhoneModuleBlocks, PHONE_TAG_TYPE_MAP } from '../core/app-content';
-import { extractPhoneBlocks, parsePhoneMessageBlock } from '../modules/messages/core/phone-protocol';
+import { decodeMessageId20, extractPhoneBlocks, parsePhoneMessageBlock } from '../modules/messages/core/phone-protocol';
 import { APP_CARD_TITLES } from '../modules/message-manager/card-view';
 
 export type ChatBodyBlockKind = 'module' | 'chat_history' | 'chat' | 'short' | 'hidden' | 'phone_message';
@@ -19,6 +19,8 @@ export type ChatBodyBlockKind = 'module' | 'chat_history' | 'chat' | 'short' | '
 export interface ChatBodyPhoneRow {
   /** 发送者序号（2 位 hex）。 */
   seq: string;
+  /** 行首固定下来的 20 位编号（有编号的行；没有为空串）。 */
+  id: string;
   /** 正文（含 [标记] / @引用）。 */
   text: string;
   /** 块内第几条（0 开始；用于同分钟秒顺延展示）。 */
@@ -559,7 +561,11 @@ export function parseChatBodyBlocks(raw: string): ChatBodyBlock[] {
         const total = parsed.rows.length;
         const rows: ChatBodyPhoneRow[] = parsed.rows.map((row, index) => {
           let time = header.time;
-          if (index > 0) {
+          if (row.fixedId !== null) {
+            // 已固定编号的行：展示时间以编号里的墙上时间为准（尾部追加块里可能跨分钟/含秒）。
+            const decoded = decodeMessageId20(row.fixedId);
+            if (decoded !== null) time = decoded.time;
+          } else if (index > 0) {
             // 同块同分钟：第 n 条秒 +n（满 60 顺延下一分钟）——纯展示。
             let minute = Number(header.time.slice(3, 5)) + Math.floor(index / 60);
             let hour = Number(header.time.slice(0, 2)) + Math.floor(minute / 60);
@@ -567,7 +573,7 @@ export function parseChatBodyBlocks(raw: string): ChatBodyBlock[] {
             hour %= 24;
             time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(index % 60).padStart(2, '0')}`;
           }
-          return { seq: row.seq, text: row.text, index, me: row.seq === header.perspective, time };
+          return { seq: row.seq, id: row.fixedId ?? '', text: row.text, index, me: row.seq === header.perspective, time };
         });
         phoneChat = {
           kind: header.kind,
