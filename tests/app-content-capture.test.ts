@@ -55,7 +55,7 @@ afterEach(() => {
 describe('app content capture', () => {
   it('dispatches a parsed block to the owning module and persists a processed fingerprint', () => {
     const result = ingestPhoneAppContentFromText(
-      '<phone_module type="forum" timestamp="1766500000000">{"title":"二中后门的猫咖开张了","author":"月月"}</phone_module>',
+      '<phone_forum>{"title":"二中后门的猫咖开张了","author":"月月"}</phone_forum>',
       { chatId: 'chat-a', floor: 3 },
     );
     expect(result.blocks).toBe(1);
@@ -69,7 +69,7 @@ describe('app content capture', () => {
   });
 
   it('is idempotent for the same floor/chat/block even when called again', () => {
-    const text = '<phone_module type="forum">{"title":"重复不应该入库"}</phone_module>';
+    const text = '<phone_forum>{"title":"重复不应该入库"}</phone_forum>';
     const first = ingestPhoneAppContentFromText(text, { chatId: 'c', floor: 2 });
     const second = ingestPhoneAppContentFromText(text, { chatId: 'c', floor: 2 });
     expect(first.applied).toBe(1);
@@ -80,7 +80,7 @@ describe('app content capture', () => {
   });
 
   it('treats identical content in another floor or chat as a new block', () => {
-    const text = '<phone_module type="forum">{"title":"同一内容不同楼层"}</phone_module>';
+    const text = '<phone_forum>{"title":"同一内容不同楼层"}</phone_forum>';
     ingestPhoneAppContentFromText(text, { chatId: 'c', floor: 2 });
     ingestPhoneAppContentFromText(text, { chatId: 'c', floor: 3 });
     ingestPhoneAppContentFromText(text, { chatId: 'd', floor: 2 });
@@ -90,9 +90,9 @@ describe('app content capture', () => {
 
   it('counts invalid and unhandled blocks without crashing or marking handled', () => {
     const text = [
-      '<phone_module type="forum">{bad: [}</phone_module>',
-      '<phone_module type="unknown-application">{"x":1}</phone_module>',
-      '<phone_module type="forum">{"title":"正常帖子"}</phone_module>',
+      '<phone_forum>{bad: [}</phone_forum>',
+      '<phone_unknown_app>{"x":1}</phone_unknown_app>',
+      '<phone_forum>{"title":"正常帖子"}</phone_forum>',
     ].join('\n');
     const result = ingestPhoneAppContentFromText(text, { chatId: 'c', floor: 1 });
     expect(result.blocks).toBe(3);
@@ -105,24 +105,24 @@ describe('app content capture', () => {
   });
 
   it('returns an empty result without state or blocks', () => {
-    const noStateResult = ingestPhoneAppContentFromText('<phone_module type="forum">{"title":"x"}</phone_module>', { chatId: 'c' });
+    const noStateResult = ingestPhoneAppContentFromText('<phone_forum>{"title":"x"}</phone_forum>', { chatId: 'c' });
     // phoneStore.state exists in this test; assert the normal no-block path instead.
     expect(noStateResult.applied).toBe(1);
     const empty = ingestPhoneAppContentFromText('普通正文，没有手机应用内容。', { chatId: 'c' });
     expect(empty).toMatchObject({ blocks: 0, applied: 0, invalid: 0 });
     phoneStore.state = null;
-    const missing = ingestPhoneAppContentFromText('<phone_module type="forum">{"title":"x"}</phone_module>', { chatId: 'c' });
+    const missing = ingestPhoneAppContentFromText('<phone_forum>{"title":"x"}</phone_forum>', { chatId: 'c' });
     expect(missing).toMatchObject({ applied: 0, blocks: 0 });
   });
 
-  it('passes attributes and timestamp through the ingest context', () => {
+  it('V0.2：新协议标签不带属性，timestamp 回退到当前时间', () => {
     ingestPhoneAppContentFromText(
-      '<phone_module type="forum" character="月月" timestamp="1766500000000">{"title":"带属性"}</phone_module>',
+      '<phone_forum>{"title":"带属性"}</phone_forum>',
       { chatId: 'x', floor: 9 },
     );
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.attrs.character).toBe('月月');
-    expect(calls[0]!.timestamp).toBe(1766500000000);
+    expect(calls[0]!.attrs).toEqual({});
+    expect(calls[0]!.timestamp).toBeGreaterThan(1_600_000_000_000);
     expect(calls[0]!.floor).toBe(9);
   });
 });

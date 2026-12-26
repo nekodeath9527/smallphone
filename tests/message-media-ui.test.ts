@@ -146,7 +146,7 @@ describe('ChatDetail UI smoke: voice/image', () => {
     await nextTick();
 
     const textarea = document.querySelector<HTMLTextAreaElement>('#send_textarea')!;
-    expect(textarea.value).toMatch(/^\([0-9A-F]{18}\)$/);
+    expect(textarea.value).toMatch(/^\([0-9A-F]{20}\)$/);
     const localVoice = root.querySelector('[data-sp-test="voice-bubble-1"]');
     expect(localVoice).toBeTruthy();
     expect(localVoice!.getAttribute('data-duration')).toBe(String(Number(durationInput.value)));
@@ -154,9 +154,11 @@ describe('ChatDetail UI smoke: voice/image', () => {
     expect(localVoice!.getAttribute('data-has-audio')).toBe('false');
     expect(q(root, 'voice-text-1').textContent).toContain('刚录的语音');
     expect(root.querySelector('[data-sp-test="voice-panel"]')).toBeFalsy();
-    // 展开到酒馆的文案与本地气泡同一格式。
+    // 展开到酒馆的文案与本地气泡同一格式（V0.2 行格式：20位编号 00:正文）。
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
-    expect(textarea.value).toContain('【我发出的手机消息】\n私聊：奈奈\n[语音 ');
+    expect(textarea.value).toContain('【我发出的手机消息】');
+    expect(textarea.value).toMatch(/私聊:[0-9A-F]{4} 主视角:00 时间:\d{2}:\d{2}/);
+    expect(textarea.value).toContain('00:[语音 ');
     expect(textarea.value).toContain('秒] 刚录的语音');
     await nextTick();
     // 轻点本地语音条播放（模拟播放条，不抛错）。
@@ -190,7 +192,7 @@ describe('ChatDetail UI smoke: voice/image', () => {
     expect(root.querySelector('[data-sp-test="image-bubble-2"]')).toBeTruthy();
     expect(root.querySelector('[data-sp-test="image-placeholder-2"]')).toBeTruthy();
     expect(q(root, 'image-desc-2').textContent).toContain('窗台上的猫');
-    expect(textarea.value).toMatch(/\([0-9A-F]{18}\)$/);
+    expect(textarea.value).toMatch(/\([0-9A-F]{20}\)$/);
 
     // 消息编辑：本机编辑 → 已编辑标记 + 持久化 + 不改原始 AI 正文。
     const editButtons = root.querySelectorAll<HTMLButtonElement>('[data-sp-test="message-edit"]');
@@ -280,7 +282,7 @@ describe('ChatDetail UI smoke: voice/image', () => {
       expect(localVoice.getAttribute('data-has-audio')).toBe('false');
       expect(q(root, 'voice-text-0').textContent).toContain('纯计时模拟也能发');
       const textarea = document.querySelector<HTMLTextAreaElement>('#send_textarea')!;
-      expect(textarea.value).toMatch(/^\([0-9A-F]{18}\)$/);
+      expect(textarea.value).toMatch(/^\([0-9A-F]{20}\)$/);
       expect(textarea.value).not.toContain('blob:');
       // 整段流程下来：没有请求麦克风、没有 new MediaRecorder、没有创建 blob URL。
       expect(getUserMediaCalls).toBe(0);

@@ -9,10 +9,38 @@
  * 本文件只做纯文本解析/摘要（不依赖 DOM），便于测试。
  */
 import { parse as parseYaml } from 'yaml';
-import { parsePhoneAppAttributes, parsePhoneAppBlocks } from '../core/app-content';
+import { parsePhoneAppAttributes, parseLegacyPhoneModuleBlocks, PHONE_TAG_TYPE_MAP } from '../core/app-content';
+import { extractPhoneBlocks, parsePhoneMessageBlock } from '../modules/messages/core/phone-protocol';
 import { APP_CARD_TITLES } from '../modules/message-manager/card-view';
 
-export type ChatBodyBlockKind = 'module' | 'chat_history' | 'chat' | 'short' | 'hidden';
+export type ChatBodyBlockKind = 'module' | 'chat_history' | 'chat' | 'short' | 'hidden' | 'phone_message';
+
+/** V0.2 `<phone_message>` 块的一条消息行（渲染层用）。 */
+export interface ChatBodyPhoneRow {
+  /** 发送者序号（2 位 hex）。 */
+  seq: string;
+  /** 正文（含 [标记] / @引用）。 */
+  text: string;
+  /** 块内第几条（0 开始；用于同分钟秒顺延展示）。 */
+  index: number;
+  /** 是否主视角本人（气泡靠右）。 */
+  me: boolean;
+  /** 展示时间（HH:mm 或含秒）。 */
+  time: string;
+}
+
+/** V0.2 `<phone_message>` 块解析后的展示结构。 */
+export interface ChatBodyPhoneChat {
+  kind: 'private' | 'group' | 'peek';
+  chatCode: string;
+  isNew: boolean;
+  perspective: string;
+  time: string;
+  newName: string | null;
+  newGroupName: string | null;
+  newMembers: string[];
+  rows: ChatBodyPhoneRow[];
+}
 
 export interface ChatBodyMessage {
   /** 发言人（私聊为对方网名，群聊为行内发言人）。 */
@@ -50,6 +78,8 @@ export interface ChatBodyBlock {
   error: string | null;
   /** 聊天类块解析出的消息（纯文本聊天 / chat_history）。 */
   messages: ChatBodyMessage[];
+  /** V0.2 `<phone_message>` 块解析结果；非该类型为 null。 */
+  phoneChat?: ChatBodyPhoneChat | null;
 }
 
 export interface ChatBodyBlockRange {
@@ -59,8 +89,8 @@ export interface ChatBodyBlockRange {
   closeEnd: number;
 }
 
-/** 所有会被正文渲染器识别的标签（含尾部追加包装与旧短消息）。 */
-export const CHAT_BODY_TAG_PATTERN = /<(?:phone_module|phone_app|chat_history|msg|dyn|dcm|add|add_friend|send_message|abphone_tail_7f3c91|phone_append)\b/i;
+/** 所有会被正文渲染器识别的标签（V0.2 新 phone_* 协议 + 旧格式显示兼容 + 尾部追加包装与旧短消息）。 */
+export const CHAT_BODY_TAG_PATTERN = /<(?:phone_[a-z0-9_]+|phone_module|phone_app|chat_history|msg|dyn|dcm|add|add_friend|send_message|abphone_tail_7f3c91|phone_append)\b/i;
 
 /** 纯文本聊天块：`私聊：网名` / `群聊：群名` + 若干 `HH:mm 正文` 行。 */
 const PLAIN_CHAT_RE = /^[ \t]*(?:[*#]{1,4}[ \t]*)?(私聊|群聊)[ \t]*[:：][ \t]*([^\n]+?)[ \t]*(?:\*\*)?[ \t]*\n((?:[ \t]*\d{1,2}[:：]\d{2}(?::\d{2})?[^\n]*(?:\n|$))+)/gm;
@@ -261,6 +291,16 @@ function parseAttrMap(source: string): Record<string, string> {
   return parsePhoneAppAttributes(source ?? '');
 }
 
+/** 从旧块原文里剥出正文（去掉开闭标签），供纯文本兜底。 */
+function stripLegacyBody(raw: string): string {
+  return raw.replace(/^<phone_(?:module|app)\b[^>]*>/i, '').replace(/<\/phone_(?:module|app)\s*>$/i, '');
+}
+
+/** 从 V0.2 新协议块原文里剥出正文（去掉开闭标签）。 */
+function stripLegacyBodyNew(raw: string): string {
+  return raw.replace(/^<phone_[a-z0-9_]+\s*>/i, '').replace(/<\/phone_[a-z0-9_]+\s*>$/i, '');
+}
+
 function collectCodeRanges(text: string): Array<{ start: number; end: number }> {
   const ranges: Array<{ start: number; end: number }> = [];
   for (const match of text.matchAll(CODE_RE)) {
@@ -396,16 +436,45 @@ export function parseChatBodyBlocks(raw: string): ChatBodyBlock[] {
     candidates.push(candidate);
   };
 
-  for (const match of source.matchAll(MODULE_RE)) {
-    if (typeof match.index !== 'number') continue;
+  // V0.2 新协议：全部 phone_* 标签（phone_message 走专用聊天卡；其余走模块卡；未知标签渲染成折叠卡）。
+  for (const tagBlock of extractPhoneBlocks(source)) {
+    if (inRanges(tagBlock.start, codeRanges)) continue;
+    if (tagBlock.tag === 'phone_message') {
+      push({
+        start: tagBlock.start,
+        end: tagBlock.end,
+        kind: 'phone_message',
+        raw: tagBlock.raw,
+        body: tagBlock.body,
+        attrsRaw: '',
+        type: 'message',
+        target: '',
+      });
+      continue;
+    }
     push({
-      start: match.index,
-      end: match.index + match[0].length,
+      start: tagBlock.start,
+      end: tagBlock.end,
       kind: 'module',
-      raw: match[0],
-      body: match[3] ?? '',
-      attrsRaw: match[2] ?? '',
-      type: '',
+      raw: tagBlock.raw,
+      body: tagBlock.body,
+      attrsRaw: '',
+      type: PHONE_TAG_TYPE_MAP[tagBlock.tag] ?? tagBlock.tag.slice('phone_'.length),
+      target: '',
+    });
+  }
+  // 旧格式显示兼容（§6：不再入库，旧楼层正文仍渲染卡片）。
+  for (const legacy of parseLegacyPhoneModuleBlocks(source)) {
+    const start = source.indexOf(legacy.raw);
+    if (start < 0) continue;
+    push({
+      start,
+      end: start + legacy.raw.length,
+      kind: 'module',
+      raw: legacy.raw,
+      body: stripLegacyBody(legacy.raw),
+      attrsRaw: '',
+      type: legacy.type,
       target: '',
     });
   }
@@ -479,12 +548,74 @@ export function parseChatBodyBlocks(raw: string): ChatBodyBlock[] {
     let data: Record<string, unknown> | null = null;
     let error: string | null = null;
     let messages: ChatBodyMessage[] = [];
+    let phoneChat: ChatBodyPhoneChat | null = null;
 
-    if (candidate.kind === 'module') {
-      const parsed = parsePhoneAppBlocks(candidate.raw)[0];
-      type = parsed?.type ?? (attrs.type ?? '').toLowerCase();
-      data = parsed?.data ?? null;
-      error = parsed?.error ?? (type ? null : 'missing/invalid type');
+    if (candidate.kind === 'phone_message') {
+      const parsed = parsePhoneMessageBlock(candidate.body);
+      if (parsed.header === null || parsed.headerError !== null) {
+        error = parsed.headerError ?? 'phone_message 块缺少有效头行';
+      } else {
+        const header = parsed.header;
+        const total = parsed.rows.length;
+        const rows: ChatBodyPhoneRow[] = parsed.rows.map((row, index) => {
+          let time = header.time;
+          if (index > 0) {
+            // 同块同分钟：第 n 条秒 +n（满 60 顺延下一分钟）——纯展示。
+            let minute = Number(header.time.slice(3, 5)) + Math.floor(index / 60);
+            let hour = Number(header.time.slice(0, 2)) + Math.floor(minute / 60);
+            minute %= 60;
+            hour %= 24;
+            time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(index % 60).padStart(2, '0')}`;
+          }
+          return { seq: row.seq, text: row.text, index, me: row.seq === header.perspective, time };
+        });
+        phoneChat = {
+          kind: header.kind,
+          chatCode: header.chatCode,
+          isNew: header.isNew,
+          perspective: header.perspective,
+          time: header.time,
+          newName: header.newName,
+          newGroupName: header.newGroupName,
+          newMembers: header.newMembers,
+          rows,
+        };
+        // 同时填一份 messages（供旧渲染路径/摘要兜底使用）。
+        messages = rows.map(row => ({
+          sender: row.seq,
+          time: row.time,
+          text: row.text,
+          me: row.me,
+          kind: 'text',
+        }));
+        type = header.kind === 'group' ? 'group' : header.kind === 'peek' ? 'peek' : 'private';
+        target = header.kind === 'group'
+          ? (header.newGroupName ?? header.chatCode)
+          : (header.newName ?? header.chatCode);
+        void total;
+      }
+    } else if (candidate.kind === 'module') {
+      // V0.2 新协议块（phone_forum 等）从 raw 剥标签后按 JSON 解析；
+      // 旧格式块（phone_module/phone_app）走显示层专用解析（YAML/JSON 兼容）。
+      const isLegacyModule = /^<phone_(?:module|app)\b/i.test(candidate.raw.trim());
+      if (isLegacyModule) {
+        const legacy = parseLegacyPhoneModuleBlocks(candidate.raw)[0];
+        type = legacy?.type ?? (attrs.type ?? '').toLowerCase();
+        data = legacy?.data ?? null;
+        error = legacy?.error ?? (type ? null : 'missing/invalid type');
+      } else {
+        const body = stripLegacyBodyNew(candidate.raw);
+        try {
+          const parsed = JSON.parse(body) as unknown;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            data = parsed as Record<string, unknown>;
+          } else {
+            error = 'root is not an object';
+          }
+        } catch (error2) {
+          error = error2 instanceof Error ? error2.message : String(error2);
+        }
+      }
     } else if (candidate.kind === 'chat_history') {
       type = (attrs.type ?? 'private').toLowerCase();
       target = cleanChatTarget(attrs.target ?? '');
@@ -527,6 +658,7 @@ export function parseChatBodyBlocks(raw: string): ChatBodyBlock[] {
       data,
       error,
       messages,
+      phoneChat,
     };
   });
 }
@@ -698,6 +830,10 @@ function escapeHtml(value: string): string {
 
 function fallbackLabel(block: ChatBodyBlock): string {
   if (block.kind === 'module') return `📱 ${chatBodyTitle(block.type)}`;
+  if (block.kind === 'phone_message') {
+    const title = block.type === 'group' ? '群聊' : block.type === 'peek' ? '角色对话' : '私聊';
+    return `💬 ${title}${block.target ? ` · ${block.target}` : ''}`;
+  }
   if (block.kind === 'chat_history') {
     const title = block.type === 'group' ? '群聊' : block.type === 'peek' ? '角色对话' : '私聊';
     return `💬 ${title}${block.target ? ` · ${block.target}` : ''}`;

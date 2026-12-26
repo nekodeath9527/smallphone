@@ -15,7 +15,7 @@ import {
   type ConflictGroup,
 } from '../messages';
 import { buildMessageManagerViewModel, collectRecentAssistantTexts, type MessageManagerRow } from './view-model';
-import { parsePhoneAppBlocks } from '../../core/app-content';
+import { parseLegacyPhoneModuleBlocks, parsePhoneAppBlocks } from '../../core/app-content';
 import {
   buildAppCards,
   countCardsByType,
@@ -140,15 +140,27 @@ function chipStyle(active: boolean): Record<string, string> {
 const pendingDeleteId = ref<string | null>(null);
 const deleteError = ref<string | null>(null);
 
+/** V0.2 二十位编号消息：删除 = 直接删楼层正文（先正文成功再同步总账）。 */
+function isV02MessageId(id: string): boolean {
+  return /^[0-9A-F]{20}$/.test(id);
+}
+
 /** 两步确认：第一次点「删除」变成「确认删除」，再点一次才真正删除。 */
-function askOrDelete(row: MessageManagerRow): void {
+async function askOrDelete(row: MessageManagerRow): Promise<void> {
   if (!row.id) return;
   deleteError.value = null;
   if (pendingDeleteId.value !== row.id) {
     pendingDeleteId.value = row.id;
     return;
   }
-  const result = deleteStoredMessage(row.id);
+  let result: { ok: boolean; error?: string };
+  if (isV02MessageId(row.id)) {
+    // V0.2：正文直删（先改楼层正文，成功后才移出总账；即时保存）。
+    const { deleteMessageV02Full } = await import('../messages/v02');
+    result = await deleteMessageV02Full(row.id);
+  } else {
+    result = deleteStoredMessage(row.id);
+  }
   pendingDeleteId.value = null;
   pendingUndo.value = false;
   undoNotice.value = null;
@@ -194,7 +206,7 @@ function cancelUndo(): void {
 }
 
 /** 批量删除：第一次点击进入确认态（不删）；再点一次才真正删除已勾选记录。 */
-function askBatchDelete(): void {
+async function askBatchDelete(): Promise<void> {
   if (selectedIds.value.size === 0) return;
   batchNotice.value = null;
   if (!pendingBatchDelete.value) {
@@ -202,20 +214,34 @@ function askBatchDelete(): void {
     return;
   }
   const ids = [...selectedIds.value];
-  const result = deleteStoredMessages(ids);
+  const v02Ids = ids.filter(id => isV02MessageId(id));
+  const legacyIds = ids.filter(id => !isV02MessageId(id));
+  const deleted: string[] = [];
+  const failed: Array<{ id: string; error: string }> = [];
+  if (v02Ids.length > 0) {
+    const { deleteMessagesV02Full } = await import('../messages/v02');
+    const v02 = await deleteMessagesV02Full(v02Ids);
+    deleted.push(...v02.deleted);
+    failed.push(...v02.failed);
+  }
+  if (legacyIds.length > 0) {
+    const legacy = deleteStoredMessages(legacyIds);
+    deleted.push(...legacy.deleted);
+    failed.push(...legacy.failed);
+  }
   pendingBatchDelete.value = false;
   pendingUndo.value = false;
   undoNotice.value = null;
-  if (result.ok) {
-    const failedIds = new Set(result.failed.map(item => item.id));
+  if (deleted.length > 0) {
+    const failedIds = new Set(failed.map(item => item.id));
     selectedIds.value = new Set([...selectedIds.value].filter(id => failedIds.has(id)));
-    batchNotice.value = result.failed.length > 0
-      ? `已删除 ${result.deleted.length} 条；有 ${result.failed.length} 条未能删除（可能已不存在）。`
+    batchNotice.value = failed.length > 0
+      ? `已删除 ${deleted.length} 条；有 ${failed.length} 条未能删除（可能已不存在）。`
       : null;
     deleteError.value = null;
     return;
   }
-  batchNotice.value = result.error ?? '批量删除失败，请稍后重试。';
+  batchNotice.value = failed[0]?.error ?? '批量删除失败，请稍后重试。';
 }
 
 function cancelBatchDelete(): void {
@@ -394,7 +420,7 @@ const appCards = computed<AppCard[]>(() => {
     chat = [];
   }
   const rows = collectRecentAssistantTexts(chat, 30);
-  const blocks = rows.flatMap(row => parsePhoneAppBlocks(row.text));
+  const blocks = rows.flatMap(row => [...parsePhoneAppBlocks(row.text), ...parseLegacyPhoneModuleBlocks(row.text)]);
   return buildAppCards(blocks);
 });
 
@@ -609,7 +635,7 @@ function kindStyle(label: string): string {
           >取消</button>
         </div>
         <div style="font-size:10.5px;line-height:1.55;color:#a16207;">
-          只保留最近一次删除（最多 {{ MAX_UNDO_RECORDS }} 条、{{ undoWindowMinutes }} 分钟内有效）；恢复后编号会重新出现在消息总账，墓碑同时清除。
+          只保留最近一次删除（最多 {{ MAX_UNDO_RECORDS }} 条、{{ undoWindowMinutes }} 分钟内有效）；撤销只覆盖旧 18 位历史记录的删除（V0.2 二十位消息直接删楼层正文，正文即真相，不提供撤销）。
         </div>
       </div>
 
@@ -890,7 +916,7 @@ function kindStyle(label: string): string {
               type="button"
               data-sp-test="mm-batch-delete"
               :aria-label="pendingBatchDelete ? ('确认批量删除 ' + selectedCount + ' 条消息') : '批量删除已选消息'"
-              :title="pendingBatchDelete ? '再点一次确认删除（只删手机总账，不影响酒馆聊天）' : '批量删除已勾选的消息'"
+              :title="pendingBatchDelete ? '再点一次确认删除（会从楼层正文删掉这些编号行，再移出手机总账）' : '批量删除已勾选的消息'"
               :style="batchDeleteButtonStyle(pendingBatchDelete)"
               @click="askBatchDelete"
             >{{ pendingBatchDelete ? ('确认删除 ' + selectedCount + ' 条') : '批量删除' }}</button>
@@ -910,7 +936,7 @@ function kindStyle(label: string): string {
             >清空选择</button>
           </div>
           <div style="font-size:10.5px;line-height:1.55;color:#94a3b8;">
-            勾选当前显示的多条记录可一次删除；只删手机总账，酒馆聊天正文不动，刷新/重扫不会复活。删错了可用上方「撤销删除」恢复。
+            勾选当前显示的多条记录可一次删除：V0.2 二十位消息会从楼层正文删掉对应编号行，再移出手机总账（旧 18 位历史记录只删总账）。
           </div>
           <div
             v-if="pendingBatchDelete"
@@ -998,14 +1024,14 @@ function kindStyle(label: string): string {
                 data-sp-test="delete-message"
                 :data-message-id="row.id"
                 :aria-label="(pendingDeleteId === row.id ? '确认删除消息 ' : '删除消息 ') + row.id"
-                :title="pendingDeleteId === row.id ? '再点一次确认删除（只删手机总账，不影响酒馆聊天）' : '从手机消息总账删除这条'"
+                :title="pendingDeleteId === row.id ? '再点一次确认删除（从楼层正文删掉这一行并移出总账）' : '删除这条消息（删正文编号行 + 总账）'"
                 :style="deleteButtonStyle(row)"
                 @click="askOrDelete(row)"
               >{{ pendingDeleteId === row.id ? '确认删除' : '删除' }}</button>
             </div>
             <div style="font-size:13px;line-height:1.65;color:#334155;overflow-wrap:anywhere;">{{ row.summary }}</div>
             <div v-if="pendingDeleteId === row.id" data-sp-test="delete-hint" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px dashed #fecaca;font-size:10.5px;line-height:1.5;color:#b45309;">
-              <span>再点一次「确认删除」：只删手机总账，酒馆聊天正文不动，刷新/重扫不会复活；删错了可在上方撤销。</span>
+              <span>再点一次「确认删除」：会从当前楼层正文删除这一行，再移出手机总账（即时保存；正文写回失败则不动总账）。</span>
               <button type="button" data-sp-test="delete-cancel" style="flex:0 0 auto;padding:2px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:10.5px;cursor:pointer;" @click="cancelDelete">取消</button>
             </div>
           </article>

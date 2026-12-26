@@ -46,7 +46,7 @@ function fakeState(): CardState {
 }
 
 function block(type: string, payload: unknown, attrs = ''): string {
-  return `<phone_module type="${type}"${attrs}>${JSON.stringify(payload)}</phone_module>`;
+  return `<phone_${snakeType(type)}>${JSON.stringify(payload)}</phone_${snakeType(type)}>`;
 }
 
 function send(text: string, options: { chatId?: string; floor?: number | null } = {}) {
@@ -95,6 +95,10 @@ afterEach(() => {
   phoneStore.state = null;
   stopStore();
 });
+
+function snakeType(value: string): string {
+  return value.replace(/([A-Z])/g, '_$1').toLowerCase();
+}
 
 describe('0.2.1 forum 同层重生成对账', () => {
   it('同层重新生成：旧帖与旧评论消失，新帖与新评论出现，旧 appliedHashes 被清掉', () => {

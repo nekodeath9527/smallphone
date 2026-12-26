@@ -329,6 +329,11 @@ export function ingestPhoneAppContentFromText(
   let lastType: string | undefined;
   for (const block of blocks) {
     if (!block.data) {
+      if (block.error === null && block.type === '') {
+        // V0.2 §1.2：未知 phone_ 标签捕获忽略（不报错、不猜类型），按 unhandled 计数。
+        result.unhandled += 1;
+        continue;
+      }
       result.invalid += 1;
       if (block.error) result.errors.push(`${block.type || '?'}: ${block.error}`);
       continue;

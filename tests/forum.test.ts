@@ -435,7 +435,7 @@ describe('forum · AI ingest', () => {
   it('解析 forum JSON：pinned 对象/数组、列表行内 comments、旧字段 commentCount/comments 数字、坏项忽略', () => {
     const card = makeCard(createForumStateEmpty(NOW));
     const text = [
-      '<phone_module type="forum">',
+      '<phone_forum>',
       JSON.stringify({
         pinned: [{ title: '版规', content: '请文明交流', views: 32, comments: 2 }],
         nearby: [
@@ -446,7 +446,7 @@ describe('forum · AI ingest', () => {
         discover: [{ title: '旧帖', author: '甲', commentCount: 7, comments: [{ name: '乙', c: '沙发' }] }],
         trending: [{ title: '热搜事', author: '观察员', hot: '9.8万', views: 8600, likes: 136, comments: [] }],
       }),
-      '</phone_module>',
+      '</phone_forum>',
     ].join('\n');
     expect(ingestText(card, text)).toEqual([true]);
     const state = forumOf(card);
@@ -468,10 +468,10 @@ describe('forum · AI ingest', () => {
 
   it('幂等：同 blockHash 重放跳过；不同 hash 重发同一列表/详情也不会重复帖子或评论', () => {
     const card = makeCard(createForumStateEmpty(NOW));
-    const text = '<phone_module type="forumPost">' + JSON.stringify({
+    const text = '<phone_forum_post>' + JSON.stringify({
       title: '失物招领', author: '舟', content: '一条完整正文，钥匙上挂着一枚木雕。', views: 22, likes: 2,
       comments: [{ name: '青', time: '18:02', c: '已转给失主' }, { name: '舟', time: '18:05', c: '谢谢你', reply: { name: '青', time: '18:02' } }],
-    }) + '</phone_module>';
+    }) + '</phone_forum_post>';
     expect(ingestText(card, text)).toEqual([true]);
     const once = forumOf(card);
     const id = once.boards.nearby[0]!;
@@ -494,7 +494,7 @@ describe('forum · AI ingest', () => {
 
   it('forum 列表摘要 + forumPost 详情合并：详情正文覆盖摘要、评论并集、计数不丢、用户评论保留', () => {
     const card = makeCard(createForumStateEmpty(NOW));
-    ingestText(card, '<phone_module type="forum">{"pinned":null,"nearby":[{"title":"图书馆三楼靠窗的座位热不热","author":"张鹏","category":"求助","content":"摘要","views":47,"likes":5,"comments":1}],"discover":[],"trending":[]}</phone_module>');
+    ingestText(card, '<phone_forum>{"pinned":null,"nearby":[{"title":"图书馆三楼靠窗的座位热不热","author":"张鹏","category":"求助","content":"摘要","views":47,"likes":5,"comments":1}],"discover":[],"trending":[]}</phone_forum>');
     let state = forumOf(card);
     const id = state.boards.nearby[0]!;
     expect(state.posts[id]!.content).toBe('摘要');
@@ -507,7 +507,7 @@ describe('forum · AI ingest', () => {
     card.modules = { forum: state };
 
     ingestText(card, [
-      '<phone_module type="forumPost">',
+      '<phone_forum_post>',
       JSON.stringify({
         title: '图书馆三楼靠窗的座位热不热', author: '张鹏', category: '求助',
         content: '自习的朋友反馈一下，空调最近有没有开。靠窗那边下午晒不晒？补充：四点以后很舒服。',
@@ -517,7 +517,7 @@ describe('forum · AI ingest', () => {
           { name: '张鹏', time: '14:35', c: '收到，那我晚点去。', reply: { name: '青', time: '14:31' } },
         ],
       }),
-      '</phone_module>',
+      '</phone_forum_post>',
     ].join('\n'), 2);
     state = forumOf(card);
     const post = state.posts[id]!;
@@ -531,7 +531,7 @@ describe('forum · AI ingest', () => {
     expect(post.category).toBe('求助');
 
     // 详情块重发（新的 hash）不会重复评论
-    const detailData = parsePhoneAppBlocks('<phone_module type="forumPost">{"title":"图书馆三楼靠窗的座位热不热","author":"张鹏","content":"自习的朋友反馈一下，空调最近有没有开。靠窗那边下午晒不晒？补充：四点以后很舒服。","comments":[{"name":"青","time":"14:31","c":"下午三点前有点晒，四点以后很舒服。"},{"name":"张鹏","time":"14:35","c":"收到，那我晚点去。","reply":{"name":"青","time":"14:31"}}]}</phone_module>')[0]!.data!;
+    const detailData = parsePhoneAppBlocks('<phone_forum_post>{"title":"图书馆三楼靠窗的座位热不热","author":"张鹏","content":"自习的朋友反馈一下，空调最近有没有开。靠窗那边下午晒不晒？补充：四点以后很舒服。","comments":[{"name":"青","time":"14:31","c":"下午三点前有点晒，四点以后很舒服。"},{"name":"张鹏","time":"14:35","c":"收到，那我晚点去。","reply":{"name":"青","time":"14:31"}}]}</phone_forum_post>')[0]!.data!;
     ingestForum(card, detailData, ctx('forumpost', 'detail-hash-2', { floor: 3 }));
     expect(forumOf(card).posts[id]!.comments).toHaveLength(3);
     expect(forumOf(card).posts[id]!.isOwn).toBeFalsy();
@@ -541,7 +541,7 @@ describe('forum · AI ingest', () => {
     const card = makeCard(createForumStateEmpty(NOW));
     // YAML 旧格式 + 旧标签别名（捕获器 lowercase）
     ingestText(card, [
-      '<phone_module type="forumPost">',
+      '<phone_forum_post>',
       '```yaml',
       'title: 二中后门的猫咖开张了',
       'author: 月月',
@@ -553,20 +553,20 @@ describe('forum · AI ingest', () => {
       '    time: "17:24"',
       '    c: 真的吗？周末去看看。',
       '```',
-      '</phone_module>',
+      '</phone_forum_post>',
     ].join('\n'));
     let state = forumOf(card);
     expect(state.posts[state.boards.nearby[0]!]!.title).toBe('二中后门的猫咖开张了');
 
     // 新 forumComment 块：只追加评论（title 定位）；嵌套 replies 也会平铺
-    ingestText(card, '<phone_module type="forumComment">' + JSON.stringify({
+    ingestText(card, '<phone_forum_comment>' + JSON.stringify({
       title: '二中后门的猫咖开张了',
       comments: [
         { name: '小满', time: '17:26', c: '三花猫是不是门口那只？' },
         { name: '月月', time: '17:29', c: '就是它，超乖的。', reply: { name: '小满', time: '17:26' } },
         { name: '青', time: '17:30', c: '周末一起', replies: [{ name: '张鹏', time: '17:31', c: '算我一个' }] },
       ],
-    }) + '</phone_module>', 2);
+    }) + '</phone_forum_comment>', 2);
     state = forumOf(card);
     const id = state.boards.nearby[0]!;
     const post = state.posts[id]!;
@@ -578,17 +578,17 @@ describe('forum · AI ingest', () => {
     expect(tree.find(n => n.comment.name === '青')!.children.map(c => c.comment.name)).toEqual(['张鹏']);
 
     // forumReply 单条跟评：带 reply 指向已有评论；type 写成 forumpost 也能走详情
-    ingestText(card, '<phone_module type="forumReply">' + JSON.stringify({
+    ingestText(card, '<phone_forum_reply>' + JSON.stringify({
       title: '二中后门的猫咖开张了', name: '张鹏', time: '17:32', c: '好呀，放学见', reply: { name: '青', time: '17:30' },
-    }) + '</phone_module>', 3);
+    }) + '</phone_forum_reply>', 3);
     state = forumOf(card);
     expect(state.posts[id]!.comments.at(-1)!.reply).toEqual({ name: '青', time: '17:30' });
     expect(buildForumCommentTree(state.posts[id]!.comments).find(n => n.comment.name === '青')!.children.map(c => c.comment.name)).toEqual(['张鹏', '张鹏']);
 
     // 历史 YAML 的 "@XXX 内容" 前缀：无 reply 字段也能推导成跟评并去掉前缀
-    ingestText(card, '<phone_module type="forumComment">' + JSON.stringify({
+    ingestText(card, '<phone_forum_comment>' + JSON.stringify({
       title: '二中后门的猫咖开张了', comments: [{ name: '小满', time: '17:36', c: '@月月 记得带学生证' }],
-    }) + '</phone_module>', 4);
+    }) + '</phone_forum_comment>', 4);
     state = forumOf(card);
     const derived = state.posts[id]!.comments.at(-1)!;
     expect(derived.reply).toEqual({ name: '月月' });
@@ -625,9 +625,9 @@ describe('forum · AI ingest', () => {
 
     // AI payload 自己写 isOwn/isMyPost 不可信：仍按 AI 帖写入真实 source。
     const aiOwnCard = makeCard(createForumStateEmpty(NOW));
-    ingestText(aiOwnCard, '<phone_module type="forumPost">' + JSON.stringify({
+    ingestText(aiOwnCard, '<phone_forum_post>' + JSON.stringify({
       title: 'AI 假装是我的帖子', author: '月月', content: 'AI 正文', isOwn: true, isMyPost: true, board: 'trending', comments: [],
-    }) + '</phone_module>');
+    }) + '</phone_forum_post>');
     const aiOwnState = forumOf(aiOwnCard);
     const aiOwnId = aiOwnState.boards.trending[0]!;
     expect(aiOwnState.posts[aiOwnId]!.isOwn).toBe(false);
@@ -646,9 +646,9 @@ describe('forum · AI ingest', () => {
 
     // forumPost 带 board=discover 的新帖进入 discover
     const newCard = makeCard(createForumStateEmpty(NOW));
-    ingestText(newCard, '<phone_module type="forumPost">' + JSON.stringify({
+    ingestText(newCard, '<phone_forum_post>' + JSON.stringify({
       title: '独立发现帖', author: '舟', content: '正文', board: 'discover', comments: [{ name: '月月', time: '18:20', c: '沙发' }],
-    }) + '</phone_module>');
+    }) + '</phone_forum_post>');
     const newState = forumOf(newCard);
     expect(newState.boards.discover.map(pid => newState.posts[pid]!.title)).toContain('独立发现帖');
     expect(newState.boards.nearby).toEqual([]);

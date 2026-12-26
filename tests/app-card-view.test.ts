@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePhoneAppBlocks } from '../src/core/app-content';
+import { parseLegacyPhoneModuleBlocks } from '../src/core/app-content';
 import {
   APP_CARD_PREFS_KEY,
   buildAppCard,
@@ -17,7 +17,7 @@ import { collectRecentAssistantTexts } from '../src/modules/message-manager/view
 
 function block(type: string, body: string, attrs = '') {
   const text = `<phone_module type="${type}"${attrs}>${body}</phone_module>`;
-  const parsed = parsePhoneAppBlocks(text);
+  const parsed = parseLegacyPhoneModuleBlocks(text);
   expect(parsed).toHaveLength(1);
   return parsed[0]!;
 }
@@ -92,7 +92,7 @@ describe('正文卡片 · 摘要 / 字段 / 计数', () => {
   });
 
   it('解析失败的块显示错误而不是崩', () => {
-    const parsed = parsePhoneAppBlocks('<phone_module type="forum">不是合法 JSON 也不是合法 YAML: [</phone_module>');
+    const parsed = parseLegacyPhoneModuleBlocks('<phone_module type="forum">不是合法 JSON 也不是合法 YAML: [</phone_module>');
     expect(parsed).toHaveLength(1);
     const card = buildAppCard(parsed[0]!);
     expect(card.error).not.toBeNull();

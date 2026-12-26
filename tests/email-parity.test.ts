@@ -214,7 +214,7 @@ describe('email 补齐 · 主 AI 请求提示词', () => {
     const text = buildEmailAiRequest('refresh', { user: '老猫' });
     expect(text).toContain('老猫');
     expect(text).toContain('刷新了小手机邮箱');
-    expect(text).toContain('<phone_module type="email" version="1">');
+    expect(text).toContain('<phone_email>');
     expect(text).toContain('不要代码围栏');
     expect(text).not.toContain('已收到');
     expect(text).not.toContain('下载成功');
@@ -234,7 +234,7 @@ describe('email 补齐 · 主 AI 请求提示词', () => {
     expect(text).toContain('这是对邮件《周末书店的计划》的回复');
     expect(text).toContain('周六见。');
     expect(text).toContain('—— 老猫 · 来自小手机');
-    expect(text).toContain('<phone_module type="email" version="1">');
+    expect(text).toContain('<phone_email>');
   });
 
   it('缺字段时用占位文本兜底，不抛错', () => {
@@ -441,7 +441,7 @@ describe('email 补齐 · View 交互', () => {
     await flush();
     const clipboard = navigator.clipboard.writeText as unknown as ReturnType<typeof vi.fn>;
     expect(clipboard).toHaveBeenCalledTimes(1);
-    expect(clipboard.mock.calls[0]![0] as string).toContain('<phone_module type="email" version="1">');
+    expect(clipboard.mock.calls[0]![0] as string).toContain('<phone_email>');
     expect(el.querySelector('[data-sp-test="email-toast"]')?.textContent).toContain('已复制');
     // 只是复制文本：邮件数据一个字节都没变，也没有凭空多出邮件。
     expect(JSON.stringify((phoneStore.state?.modules as Record<string, EmailState>).email.emails)).toBe(before);

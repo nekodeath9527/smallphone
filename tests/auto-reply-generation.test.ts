@@ -219,8 +219,11 @@ describe('runAutoReplyGeneration', () => {
     // 手机内部生成的消息不挂楼层：没有 sourceChatId / sourceFloor。
     expect('sourceChatId' in first).toBe(false);
     expect('sourceFloor' in first).toBe(false);
-    // 同一分钟的两条私聊编号不同（秒位顺延）且有序。编号 = 4 位楼层 + 12 位时间 + 2 位角色码。
-    expect(second.id.slice(14, 16)).toBe('01');
+    // 同一分钟的两条私聊编号不同（秒位顺延）且有序。V0.2 编号 = 楼层(4) + 时间(12) + 聊天编号(4)，共 20 位。
+    expect(second.id).toHaveLength(20);
+    expect(second.id).toMatch(/^[0-9A-F]{20}$/);
+    expect(second.id.slice(0, 4)).toBe(first.id.slice(0, 4));
+    expect(second.id.slice(16, 20)).toBe(first.id.slice(16, 20));
     expect(records.map(record => record.id)).toEqual([...records.map(record => record.id)].sort());
     const group = byText.get('周末去书店吗')!;
     expect(group).toMatchObject({ kind: 'group', conversationName: '高二(3)班', sender: '张鹏', unread: true });

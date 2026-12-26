@@ -294,6 +294,25 @@ async function loadRawWorldbook(name: string): Promise<{ raw: AnyRecord | null; 
   }
 }
 
+/**
+ * 创建一本空世界书（服务端 /api/worldinfo/edit 对不存在的书名直接建文件）。
+ * 已存在时等效于一次空写（保留原数据不可取——这里只建空书；调用方应只对确认不存在的书名调用）。
+ */
+export async function createWorldbook(name: string): Promise<{ ok: boolean; error?: string }> {
+  const trimmed = String(name ?? '').trim();
+  if (!trimmed) return { ok: false, error: '世界书名不能为空。' };
+  const context = getNativeContext();
+  if (!context || typeof context.saveWorldInfo !== 'function') {
+  return { ok: false, error: '无法连接酒馆世界书接口（saveWorldInfo 不可用），尚未创建。' };
+  }
+  try {
+    await context.saveWorldInfo(trimmed, { entries: {} }, true);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: `创建世界书「${trimmed}」失败：${errorText(error)}` };
+  }
+}
+
 /** 把 raw.entries（对象或数组）统一成 [{ key, value }]。 */
 function collectRawEntries(raw: AnyRecord | null): Array<{ key: string; value: AnyRecord }> {
   const entries = raw?.entries;

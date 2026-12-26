@@ -525,8 +525,8 @@ describe('utility · local draft history actions', () => {
 
     // 提示词只包含已填写的 known 字段，并给出旧 plot_characters 规范与新内容块。
     const sparsePrompt = buildCharacterGenerationPrompt({ name: '沈知微', nickname: '微光', identity: '医生' });
-    expect(sparsePrompt).toContain('<phone_module type="plot_characters" version="1">');
-    expect(sparsePrompt).toContain('</phone_module>');
+    expect(sparsePrompt).toContain('<phone_plot_characters>');
+    expect(sparsePrompt).toContain('</phone_plot_characters>');
     expect(sparsePrompt).toContain('experience 至少 3 条');
     expect(sparsePrompt).toContain('relationships 至少 3 条');
     expect(sparsePrompt).toContain('{{user}}');

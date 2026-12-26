@@ -31,12 +31,24 @@ import {
   type PhoneMessageType,
 } from './core';
 import {
+  decodeMessageId20,
+  encodeMessageId20,
+  isValidMessageId20,
+} from './core/phone-protocol';
+import { upsertChatEntry } from './core/chat-registry';
+import {
   findConflicts,
   planConflictResolution,
   summarizeConflicts,
   type ConflictGroup,
   type ConflictSummary,
 } from './core/conflicts';
+
+/** 任意一代消息编号是否有效（旧 18 位 = 历史数据；新 20 位 = V0.2 协议）。 */
+export function isValidAnyMessageId(id: unknown): id is string {
+  if (typeof id !== 'string') return false;
+  return isValidMessageId(id) || isValidMessageId20(id);
+}
 
 // ============================================================================
 // 持久数据 schema
@@ -1243,14 +1255,85 @@ export interface IngestAutoReplyMessagesResult {
   added: number;
 }
 
+/** 内部生成的一条消息（解析后的结构化形态）。 */
+interface InternalMessageRow {
+  kind: ConversationKind;
+  conversationName: string;
+  sender: string;
+  text: string;
+  time: string;
+}
+
+const INTERNAL_HEADER_RE = /^(私聊|群聊|偷看)\s*[:：]\s*(.+?)\s*$/;
+const INTERNAL_ROW_RE = /^(\d{1,2})\s*[:：]\s*(\d{2})\s+(\S.*)$/;
+
+/** 解析内部生成文本（`私聊：名` / `群聊：群名` / `偷看：A,B` + `HH:mm [发言人 ]正文` 行）。 */
+function parseInternalMessageText(text: string): InternalMessageRow[] {
+  const rows: InternalMessageRow[] = [];
+  let context: { kind: 'private' | 'group'; name: string; peek: boolean } | null = null;
+  for (const rawLine of text.split(/\r\n|\r|\n/)) {
+    const line = rawLine.trim();
+    if (line === '') continue;
+    const header = INTERNAL_HEADER_RE.exec(line);
+    if (header !== null) {
+      const name = header[2]!.trim();
+      if (name === '') { context = null; continue; }
+      if (header[1] === '偷看') {
+        const parts = name.split(/[,，]/).map(part => part.trim()).filter(part => part !== '');
+        context = parts.length === 2 ? { kind: 'private', name: parts.join(','), peek: true } : null;
+        continue;
+      }
+      context = { kind: header[1] === '群聊' ? 'group' : 'private', name, peek: false };
+      continue;
+    }
+    if (context === null) continue;
+    const row = INTERNAL_ROW_RE.exec(line);
+    if (row === null) continue;
+    const hour = Number(row[1]);
+    const minute = Number(row[2]);
+    if (hour > 23 || minute > 59) continue;
+    const rest = row[3]!.trim();
+    if (rest === '') continue;
+    let sender: string;
+    let body: string;
+    if (context.kind === 'private') {
+      sender = context.name;
+      body = rest;
+    } else {
+      const space = rest.search(/\s/);
+      if (space <= 0) continue;
+      sender = rest.slice(0, space);
+      body = rest.slice(space + 1).trim();
+      if (body === '') continue;
+    }
+    rows.push({
+      kind: context.peek ? 'private' : context.kind,
+      conversationName: context.name,
+      sender,
+      text: body,
+      time: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+    });
+  }
+  return rows;
+}
+
+/** 现有总账里某会话最后一条消息的「当分钟数」（用于内部生成的时间顺延）；没有返回 -1。 */
+function lastMinuteOfConversation(
+  byKey: Map<string, { lastMinute: number; lastId: string }>,
+  kind: ConversationKind,
+  conversationName: string,
+): number {
+  const entry = byKey.get(`${kind}:${conversationName}`);
+  return entry ? entry.lastMinute : -1;
+}
+
 /**
- * 自动回复（手机内部生成消息，旧版 V6.19 的「自动消息」）的私聊 / 群聊入库：
- * - 输入与 AI 楼层正文同格式（`私聊：网名\nHH:mm 正文` / `群聊：群名\nHH:mm 发言人 正文`），
- *   多个会话可放在一段文本里；内部复用解析器 + 编号推导（deriveMessageIds）+ 按 18 位编号去重排序；
- * - 这类消息是手机内部生成的，**不写 sourceChatId / sourceFloor**（不挂楼层），
- *   避免被「同楼层重新生成对账」清掉；
- * - 新消息一律标未读（打开对应聊天后清除）；
- * - 只写内存总账，**不调用 scheduleSave**（由 runAutoReplyGeneration 在最后统一调一次）。
+ * 内部生成消息（自动回复 / AI 回复 / 一起听对白）入库（V0.2）：
+ * - 每条消息 20 位编号（楼层 + 时间 + 聊天编号）；聊天编号取会话注册表（没有则分配）；
+ * - **时间强制顺延（§5）**：每条消息的时间必须晚于该会话最后一条消息（含本批前面的），
+ *   不满足时自动 +1 分钟顺延；
+ * - 不写 sourceChatId / sourceFloor（不挂楼层，不被重生成对账清掉）；
+ * - 一律标未读；只写内存总账，不调用 scheduleSave（调用方统一保存）。
  */
 export function ingestAutoReplyMessages(
   text: string,
@@ -1259,40 +1342,121 @@ export function ingestAutoReplyMessages(
   const empty: IngestAutoReplyMessagesResult = { added: 0 };
   if (typeof text !== 'string' || text.trim() === '') return empty;
   if (!phoneStore.state) return empty;
+  const state = phoneStore.state;
 
-  // 先基于现有有效记录建索引，供 @编号 解析 quotedSender；此时还不写状态。
-  const byId = new Map<string, StoredMessage>();
-  for (const item of readRawRecords()) {
-    const record = normalizeStoredMessage(item);
-    if (record !== null) byId.set(record.id, record);
-  }
-
-  // 编号里的楼层与真实酒馆楼层没有对应关系（不参与重生成对账），取「聊天长度 + 1」
-  // 只是让新一批编号自然落在总账尾部；拿不到聊天时回退第 1 层。
-  const floor = Math.min(readChat().length + 1, 0xffff);
-  // 毫秒时间戳 -> Date；字符串/Date 原样交给 deriveMessageIds。
-  const rawDate: number | string | Date = options.date ?? new Date();
-  const date = typeof rawDate === 'number' ? new Date(rawDate) : rawDate;
-  const derived = deriveMessageIds(text, { floor, date, roleCodeForSender });
-
-  const parsed = parsePhoneMessages(derived.text, {
-    resolveSender: id => byId.get(id)?.sender ?? null,
-  }).filter(item => !readIgnoredIds().has(item.id));
+  const rows = parseInternalMessageText(text);
+  if (rows.length === 0) return empty;
 
   const messagesState = ensureMessagesState();
   if (!messagesState) return empty;
+  const records = messagesState.records as unknown[];
+
+  // 会话 -> 最后消息分钟 + 已用编号集合。
+  const lastByKey = new Map<string, { lastMinute: number; lastId: string }>();
+  const usedIds = new Set<string>();
+  for (const raw of records) {
+    if (!isRecord(raw)) continue;
+    const id = typeof raw.id === 'string' ? raw.id : '';
+    const kind = raw.kind === 'group' ? 'group' : 'private';
+    const name = typeof raw.conversationName === 'string' ? raw.conversationName : '';
+    const time = typeof raw.time === 'string' ? raw.time : '';
+    if (id === '' || name === '' || time === '') continue;
+    const key = `${kind}:${name}`;
+    const minute = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+    const existing = lastByKey.get(key);
+    if (existing === undefined || id > existing.lastId) {
+      lastByKey.set(key, { lastMinute: Number.isFinite(minute) ? minute : -1, lastId: id });
+    }
+    if (id.length === 20) usedIds.add(id);
+  }
+
+  const rawDate: number | string | Date = options.date ?? new Date();
+  const date = typeof rawDate === 'number' ? new Date(rawDate) : rawDate instanceof Date ? rawDate : new Date();
+  const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  let floor = 1;
+  try {
+    const context = getContext();
+    floor = Math.min(Math.max(Array.isArray(context.chat) ? context.chat.length + 1 : 1, 1), 0xffff);
+  } catch {
+    floor = 1;
+  }
 
   let added = 0;
-  for (const item of parsed) {
-    // 手机内部生成的消息一律算未读；与楼层捕获不同，这里没有「正在看」的会话可豁免。
-    const incoming = toStoredMessage(item, true);
-    if (byId.has(incoming.id)) continue;
-    byId.set(incoming.id, incoming);
+  for (const row of rows) {
+    // 聊天编号（注册表分配；分配后不变）。
+    const upsert = upsertChatEntry(state, {
+      kind: row.kind,
+      name: row.conversationName,
+      perspective: '00',
+      now: date.getTime(),
+    });
+    if (!upsert.ok || !upsert.entry) continue;
+    const chatCode = upsert.entry.chatCode;
+
+    // 时间顺延：必须晚于会话最后一条（含本批已入库的）。
+    const key = `${row.kind}:${row.conversationName}`;
+    const lastMinute = lastMinuteOfConversation(lastByKey, row.kind, row.conversationName);
+    let minuteOfDay = Number(row.time.slice(0, 2)) * 60 + Number(row.time.slice(3, 5));
+    if (minuteOfDay <= lastMinute) minuteOfDay = lastMinute + 1;
+    let hour = Math.floor(minuteOfDay / 60) % 24;
+    let minute = minuteOfDay % 60;
+    let second = 0;
+
+    // 编号冲突：秒 +1（满 60 顺延下一分钟）。
+    let id = '';
+    for (let attempt = 0; attempt < 180; attempt += 1) {
+      const timeText = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
+      try {
+        id = encodeMessageId20({ dateTime: `${day} ${timeText}`, floor, chatCode: parseInt(chatCode, 16) });
+      } catch {
+        break;
+      }
+      if (!usedIds.has(id)) break;
+      second += 1;
+      if (second >= 60) { second = 0; minute += 1; if (minute >= 60) { minute = 0; hour = (hour + 1) % 24; } }
+    }
+    if (id === '' || usedIds.has(id)) continue;
+    usedIds.add(id);
+
+    const displayTime = second === 0
+      ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+      : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
+    const dateTime = `${day} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
+
+    const record: Record<string, unknown> = {
+      id,
+      kind: row.kind,
+      conversationName: row.conversationName,
+      sender: row.sender,
+      text: row.text,
+      quotedId: null,
+      quotedIds: [],
+      quotedSender: null,
+      mentions: [],
+      mentionedNames: [],
+      dateTime,
+      time: displayTime,
+      floor,
+      roleCode: row.kind === 'group' ? 0 : 0,
+      chatCode,
+      seq: '00',
+      perspective: '00',
+      v20: true,
+      unread: true,
+    };
+    records.push(record);
+    lastByKey.set(key, { lastMinute: hour * 60 + minute, lastId: id });
     added += 1;
   }
 
-  if (added === 0) return empty;
-  messagesState.records = [...byId.values()].sort(compareById);
+  if (added > 0) {
+    // 记录按编号升序（20 位在前的旧 18 位记录保持稳定）。
+    records.sort((left, right) => {
+      const l = isRecord(left) && typeof left.id === 'string' ? left.id : '';
+      const r = isRecord(right) && typeof right.id === 'string' ? right.id : '';
+      return l < r ? -1 : l > r ? 1 : 0;
+    });
+  }
   return { added };
 }
 
@@ -1655,6 +1819,10 @@ export interface OutboxEntry {
   createdAt: number;
   /** 本机真实录音生成的临时音频地址（blob:），仅当次页面内可回放；不持久化、不展开给 AI。 */
   audioUrl?: string;
+  /** V0.2：会话的聊天编号（4 位 hex）；展开文本用它让 AI 转写成同编号块。 */
+  chatCode?: string;
+  /** V0.2：发送时刻的展示时间（HH:mm），写入展开文本头行。 */
+  sentTime?: string;
 }
 
 /** 手机上立即显示的本地气泡（仅内存，不写 phoneStore / 角色卡）。 */
@@ -1702,13 +1870,11 @@ function persistOutbox(): void {
   } catch {
     // 无存储权限 / 配额满：只是不能跨刷新保留，不影响本次预发送。
   }
-}
-
-function isOutboxEntryShape(value: unknown): value is OutboxEntry {
+}function isOutboxEntryShape(value: unknown): value is OutboxEntry {
   if (typeof value !== 'object' || value === null) return false;
   const item = value as Record<string, unknown>;
   return (
-    typeof item.id === 'string' && isValidMessageId(item.id) &&
+    typeof item.id === 'string' && isValidAnyMessageId(item.id) &&
     (item.kind === 'private' || item.kind === 'group') &&
     typeof item.conversationName === 'string' && item.conversationName !== '' &&
     typeof item.text === 'string' && item.text !== '' &&
@@ -1823,7 +1989,7 @@ export interface RecallOutgoingResult {
  * - 不会碰酒馆聊天记录、不写手机消息总账。
  */
 export function recallOutgoingMessage(id: string): RecallOutgoingResult {
-  if (typeof id !== 'string' || id === '') return { ok: false, error: '消息编号无效。' };
+  if (typeof id !== 'string' || !isValidAnyMessageId(id)) return { ok: false, error: '消息编号无效。' };
   const entry = outbox.get(id);
   if (entry === undefined) {
     const bubble = localOutgoingBubbles.find(item => item.id === id);
@@ -1857,13 +2023,14 @@ function errorText(error: unknown): string {
 }
 
 /**
- * 生成“我”发出的手机消息编号：角色码固定 00，楼层 = 当前聊天楼层数 + 1。
- * 时间取本机当前墙上时间（与对应酒馆用户楼层的发送时刻接近）。
+ * 生成「我」发出的手机消息编号（V0.2 §2.6：20 位编号 = 楼层 + 时间 + 聊天编号）：
+ * - 楼层 = 当前聊天楼层数 + 1（对应即将发出的用户楼层）；
+ * - 聊天编号 = 会话注册表里该聊天的编号（没有则分配并登记，编号分配后不变）；
+ * - 时间取本机当前墙上时间（与对应酒馆用户楼层的发送时刻接近）。
  *
- * 同一秒、同一楼层、同一角色码会产生相同编号；如果该编号还在内存 outbox / 本地气泡里，
- * 就把时间顺延 1 秒直到不冲突（不改变楼层与角色码），避免后发的一条覆盖前一条。
+ * 同一秒/同一聊天可能撞编号：顺延 1 秒直到不冲突（不改变楼层与聊天编号）。
  */
-export function createOutgoingMessageId(now: Date = new Date()): string {
+export function createOutgoingMessageId(now: Date = new Date(), conversation?: { kind: ConversationKind; name: string }): string {
   let chatLength = 0;
   try {
     const context = getContext();
@@ -1874,8 +2041,33 @@ export function createOutgoingMessageId(now: Date = new Date()): string {
   const maxFloor = 0xffff;
   const floor = Math.min(Math.max(Math.floor(chatLength) + 1, 1), maxFloor);
 
+  // 会话聊天编号：注册表分配（只登记编号映射，不新建联系人/群）。
+  let chatCodeNum: number | null = null;
+  const state = phoneStore.state;
+  if (state && conversation && conversation.name.trim() !== '') {
+    const upsert = upsertChatEntry(state, {
+      kind: conversation.kind === 'group' ? 'group' : 'private',
+      name: conversation.name,
+      perspective: '00',
+    });
+    if (upsert.ok && upsert.entry) {
+      chatCodeNum = parseInt(upsert.entry.chatCode, 16);
+    }
+  }
+
   let candidateTime = now.getTime();
-  let id = encodeMessageId({ dateTime: new Date(candidateTime), floor, roleCode: 0 });
+  let id: string;
+  if (chatCodeNum !== null) {
+    id = encodeMessageId20({ dateTime: new Date(candidateTime), floor, chatCode: chatCodeNum });
+    for (let attempt = 0; attempt < 120 && (outbox.has(id) || localOutgoingBubbles.some(bubble => bubble.id === id)); attempt += 1) {
+      candidateTime += 1000;
+      id = encodeMessageId20({ dateTime: new Date(candidateTime), floor, chatCode: chatCodeNum });
+    }
+    return id;
+  }
+
+  // 拿不到聊天编号（无状态/测试环境）：退回旧 18 位（角色码 00=我），保证不炸。
+  id = encodeMessageId({ dateTime: new Date(candidateTime), floor, roleCode: 0 });
   for (let attempt = 0; attempt < 120; attempt += 1) {
     const inUse = outbox.has(id) || localOutgoingBubbles.some(bubble => bubble.id === id);
     if (!inUse) break;
@@ -1886,14 +2078,29 @@ export function createOutgoingMessageId(now: Date = new Date()): string {
 }
 
 /**
- * 把 outbox 条目展开成给 AI 看的可读“我发出的手机消息”文本。
- * - 私聊：`【我发出的手机消息】\n私聊：奈奈\n{text}`
- * - 群聊：`【我发出的手机消息】\n群聊：高二(3)班\n我在群里说：{text}`
+ * 把 outbox 条目展开成给 AI 看的可读「我发出的手机消息」文本。
+ *
+ * V0.2（§2.6 / §9.4）：预发送展开文本保持**纯文本**（不用标签，不会被提示词隐藏剥掉），
+ * 但每条自带 20 位编号（行首 `20位编号 正文`），AI 因此能看到我发了什么，并按
+ * 「复述转写（强制）」规则原样转写成 `<phone_message>` 块（头行 + 00:正文 行，沿用原编号）：
+ *
+ *   【我发出的手机消息】
+ *   私聊:0007 主视角:00 时间:21:34
+ *   00022509052134000007 00:正文
+ *
+ * 旧 18 位编号的挂起条目（升级前遗留）保持旧格式展开。
  */
 export function formatOutgoingMessage(
-  entry: Pick<OutboxEntry, 'kind' | 'conversationName' | 'text'>,
+  entry: Pick<OutboxEntry, 'id' | 'kind' | 'conversationName' | 'text'> & Partial<Pick<OutboxEntry, 'chatCode' | 'sentTime'>>,
 ): string {
   const header = '【我发出的手机消息】';
+  if (isValidMessageId20(entry.id) && entry.chatCode !== undefined && entry.chatCode !== '') {
+    const time = entry.sentTime ?? '';
+    const head = entry.kind === 'group' ? '群聊' : '私聊';
+    const lines = [header, `${head}:${entry.chatCode} 主视角:00${time !== '' ? ` 时间:${time}` : ''}`];
+    lines.push(`${entry.id} 00:${entry.text}`);
+    return lines.join('\n');
+  }
   if (entry.kind === 'group') {
     return `${header}\n群聊：${entry.conversationName}\n我在群里说：${entry.text}`;
   }
@@ -1938,14 +2145,14 @@ export interface SendPhoneMessageOptions {
   audioUrl?: string;
 }
 
-/** 预发送编码在酒馆输入栏里的写法：一个 18 位编号包在一对圆括号里，可连续多个。 */
+/** 预发送编码在酒馆输入栏里的写法：一个 20 位（或旧 18 位）编号包在一对圆括号里，可连续多个。 */
 export function formatPrefillCode(id: string): string {
   return `(${id})`;
 }
 
 /** 只包含一个或多个预发送编码的输入栏文本？ */
 function isOnlyPrefillCodes(value: string): boolean {
-  return /^\s*(?:\([0-9A-F]{18}\)\s*)+$/.test(value);
+  return /^\s*(?:\([0-9A-F]{20}\)\s*|\([0-9A-F]{18}\)\s*)+$/.test(value);
 }
 
 /**
@@ -1991,19 +2198,32 @@ export function sendPhoneMessage(
   }
 
   let id: string;
+  let sentTime = '';
   try {
-    id = createOutgoingMessageId(new Date());
+    const now = new Date();
+    sentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    id = createOutgoingMessageId(now, { kind, name: conversationName });
   } catch (error) {
     return { ok: false, error: `生成消息编号失败：${errorText(error)}` };
   }
 
-  // 同一个 18 位编号在一秒内、同一楼层、同一角色码时理论上可能重复（连续快速发送）。
+  // 同一个编号在一秒内理论上可能重复（连续快速发送）。
   // Map 会覆盖旧条目，界面上以最后一次为准；这里仍然保留旧条目对应的本地气泡。
   const createdAt = Date.now();
   // 语音/图片的正文就是规范化标记文本（`[语音 N秒] 转写` / `[图片：描述](url)`），
   // 本地气泡与展开到酒馆的文案共用同一份 text；audioUrl 只给本地气泡回放用。
   const audioUrl = isSafeAudioUrl(options.audioUrl) ? options.audioUrl.trim() : '';
-  outbox.set(id, { id, kind, conversationName, text, createdAt, ...(audioUrl !== '' ? { audioUrl } : {}) });
+  const chatCode = isValidMessageId20(id) ? decodeMessageId20(id)?.chatHex : undefined;
+  outbox.set(id, {
+    id,
+    kind,
+    conversationName,
+    text,
+    createdAt,
+    ...(audioUrl !== '' ? { audioUrl } : {}),
+    ...(chatCode !== undefined ? { chatCode } : {}),
+    ...(sentTime !== '' ? { sentTime } : {}),
+  });
 
   // outbox 只用于临时预发送，做一个温和的上限，避免页面长时间不刷新时无限增长。
   const OUTBOX_LIMIT = 100;
@@ -2035,7 +2255,7 @@ export function sendPhoneMessage(
   return { ok: true, id };
 }
 
-const PREFILL_TOKEN_RE = /\(([0-9A-F]{18})\)/g;
+const PREFILL_TOKEN_RE = /\(([0-9A-F]{20}|[0-9A-F]{18})\)/g;
 
 /**
  * 把酒馆输入栏里的每个 `(18位编号)` 就地替换成对应的可读消息文本。

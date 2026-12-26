@@ -17,6 +17,14 @@
 import { stableContentHash } from '../core/app-content';
 import { readCardPrefs } from '../modules/message-manager/card-view';
 import { getContext } from '../platform/tavern';
+import { phoneStore } from './store';
+import { contactNameBySeq, listChatEntries } from '../modules/messages/core/chat-registry';
+import { resolvePhoneUserDisplayName } from '../shared/user-name';
+import {
+  appendModuleBodyCustom,
+  appendPhoneMessageBody,
+  phoneMessageCardSummary,
+} from './chat-body-cards-v2';
 import {
   CHAT_BODY_FIELD_LABELS,
   CHAT_BODY_TITLES,
@@ -168,7 +176,10 @@ function appendModuleBody(doc: Document, parent: HTMLElement, block: ChatBodyBlo
     appendErrorBody(doc, parent, block);
     return;
   }
-  appendGenericFields(doc, parent, block.data, 0);
+  // V0.2：按模块类型走定制排版（论坛/动态/直播/邮件/日历/日记/浏览器/地图/人物/音乐/通话…）；
+  // 没有定制排版的类型或数据形状不符时回退到通用字段渲染（不丢信息）。
+  const custom = appendModuleBodyCustom(doc, parent, block);
+  if (!custom) appendGenericFields(doc, parent, block.data, 0);
 }
 
 function messageTypeLabel(message: ChatBodyMessage): string {
@@ -227,6 +238,24 @@ function shortTagTitle(type: string): string {
   return map[normalized] ?? CHAT_BODY_TITLES[type] ?? type;
 }
 
+/** 正文卡里把序号 / 聊天编号解析成网名用的只读状态读取器（V0.2）。 */
+function cardStateReader() {
+  const state = phoneStore.state;
+  return {
+    resolveSeqName: (seq: string) => (state ? contactNameBySeq(state, seq) : null),
+    resolveChat: (chatCode: string) => {
+      if (!state) return null;
+      const entry = listChatEntries(state).find(item => item.chatCode === chatCode);
+      return entry
+        ? { kind: entry.kind, name: entry.name, perspective: entry.perspective, members: entry.members }
+        : null;
+    },
+    userName: resolvePhoneUserDisplayName(
+      state?.profile?.user as { nickname?: string; name?: string } | undefined,
+    ),
+  };
+}
+
 /** 构造一张正文卡片的 DOM（导出供测试与渲染器使用）。 */
 export function buildChatBodyCard(block: ChatBodyBlock, options: RenderOptions = {}): HTMLDetailsElement {
   const doc = options.doc ?? document;
@@ -235,12 +264,18 @@ export function buildChatBodyCard(block: ChatBodyBlock, options: RenderOptions =
   details.dataset.spChatCard = block.kind;
   if (block.kind === 'module') details.dataset.spType = block.type;
   if (block.kind === 'chat' || block.kind === 'chat_history') details.dataset.spChatMode = block.type;
+  if (block.kind === 'phone_message') details.dataset.spChatMode = block.type;
   if (block.appended) details.dataset.spTail = '1';
 
   let label = '';
   let brief = '';
   let icon = '📱';
-  if (block.kind === 'module') {
+  if (block.kind === 'phone_message') {
+    const summary = phoneMessageCardSummary(block, cardStateReader());
+    icon = summary.icon;
+    label = summary.label;
+    brief = summary.brief;
+  } else if (block.kind === 'module') {
     icon = chatBodyIcon(block.type);
     label = chatBodyTitle(block.type);
     brief = moduleBrief(block.type, block.data);
@@ -258,7 +293,7 @@ export function buildChatBodyCard(block: ChatBodyBlock, options: RenderOptions =
   if (label === '') label = '手机内容';
   const normalizedType = normalizeChatBodyType(block.type);
   const openByPref = prefs[block.type] === true || prefs[normalizedType] === true;
-  details.open = block.kind === 'chat' || block.kind === 'chat_history' || openByPref;
+  details.open = block.kind === 'chat' || block.kind === 'chat_history' || block.kind === 'phone_message' || openByPref;
 
   const summary = createEl(doc, 'summary', 'sp-chat-summary');
   const iconEl = createEl(doc, 'span', 'sp-chat-icon');
@@ -284,7 +319,9 @@ export function buildChatBodyCard(block: ChatBodyBlock, options: RenderOptions =
   details.append(summary);
 
   const body = createEl(doc, 'div', 'sp-chat-body');
-  if (block.kind === 'chat' || block.kind === 'chat_history') {
+  if (block.kind === 'phone_message') {
+    appendPhoneMessageBody(doc, body, block, cardStateReader());
+  } else if (block.kind === 'chat' || block.kind === 'chat_history') {
     appendThreadBody(doc, body, block);
   } else if (block.kind === 'module') {
     appendModuleBody(doc, body, block);

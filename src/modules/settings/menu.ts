@@ -25,6 +25,7 @@ export type SettingsPageId =
   | 'imagegen'
   | 'preset'
   | 'worldbook'
+  | 'worldbook-sync'
   | 'prompts-insert'
   | 'auto-reply'
   | 'chat-css'
@@ -68,6 +69,7 @@ export const SETTINGS_PAGES: readonly SettingsPageMeta[] = [
   { id: 'imagegen', title: '绘图配置', icon: '🎨', tone: 'orange', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'preset', title: '预设配置', icon: '🎚️', tone: 'yellow', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'worldbook', title: '世界书管理', icon: '📚', tone: 'green', kind: 'editable', group: 'prompt', badge: '可编辑' },
+  { id: 'worldbook-sync', title: '世界书回流', icon: '🔄', tone: 'blue', kind: 'editable', group: 'prompt', badge: 'V0.2' },
   { id: 'prompts-insert', title: '插入世界书提示词', icon: '📜', tone: 'cyan', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'auto-reply', title: '自动回复', icon: '🤖', tone: 'purple', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'chat-css', title: '聊天气泡', icon: '💬', tone: 'blue', kind: 'editable', group: 'display', badge: '可编辑' },

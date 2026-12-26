@@ -442,8 +442,8 @@ describe('出站语音 / 图片正文构造（compose*）', () => {
 // 3. 出站预发送 / outbox 展开
 // ---------------------------------------------------------------------------
 
-describe('语音 / 图片出站预发送（沿用 outbox）', () => {
-  it('手机本地气泡与展开到酒馆的文案都是 `[语音 8秒] 文字` / `[图片：描述](url)`，且仍用 (编号) 预发送', () => {
+describe('语音 / 图片出站预发送（沿用 outbox，V0.2 20 位编号展开）', () => {
+  it('手机本地气泡与展开到酒馆的文案都是 `[语音 8秒] 文字` / `[图片：描述](url)`，仍用 (编号) 预发送；展开文本为 V0.2 纯文本行格式', () => {
     const textarea = mountTextarea();
     const voiceText = composeVoiceMessage({ durationSec: 8, transcript: '怎么还不睡' }).text!;
     const imageText = composeImageMessage({ description: '海边的夕阳', url: 'https://cdn.example.com/a.jpg' }).text!;
@@ -455,14 +455,19 @@ describe('语音 / 图片出站预发送（沿用 outbox）', () => {
     expect(getUnreadCount('private', '奈奈')).toBe(0);
     expect(getTotalUnreadCount()).toBe(0);
 
+    // V0.2：编号为 20 位（楼层 + 时间 + 聊天编号）。
+    expect(voice.id).toMatch(/^[0-9A-F]{20}$/);
+    expect(image.id).toMatch(/^[0-9A-F]{20}$/);
     // 本地气泡的 text 与 outbox 展开文本完全一致（同一份正文）。
     expect(localOutgoingBubbles.map(bubble => bubble.text)).toEqual([voiceText, imageText]);
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
-    expect(textarea.value).toBe(
-      '【我发出的手机消息】\n私聊：奈奈\n[语音 8秒] 怎么还不睡' +
-        '\n\n' +
-        '【我发出的手机消息】\n群聊：高二(3)班\n我在群里说：[图片：海边的夕阳](https://cdn.example.com/a.jpg)',
-    );
+    // 展开文本：纯文本行格式（头行 + 行首 20 位编号 00:正文），AI 按转写规则沿用编号入库。
+    expect(textarea.value).toContain('【我发出的手机消息】');
+    expect(textarea.value).toMatch(/私聊:[0-9A-F]{4} 主视角:00 时间:\d{2}:\d{2}/);
+    expect(textarea.value).toMatch(/群聊:[0-9A-F]{4} 主视角:00 时间:\d{2}:\d{2}/);
+    expect(textarea.value).toContain(`${voice.id} 00:[语音 8秒] 怎么还不睡`);
+    expect(textarea.value).toContain(`${image.id} 00:[图片：海边的夕阳](https://cdn.example.com/a.jpg)`);
+    expect(textarea.value).not.toContain('私聊：奈奈'); // 旧格式不再使用
     expect(localOutgoingBubbles.map(bubble => bubble.status)).toEqual(['expanded', 'expanded']);
     expect(hasOutboxEntry(voice.id!) || hasOutboxEntry(image.id!)).toBe(false);
   });
@@ -477,7 +482,7 @@ describe('语音 / 图片出站预发送（沿用 outbox）', () => {
     expect(saved).toContain('[语音 3秒] 刚录的');
     expect(saved).not.toContain('blob:');
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
-    expect(textarea.value).toBe('【我发出的手机消息】\n私聊：奈奈\n[语音 3秒] 刚录的');
+    expect(textarea.value).toContain(`${sent.id} 00:[语音 3秒] 刚录的`);
     expect(textarea.value).not.toContain('blob:');
 
     // 刷新恢复：气泡仍是语音正文（没有 blob 音频 → UI 回退为模拟播放条）。

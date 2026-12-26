@@ -49,7 +49,7 @@ function fakeState(): CardState {
 }
 
 function appBlock(type: string, payload: unknown): string {
-  return `<phone_module type="${type}">${JSON.stringify(payload)}</phone_module>`;
+  return `<phone_${snakeType(type)}>${JSON.stringify(payload)}</phone_${snakeType(type)}>`;
 }
 
 function withBlocks(...blocks: string[]): string {
@@ -104,6 +104,10 @@ afterEach(() => {
   phoneStore.state = null;
   stopStore();
 });
+
+function snakeType(value: string): string {
+  return value.replace(/([A-Z])/g, '_$1').toLowerCase();
+}
 
 describe('email · 同层重生成对账', () => {
   it('同层内容变更：旧 AI 邮件被撤销、新 AI 邮件写入；来源取自捕获上下文且跨层互不影响', () => {

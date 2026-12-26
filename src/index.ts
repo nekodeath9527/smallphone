@@ -29,12 +29,8 @@ import {
   isTavernAvailable,
   onTavernEvent,
   type TavernUnsubscribe,
-} from './platform/tavern';
-import {
-  rescanRecentAssistantMessages,
-  setupMessageCapture,
-  setupPreSendRestore,
-} from './modules/messages/service';
+} from './platform/tavern';import { setupPreSendRestore } from './modules/messages/service';
+import { rescanPhoneMessagesV02, setupMessageCaptureV02 } from './modules/messages/v02';
 import { disposePhonePrompt, installPhonePrompt } from './modules/prompts';
 import { installAutoReplyGeneration } from './app/auto-reply';
 import { applyLegacyBeautify, installLegacyBeautify, uninstallLegacyBeautify } from './app/beautify';
@@ -42,6 +38,8 @@ import { readHistoryReadCount } from './app/display-settings';
 import { setupAppContentCapture, teardownAppContentCapture } from './app/app-content-capture';
 import { disposePhoneAppsPrompt, installPhoneAppsPrompt } from './app/app-prompt';
 import { installChatBodyRender } from './app/chat-body-render';
+import { installPhoneBlockStripper } from './app/prompt-stripper';
+import { installWorldbookSyncEvents } from './app/worldbook-sync';
 
 const HOST_ID = 'smallphone-root';
 const WAIT_INTERVAL_MS = 100;
@@ -133,11 +131,14 @@ async function bootstrap(): Promise<void> {
 
   // ---- 消息事件接线（只由入口调用 capture；user 楼层不解析） ----
   let stopCapture: (() => void) | null = null;
+  let stopCaptureV02: (() => void) | null = null;
   let stopAppContent: (() => void) | null = null;
   let stopAutoReply: (() => void) | null = null;
   let stopPreSend: (() => void) | null = null;
   let stopPrompt: (() => void) | null = null;
   let stopChatBodyRender: (() => void) | null = null;
+  let stopPromptStripper: (() => void) | null = null;
+  let stopWorldbookEvents: (() => void) | null = null;
   let stopBeautifyWatch: WatchStopHandle | null = null;
   const eventUnsubscribers: TavernUnsubscribe[] = [];
 
@@ -162,7 +163,7 @@ async function bootstrap(): Promise<void> {
       if (activeAvatar === currentAvatar) return;
       void reloadForCharacter(active)
         .then(() => {
-          if (!disposed) rescanRecentAssistantMessages(readHistoryReadCount());
+          if (!disposed) void rescanPhoneMessagesV02(readHistoryReadCount());
         })
         .catch((error: unknown) => {
           console.warn('[小手机] 缺少角色卡状态时重新加载失败：', error);
@@ -176,8 +177,15 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    rescanRecentAssistantMessages(readHistoryReadCount());
-    stopCapture = setupMessageCapture();
+    // V0.2 管线（§6：旧纯文本 18 位管线停止解析）：
+    // phone_message 块 → 20 位编号派生 + 编号写回正文 + 新聊天登记。
+    try {
+      stopCaptureV02 = setupMessageCaptureV02();
+      // 启动回扫：把当前聊天里还没编号的 phone_message 块补编号并写回正文。
+      void rescanPhoneMessagesV02(readHistoryReadCount());
+    } catch (error) {
+      console.warn('[小手机] 安装 V0.2 消息捕获失败：', error);
+    }
     // 手机 App 内容块（论坛/动态/日历/…）走独立捕获；与消息捕获互不影响。
     stopAppContent = setupAppContentCapture();
     // 1.0.0 自动回复：GENERATION_ENDED 后由外部 AI 主动生成私聊/群聊/动态/直播（旧版同款能力）。
@@ -188,14 +196,14 @@ async function bootstrap(): Promise<void> {
       console.warn('[小手机] 安装自动回复生成失败：', error);
     }
 
-    // 提示词注入：手机消息格式说明 + 可引用编号。不打开「提示词」页也生效；
-    // 模块关闭时 install 内部会自动把注入清空。
+    // 提示词注入：V0.2 §4.7 —— 两个 setExtensionPrompt key（smallphone / smallphone_apps）
+    // 已退役，全插件只剩世界书一个注入点（小手机2数据条目，worldbook-sync.ts 静默回流）。
+    // 启动时清理一次旧实例可能残留的注入值（1.2.0 及以前版本写入的 key）。
     try {
-      stopPrompt = installPhonePrompt();
-      // 第二个独立 key：论坛/动态/日历等应用的 AI 内容块写法；关闭提示词模块时自动清空。
-      installPhoneAppsPrompt();
+      disposePhonePrompt();
+      disposePhoneAppsPrompt();
     } catch (error) {
-      console.warn('[小手机] 安装提示词注入失败：', error);
+      console.warn('[小手机] 清理退役提示词注入失败：', error);
     }
 
     // 1.2.0 酒馆正文渲染：把 AI 正文里的 phone_module / 聊天记录 / 尾部追加块
@@ -204,6 +212,22 @@ async function bootstrap(): Promise<void> {
       stopChatBodyRender = installChatBodyRender();
     } catch (error) {
       console.warn('[小手机] 安装正文渲染失败：', error);
+    }
+
+    // V0.2 §3 提示词隐藏：在所有酒馆正则之后（最低优先级）剥掉发给 AI 的 phone_* 块。
+    // 必须最后安装（酒馆按订阅顺序 emit，本插件内部自己的顺序里它排最末）。
+    try {
+      stopPromptStripper = installPhoneBlockStripper();
+    } catch (error) {
+      console.warn('[小手机] 安装提示词隐藏失败：', error);
+    }
+
+    // V0.2 §4.5：GENERATION_ENDED / CHAT_CHANGED 后也触发一次世界书静默回流
+    // （保存防抖路径已在 saveNow 成功后同步；这里兜底 AI 楼层写入后的数据变化）。
+    try {
+      stopWorldbookEvents = installWorldbookSyncEvents();
+    } catch (error) {
+      console.warn('[小手机] 安装世界书回流事件失败：', error);
     }
   };
 
@@ -235,12 +259,18 @@ async function bootstrap(): Promise<void> {
   teardown = () => {
     stopCapture?.();
     stopCapture = null;
+    stopCaptureV02?.();
+    stopCaptureV02 = null;
     stopAppContent?.();
     stopAppContent = null;
     stopAutoReply?.();
     stopAutoReply = null;
     stopChatBodyRender?.();
     stopChatBodyRender = null;
+    stopPromptStripper?.();
+    stopPromptStripper = null;
+    stopWorldbookEvents?.();
+    stopWorldbookEvents = null;
     teardownAppContentCapture();
     stopPreSend?.();
     stopPreSend = null;

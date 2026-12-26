@@ -1059,9 +1059,9 @@ export function buildCharacterGenerationPrompt(formInput: unknown): string {
     JSON.stringify(known, null, 2),
     '```',
     '只输出一个内容块（不要代码围栏）：',
-    '<phone_module type="plot_characters" version="1">',
+    '<phone_plot_characters>',
     '{"schemaVersion":1,"plot_characters":[{"id":"char_xxxxxxxx","name":"真实姓名","nickname":"网名","identity":"一句话身份","appearance":{"impression":"整体印象","common":{"hairColor":"","hairStyle":"","bangs":"","eyeColor":"","skinTone":"","height":"","build":""},"traits":["显著特征"]},"personality":{"mbti":"","keywords":["关键词"],"flaw":"核心弱点","contradiction":"内在矛盾"},"experience":["经历1（含影响）","经历2","经历3"],"relationships":[{"with":"{{user}}","type":"关系类型","status":"当前状态","notes":"互动方式/雷点/称呼"} ,{"with":"其他角色","type":"","status":"","notes":""},{"with":"第三方","type":"","status":"","notes":""}]}],"phone_data_characters":[{"id":"char_xxxxxxxx","name":"真实姓名","nickname":"网名","email":"可选","onlineStyle":"网络聊天风格","imageGen":{"traitsTags":"英文 tag, 逗号分隔","traitsNatural":"外貌自然语言描述"}}]}',
-    '</phone_module>',
+    '</phone_plot_characters>',
     '硬性要求：experience 至少 3 条；relationships 至少 3 条且必须包含与 {{user}} 的一条；若 known 中 name/nickname 为占位则不要照抄；plot_characters 与 phone_data_characters 的 id/name/nickname 一一对应。',
     '把以上内容发给酒馆主 AI；它回复中的 plot_characters 内容块会自动出现在本页「生成历史」，确认后可加入手机通讯录（不会自动写入）。',
   ].join('\n');

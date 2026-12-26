@@ -913,18 +913,18 @@ describe('live · ingest 坏数据、类型分派与解析管线', () => {
     expect(readLive(cs).appliedHashes).toEqual(badContexts.map(item => item.hash));
   });
 
-  it('解析管线：<phone_module type="liveList"> 经 parsePhoneAppBlocks 后 type 为小写 livelist，ingest 能直接消费', () => {
+  it('解析管线：<phone_live_list> 经 parsePhoneAppBlocks 后 type 为小写 livelist，ingest 能直接消费', () => {
     const text = [
       '今天的直播广场来了——',
-      '<phone_module type="liveList">',
+      '<phone_live_list>',
       JSON.stringify({
         rooms: [
           { name: '胡月月', title: '晚自习后的闲聊电台', viewers: '1.2k', likes: 356, followers: 2000, status: '直播中' },
           { name: '江迟', title: '独立游戏试玩夜', viewers: 210, status: '直播中', category: '游戏' },
         ],
       }),
-      '</phone_module>',
-      '<phone_module type="live">',
+      '</phone_live_list>',
+      '<phone_live>',
       JSON.stringify({
         streamer: '江迟',
         roomTitle: '独立游戏试玩夜',
@@ -934,7 +934,7 @@ describe('live · ingest 坏数据、类型分派与解析管线', () => {
         barrage: [{ name: '路人', c: '期待！' }],
         superchat: [{ name: '榜一', amount: 30, c: '加油' }],
       }),
-      '</phone_module>',
+      '</phone_live>',
     ].join('\n');
     const blocks = parsePhoneAppBlocks(text);
     expect(blocks).toHaveLength(2);
@@ -948,10 +948,10 @@ describe('live · ingest 坏数据、类型分派与解析管线', () => {
     for (const block of blocks) {
       const accepted = ingestLive(cs, block.data!, makeCtx({ type: block.type, blockHash: block.hash, timestamp: NOW }));
       expect(accepted).toBe(true);
-      // 解析后的 type 是 lower-case（liveList → livelist）；ingest 内部做大小写 / 分隔符归一化。
-      expect(block.type).toBe(block.type.toLowerCase());
+      // V0.2：type = 标签名映射的规范名（每个块各是 liveList / live）。
+      expect(block.type).toBe(block.tag === 'phone_live_list' ? 'liveList' : 'live');
     }
-    expect(blocks.map(block => block.type)).toEqual(['livelist', 'live']);
+    expect(blocks.map(block => block.type)).toEqual(['liveList', 'live']);
 
     // 同 hash 再回扫一次：幂等。
     const snapshot = JSON.stringify(cs.modules.live);

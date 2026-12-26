@@ -675,10 +675,10 @@ export function buildDiaryPrompt(character: string, date: string = ''): string {
   const label = date ? diaryDateLabel(date) : '今天';
   return [
     `请以${name}的第一人称写一篇 ${label} 的日记（只写已经发生的事，参考当日全部事件）。`,
-    '只输出一个 <phone_module type="diary" version="1"> 内容块，块内是 JSON，不要代码围栏和额外解释：',
-    '<phone_module type="diary" version="1">',
+    '只输出一个 <phone_diary> 内容块，块内是 JSON，不要代码围栏和额外解释：',
+    '<phone_diary>',
     `{"schemaVersion":1,"character":"${name}","date":"${date || 'YYYY-MM-DD'}","weather":"☀️ 晴 / 18℃","title":"可选","content":"<p>内容：</p><p>……</p>","collection":{"name":"可选的纪念品名称","desc":"纪念品描述"}}`,
-    '</phone_module>',
+    '</phone_diary>',
     'content 可用 <p> 分段，并少量使用 <span class="highlight|underline|emphasis|strikethrough|handwritten|messy|censored">；没有值得记录的纪念品就省略 collection。',
     '把以上内容作为提示发给酒馆主 AI；它回复中的 diary 内容块会自动导入到本页。',
   ].join('\n');

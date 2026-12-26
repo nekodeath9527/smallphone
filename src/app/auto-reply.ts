@@ -190,6 +190,31 @@ function collectGroupNames(): string[] {
   return names;
 }
 
+/**
+ * V0.2 §5：每个会话最后一条消息时间（`私聊 网名 最后 HH:mm` / `群聊 群名 最后 HH:mm`）。
+ * 从消息总账里取最近一条（按编号升序的最后一条有效记录）；没有记录的会话不列。
+ */
+function collectLastMessageTimes(): string[] {
+  const modules: unknown = phoneStore.state?.modules;
+  const messages = isRecord(modules) ? modules.messages : undefined;
+  const records = isRecord(messages) && Array.isArray(messages.records) ? messages.records : [];
+  const latest = new Map<string, { label: string; time: string; id: string }>();
+  for (const raw of records) {
+    if (!isRecord(raw)) continue;
+    const id = str(raw.id);
+    const name = str(raw.conversationName);
+    const time = str(raw.time);
+    if (id === '' || name === '' || time === '') continue;
+    const kind = raw.kind === 'group' ? '群聊' : raw.kind === 'peek' ? '偷看' : '私聊';
+    const key = `${kind}:${name}`;
+    const existing = latest.get(key);
+    if (existing === undefined || id > existing.id) {
+      latest.set(key, { label: `${kind} ${name}`, time, id });
+    }
+  }
+  return [...latest.values()].map(item => `${item.label} 最后 ${item.time}`);
+}
+
 interface PromptPlan {
   keys: AutoReplyAppKey[];
   user: string;
@@ -243,6 +268,12 @@ function buildAutoReplyPrompt(keys: AutoReplyAppKey[]): PromptPlan | null {
     parts.push('当前没有登记群聊：group_chat 必须返回空数组（输出里不要有 group 项）。');
   }
   parts.push('禁止写「我」/用户本人发出的消息，只写角色发来的内容。时间 time 用当前时间附近的 HH:mm（24 小时制）。');
+
+  // V0.2 §5：内部 AI 同规则——提示词必须携带上一条消息时间，要求新时间晚于它。
+  const lastTimes = collectLastMessageTimes();
+  if (lastTimes.length > 0) {
+    parts.push(`各聊天最后一条消息时间（新消息的 time 必须晚于对应聊天的最后时间）：\n${lastTimes.map(item => `- ${item}`).join('\n')}`);
+  }
 
   const sections: string[] = [];
   if (keys.includes('private_chat')) {

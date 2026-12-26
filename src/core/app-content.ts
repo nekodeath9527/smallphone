@@ -1,22 +1,57 @@
 /**
  * 小手机 2 · 手机 App 内容块（AI 回复 -> 各应用）
  *
- * 旧 V6.19 把 ` <phone_module type="forum">YAML</phone_module> ` 追加在 AI 正文末尾，
- * 由各应用消费。新版沿用同一个标签，同时接受 JSON（新提示词推荐）与 YAML（旧内容/旧提示词）。
- * 这里只负责“从文本里安全地抽出数据”，不依赖 Vue / 酒馆；具体怎么合并由各模块的 ingest 入口决定。
+ * V0.2（§1 / §6）：标签协议改为 `phone_` 前缀 + 模块名，类型由标签名表达，
+ * 内容为 JSON；旧 `<phone_module type="…">` / `<phone_app>` 停止解析与生成
+ * （§6 不做兼容、不迁移——显示层渲染旧楼层用 parseLegacyPhoneModuleBlocks 单独保留）。
+ *
+ * 标签 -> 模块类型映射（type 字符串与各模块 ingest 的 normalizeType 约定一致）：
+ *   phone_forum → forum            phone_forum_post → forumPost     phone_forum_comment → forumComment
+ *   phone_dynamic → dynamic        phone_dynamic_home → dynamicHome phone_dynamic_reply → dynamicReply
+ *   phone_live_list → liveList     phone_live → live                phone_music → music
+ *   phone_call → call              phone_listen_together → listenTogether
+ *   phone_calendar → calendar      phone_diary → diary              phone_email → email
+ *   phone_browser → browser        phone_map → map                  phone_plot_characters → plotCharacters
+ * （phone_message 由消息管线处理，不进本文件；未知 phone_* 标签捕获忽略、不报错、不猜类型。）
  */
 import { parse as parseYaml } from 'yaml';
+import { extractPhoneBlocks, type PhoneTagBlock } from '../modules/messages/core/phone-protocol';
 
 export type PhoneAppTag = 'phone_module' | 'phone_app';
 
+/** 新协议标签 -> 模块类型。 */
+export const PHONE_TAG_TYPE_MAP: Readonly<Record<string, string>> = {
+  phone_forum: 'forum',
+  phone_forum_post: 'forumPost',
+  phone_forum_comment: 'forumComment',
+  phone_forum_reply: 'forumReply',
+  phone_dynamic: 'dynamic',
+  phone_dynamic_home: 'dynamicHome',
+  phone_dynamic_reply: 'dynamicReply',
+  phone_dyn: 'dyn',
+  phone_dcm: 'dcm',
+  phone_live_list: 'liveList',
+  phone_live: 'live',
+  phone_music: 'music',
+  phone_call: 'call',
+  phone_listen_together: 'listenTogether',
+  phone_calendar: 'calendar',
+  phone_diary: 'diary',
+  phone_email: 'email',
+  phone_browser: 'browser',
+  phone_map: 'map',
+  phone_plot_characters: 'plot_characters',
+  phone_camera: 'camera',
+};
+
 export interface ParsedPhoneAppBlock {
-  /** 标签名：phone_module（旧版）或 phone_app（别名）。 */
-  tag: PhoneAppTag;
-  /** 数据类型，例如 forum / dynamic / live / calendar… */
+  /** 标签名：V0.2 新标签（phone_forum 等）或旧标签（phone_module / phone_app，仅显示层）。 */
+  tag: string;
+  /** 数据类型，例如 forum / forumPost / dynamic / live / calendar… */
   type: string;
-  /** 标签上的其它属性（character / timestamp / …），原始字符串。 */
+  /** 标签上的其它属性（character / timestamp / …），原始字符串。新协议标签无属性。 */
   attrs: Record<string, string>;
-  /** 解析后的对象（YAML 映射 / JSON 对象）；解析失败时为 null。 */
+  /** 解析后的对象（JSON 对象；解析失败时为 null）。 */
   data: Record<string, unknown> | null;
   /** 解析失败原因（data 为 null 时供日志/调试）。 */
   error: string | null;
@@ -68,16 +103,64 @@ function tryJson(body: string): unknown {
   }
 }
 
+function blockFromTagBlock(tagBlock: PhoneTagBlock): ParsedPhoneAppBlock {
+  const type = PHONE_TAG_TYPE_MAP[tagBlock.tag] ?? '';
+  if (type === '') {
+    // 未知 phone_* 标签：捕获忽略（不报错、不猜类型）；调用方按 data=null 计数。
+    return {
+      tag: tagBlock.tag,
+      type: '',
+      attrs: {},
+      data: null,
+      error: null, // 未知标签不是错误：静默忽略
+      hash: tagBlock.hash,
+      raw: tagBlock.raw,
+    };
+  }
+  const body = stripCodeFence(tagBlock.body);
+  if (!body) {
+    return { tag: tagBlock.tag, type, attrs: {}, data: null, error: 'empty body', hash: tagBlock.hash, raw: tagBlock.raw };
+  }
+  let parsed = tryJson(body);
+  if (parsed === undefined) {
+    // 新协议教 JSON；AI 偶发输出 YAML 时容错解析（不丢数据、不抛错）。
+    try {
+      parsed = parseYaml(body);
+    } catch (error) {
+      return { tag: tagBlock.tag, type, attrs: {}, data: null, error: error instanceof Error ? error.message : String(error), hash: tagBlock.hash, raw: tagBlock.raw };
+    }
+  }
+  if (!isPlainRecord(parsed)) {
+    return { tag: tagBlock.tag, type, attrs: {}, data: null, error: 'root is not an object', hash: tagBlock.hash, raw: tagBlock.raw };
+  }
+  return { tag: tagBlock.tag, type, attrs: {}, data: parsed, error: null, hash: tagBlock.hash, raw: tagBlock.raw };
+}
+
 /**
- * 抽取文本里的手机应用内容块。
- * - 仅接受闭合标签，避免把正文里提到标签的残片当数据；
- * - 支持 JSON 和 YAML；也容忍 YAML 外围的 ```yaml 围栏；
- * - 非法块会保留在结果中（data=null），让调用方计数/提示，但不会抛错。
+ * V0.2 管线入口：抽取文本里的全部新协议 `phone_*` 内容块（JSON）。
+ * - 只认闭合标签、跳过代码围栏；
+ * - 未知 `phone_*` 标签返回 data=null、error=null（调用方静默忽略）；
+ * - 旧 `<phone_module>` / `<phone_app>` 不再解析（§6）；
+ * - 非法块保留在结果中（data=null 且有 error），让调用方计数/提示，但不会抛错。
  */
 export function parsePhoneAppBlocks(text: string): ParsedPhoneAppBlock[] {
   const source = typeof text === 'string' ? text : '';
-  if (!source || !/<(?:phone_module|phone_app)\b/i.test(source)) return [];
+  if (!source || !/<phone_[a-z0-9_]+\s*>/i.test(source)) return [];
+  const blocks: ParsedPhoneAppBlock[] = [];
+  for (const tagBlock of extractPhoneBlocks(source)) {
+    if (tagBlock.tag === 'phone_message') continue; // 消息管线处理
+    blocks.push(blockFromTagBlock(tagBlock));
+  }
+  return blocks;
+}
 
+/**
+ * 显示层专用：解析旧格式 `<phone_module type="…">` / `<phone_app>`（YAML 或 JSON）。
+ * V0.2 §6 后旧格式不再入库；这里只为旧楼层正文的卡片渲染保留只读解析。
+ */
+export function parseLegacyPhoneModuleBlocks(text: string): ParsedPhoneAppBlock[] {
+  const source = typeof text === 'string' ? text : '';
+  if (!source || !/<(?:phone_module|phone_app)\b/i.test(source)) return [];
   const blocks: ParsedPhoneAppBlock[] = [];
   const re = /<(phone_module|phone_app)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi;
   for (const match of source.matchAll(re)) {
@@ -110,7 +193,6 @@ export function parsePhoneAppBlocks(text: string): ParsedPhoneAppBlock[] {
       blocks.push({ tag, attrs, type, data: null, error: 'root is not an object', hash: stableContentHash(`${type}|${raw}`), raw });
       continue;
     }
-    // 先把可解析对象重新序列化，忽略纯排版差异（换行/键间空格），让同样的内容得到同一指纹。
     let canonical: string;
     try {
       canonical = JSON.stringify(parsed);
@@ -135,10 +217,10 @@ export function toStringList(value: unknown, keys: string[] = ['name', 'title', 
       if (text) out.push(text);
     } else if (isPlainRecord(item)) {
       for (const key of keys) {
-        if (typeof item[key] === 'string' && item[key]!.trim()) {
-          out.push(item[key]!.trim());
-          break;
-        }
+      if (typeof item[key] === 'string' && item[key]!.trim()) {
+        out.push(item[key]!.trim());
+        break;
+      }
       }
     }
   }

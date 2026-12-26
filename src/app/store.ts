@@ -44,8 +44,50 @@ let offCharacterChange: (() => void) | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let loading = false;
 
+/** 是否有未保存改动（防抖挂起或保存进行中）；§7 保存完成之前禁止关闭。 */
+let hasPendingChanges = false;
+/** §7 beforeunload 拦截是否已安装。 */
+let unloadGuardInstalled = false;
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * §7 保存完成之前禁止关闭：
+ * - 存在未保存改动（防抖挂起 / 保存进行中）时拦截 beforeunload，浏览器弹「确定离开」确认；
+ * - 用户确认离开时用 keepalive fetch 尽力补发最后一次保存（>64KB 会被浏览器拒绝，尽力而为）。
+ */
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!hasPendingChanges) return;
+  try {
+    // 尽力补发最后一次保存（keepalive；payload 过大时浏览器拒绝，属预期内的尽力而为）。
+    const character = phoneStore.character;
+    const state = phoneStore.state;
+    if (character && state && typeof (globalThis as any).fetch === 'function') {
+      const body = JSON.stringify({
+        avatar: character.avatar,
+        data: { extensions: { smallphone: state } },
+      });
+      void (globalThis as any).fetch('/api/characters/merge-attributes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true,
+      });
+    }
+  } catch {
+    // 卸载阶段尽力而为。
+  }
+  event.preventDefault();
+  // Chrome 需要 returnValue 才会弹确认框。
+  event.returnValue = '';
+}
+
+function ensureUnloadGuard(): void {
+  if (unloadGuardInstalled || typeof window === 'undefined') return;
+  window.addEventListener('beforeunload', handleBeforeUnload);
+  unloadGuardInstalled = true;
 }
 
 /**
@@ -142,6 +184,8 @@ export async function reloadForCharacter(character: TavernCharacter | null = get
 
 /** Debounced save for normal UI edits. */
 export function scheduleSave(delay = 350): void {
+  hasPendingChanges = true;
+  ensureUnloadGuard();
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
@@ -155,10 +199,20 @@ export async function saveNow(): Promise<boolean> {
   const state = phoneStore.state;
   if (!character || !state) return false;
   phoneStore.saving = true;
+  hasPendingChanges = true;
   try {
     await saveCardState(toRaw(character), toRaw(state) as CardState);
     phoneStore.savedAt = state.updatedAt;
     phoneStore.saveError = null;
+    hasPendingChanges = false;
+    // V0.2 §4.5 静默回流：保存成功后（与保存防抖同节奏）同步世界书条目。
+    // 指纹没变时内部直接跳过；失败只记日志，不影响保存主流程。
+    try {
+      const { requestWorldbookSync } = await import('./worldbook-sync');
+      void requestWorldbookSync();
+    } catch {
+      // 动态加载失败不影响保存。
+    }
     return true;
   } catch (error) {
     phoneStore.saveError = errorMessage(error);
@@ -201,4 +255,15 @@ export function stopStore(): void {
   if (saveTimer) clearTimeout(saveTimer);
   offCharacterChange?.();
   offCharacterChange = null;
+  // 卸载时移除 beforeunload 拦截（扩展热重载后由新实例重装）。
+  if (unloadGuardInstalled && typeof window !== 'undefined') {
+    window.removeEventListener('beforeunload', handleBeforeUnload);
+    unloadGuardInstalled = false;
+  }
+  hasPendingChanges = false;
+}
+
+/** 只读状态（测试/诊断用）：当前是否存在未保存改动。 */
+export function hasUnsavedChanges(): boolean {
+  return hasPendingChanges;
 }

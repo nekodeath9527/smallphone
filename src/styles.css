@@ -2188,6 +2188,148 @@
   font-size: 10px;
   line-height: 1.65;
 }
+/* ---- V0.2 正文卡片定制排版（phone_message 气泡 + 各模块原生卡片） ---- */
+.sp-chat-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8fc7ff, #5d9fe0);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.sp-chat-author-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.sp-chat-author { font-weight: 700; color: #2c5278; font-size: 12.5px; }
+.sp-chat-meta-inline { color: #8497aa; font-size: 10.5px; }
+.sp-chat-subtitle {
+  margin: 9px 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5c7b99;
+  letter-spacing: 0.3px;
+}
+.sp-chat-post-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
+.sp-chat-post-title { font-weight: 700; color: #203b58; font-size: 13px; }
+.sp-chat-chip {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #e9f2fc;
+  color: #47709a;
+  font-size: 10px;
+  line-height: 1.7;
+  font-weight: 600;
+}
+.sp-chat-chip--live { background: #ffe8ea; color: #c2414f; }
+.sp-chat-chip--muted { background: #eef1f5; color: #8a97a6; }
+.sp-chat-chip--warn { background: #ffeede; color: #b7691f; }
+.sp-chat-meta { color: #7f92a5; font-size: 10.5px; line-height: 1.55; }
+.sp-chat-post-content { margin-top: 4px; color: #2a3f55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-chat-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 5px; color: #7f93a8; font-size: 10.5px; }
+.sp-chat-stat { white-space: nowrap; }
+.sp-chat-comments {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #f2f7fd;
+  border: 1px solid #e3edf8;
+}
+.sp-chat-comment { padding: 3px 0; font-size: 11.5px; }
+.sp-chat-comment + .sp-chat-comment { border-top: 1px dashed #e0eaf4; }
+.sp-chat-comment-name { font-weight: 700; color: #446b92; }
+.sp-chat-comment-time { margin-left: 6px; color: #96a7b8; font-size: 10px; }
+.sp-chat-comment-text { display: block; color: #2e4257; margin-top: 1px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-chat-comment-reply { margin-top: 2px; color: #6d849b; font-size: 10.5px; padding-left: 10px; border-left: 2px solid #cfe0f2; }
+.sp-chat-more { color: #8fa1b3; font-size: 10px; padding-top: 2px; }
+.sp-chat-image-desc {
+  margin-top: 4px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #eef5ff, #f7f1ff);
+  border: 1px dashed #c9d9ec;
+  color: #5d7590;
+  font-size: 11.5px;
+}
+.sp-chat-live-room .sp-chat-post-title { font-size: 12.5px; }
+.sp-chat-live-title { color: #365b7f; font-size: 12px; }
+.sp-chat-live-line { padding: 2px 0; color: #425b73; font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-chat-superchat {
+  margin: 3px 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff4e5;
+  border: 1px solid #f3d9b5;
+  color: #8a5a1f;
+  font-size: 11.5px;
+}
+.sp-chat-email-head { display: flex; align-items: center; gap: 6px; }
+.sp-chat-dot { color: #2f7ac2; font-size: 9px; line-height: 1; }
+.sp-chat-star { color: #e2a32b; font-size: 12px; }
+.sp-chat-email-body { color: #405a73; }
+.sp-chat-cal-date { font-weight: 700; color: #3b6a9c; font-size: 11.5px; white-space: nowrap; }
+.sp-chat-note { margin-top: 3px; color: #6a8299; font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-chat-diary .sp-chat-post-content { line-height: 1.75; }
+.sp-chat-search-query {
+  margin: 4px 0 2px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #eaf2fb;
+  color: #33587e;
+  font-weight: 600;
+  font-size: 12px;
+  display: inline-block;
+}
+.sp-chat-url { margin-top: 3px; color: #6f8aa3; font-size: 10.5px; word-break: break-all; overflow-wrap: anywhere; }
+.sp-chat-map-name { margin: 4px 0 2px; font-weight: 700; color: #345b80; font-size: 12.5px; }
+.sp-chat-track { display: flex; align-items: center; gap: 6px; padding: 5px 9px; }
+.sp-chat-track-icon { flex: 0 0 auto; }
+.sp-chat-track-title { font-weight: 600; color: #27475f; }
+.sp-chat-track-artist { color: #7c93a8; font-size: 11px; }
+.sp-chat-photo-frame {
+  padding: 14px 10px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #e9f3ff, #f4ecff);
+  color: #466685;
+  font-size: 12px;
+  text-align: center;
+}
+.sp-chat-reply-target {
+  margin: 2px 0 4px;
+  padding: 4px 8px;
+  border-left: 3px solid #9dc3e8;
+  background: #f2f8ff;
+  border-radius: 0 7px 7px 0;
+  color: #5e7c97;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sp-chat-quote-chip {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: #eef4fa;
+  color: #6b839a;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.sp-chat-kind--voice { background: #e7f0fd; color: #3a6ea8; }
+.sp-chat-kind--image { background: #f0eafd; color: #6b4daf; }
+.sp-chat-thread--phone { gap: 10px; padding-top: 8px; }
+.sp-chat-thread--phone .sp-chat-bubble { min-width: 24px; }
+
 .sp-chat-fallback {
   display: block;
   box-sizing: border-box;
@@ -2224,4 +2366,26 @@
   .sp-chat-msg--me .sp-chat-bubble { background: #24483a; border-color: #32634e; }
   .sp-chat-msg-sender { color: #9cc4e6; }
   .sp-chat-fallback { background: #1f2a36; border-color: #33465a; color: #e6edf5; }
+  /* V0.2 定制卡片深色模式 */
+  .sp-chat-author, .sp-chat-post-title { color: #bcd9f3; }
+  .sp-chat-track-title { color: #cfe2f4; }
+  .sp-chat-post-content, .sp-chat-comment-text { color: #d9e4ef; }
+  .sp-chat-comment-name { color: #9cc4e6; }
+  .sp-chat-meta, .sp-chat-meta-inline, .sp-chat-comment-time { color: #93a6b9; }
+  .sp-chat-comments { background: #1a2530; border-color: #2c3d4e; }
+  .sp-chat-comment + .sp-chat-comment { border-top-color: #2c3d4e; }
+  .sp-chat-chip { background: #25394d; color: #9fc4e3; }
+  .sp-chat-chip--live { background: #4b2830; color: #ffb3bc; }
+  .sp-chat-chip--muted { background: #2a3642; color: #8d9dac; }
+  .sp-chat-chip--warn { background: #4a3420; color: #f0b778; }
+  .sp-chat-image-desc { background: #22303e; border-color: #3a4d61; color: #a9bfd3; }
+  .sp-chat-superchat { background: #40321f; border-color: #6b5230; color: #f2c88e; }
+  .sp-chat-reply-target { background: #1c2a38; border-left-color: #3f6a93; color: #9db8d0; }
+  .sp-chat-search-query { background: #25394d; color: #b7d4ee; }
+  .sp-chat-photo-frame { background: #22303e; color: #a9bfd3; }
+  .sp-chat-quote-chip { background: #25394d; color: #9db8d0; }
+  .sp-chat-note, .sp-chat-live-line, .sp-chat-url { color: #a8bccc; }
+  .sp-chat-kind--voice { background: #203a54; color: #a8cdf0; }
+  .sp-chat-kind--image { background: #332a4c; color: #c7b2f2; }
+  .sp-chat-avatar { background: linear-gradient(135deg, #4d83b7, #3d6a96); }
 }

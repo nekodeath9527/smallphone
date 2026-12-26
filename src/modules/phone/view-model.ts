@@ -1131,9 +1131,9 @@ export function callDirectionGlyph(direction: CallDirection): string {
 
 const CALL_FORMAT_HINT = [
   '我需要你按「小手机 App 内容块」的通话对白格式继续这段通话：',
-  '<phone_module type="call" character="角色名">',
+  '<phone_call>',
   '{"name":"角色名","thought":"（对方此刻的内心想法）","content":"第一行\\n第二行"}',
-  '</phone_module>',
+  '</phone_call>',
   '要求：content 只写对方说的话，一行一句，不要写我的台词；thought 用括号式内心独白。',
 ].join('\n');
 

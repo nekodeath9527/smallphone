@@ -1162,12 +1162,12 @@ export function buildEmailAiRequest(
       ...replyLine,
       body ? `内容：${body}` : '',
       signature ? `签名：—— ${signature}` : '',
-      '请按小手机邮箱格式返回最新的邮箱内容（包含对方的回信），只输出一个 <phone_module type="email" version="1"> 内容块，块内是 JSON，不要代码围栏和额外解释。',
+      '请按小手机邮箱格式返回最新的邮箱内容（包含对方的回信），只输出一个 <phone_email> 内容块，块内是 JSON，不要代码围栏和额外解释。',
     ].filter(Boolean).join('\n');
   }
   return [
     `我（${user}）刷新了小手机邮箱，想看最新的来信。`,
-    '请按小手机邮箱格式返回最新的邮箱内容，只输出一个 <phone_module type="email" version="1"> 内容块，块内是 JSON，不要代码围栏和额外解释。',
+    '请按小手机邮箱格式返回最新的邮箱内容，只输出一个 <phone_email> 内容块，块内是 JSON，不要代码围栏和额外解释。',
     '邮件字段：id / sender / email / date / time / subject / preview / read / starred / content / attachment（无附件写 null）。',
   ].join('\n');
 }

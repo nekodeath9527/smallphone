@@ -1,8 +1,9 @@
 /**
- * 小手机 2 · 手机 App 内容块提示词（独立于聊天消息提示词的一个注入 key）
+ * 小手机 2 · 手机 App 内容块提示词（V0.2：phone_ 前缀标签协议）
  *
- * AI 若在正文后写 `<phone_module type="...">`（YAML 或 JSON），捕获器会把它交给对应应用。
- * 这里只描述新的 JSON 写法：比旧 YAML 更省 token、不易缩进出错，旧 YAML 仍能被解析。
+ * V0.2 起两个 setExtensionPrompt key 已退役（§4.7）——世界书条目「小手机2数据」是唯一注入点；
+ * 这里的固定说明保留给「提示词」页预览 / 手动复制，内容与新标签协议保持一致：
+ * 标签名 = phone_ 前缀 + 模块名，块内为 JSON（AI 不写 type 属性）。
  */
 import { watch, type WatchStopHandle } from 'vue';
 import { phoneStore } from './store';
@@ -16,23 +17,23 @@ export const PHONE_APPS_PROMPT_SCAN = false;
 export const PHONE_APPS_PROMPT_ROLE = 0; // SYSTEM
 
 const APP_GUIDE_LINES = [
-  '【小手机 · 应用内容块】',
-  '当剧情里新发生了手机应用内容（论坛/动态/直播/日历/日记/邮箱/浏览器/地图/人物/通话/音乐）时，在回复末尾追加一个或多个内容块。没有新内容就不写，不要复述已有内容，不要替代用户发帖/发言或替用户新增日程。格式：',
-  '<phone_module type="类型" character="可选角色名">',
-  '一个合法 JSON 对象（不要 Markdown 代码围栏）。</phone_module>',
-  '可用类型与字段（都可省略空字段）：',
-  'forum {"pinned|nearby|discover|trending":[{"title","author","content","views","likes","comments":[{"name","time","c","reply"?:{"name","time"}}]}]}',
-  'dynamic {"posts":[{"name","content","image"?:{"url","desc"},"likes","comments":[…同上]}]}；每个发布者可另写 dynamicHome {"name","signature","followers","following","posts":[…]}',
-  'liveList {"rooms":[{"name","title","roomDesc","viewers","likes","followers"}]}；live {"streamer","roomTitle","roomDesc","viewers","likes","followers","contents":[{"speaker","text"}]或字符串数组,"ranking":[{"name","score"}],"barrage":[{"name","text"}],"superchat":[{"name","amount","text"}]}',
-  'calendar {"events":[{"date":"YYYY-MM-DD","type":"world|major|user|character","title","time"?: "HH:mm","endTime"?,"character"?,"participants"?:[],"content"?,"thought"?,"state"?}]}',
-  'diary {"character":"角色名","date":"YYYY-MM-DD","weather":"晴/8°C","content":"正文","collection":"可选纪念品"}',
-  'email {"emails":[{"sender","email","subject","preview","content","time","read":false,"starred":false,"attachment"?}]}',
-  'browser {"query":"搜索词","results":[{"title","url","source","preview","content"}]}',
-  'map {"mapName","locations":[{"name","description","position"?,"subLocations":[字符串],"characters":[{"name","location","status","state"}],"events":[…]}]}（地图是当前全量快照，可更新旧地点）',
-  'plot_characters {"characters":[{"name","nickname","gender","age","identity","appearance","personality","background","relation"}]}',
-  'call {"calls":[{"name","number"?: "","time","duration"?: "mm:ss","direction":"incoming|outgoing|missed","summary"?: ""}]}；通话中对白写 {"name","thought"?: "","content"}（同一 type，旧格式兼容）',
-  'music {"songs":[{"title","artist","url"?: "","duration"?: "mm:ss"}]}',
-  '规则：除 map 是当前地图全量快照外，每条内容只写本次新增，不要复述旧内容；评论/弹幕每条含 name 和正文 c 或 text；时间用剧情内时间；不要写 JSON 之外的解释；角色名必须是可用私聊对象；同一内容不要重复输出。',
+  '【小手机 · 应用内容块（V0.2 标签协议）】',
+  '当剧情里新发生了手机应用内容（论坛/动态/直播/日历/日记/邮箱/浏览器/地图/人物/通话/音乐）时，在回复正文里写一个或多个 phone_ 内容块。没有新内容就不写；只写本次新增，不复述已有内容；不要替代用户发帖/发言或替用户新增日程。',
+  '格式：<phone_模块名>一个合法 JSON 对象（不要 Markdown 代码围栏）</phone_模块名>；标签名表达类型，不写 type 属性。',
+  '各模块标签与字段（都可省略空字段）：',
+  '<phone_forum> {"pinned|nearby|discover|trending":[{"title","author","content","views","likes","comments":[{"name","time","c","reply"?:{"name","time"}}]}]} </phone_forum>',
+  '<phone_forum_post> {"title","author","content","views","likes","comments":[…同上]} </phone_forum_post>；<phone_forum_comment> {"title","comments":[{"name","time","c","reply"?}]} </phone_forum_comment>',
+  '<phone_dynamic> {"posts":[{"name","content","image"?:{"url","desc"},"likes","comments":[…同上]}]} </phone_dynamic>；<phone_dynamic_home> {"name","signature","followers","following","posts":[…]} </phone_dynamic_home>；<phone_dynamic_reply> {"target":{"name","content"},"comments":[…]} </phone_dynamic_reply>',
+  '<phone_live_list> {"rooms":[{"name","title","roomDesc","viewers","likes","followers"}]} </phone_live_list>；<phone_live> {"streamer","roomTitle","roomDesc","viewers","likes","followers","contents":[{"speaker","text"}或字符串数组],"ranking":[{"name","score"}],"barrage":[{"name","text"}],"superchat":[{"name","amount","text"}]} </phone_live>',
+  '<phone_calendar> {"events":[{"date":"YYYY-MM-DD","type":"world|major|user|character","title","time"?:"HH:mm","endTime"?,"character"?,"participants"?:[],"content"?,"thought"?,"state"?}]} </phone_calendar>',
+  '<phone_diary> {"character":"角色名","date":"YYYY-MM-DD","weather":"晴/8°C","content":"正文","collection":"可选纪念品"} </phone_diary>',
+  '<phone_email> {"emails":[{"sender","email","subject","preview","content","time","read":false,"starred":false,"attachment"?}]} </phone_email>',
+  '<phone_browser> {"query":"搜索词","results":[{"title","url","source","preview","content"}]} </phone_browser>',
+  '<phone_map> {"mapName","locations":[{"name","description","position"?,"subLocations":[字符串],"characters":[{"name","location","status","state"}],"events":[…]}]} </phone_map>（当前全量快照，可更新旧地点）',
+  '<phone_plot_characters> {"characters":[{"name","nickname","gender","age","identity","appearance","personality","background","relation"}]} </phone_plot_characters>',
+  '<phone_call> {"calls":[{"name","number"?,"time","duration"?:"mm:ss","direction":"incoming|outgoing|missed","summary"?}]} </phone_call>；通话中对白写 {"name","thought"?,"content"}（同一标签）',
+  '<phone_music> {"songs":[{"title","artist","url"?,"duration"?:"mm:ss"}]} </phone_music>；<phone_listen_together> {"name","track","thought"?} </phone_listen_together>',
+  '规则：除 map 是当前地图全量快照外，每条内容只写本次新增；评论/弹幕每条含 name 和正文 c 或 text；时间用剧情内时间；不要写 JSON 之外的解释；角色名必须是可用私聊对象；同一内容不要重复输出。',
 ].join('\n');
 
 /** 固定的 App 内容块提示词（不含角色卡数据，长度稳定）。 */

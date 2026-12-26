@@ -488,8 +488,8 @@ describe('diary · local create / edit / delete', () => {
     const prompt = buildDiaryPrompt('沐遇露', '2026-12-24');
     expect(prompt).toContain('沐遇露');
     expect(prompt).toContain('2026年12月24日');
-    expect(prompt).toContain('<phone_module type="diary" version="1">');
-    expect(prompt).toContain('</phone_module>');
+    expect(prompt).toContain('<phone_diary>');
+    expect(prompt).toContain('</phone_diary>');
     expect(prompt).toContain('"character":"沐遇露"');
     expect(prompt).toContain('"date":"2026-12-24"');
     expect(prompt).toContain('"content":"<p>内容：</p><p>……</p>"');

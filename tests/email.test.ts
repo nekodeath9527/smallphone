@@ -590,7 +590,7 @@ describe('email · ingest', () => {
     expect(readState(state).appliedHashes).toContain('bh-broken');
   });
 
-  it('整链路：主 AI 文本里的 <phone_module type="email"> YAML / JSON 经 capture 解析并交给 email ingest（含同层去重）', () => {
+  it('整链路：主 AI 文本里的 <phone_email> YAML / JSON 经 capture 解析并交给 email ingest（含同层去重）', () => {
     phoneStore.state = makeCard(createEmptyEmailState(1));
     phoneStore.ready = true;
     phoneStore.activeModule = 'email';
@@ -611,7 +611,7 @@ describe('email · ingest', () => {
         },
       ],
     });
-    const yamlText = `普通剧情正文。\n\n<phone_module type="email">\n${yaml}\n</phone_module>`;
+    const yamlText = `普通剧情正文。\n\n<phone_email>\n${yaml}\n</phone_email>`;
     const first = ingestPhoneAppContentFromText(yamlText, { chatId: 'chat-yaml', floor: 2 });
     expect(first.applied).toBe(1);
     expect(first.appliedTypes).toContain('email');
@@ -637,10 +637,10 @@ describe('email · ingest', () => {
     expect((phoneStore.state!.modules as Record<string, EmailState>).email!.emails).toHaveLength(1);
 
     // JSON 新版扁平结构
-    const jsonText = `<phone_module type="email">${JSON.stringify({
+    const jsonText = `<phone_email>${JSON.stringify({
       date: '2026年12月24日',
       emails: [{ sender: '胡月月', email: 'yueyue@example.test', subject: 'JSON 来信', preview: 'JSON 预览', content: 'JSON 正文', time: '08:30', read: false, starred: false }],
-    })}</phone_module>`;
+    })}</phone_email>`;
     const second = ingestPhoneAppContentFromText(jsonText, { chatId: 'chat-json', floor: 4 });
     expect(second.applied).toBe(1);
     expect(second.appliedTypes).toContain('email');

@@ -524,13 +524,13 @@ describe('dynamic · 发现、通知、关注与个人主页', () => {
 describe('dynamic · AI ingest', () => {
   it('dynamic JSON：新帖按原顺序进 feed 顶部、image {url,desc} 归一、内嵌 comments、主页自动补齐；幂等', () => {
     const card = makeCard(createDynamicStateEmpty(NOW));
-    const text = '<phone_module type="dynamic">' + JSON.stringify({
+    const text = '<phone_dynamic>' + JSON.stringify({
       date: '2026年12月24日', time: '18:00',
       posts: [
         { name: '青', content: '海边风很大，但心情很好。', image: { url: 'https://example.com/sea.jpg', desc: '傍晚的海面' }, likes: 3, shares: 1, commentCount: 2, comments: [{ name: '舟', time: '10:01', c: '好美' }, { name: '月月', time: '10:02', c: '下次带我去', reply: { name: '舟', time: '10:01' } }] },
         { name: '月月', content: '新发现了一家很好吃的关东煮。', image: '冒着热气的关东煮', likes: 1, comments: [{ name: '林青', time: '10:05', c: '在哪？' }] },
       ],
-    }) + '</phone_module>';
+    }) + '</phone_dynamic>';
     expect(ingestText(card, text, 2)).toEqual([true]);
     const state = dynamicOf(card);
     expect(Object.keys(state.posts)).toHaveLength(2);
@@ -562,7 +562,7 @@ describe('dynamic · AI ingest', () => {
     expect(dynamicOf(card).posts[state.feedOrder[0]!]!.comments).toHaveLength(2);
 
     const moreCard = makeCard(state);
-    ingestText(moreCard, '<phone_module type="dynamic">' + JSON.stringify({ posts: [{ name: '林青', content: '一条全新的动态', comments: [] }] }) + '</phone_module>', 3);
+    ingestText(moreCard, '<phone_dynamic>' + JSON.stringify({ posts: [{ name: '林青', content: '一条全新的动态', comments: [] }] }) + '</phone_dynamic>', 3);
     const more = dynamicOf(moreCard);
     expect(more.feedOrder).toHaveLength(3);
     expect(more.posts[more.feedOrder[0]!]!.name).toBe('林青');
@@ -572,12 +572,12 @@ describe('dynamic · AI ingest', () => {
   it('dynamic 新帖 + 重复已有帖子：保序不重复，用户自己的动态内容不被 AI 覆盖，但评论并集合并', () => {
     const card = makeCard(initial);
     const ownBefore = initial.posts[ownPostId]!;
-    const text = '<phone_module type="dynamic">' + JSON.stringify({
+    const text = '<phone_dynamic>' + JSON.stringify({
       posts: [
         { name: ME, content: ownBefore.content, likes: 99, comments: [{ name: '林青', c: '还没到周末就开心啦', time: '18:20' }] },
         { name: '舟', content: '一条 AI 新动态', likes: 2, comments: [] },
       ],
-    }) + '</phone_module>';
+    }) + '</phone_dynamic>';
     expect(ingestText(card, text, 2)).toEqual([true]);
     const state = dynamicOf(card);
     expect(state.feedOrder).toHaveLength(initial.feedOrder.length + 1);
@@ -595,7 +595,7 @@ describe('dynamic · AI ingest', () => {
 
   it('dynamicHome：按 name 合并主页资料/背景与 posts（不直接进 feed）；同内容帖与 feed 互补；重复不叠加', () => {
     const card = makeCard(createDynamicStateEmpty(NOW));
-    const home = '<phone_module type="dynamicHome" character="青">' + JSON.stringify({
+    const home = '<phone_dynamic_home>' + JSON.stringify({
       name: '青', signature: '向海，也向风。', followers: 16, following: 8, likes: 23,
       dynamicBg: 'linear-gradient(135deg, #d0e0ff 0%, #ffe0ee 100%)',
       email: 'qing@example.org',
@@ -603,7 +603,7 @@ describe('dynamic · AI ingest', () => {
         { content: '出发去看海', image: { url: '', desc: '车窗外' }, likes: 3, shares: 1, commentCount: 0, comments: [] },
         { content: '到海边了', comments: [{ name: '舟', time: '10:10', c: '玩得开心' }] },
       ],
-    }) + '</phone_module>';
+    }) + '</phone_dynamic_home>';
     expect(ingestText(card, home, 1)).toEqual([true]);
     let state = dynamicOf(card);
     expect(state.feedOrder).toEqual([]);
@@ -631,25 +631,25 @@ describe('dynamic · AI ingest', () => {
 
     // feed 里出现同内容帖（青）→ 匹配已有 home 帖，进 feed 并合并评论
     const feedCard = makeCard(state);
-    ingestText(feedCard, '<phone_module type="dynamic">' + JSON.stringify({
+    ingestText(feedCard, '<phone_dynamic>' + JSON.stringify({
       posts: [{ name: '青', content: '到海边了', comments: [{ name: '月月', time: '10:20', c: '羡慕！' }] }],
-    }) + '</phone_module>', 3);
+    }) + '</phone_dynamic>', 3);
     const merged = dynamicOf(feedCard);
     expect(merged.feedOrder).toHaveLength(1);
     const seaId = merged.feedOrder[0]!;
     expect(merged.posts[seaId]!.comments.map(c => c.name)).toEqual(['舟', '月月']);
     expect(merged.profiles['青']!.postIds.filter(id => id === seaId)).toHaveLength(1);
 
-    // 主页没有 name 时用 character 属性兜底
+    // V0.2：phone_* 标签没有属性；主页名写在 JSON 的 name 字段里
     const attrCard = makeCard(createDynamicStateEmpty(NOW));
-    ingestText(attrCard, '<phone_module type="dynamicHome" character="月月">' + JSON.stringify({ signature: '来自属性', posts: [] }) + '</phone_module>');
+    ingestText(attrCard, '<phone_dynamic_home>' + JSON.stringify({ name: '月月', signature: '来自属性', posts: [] }) + '</phone_dynamic_home>');
     const attrState = dynamicOf(attrCard);
     expect(attrState.profiles['月月']!.signature).toBe('来自属性');
   });
 
   it('dyn 单条 + dynamicReply / dcm：目标匹配、评论追加、本人动态产生通知；旧 YAML 兼容', () => {
     const card = makeCard(createDynamicStateEmpty(NOW));
-    ingestText(card, '<phone_module type="dyn">' + JSON.stringify({ name: '青', content: '操场的风里有桂花味。', image: '傍晚的操场', likes: 4, comments: [{ name: '舟', time: '20:01', c: '同感' }] }) + '</phone_module>', 1);
+    ingestText(card, '<phone_dyn>' + JSON.stringify({ name: '青', content: '操场的风里有桂花味。', image: '傍晚的操场', likes: 4, comments: [{ name: '舟', time: '20:01', c: '同感' }] }) + '</phone_dyn>', 1);
     let state = dynamicOf(card);
     expect(state.feedOrder).toHaveLength(1);
     const postId = state.feedOrder[0]!;
@@ -662,20 +662,18 @@ describe('dynamic · AI ingest', () => {
     expect(state.posts[postId]!.commentCount).toBe(2);
     expect(state.notifications).toHaveLength(0);
 
-    // 旧 YAML + dcm（attrs.target 定位作者）→ 追加评论
+    // V0.2：回复用 phone_dynamic_reply（JSON target 定位；phone_* 标签不再有 attrs）
     ingestText(card, [
-      '<phone_module type="dcm" target="青">',
-      'name: 张鹏',
-      'time: "20:04"',
-      'c: 下次一起去',
-      '</phone_module>',
+      '<phone_dynamic_reply>',
+      JSON.stringify({ target: { name: '青', content: '操场的风里有桂花味。' }, comments: [{ name: '张鹏', time: '20:04', c: '下次一起去' }] }),
+      '</phone_dynamic_reply>',
     ].join('\n'), 3);
     state = dynamicOf(card);
     expect(state.posts[postId]!.comments.map(c => c.name)).toEqual(['舟', '月月', '张鹏']);
     expect(state.posts[postId]!.commentCount).toBe(3);
 
     // 本人动态：dynamicReply 目标本人 + content → 追加评论、生成未读评论通知；重发（新 hash）不重复
-    const ownText = '<phone_module type="dynamic">' + JSON.stringify({ posts: [{ name: ME, content: '我的新动态', comments: [] }] }) + '</phone_module>';
+    const ownText = '<phone_dynamic>' + JSON.stringify({ posts: [{ name: ME, content: '我的新动态', comments: [] }] }) + '</phone_dynamic>';
     const ownCard = makeCard(createDynamicStateEmpty(NOW));
     ingestText(ownCard, ownText, 1);
     let ownState = dynamicOf(ownCard);
@@ -695,7 +693,7 @@ describe('dynamic · AI ingest', () => {
 
     const yamlCard = makeCard(createDynamicStateEmpty(NOW));
     ingestText(yamlCard, [
-      '<phone_module type="dynamic">',
+      '<phone_dynamic>',
       '```yaml',
       'posts:',
       '  - name: 月月',
@@ -707,7 +705,7 @@ describe('dynamic · AI ingest', () => {
       '        c: 好',
       '        time: "10:00"',
       '```',
-      '</phone_module>',
+      '</phone_dynamic>',
     ].join('\n'));
     const ys = dynamicOf(yamlCard);
     expect(ys.feedOrder).toHaveLength(1);

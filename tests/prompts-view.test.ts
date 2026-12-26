@@ -1,24 +1,14 @@
 // @vitest-environment happy-dom
 /**
- * 提示词模块界面测试（真实挂载 View.vue）：
- * 编辑并保存自定义提示词 / 恢复默认 / 超限提示 / 填入默认内容 / 注入开关。
- * 旧版 V6.19「提示词管理页」的等价交互（不写世界书，写角色卡本地状态）。
+ * 提示词模块界面测试（V0.2）：真实挂载 View.vue ——
+ * 世界书回流说明 + 条目全文只读预览 + 复制。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
 import { phoneStore, stopStore } from '../src/app/store';
 import PromptsView from '../src/modules/prompts/View.vue';
 import type { CardState } from '../src/core/card-state';
-import {
-  DEFAULT_NOTE_MAX_CHARS,
-  DEFAULT_NOTE_TEXT,
-} from '../src/modules/prompts/effective-prompt';
-import {
-  PROMPTS_MODULE_KEY,
-  readPromptOverrides,
-  readPromptsSlot,
-} from '../src/modules/prompts/overrides';
-import { DEFAULT_PROMPT_MAX_CHARS } from '../src/modules/prompts/prompt-builder';
+import { WORLDBOOK_ENTRY_NAME } from '../src/app/worldbook-content';
 
 let app: VueApp | null = null;
 
@@ -37,18 +27,21 @@ function freshCard(): CardState {
           id: '000226122421050001',
           kind: 'private',
           conversationName: '奈奈',
+          chatCode: '0001',
+          seq: '01',
+          perspective: '00',
+          v20: true,
           sender: '奈奈',
           text: '晚上好',
-          quotedId: null,
-          quotedIds: [],
-          quotedSender: null,
-          mentions: [],
-          mentionedNames: [],
-          dateTime: '2026-12-24 21:05:00',
           time: '21:05',
+          dateTime: '2026-12-24 21:05:00',
           floor: 1,
-          roleCode: 1,
         }],
+      },
+      chats: {
+        entries: {
+          '0001': { chatCode: '0001', kind: 'private', name: '奈奈', perspective: '00', members: ['00', '01'], createdAt: 1 },
+        },
       },
     },
     settings: { enabledModules: {} },
@@ -73,12 +66,7 @@ function q<T extends Element = HTMLElement>(root: ParentNode, testId: string): T
   return el;
 }
 
-function typeInto(el: HTMLTextAreaElement, value: string): void {
-  el.value = value;
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-describe('提示词界面：编辑 / 保存 / 恢复默认', () => {
+describe('提示词界面（V0.2 · 世界书回流预览）', () => {
   beforeEach(() => {
     stopStore();
     document.body.innerHTML = '';
@@ -95,131 +83,42 @@ describe('提示词界面：编辑 / 保存 / 恢复默认', () => {
     vi.useRealTimers();
   });
 
-  it('默认态：两条编辑框为空，徽标是「默认提示词」，预览含自动生成内容与附加约束', async () => {
+  it('页面说明指向世界书条目；预览包含条目全文（写法说明 / 联系人 / 可引用编号）', async () => {
     freshCard();
     const root = await mountView();
-
-    expect((q<HTMLTextAreaElement>(root, 'prompt-main-input')).value).toBe('');
-    expect((q<HTMLTextAreaElement>(root, 'prompt-note-input')).value).toBe('');
-    expect(q(root, 'prompt-mode-badge').textContent).toBe('默认提示词');
-
-    const preview = root.querySelector('[data-smallphone-prompt-preview]')!.textContent ?? '';
+    expect(q(root, 'prompts-v02-note').textContent).toContain(WORLDBOOK_ENTRY_NAME);
+    expect(q(root, 'prompts-v02-note').textContent).toContain('退役');
+    const preview = q(root, 'prompts-v02-preview').textContent ?? '';
+    expect(preview).toContain('【小手机2 · 手机消息写法】');
+    expect(preview).toContain('<phone_message>');
+    expect(preview).toContain('01 - 奈奈');
     expect(preview).toContain('000226122421050001');
-    expect(preview).toContain(DEFAULT_NOTE_TEXT);
+    // 旧注入 key 不再出现在文案里。
+    expect(q(root, 'prompts-v02-note').textContent).not.toContain('setExtensionPrompt');
   });
 
-  it('编辑后点「保存」把两条正文写进 state.modules.prompts 并更新徽标', async () => {
-    const state = freshCard();
-    const root = await mountView();
-
-    typeInto(q<HTMLTextAreaElement>(root, 'prompt-main-input'), '我的主提示词');
-    typeInto(q<HTMLTextAreaElement>(root, 'prompt-note-input'), '我的附加约束');
-    await nextTick();
-    expect(q(root, 'prompt-dirty').textContent).toContain('有未保存的修改');
-
-    q<HTMLButtonElement>(root, 'prompt-save').click();
-    await nextTick();
-
-    const saved = readPromptOverrides(state);
-    expect(saved.mainText).toBe('我的主提示词');
-    expect(saved.noteText).toBe('我的附加约束');
-    expect(saved.updatedAt).toBeGreaterThan(0);
-    expect(readPromptsSlot(state)).not.toBeNull();
-    expect(q(root, 'prompt-mode-badge').textContent).toBe('自定义提示词');
-    expect(q(root, 'prompt-notice').textContent).toContain('已保存自定义提示词');
-    // 未保存提示消失。
-    expect(root.querySelector('[data-sp-test="prompt-dirty"]')).toBeFalsy();
-  });
-
-  it('「恢复默认」清空自定义并回到自动生成内容', async () => {
-    const state = freshCard();
-    const root = await mountView();
-    typeInto(q<HTMLTextAreaElement>(root, 'prompt-main-input'), '别用这个');
-    await nextTick();
-    q<HTMLButtonElement>(root, 'prompt-save').click();
-    await nextTick();
-    expect(readPromptOverrides(state).mainText).toBe('别用这个');
-
-    q<HTMLButtonElement>(root, 'prompt-restore-default').click();
-    await nextTick();
-
-    expect(readPromptOverrides(state).mainText).toBe('');
-    expect(readPromptOverrides(state).noteText).toBe('');
-    expect((q<HTMLTextAreaElement>(root, 'prompt-main-input')).value).toBe('');
-    expect(q(root, 'prompt-notice').textContent).toContain('已恢复默认提示词');
-    expect(q(root, 'prompt-mode-badge').textContent).toBe('默认提示词');
-    const preview = root.querySelector('[data-smallphone-prompt-preview]')!.textContent ?? '';
-    expect(preview).not.toContain('别用这个');
-    expect(preview).toContain('000226122421050001');
-  });
-
-  it('本来就是默认时点「恢复默认」只提示，不写脏数据', async () => {
-    const state = freshCard();
-    const root = await mountView();
-    q<HTMLButtonElement>(root, 'prompt-restore-default').click();
-    await nextTick();
-    expect(q(root, 'prompt-notice').textContent).toContain('当前已经是默认提示词');
-    expect(readPromptsSlot(state)).toBeNull();
-  });
-
-  it('「填入默认内容」把默认正文填进编辑框（含必须复述规则），不自动保存', async () => {
-    const state = freshCard();
-    const root = await mountView();
-    q<HTMLButtonElement>(root, 'prompt-fill-default').click();
-    await nextTick();
-
-    const main = q<HTMLTextAreaElement>(root, 'prompt-main-input').value;
-    const note = q<HTMLTextAreaElement>(root, 'prompt-note-input').value;
-    expect(main).toContain('【必须复述】');
-    expect(note).toBe(DEFAULT_NOTE_TEXT);
-    // 只填草稿，未点保存前不落盘。
-    expect(readPromptOverrides(state).mainText).toBe('');
-    expect(q(root, 'prompt-dirty')).toBeTruthy();
-  });
-
-  it('超限时显示警告并按上限计数，预览（注入全文）被截断', async () => {
+  it('字数统计显示 / 上限；超限时有裁剪提示', async () => {
     freshCard();
     const root = await mountView();
-
-    typeInto(q<HTMLTextAreaElement>(root, 'prompt-main-input'), '超'.repeat(DEFAULT_PROMPT_MAX_CHARS + 50));
-    typeInto(q<HTMLTextAreaElement>(root, 'prompt-note-input'), '约'.repeat(DEFAULT_NOTE_MAX_CHARS + 20));
+    expect(q(root, 'prompt-main-count').textContent).toMatch(/\/ 4000 字/);
+    // 把上限压小 → 超限提示出现（经响应式代理写入）。
+    (phoneStore.state!.settings as any).worldbookSync = { maxChars: 500 };
     await nextTick();
-
-    expect(q(root, 'prompt-main-count').textContent).toContain(`/ ${DEFAULT_PROMPT_MAX_CHARS}`);
-    expect(q(root, 'prompt-note-count').textContent).toContain(`/ ${DEFAULT_NOTE_MAX_CHARS}`);
-    expect(q(root, 'prompt-over-limit').textContent).toContain('按上限截断');
-
-    const preview = root.querySelector('[data-smallphone-prompt-preview]')!.textContent ?? '';
-    // 预览是「注入后会怎样」：主 1200 + 约束 400 + 分隔，不会爆到 1600 以上太多。
-    expect(preview.length).toBeLessThanOrEqual(DEFAULT_PROMPT_MAX_CHARS + DEFAULT_NOTE_MAX_CHARS + 4);
-    expect(preview).toContain('…');
+    expect(root.textContent).toContain('超限');
   });
 
-  it('切换注入开关写 settings.enabledModules.prompts', async () => {
-    const state = freshCard();
+  it('复制按钮调用剪贴板写入条目全文', async () => {
+    freshCard();
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
     const root = await mountView();
-    expect(state.settings.enabledModules.prompts).toBeUndefined();
-
-    q<HTMLButtonElement>(root, 'prompt-inject-toggle').click();
+    q(root, 'prompt-copy').click();
     await nextTick();
-    expect(state.settings.enabledModules.prompts).toBe(false);
-
-    q<HTMLButtonElement>(root, 'prompt-inject-toggle').click();
-    await nextTick();
-    expect(state.settings.enabledModules.prompts).toBe(true);
-  });
-
-  it('已有自定义内容时打开页面会预填编辑框（重新进入不丢）', async () => {
-    const state = freshCard();
-    (state.modules as Record<string, unknown>)[PROMPTS_MODULE_KEY] = {
-      mainText: '上次保存的主提示词',
-      noteText: '上次保存的约束',
-      updatedAt: 1000,
-    };
-    const root = await mountView();
-    expect((q<HTMLTextAreaElement>(root, 'prompt-main-input')).value).toBe('上次保存的主提示词');
-    expect((q<HTMLTextAreaElement>(root, 'prompt-note-input')).value).toBe('上次保存的约束');
-    expect(q(root, 'prompt-mode-badge').textContent).toBe('自定义提示词');
-    expect((root.querySelector('[data-smallphone-prompt-preview]')!.textContent ?? '')).toContain('上次保存的主提示词');
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(String(writeText.mock.calls[0]![0])).toContain('【小手机2 · 手机消息写法】');
   });
 });

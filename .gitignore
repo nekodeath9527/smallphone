@@ -1,5 +1,6 @@
 node_modules/
 dist/
 .smallphone-qa/
+_work/
+_work/qa-*/
 *.log
-coverage/

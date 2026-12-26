@@ -515,7 +515,7 @@ describe('browser · ingest', () => {
     expect(JSON.stringify(readState(state))).toBe(snapshot);
   });
 
-  it('整链路：<phone_module type="browser"> JSON 经 capture 解析 → browser state，同 query 本地搜索命中 AI 结果', () => {
+  it('整链路：<phone_browser> JSON 经 capture 解析 → browser state，同 query 本地搜索命中 AI 结果', () => {
     phoneStore.state = makeCard(createInitialBrowserState(1));
     phoneStore.ready = true;
     phoneStore.activeModule = 'browser';
@@ -531,7 +531,7 @@ describe('browser · ingest', () => {
         },
       ],
     };
-    const text = `剧情正文。\n\n<phone_module type="browser">${JSON.stringify(payload)}</phone_module>`;
+    const text = `剧情正文。\n\n<phone_browser>${JSON.stringify(payload)}</phone_browser>`;
     const first = ingestPhoneAppContentFromText(text, { chatId: 'chat-b', floor: 2 });
     expect(first.applied).toBe(1);
     expect(first.appliedTypes).toContain('browser');

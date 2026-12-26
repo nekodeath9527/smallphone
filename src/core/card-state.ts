@@ -460,9 +460,67 @@ export function loadCardState(character?: TavernCharacter | null): LoadedCardSta
 }
 
 /**
+ * 哨兵协议（V0.2 §8）：深合并接口（merge-attributes）删不掉对象 key——服务端 deepMerge 只会
+ * 递归合并已有键。保存层统一处理：对比「上次持久化的快照」，这次快照里被删除的普通对象键
+ * 在网络请求里写成哨兵 `__@@UNSET@@__`（服务端见到才真正删除）；内存里的状态保持干净值。
+ * 各模块继续用自然的对象模型（delete obj.key），无需感知哨兵。
+ */
+export const UNSET_SENTINEL = '__@@UNSET@@__';
+
+type UnknownRecord2 = Record<string, unknown>;
+
+function isPlainRecord(value: unknown): value is UnknownRecord2 {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 深拷贝 JSON 值（哨兵填充用，避免改动调用方状态）。 */
+function deepCloneJson<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(item => deepCloneJson(item)) as unknown as T;
+  if (isPlainRecord(value)) {
+    const copy: UnknownRecord2 = {};
+    for (const [key, item] of Object.entries(value)) copy[key] = deepCloneJson(item);
+    return copy as T;
+  }
+  return value;
+}
+
+/**
+ * 在 `next`（深拷贝后）里，把「上次快照有、这次没有」的普通对象键标成哨兵。
+ * 只处理普通对象路径；数组整体替换（服务端 deepMerge 对数组直接覆盖，无需哨兵）。
+ */
+function withUnsetSentinels(next: unknown, previous: unknown): unknown {
+  const cloned = deepCloneJson(next);
+  const fill = (target: unknown, prev: unknown): void => {
+    if (!isPlainRecord(target) || !isPlainRecord(prev)) return;
+    for (const [key, prevValue] of Object.entries(prev)) {
+      if (!(key in target)) {
+        target[key] = UNSET_SENTINEL;
+        continue;
+      }
+      const nextValue = (target as UnknownRecord2)[key];
+      if (isPlainRecord(prevValue) && isPlainRecord(nextValue)) {
+        fill(nextValue, prevValue);
+      }
+    }
+  };
+  fill(cloned, previous);
+  return cloned;
+}
+
+/** 每个角色卡上次成功持久化的快照 JSON（avatar -> json），用于哨兵 diff。 */
+const lastPersistedJsonByAvatar = new Map<string, string>();
+
+/** 测试/换卡用：清掉快照记忆（下次保存不写哨兵）。 */
+export function resetPersistedSnapshot(): void {
+  lastPersistedJsonByAvatar.clear();
+}
+
+/**
  * 保存角色卡状态：
  * - 先基于传入 state 生成带新 updatedAt 的快照（严格大于旧值），经 adapter POST 到
- *   `/api/characters/merge-attributes`（avatar=character.avatar）。
+ *   `/api/characters/merge-attributes`（avatar=character.avatar）；
+ * - 网络请求里对「上次保存后删除的对象键」写入 `__@@UNSET@@__` 哨兵（V0.2 §8），
+ *   内存/live 对象始终写入干净状态；
  * - 保存失败：不修改传入 state.updatedAt，也不修改 character 内存中的原状态，错误原样抛出。
  * - 保存成功：更新 state.updatedAt，并让 `character.data.extensions.smallphone` 指向传入的 state
  *   （保持调用方持有的对象就是 live 内存对象），返回同一个 state。
@@ -485,18 +543,38 @@ export async function saveCardState(
   const updatedAt = now > previous ? now : previous + 1;
   const snapshot: CardState = { ...state, updatedAt };
 
+  // 哨兵 diff：上次快照有、这次没有的对象键 → 网络请求里写哨兵；内存写干净状态。
+  const avatarKey = typeof character.avatar === 'string' ? character.avatar : '';
+  const prevJson = avatarKey !== '' ? lastPersistedJsonByAvatar.get(avatarKey) : undefined;
+  let networkPayload: unknown = snapshot;
+  if (prevJson !== undefined) {
+    try {
+      networkPayload = withUnsetSentinels(snapshot, JSON.parse(prevJson));
+    } catch {
+      networkPayload = snapshot;
+    }
+  }
+
   // 失败会在这里抛出；此前不修改调用方 state 与 live character。
-  await persistCardExtension(character, snapshot);
+  await persistCardExtension(character, networkPayload, { memoryValue: snapshot });
 
   // 仅成功后才更新调用方对象与 live 引用。
   state.updatedAt = updatedAt;
 
-  // adapter 已把 live 内存指向 snapshot；这里改回调用方持有的 state，避免两份对象。
+  // adapter 已把 live 内存指向快照（干净值）；这里改回调用方持有的 state，避免两份对象。
   const data: TavernCharacterData = isRecord(character.data) ? character.data : {};
   const extensions: Record<string, any> = isRecord(data.extensions) ? data.extensions : {};
   extensions[SMALLPHONE_EXTENSION_KEY] = state;
   data.extensions = extensions;
   character.data = data;
+
+  if (avatarKey !== '') {
+    try {
+      lastPersistedJsonByAvatar.set(avatarKey, JSON.stringify(snapshot));
+    } catch {
+      // 快照序列化失败只影响下次哨兵 diff，不阻塞保存。
+    }
+  }
 
   return state;
 }

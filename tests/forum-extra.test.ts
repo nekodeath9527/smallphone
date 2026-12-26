@@ -151,7 +151,7 @@ describe('forum-extra · 旧版详情页文案与板块对齐', () => {
   it('AI ingest 后刷新仍能读回（列表/详情一致）', () => {
     const card = makeCard(createForumStateEmpty(NOW));
     const blocks = parsePhoneAppBlocks(
-      '<phone_module type="forum">{"pinned":null,"nearby":[{"title":"刷新回归帖","author":"舟","category":"互助","content":"摘要","views":3,"commentCount":1}],"discover":[],"trending":[]}</phone_module>',
+      '<phone_forum>{"pinned":null,"nearby":[{"title":"刷新回归帖","author":"舟","category":"互助","content":"摘要","views":3,"commentCount":1}],"discover":[],"trending":[]}</phone_forum>',
     );
     for (const block of blocks) {
       ingestForum(card, block.data ?? {}, {

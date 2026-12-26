@@ -37,7 +37,7 @@ function forumState(): FakeModuleState | undefined {
 }
 
 function block(type: string, payload: Record<string, unknown>): string {
-  return `<phone_module type="${type}">${JSON.stringify(payload)}</phone_module>`;
+  return `<phone_${snakeType(type)}>${JSON.stringify(payload)}</phone_${snakeType(type)}>`;
 }
 
 beforeEach(() => {
@@ -80,6 +80,10 @@ afterEach(() => {
   phoneStore.state = null;
   stopStore();
 });
+
+function snakeType(value: string): string {
+  return value.replace(/([A-Z])/g, '_$1').toLowerCase();
+}
 
 describe('app content floor reconciliation', () => {
   it('rolls back the old blocks when the same chat+floor is regenerated with new content', () => {
@@ -242,7 +246,7 @@ describe('app content floor reconciliation', () => {
   it('treats invalid and unhandled blocks in a changed floor as absent without crashing', () => {
     ingestPhoneAppContentFromText(block('forum', { title: '旧帖' }), { chatId: 'c', floor: 2 });
     const result = ingestPhoneAppContentFromText(
-      ['<phone_module type="forum">{bad json</phone_module>', '<phone_module type="unknown-x">{"a":1}</phone_module>'].join('\n'),
+      ['<phone_forum>{bad json</phone_forum>', '<phone_unknown_x>{"a":1}</phone_unknown_x>'].join('\n'),
       { chatId: 'c', floor: 2 },
     );
     expect(result.invalid).toBe(1);

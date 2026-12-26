@@ -51,6 +51,7 @@ import ApiPage from './ApiPage.vue';
 import ImageGenPage from './ImageGenPage.vue';
 import PresetPage from './PresetPage.vue';
 import WorldbookPage from './WorldbookPage.vue';
+import WorldbookSyncPage from './WorldbookSyncPage.vue';
 import PromptsInsertPage from './PromptsInsertPage.vue';
 import AutoReplyPage from './AutoReplyPage.vue';
 
@@ -67,6 +68,7 @@ const PAGE_COMPONENTS: Partial<Record<SettingsPageId, Component>> = {
   imagegen: ImageGenPage,
   preset: PresetPage,
   worldbook: WorldbookPage,
+  'worldbook-sync': WorldbookSyncPage,
   'prompts-insert': PromptsInsertPage,
   'auto-reply': AutoReplyPage,
 };

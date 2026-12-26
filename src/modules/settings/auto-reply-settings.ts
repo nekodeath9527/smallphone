@@ -326,7 +326,7 @@ export function buildPhoneInsertMainContent(insertApps: AutoReplyInsertKey[] = [
     lines.push(
       '',
       '【手机原生卡片】',
-      '当剧情需要时，可在正文段落间直接写出完整手机卡片（论坛、日记、邮件、日历、地图、直播、通话、搜索等），格式为 <phone_module type="类型">…</phone_module>。',
+      '当剧情需要时，可在正文段落间直接写出完整手机卡片（论坛、日记、邮件、日历、地图、直播、通话、搜索等），格式为按模块的 phone_ 标签：如 <phone_forum>…</phone_forum>、<phone_diary>…</phone_diary>、<phone_email>…</phone_email>（块内为 JSON）。',
       '不要输出代码围栏或控制指令；只写角色有理由产生的内容，不替 {{user}} 决定或发言。',
     );
   }

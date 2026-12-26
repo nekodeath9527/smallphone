@@ -67,7 +67,7 @@ function fakeState(): CardState {
 
 /** 一个 <phone_module> 块（JSON 载荷）。 */
 function tag(type: string, payload: unknown): string {
-  return `<phone_module type="${type}">${JSON.stringify(payload)}</phone_module>`;
+  return `<phone_${snakeType(type)}>${JSON.stringify(payload)}</phone_${snakeType(type)}>`;
 }
 
 /** 一段普通助手正文 + 若干块；正文前缀只影响 messageHash，不影响块的 hash。 */
@@ -114,6 +114,10 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 // phone
 // ---------------------------------------------------------------------------
+function snakeType(value: string): string {
+  return value.replace(/([A-Z])/g, '_$1').toLowerCase();
+}
+
 describe('0.2.1 regeneration · phone', () => {
   it('writes real sourceRef (ignoring payload source), regenerates the same floor, and is idempotent', () => {
     const chatId = 'phone-e2e';

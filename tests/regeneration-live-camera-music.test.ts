@@ -78,7 +78,7 @@ function fakeState(): CardState {
 
 /** 构造一条 <phone_module> 内容块（JSON 正文）。 */
 function mod(type: string, data: unknown): string {
-  return `<phone_module type="${type}">${JSON.stringify(data)}</phone_module>`;
+  return `<phone_${snakeType(type)}>${JSON.stringify(data)}</phone_${snakeType(type)}>`;
 }
 
 /** 一条带手机内容块的助手楼层正文。 */
@@ -97,7 +97,7 @@ function ingest(text: string, floor: number | null, chatId = CHAT) {
 }
 
 function blockHashes(text: string, type: string): string[] {
-  return parsePhoneAppBlocks(text).filter(block => block.type === type).map(block => block.hash);
+  return parsePhoneAppBlocks(text).filter(block => block.type.toLowerCase() === type.toLowerCase()).map(block => block.hash);
 }
 
 function blockHash(text: string, type: string, index = 0): string {
@@ -145,6 +145,10 @@ afterEach(() => {
   phoneStore.state = null;
   stopStore();
 });
+
+function snakeType(value: string): string {
+  return value.replace(/([A-Z])/g, '_$1').toLowerCase();
+}
 
 describe('regeneration · live / camera / music 端到端对账', () => {
   it('同层正文变化：旧 AI 直播 / 照片 / 曲目整体替换为新版本；其它楼层与同层新块正常；重复回扫幂等', () => {

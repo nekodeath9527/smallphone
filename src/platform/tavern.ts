@@ -349,10 +349,16 @@ async function readErrorDetail(response: any): Promise<string> {
  *
  * 只有服务端返回 2xx 后才同步内存里的 `character.data.extensions.smallphone`；
  * 失败时内存保持原样，并抛出带 HTTP 状态/服务端信息的 TavernAdapterError。
+ *
+ * `memoryValue`：写回内存的值（默认同 extensionState）。V0.2 §8 哨兵协议下，
+ * 网络请求里被删对象键的位置是 `__@@UNSET@@__` 哨兵字符串（服务端见到才真正删除），
+ * 内存里应保留干净状态——调用方传干净值即可。
+ * `keepalive`：fetch 带 keepalive（§7 beforeunload 尽力补发最后一次保存；>64KB 会被浏览器拒绝，尽力而为）。
  */
 export async function persistCardExtension(
   character: TavernCharacter,
   extensionState: unknown,
+  options: { memoryValue?: unknown; keepalive?: boolean } = {},
 ): Promise<void> {
   if (!character || typeof character !== 'object') {
     throw new TavernAdapterError('保存角色卡失败：当前角色不存在或尚未加载。');
@@ -395,7 +401,8 @@ export async function persistCardExtension(
       method: 'POST',
       headers: getRequestHeadersSafe(),
       body,
-    });
+      ...(options.keepalive === true ? { keepalive: true } : {}),
+    } as RequestInit);
   } catch (error) {
     throw new TavernAdapterError(
       `保存角色卡失败：无法连接酒馆服务器（${describeError(error)}）。角色卡内原数据未改动。`,
@@ -414,12 +421,13 @@ export async function persistCardExtension(
   }
 
   // 只有服务端确认保存成功后才同步 live 内存对象，失败时不动旧数据。
+  const memoryExtension = options.memoryValue !== undefined ? options.memoryValue : extensionState;
   const data: TavernCharacterData = character.data && typeof character.data === 'object'
     ? character.data
     : {};
   const extensions: Record<string, any> =
     data.extensions && typeof data.extensions === 'object' ? data.extensions : {};
-  extensions.smallphone = extensionState;
+  extensions.smallphone = memoryExtension;
   data.extensions = extensions;
   character.data = data;
 }
