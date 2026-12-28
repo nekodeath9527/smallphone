@@ -4,12 +4,14 @@
  * 目标（用户 2026-12-25 20:07）：给酒馆正文里 AI 输出的手机内容块和尾部追加块做「正则渲染」，
  * 覆盖所有小模块；并继续支持在小手机里发消息后生成回复。
  *
- * 实现方式（与旧版 V6.19 的 DOM 渲染思路一致，但更克制）：
- * 1. 读取当前楼层原文 `chat[id].mes`，用正则切出 phone_module / chat_history / 纯文本聊天 /
- *    旧短标签 / 尾部追加块（跳过代码围栏）；
- * 2. 把块替换成带 `data-sp-block-index` 的占位节点（并附一份纯文本兜底），再交给酒馆原生
- *    `messageFormatting` 渲染其余 Markdown（用户自己的酒馆正则照常生效）；
- * 3. 用 `hydrateChatBody` 把占位节点替换成可折叠的手机卡片（全模块通用字段渲染）。
+ * 实现方式（1.5.0 起严格「酒馆正则先、插件正则最低优先级」）：
+ * 1. 先调用酒馆自己的正则引擎跑完展示层正则（见 tavern-regex.ts）；插件不向酒馆全局/
+ *    角色正则设置导入任何规则；
+ * 2. 插件只解析**酒馆正则处理后的文本**：用正则切出 phone_* / 旧 phone_module / chat_history /
+ *    纯文本聊天 / 旧短标签 / 尾部追加块（跳过代码围栏）；
+ * 3. 把块替换成带 `data-sp-block-index` 的占位节点（并附一份纯文本兜底），再交给酒馆原生
+ *    `messageFormatting` 渲染其余 Markdown（此时临时挂起酒馆正则，避免同一规则重复执行）；
+ * 4. 用 `hydrateChatBody` 把占位节点替换成可折叠的手机卡片（全模块通用字段渲染）。
  *
  * 不往酒馆全局正则里安装任何规则，也不改写楼层原文；只动 `.mes_text` 的显示 DOM，
  * 原文始终可以通过 `chat[id].mes` 与重新渲染恢复。
@@ -38,6 +40,11 @@ import {
   type ChatBodyBlock,
   type ChatBodyMessage,
 } from './chat-body-format';
+import {
+  applyTavernDisplayRegex,
+  canSuppressTavernRegex,
+  withTavernRegexSuppressed,
+} from './tavern-regex';
 
 interface ChatBodyMessageLike {
   mes?: unknown;
@@ -49,6 +56,7 @@ interface ChatBodyMessageLike {
 interface ChatBodyContextLike {
   chat?: unknown;
   chatId?: unknown;
+  extensionSettings?: unknown;
   messageFormatting?: (
     mes: string,
     chName: string,
@@ -448,11 +456,53 @@ function readPrefsSafe(): Record<string, boolean> {
   }
 }
 
+interface TavernFormatResult {
+  html: string | null;
+  /** 本次调用期间酒馆正则是否处于挂起状态（避免第二次 messageFormatting 重复跑规则）。 */
+  regexSuspended: boolean;
+}
+
+/**
+ * 调用酒馆原生 `messageFormatting` 做 Markdown / 消毒。
+ * - `suspendRegex=true`：文本里的酒馆正则已经跑过（post-regex），临时挂起以防止二次执行；
+ * - `suspendRegex=false`：没有酒馆正则引擎可用，沿旧路径让 messageFormatting 自己跑一遍。
+ */
+function formatThroughTavern(
+  context: ChatBodyContextLike,
+  text: string,
+  message: ChatBodyMessageLike,
+  id: number,
+  suspendRegex: boolean,
+): TavernFormatResult {
+  const formatting = context.messageFormatting;
+  if (typeof formatting !== 'function') return { html: null, regexSuspended: false };
+  const name = typeof message.name === 'string' ? message.name : '';
+  const isUser = message.is_user === true;
+  const call = (): string => formatting.call(context, text, name, false, isUser, id);
+  if (!suspendRegex) {
+    const html = call();
+    return { html: typeof html === 'string' ? html : null, regexSuspended: false };
+  }
+  try {
+    const result = withTavernRegexSuppressed(context, call);
+    return { html: typeof result.value === 'string' ? result.value : null, regexSuspended: result.suppressed };
+  } catch (error) {
+    console.warn('[小手机] 酒馆 Markdown 渲染失败：', error);
+    return { html: null, regexSuspended: false };
+  }
+}
+
 /**
  * 扫描当前打开聊天里的 `.mes_text`，必要时重渲染消息并注入卡片。
- * 返回本次重渲染的消息数（测试/调试用）。
+ *
+ * 顺序（1.5.0 起）：
+ *   messageFormatting 的展示阶段 → 酒馆正则（getRegexedString/isMarkdown）→ 插件正则解析/卡片。
+ * 插件正则严格在酒馆正则**之后**执行；没有酒馆正则引擎时才退回直接解析原文。
+ *
+ * 返回本次重渲染的消息数（测试/调试用）；
+ * 酒馆 `messageFormatting` 的 Markdown 渲染是同步的，但加载酒馆正则引擎是异步的，所以此函数返回 Promise。
  */
-export function scanChatBody(doc: Document = document): number {
+export async function scanChatBody(doc: Document = document): Promise<number> {
   const context = getChatBodyContext();
   if (!context || !Array.isArray(context.chat)) return 0;
   const chat = context.chat as ChatBodyMessageLike[];
@@ -471,20 +521,48 @@ export function scanChatBody(doc: Document = document): number {
     if (!textEl) continue;
     // 编辑态不动（酒馆会把 .mes_text 换成 textarea）。
     if (textEl.querySelector('textarea')) continue;
-    const blocks = parseChatBodyBlocks(raw);
-    if (blocks.length === 0) continue;
     const rawHash = stableContentHash(raw);
     if (FAILED.get(textEl) === rawHash) continue;
     const tracked = TRACKED.get(textEl);
     const hasCard = textEl.querySelector('[data-sp-chat-card]') !== null;
     if (tracked && tracked.rawHash === rawHash && hasCard) continue;
     if (typeof formatting !== 'function') continue;
-    const name = typeof message.name === 'string' ? message.name : '';
+
+    // 第一步：酒馆正则先跑完展示层规则；插件只解析它处理后的文本。
+    // 只有在能安全阻止 messageFormatting 再跑一遍时才走此路径（酒馆 1.18+ 的 extensionSettings 可临时挂起）。
+    const regexed = canSuppressTavernRegex(context)
+      ? await applyTavernDisplayRegex(raw, message, chat, id)
+      : { text: raw, applied: false };
+    // 第二步：插件自己的手机块正则（最低优先级）。
+    const blocks = parseChatBodyBlocks(regexed.text);
+
+    if (blocks.length === 0) {
+      // 原文/酒馆正则处理后已经没有手机块：若之前由插件渲染过卡片，需要恢复成酒馆默认渲染。
+      if (tracked) {
+        if (hasCard) {
+          const plain = formatThroughTavern(context, regexed.text, message, id, regexed.applied);
+          if (plain.html !== null) textEl.innerHTML = plain.html;
+        }
+        TRACKED.delete(textEl);
+        FAILED.delete(textEl);
+      }
+      continue;
+    }
+
     try {
-      const originalHtml = tracked && tracked.rawHash === rawHash ? tracked.originalHtml : textEl.innerHTML;
-      const { text } = renderChatBodyText(raw, blocks);
-      const html = formatting.call(context, text, name, false, message.is_user === true, id);
-      if (typeof html !== 'string' || html === '') continue;
+      let originalHtml = tracked && tracked.rawHash === rawHash ? tracked.originalHtml : textEl.innerHTML;
+      // raw 已变（重生成/编辑）但酒馆还没把旧卡片 DOM 换掉时，unmount 的恢复快照取酒馆默认渲染而不是旧卡片。
+      if ((!tracked || tracked.rawHash !== rawHash) && (originalHtml.includes('data-sp-chat-card') || originalHtml.includes('data-sp-chat-slot'))) {
+        const plain = formatThroughTavern(context, regexed.text, message, id, regexed.applied);
+        if (plain.html !== null) originalHtml = plain.html;
+      }
+      const { text } = renderChatBodyText(regexed.text, blocks);
+      const formatted = formatThroughTavern(context, text, message, id, regexed.applied);
+      const html = formatted.html;
+      if (html === null || html === '') continue;
+      if (regexed.applied && !formatted.regexSuspended) {
+        console.warn('[小手机] 酒馆正则无法临时挂起，展示层规则可能重复执行一次。');
+      }
       textEl.innerHTML = html;
       const hydrated = hydrateChatBody(textEl, blocks, prefs);
       if (hydrated > 0) {
@@ -512,6 +590,21 @@ export function installChatBodyRender(): () => void {
   let timer: number | null = null;
   let observer: MutationObserver | null = null;
   const timers: number[] = [];
+  // 扫描是异步的（先加载酒馆正则引擎）：串行排队，避免同一楼层并发重渲染。
+  let scanChain: Promise<unknown> = Promise.resolve();
+
+  const runScan = (): void => {
+    scanChain = scanChain
+      .catch(() => undefined)
+      .then(async () => {
+        if (disposed) return;
+        try {
+          await scanChatBody(document);
+        } catch (error) {
+          console.warn('[小手机] 正文渲染扫描失败：', error);
+        }
+      });
+  };
 
   const schedule = (delay = 60): void => {
     if (disposed) return;
@@ -519,18 +612,14 @@ export function installChatBodyRender(): () => void {
     timer = window.setTimeout(() => {
       timer = null;
       if (disposed) return;
-      try {
-        scanChatBody(document);
-      } catch (error) {
-        console.warn('[小手机] 正文渲染扫描失败：', error);
-      }
+      runScan();
     }, delay);
   };
 
   try {
     observer = new MutationObserver(() => schedule(80));
     // 观察整个 body：酒馆切聊天时可能整体替换 #chat 容器，只观察 #chat 会失去监听。
-    // scanChatBody 只处理含手机块的 `.mes_text`，普通消息的解析会走快速路径。
+    // scanChatBody 先让酒馆正则跑完，再只接管处理后仍含手机块的消息。
     const target = document.body;
     observer.observe(target, { childList: true, subtree: true });
   } catch (error) {

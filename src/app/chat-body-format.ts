@@ -3,8 +3,9 @@
  *
  * 旧版 V6.19 用 32 条「手机正则」把 `<phone_module>` / `<chat_history>` / 正文短消息
  * 在酒馆正文里渲染成折叠卡片，并且能渲染末尾 `<abphone_tail_7f3c91>` 追加块。
- * 新版沿用同一思路，但不再往酒馆全局正则里塞规则：先把原文按块切分，再在正文位置
- * 插入占位节点，最后交给酒馆 `messageFormatting` 渲染其余 Markdown（见 chat-body-render.ts）。
+ * 新版沿用同一思路，但不再往酒馆全局正则里塞规则：1.5.0 起先让酒馆自己的正则执行完
+ * （见 tavern-regex.ts），插件再按块切分这份文本、在正文位置插入占位节点，最后交给酒馆
+ * `messageFormatting` 渲染其余 Markdown（见 chat-body-render.ts）。插件正则最低优先级。
  *
  * 本文件只做纯文本解析/摘要（不依赖 DOM），便于测试。
  */

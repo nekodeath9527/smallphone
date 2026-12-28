@@ -206,8 +206,9 @@ async function bootstrap(): Promise<void> {
       console.warn('[小手机] 清理退役提示词注入失败：', error);
     }
 
-    // 1.2.0 酒馆正文渲染：把 AI 正文里的 phone_module / 聊天记录 / 尾部追加块
-    // 渲染成手机卡片（不改楼层原文，也不往酒馆全局正则里塞规则）。
+    // 1.2.0 酒馆正文渲染 / 1.5.0 正则优先级：把 AI 正文里的 phone_* / 聊天记录 / 尾部追加块
+    // 渲染成手机卡片。插件不向酒馆全局/角色正则导入任何规则；先由酒馆自己的正则执行完，
+    // 插件正则（正文切块/卡片）再执行——插件正则最低优先级。不改楼层原文。
     try {
       stopChatBodyRender = installChatBodyRender();
     } catch (error) {

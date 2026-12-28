@@ -6,6 +6,7 @@ import {
   renderChatBodyText,
 } from '../src/app/chat-body-format';
 import { buildChatBodyCard, hydrateChatBody, scanChatBody } from '../src/app/chat-body-render';
+import { resetTavernRegexEngineForTests, setTavernRegexEngineForTests } from '../src/app/tavern-regex';
 
 /**
  * 1.2.0 · 酒馆正文渲染：AI 输出的手机内容块 + 尾部追加块 + 纯文本聊天，
@@ -289,12 +290,17 @@ describe('chat-body-render · 卡片 DOM', () => {
 });
 
 describe('chat-body-render · scanChatBody 与酒馆 context 集成', () => {
+  beforeEach(() => {
+    setTavernRegexEngineForTests(null);
+  });
+
   afterEach(() => {
+    resetTavernRegexEngineForTests();
     delete (globalThis as any).SillyTavern;
     document.body.innerHTML = '';
   });
 
-  it('读取 chat[id].mes → messageFormatting → 注入卡片；跳过代码块与系统消息', () => {
+  it('读取 chat[id].mes → messageFormatting → 注入卡片；跳过代码块与系统消息', async () => {
     const raw = SAMPLE_RAW;
     const messages = [
       { mes: '系统消息，不该渲染 <phone_module type="forum">{}</phone_module>', is_system: true, is_user: false, name: '系统' },
@@ -307,7 +313,7 @@ describe('chat-body-render · scanChatBody 与酒馆 context 集成', () => {
       }),
     };
     document.body.innerHTML = '<div id="chat"><div class="mes" mesid="0"><div class="mes_text">系统消息</div></div><div class="mes" mesid="1"><div class="mes_text"></div></div></div>';
-    const rendered = scanChatBody(document);
+    const rendered = await scanChatBody(document);
     expect(rendered).toBe(1);
     const textEl = document.querySelector('#chat .mes[mesid="1"] .mes_text')!;
     expect(textEl.querySelectorAll('[data-sp-chat-card]').length).toBe(5);
@@ -319,7 +325,7 @@ describe('chat-body-render · scanChatBody 与酒馆 context 集成', () => {
     expect(document.querySelector('#chat .mes[mesid="0"] .mes_text')!.innerHTML).toBe('系统消息');
   });
 
-  it('同一 raw 已有卡片时不重复重渲染；raw 变化后再渲染', () => {
+  it('同一 raw 已有卡片时不重复重渲染；raw 变化后再渲染', async () => {
     let formattingCalls = 0;
     const messages = [{ mes: '私聊：奈奈\n21:30 你好呀', is_system: false, is_user: false, name: '奈奈' }];
     (globalThis as any).SillyTavern = {
@@ -332,18 +338,19 @@ describe('chat-body-render · scanChatBody 与酒馆 context 集成', () => {
       }),
     };
     document.body.innerHTML = '<div id="chat"><div class="mes" mesid="0"><div class="mes_text"></div></div></div>';
-    expect(scanChatBody(document)).toBe(1);
+    expect(await scanChatBody(document)).toBe(1);
     expect(formattingCalls).toBe(1);
-    expect(scanChatBody(document)).toBe(0);
+    expect(await scanChatBody(document)).toBe(0);
     expect(formattingCalls).toBe(1);
     // 编辑原文（例如 regenerate/编辑楼层）后应重新渲染
     messages[0]!.mes = '私聊：奈奈\n21:31 换了一句';
-    expect(scanChatBody(document)).toBe(1);
-    expect(formattingCalls).toBe(2);
+    expect(await scanChatBody(document)).toBe(1);
+    // 这里直接改了内存 raw 而 DOM 还留着旧卡片：额外 1 次 messageFormatting 用来生成卸载时的恢复快照。
+    expect(formattingCalls).toBe(3);
     expect(document.querySelector('#chat .mes_text')!.textContent).toContain('换了一句');
   });
 
-  it('没有手机块的普通消息不触碰（不调用 messageFormatting）', () => {
+  it('没有手机块的普通消息不触碰（不调用 messageFormatting）', async () => {
     let formattingCalls = 0;
     (globalThis as any).SillyTavern = {
       getContext: () => ({
@@ -355,7 +362,7 @@ describe('chat-body-render · scanChatBody 与酒馆 context 集成', () => {
       }),
     };
     document.body.innerHTML = '<div id="chat"><div class="mes" mesid="0"><div class="mes_text">普通剧情文本，没有手机块。</div></div></div>';
-    expect(scanChatBody(document)).toBe(0);
+    expect(await scanChatBody(document)).toBe(0);
     expect(formattingCalls).toBe(0);
     expect(document.querySelector('#chat .mes_text')!.textContent).toBe('普通剧情文本，没有手机块。');
   });

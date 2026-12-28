@@ -241,8 +241,14 @@ describe('dynamic generation · §5 时间上下文', () => {
   it('已有动态：提示词携带最新动态时间并要求新动态晚于它', async () => {
     configureApi();
     const { fetchImpl, bodies } = captureBodies();
-    await generateDynamicPosts({ fetchImpl, now: FIXED_NOW });
-    await generateDynamicPosts({ fetchImpl, now: FIXED_NOW });
+    // ingest 落库仍取 Date.now()；把系统时钟固定到同一测试日，避免测试随真实日期漂移。
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(FIXED_NOW);
+    try {
+      await generateDynamicPosts({ fetchImpl, now: FIXED_NOW });
+      await generateDynamicPosts({ fetchImpl, now: FIXED_NOW });
+    } finally {
+      nowSpy.mockRestore();
+    }
     const second = userOf(bodies[1]!);
     // DYNAMIC_PAYLOAD 最新一条是 20:15，落库时 createdAt 为 2026-12-26 15:00。
     expect(second).toContain('已有最新动态时间是 2026-12-26 20:15');
