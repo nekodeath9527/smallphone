@@ -54,6 +54,7 @@ import WorldbookPage from './WorldbookPage.vue';
 import WorldbookSyncPage from './WorldbookSyncPage.vue';
 import PromptsInsertPage from './PromptsInsertPage.vue';
 import AutoReplyPage from './AutoReplyPage.vue';
+import RegexPage from './RegexPage.vue';
 
 /** 已拆成独立组件的设置子页；chat-css / other / modules 仍在本文件里。 */
 const PAGE_COMPONENTS: Partial<Record<SettingsPageId, Component>> = {
@@ -71,6 +72,7 @@ const PAGE_COMPONENTS: Partial<Record<SettingsPageId, Component>> = {
   'worldbook-sync': WorldbookSyncPage,
   'prompts-insert': PromptsInsertPage,
   'auto-reply': AutoReplyPage,
+  regex: RegexPage,
 };
 
 // ---------------------------------------------------------------------------

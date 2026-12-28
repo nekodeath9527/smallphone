@@ -1,6 +1,18 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`1.5.0`（插件正则最低优先级：不导入酒馆全局正则；酒馆正则先执行，插件正则后执行）
+版本：`1.6.0`（消息总账改存聊天文件；小手机内置正则管理；插件正则仍最低优先级）
+
+> **1.6.0 重点（2026-12-28，用户要求：新聊天不能读到旧聊天消息、消息保存从角色卡改到聊天文件、小手机里加正则管理）**
+> - **消息总账改存聊天文件**：新增 `src/app/chat-state.ts`，在 `chat_metadata.smallphone.modules.messages` 里保存 `records / ignoredIds / lastDeleted`；写的时候先 `context.updateChatMetadata`，再调用酒馆自己的 `saveMetadata()` / `saveChat()`（落进 `.jsonl` 聊天文件头）。不碰旧 `tavern_helper.variables`。
+> - **角色卡不再保存消息**：`core/card-state.ts::saveCardState` 新增 `persistState` / `unsetModuleKeys` 选项；`app/store.ts::saveNow` 先保存当前聊天的消息到聊天文件，再用去掉 `modules.messages` 的角色卡快照保存角色卡，网络请求里 `modules.messages = __@@UNSET@@__`（哨兵）让服务端真正删除旧版误存进卡里的消息 key。`beforeunload` 的 keepalive 角色卡体同样不含消息。
+> - **新聊天不读旧聊天**：`store.ts` 新增 `phoneStore.chatId`，初始化 / 切换时从当前聊天文件头重新挂消息；同一张卡换聊天（`CHAT_CHANGED`，avatar 不变）也会 reload。修复了真实酒馆中插件比角色先就绪时监听漏注册的问题：`onActiveCharacterChange` 现在在 `initializeStore` 一开始就注册；`index.ts::syncIfStoreMissed` 同时比较 avatar 与 chatId，保证 store 漏掉时也会 reload。
+> - **旧版角色卡消息迁移**：升级后首次加载把旧 `modules.messages` 先归档到本机 localStorage（`smallphone_legacy_messages_v1`，仅过渡备份），再按 `sourceChatId` 或「记录编号出现在当前聊天正文里」把属于当前聊天的记录迁进该聊天文件；新聊天匹配不到旧记录 → 空总账；之后打开旧聊天仍可从归档取回。归档不作为界面数据源。
+> - **并发保护**：`saveNow` 若发现当前 `chatId` 已切走（`phoneStore.chatId !== getActiveChatId()`）会取消本次消息保存并返回 false，避免把旧聊天消息写进新聊天文件；角色卡保存仍按角色级数据处理。
+> - **正则管理**：新增 `src/app/chat-body-rules.ts` + `src/modules/settings/ui/RegexPage.vue`，设置页新增 `设置 → 正则管理`。按旧版「手机正则」面板同款分组列出 22 条小手机内置显示规则（13 条应用卡片 + 5 条 V0.2 新模块 + 4 条正文规则），可逐条开关 / 恢复默认 / 保存并重绘；保存位置为 localStorage `smallphone_chat_body_disabled_rules_v1`，首次没有新键时兼容读取旧版 `abstract.phone.localRules.64` 已关闭的显示规则 id。关闭规则只过滤插件正文块（酒馆正则处理后的文本、插件渲染前），不写酒馆全局/角色正则、不改楼层原文、不影响消息入库。旧版 16 条「发送和编辑时转换」输入规则在新 V0.2 协议中已不使用，页面如实说明，不提供假开关。
+> - **重绘**：`chat-body-render.ts` 新增 `invalidateChatBodyRender()`（恢复已接管正文并清缓存），正则开关保存后先 invalidate 再 `scanChatBody`；否则 rawHash 未变会被「已渲染」跳过。
+> - **门禁**：`vue-tsc --noEmit` 0；`vitest run` **130 files / 1747 passed**（V1.5.0 为 127 / 1734；新增 3 files / +13 tests：`chat-scoped-messages` 4、`chat-body-rules` 6、`regex-management-ui` 2，`chat-body-render` +1，`save-sentinel` 改为验证 messages 只走聊天文件）；`npm run build` → `dist/index.js` 2,388.10 kB / gzip 587.04 kB，`dist/index.css` 410.36 kB / gzip 64.36 kB；版本 1.6.0（manifest / package / package-lock / version.ts fallback）。
+> - **真酒馆 QA（18769 + 19269；`_work/qa-v160.mjs`、`qa-v160-result.json`，截图 `测试截图_1.6.0/` 6 张）**：1.6.0 加载后旧聊天 8 条记录从角色卡迁入聊天文件（卡片 19 张、`chat_metadata.smallphone.modules.messages.records=8`；角色卡 PNG 的 `modules` 已无 `messages` key）；设置 → 正则管理显示 22 条；关闭「论坛」→ 保存并重绘后卡片 19 → 17、`forumCards=0`、localStorage 记下规则 id、酒馆 `extensionSettings.regex` 仍为 0 条；恢复默认 → 19 张；开新聊天 → `chatMetadata.smallphone=null`、新聊天文件头无 `smallphone`、消息页 8 个会话全「暂无消息」、点入 0 条消息（旧文案 0 泄漏），`cards=0`；切回旧聊天 → `records=8`、19 张卡、旧文案恢复；删掉测试新聊天后旧聊天正常。控制台 0 插件错误（只有 5 条酒馆自身外部图片 `files.catbox.moe` 的 `ERR_CONNECTION_RESET`、酒馆 SecurityError/deprecated warning）。详见《验收记录.md》V1.6.0。
+> - **已知边界**：消息落聊天文件依赖酒馆 `context.chatMetadata` + `saveMetadata/saveChat`（SillyTavern 1.18 已核对）；旧版无该能力时不回退到写角色卡（避免把旧消息再带回新聊天），保存会报可读错误。其他模块（forum/dynamic/…、chat registry）仍是角色卡级，不在本次「消息总账」迁移范围。正则管理只覆盖小手机内置显示规则；旧版 16 条输入转换规则与酒馆自己的全局/角色正则不在此页（酒馆正则仍在酒馆正则设置里管理）。localStorage 归档只用于升级迁移，跨设备不迁移；普通消息本身随聊天文件可跨设备。
 
 > **1.5.0 重点（2026-12-28，用户要求：小手机正则不要导入全局、直接由插件完成、插件正则最低优先级）**
 > - **不导入全局**：插件不写酒馆 `extensionSettings.regex`、不写角色 `regex_scripts`、不调用 `saveScriptsByType`；原卡/用户自己的正则原样保留。全部小手机正文处理由插件自己的 `app/chat-body-format.ts` + `chat-body-render.ts` 完成，提示词隐藏由 `app/prompt-stripper.ts` 完成。

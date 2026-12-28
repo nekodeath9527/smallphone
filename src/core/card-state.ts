@@ -526,10 +526,24 @@ export function resetPersistedSnapshot(): void {
  *   （保持调用方持有的对象就是 live 内存对象），返回同一个 state。
  *
  * 注意：请求只包含 smallphone 命名空间，旧 tavern_helper.variables 原地保留不动。
+ *
+ * 1.6.0 起消息总账属于聊天文件（`chat_metadata.smallphone`），不再属于角色卡。
+ * 调用方（app/store）可传 `persistState`（去掉 messages 的副本）和
+ * `unsetModuleKeys: ['messages']`：网络请求里把旧版误存的 `modules.messages`
+ * 写成 `__@@UNSET@@__` 哨兵，让服务端真正删掉；内存/live 仍保留完整 state
+ * （聊天级模块由 store 单独管理）。不传选项时行为与旧版完全一致。
  */
+export interface SaveCardStateOptions {
+  /** 真正持久化到角色卡的快照（默认就是传入的 state）。用于排除聊天级模块。 */
+  persistState?: CardState;
+  /** 网络请求里强制写哨兵删除的 module key（例如旧版留下的 messages）。 */
+  unsetModuleKeys?: readonly string[];
+}
+
 export async function saveCardState(
   character: TavernCharacter | null | undefined,
   state: CardState,
+  options: SaveCardStateOptions = {},
 ): Promise<CardState> {
   if (!character || typeof character !== 'object') {
     throw new CardStateError('保存小手机数据失败：当前没有可保存的角色。');
@@ -537,11 +551,15 @@ export async function saveCardState(
   if (!isSmallPhoneState(state)) {
     throw new CardStateError('保存小手机数据失败：状态结构无效（需要 schemaVersion: 1）。');
   }
+  const persistSource = options.persistState ?? state;
+  if (persistSource !== state && !isSmallPhoneState(persistSource)) {
+    throw new CardStateError('保存小手机数据失败：角色卡持久化快照结构无效（需要 schemaVersion: 1）。');
+  }
 
   const previous = Number.isFinite(state.updatedAt) ? state.updatedAt : 0;
   const now = Date.now();
   const updatedAt = now > previous ? now : previous + 1;
-  const snapshot: CardState = { ...state, updatedAt };
+  const snapshot: CardState = { ...persistSource, updatedAt };
 
   // 哨兵 diff：上次快照有、这次没有的对象键 → 网络请求里写哨兵；内存写干净状态。
   const avatarKey = typeof character.avatar === 'string' ? character.avatar : '';
@@ -555,16 +573,29 @@ export async function saveCardState(
     }
   }
 
+  // 旧版把 messages 存在角色卡里：用哨兵让服务端在第一次保存时删除这个 key。
+  if (Array.isArray(options.unsetModuleKeys) && options.unsetModuleKeys.length > 0) {
+    const payloadRecord = networkPayload as Record<string, unknown>;
+    const modules = isPlainRecord(payloadRecord.modules) ? { ...payloadRecord.modules } : {};
+    for (const key of options.unsetModuleKeys) {
+      if (typeof key === 'string' && key !== '') modules[key] = UNSET_SENTINEL;
+    }
+    networkPayload = { ...payloadRecord, modules };
+  }
+
   // 失败会在这里抛出；此前不修改调用方 state 与 live character。
   await persistCardExtension(character, networkPayload, { memoryValue: snapshot });
 
   // 仅成功后才更新调用方对象与 live 引用。
   state.updatedAt = updatedAt;
 
-  // adapter 已把 live 内存指向快照（干净值）；这里改回调用方持有的 state，避免两份对象。
+  // adapter 已把 live 内存指向快照（干净值）。
+  // 默认（不排除模块）：改回调用方持有的 state，避免两份对象；
+  // 传了 persistState（排除聊天级模块）：live 角色卡保持干净快照，避免把聊天消息又当成角色卡数据加载。
+  const liveValue = options.persistState ?? state;
   const data: TavernCharacterData = isRecord(character.data) ? character.data : {};
   const extensions: Record<string, any> = isRecord(data.extensions) ? data.extensions : {};
-  extensions[SMALLPHONE_EXTENSION_KEY] = state;
+  extensions[SMALLPHONE_EXTENSION_KEY] = liveValue;
   data.extensions = extensions;
   character.data = data;
 

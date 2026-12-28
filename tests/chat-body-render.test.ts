@@ -5,8 +5,17 @@ import {
   parseChatBodyBlocks,
   renderChatBodyText,
 } from '../src/app/chat-body-format';
-import { buildChatBodyCard, hydrateChatBody, scanChatBody } from '../src/app/chat-body-render';
+import {
+  buildChatBodyCard,
+  hydrateChatBody,
+  invalidateChatBodyRender,
+  scanChatBody,
+} from '../src/app/chat-body-render';
 import { resetTavernRegexEngineForTests, setTavernRegexEngineForTests } from '../src/app/tavern-regex';
+import {
+  CHAT_BODY_RULE_IDS,
+  writeDisabledChatBodyRuleIds,
+} from '../src/app/chat-body-rules';
 
 /**
  * 1.2.0 · 酒馆正文渲染：AI 输出的手机内容块 + 尾部追加块 + 纯文本聊天，
@@ -297,6 +306,7 @@ describe('chat-body-render · scanChatBody 与酒馆 context 集成', () => {
   afterEach(() => {
     resetTavernRegexEngineForTests();
     delete (globalThis as any).SillyTavern;
+    localStorage.clear();
     document.body.innerHTML = '';
   });
 
@@ -365,5 +375,39 @@ describe('chat-body-render · scanChatBody 与酒馆 context 集成', () => {
     expect(await scanChatBody(document)).toBe(0);
     expect(formattingCalls).toBe(0);
     expect(document.querySelector('#chat .mes_text')!.textContent).toBe('普通剧情文本，没有手机块。');
+  });
+
+  it('内置规则开关：关闭规则后重绘不再生成该卡片；再开启 + invalidate 可恢复', async () => {
+    localStorage.clear();
+    const messages = [{
+      mes: '<phone_message>私聊:0001 主视角:00 时间:10:00\n00012601011000000001 01:你好</phone_message>\n\n私聊：奈奈\n21:30 你好呀',
+      is_system: false,
+      is_user: false,
+      name: '奈奈',
+    }];
+    (globalThis as any).SillyTavern = {
+      getContext: () => ({ chat: messages, messageFormatting: (text: string) => text }),
+    };
+    document.body.innerHTML = '<div id="chat"><div class="mes" mesid="0"><div class="mes_text"></div></div></div>';
+    expect(await scanChatBody(document)).toBe(1);
+    expect(document.querySelectorAll('#chat .mes_text [data-sp-chat-card]').length).toBe(2);
+
+    // 关闭「正文短消息」：只有 phone_message 卡片；已接管的 DOM 必须被 invalidate 恢复后按新规则重绘。
+    writeDisabledChatBodyRuleIds([CHAT_BODY_RULE_IDS.plainChat]);
+    invalidateChatBodyRender();
+    expect(await scanChatBody(document)).toBe(1);
+    expect(document.querySelectorAll('#chat .mes_text [data-sp-chat-card]').length).toBe(1);
+    expect(document.querySelector('#chat .mes_text')!.textContent).toContain('私聊：奈奈');
+
+    // 关闭「聊天记录」后两张都不渲染；重新开启后 invalidate 能恢复两张。
+    writeDisabledChatBodyRuleIds([CHAT_BODY_RULE_IDS.plainChat, CHAT_BODY_RULE_IDS.chatHistory]);
+    invalidateChatBodyRender();
+    expect(await scanChatBody(document)).toBe(0);
+    expect(document.querySelectorAll('#chat .mes_text [data-sp-chat-card]').length).toBe(0);
+
+    writeDisabledChatBodyRuleIds([]);
+    invalidateChatBodyRender();
+    expect(await scanChatBody(document)).toBe(1);
+    expect(document.querySelectorAll('#chat .mes_text [data-sp-chat-card]').length).toBe(2);
   });
 });

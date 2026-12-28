@@ -29,6 +29,7 @@ export type SettingsPageId =
   | 'prompts-insert'
   | 'auto-reply'
   | 'chat-css'
+  | 'regex'
   | 'other'
   | 'modules';
 
@@ -73,6 +74,7 @@ export const SETTINGS_PAGES: readonly SettingsPageMeta[] = [
   { id: 'prompts-insert', title: '插入世界书提示词', icon: '📜', tone: 'cyan', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'auto-reply', title: '自动回复', icon: '🤖', tone: 'purple', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'chat-css', title: '聊天气泡', icon: '💬', tone: 'blue', kind: 'editable', group: 'display', badge: '可编辑' },
+  { id: 'regex', title: '正则管理', icon: '🧩', tone: 'cyan', kind: 'editable', group: 'display', badge: '可编辑' },
   { id: 'other', title: '其他设置', icon: '⚙️', tone: 'pink', kind: 'editable', group: 'display', badge: '可编辑' },
   { id: 'modules', title: '模块开关', icon: '📱', tone: 'orange', kind: 'builtin', group: 'app', badge: '可编辑' },
 ];

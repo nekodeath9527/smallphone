@@ -55,6 +55,14 @@ export interface TavernContext {
   characters?: TavernCharacter[];
   /** 当前角色在 characters 数组中的下标（酒馆里 this_chid 可能是 number 或数字字符串）。 */
   characterId?: number | string | null;
+  /** 当前聊天文件名（SillyTavern 1.18 的 context.chatId / getCurrentChatId()）。 */
+  chatId?: string | null;
+  getCurrentChatId?: () => string | null | undefined;
+  /** 当前聊天文件头里的 chat_metadata（可读写；保存经 saveMetadata/saveChat）。 */
+  chatMetadata?: Record<string, any>;
+  updateChatMetadata?: (newValues: Record<string, any>, reset?: boolean) => void;
+  saveMetadata?: () => Promise<unknown> | unknown;
+  saveChat?: () => Promise<unknown> | unknown;
   eventSource?: TavernEventSource;
   eventTypes?: Record<string, string>;
   getRequestHeaders?: () => Record<string, string>;
@@ -153,6 +161,24 @@ export function getActiveCharacter(): TavernCharacter | null {
   }
 
   return null;
+}
+
+/**
+ * 当前聊天的 chatId（酒馆聊天文件名，不含 `.jsonl`）。
+ * 群聊同样有 chatId；没有打开聊天/酒馆不可用时返回空字符串。
+ */
+export function getActiveChatId(): string {
+  try {
+    const context = getContext();
+    if (typeof context.chatId === 'string' && context.chatId) return context.chatId;
+    if (typeof context.getCurrentChatId === 'function') {
+      const value = context.getCurrentChatId();
+      if (typeof value === 'string' && value) return value;
+    }
+  } catch {
+    // 酒馆尚未就绪（或单元测试没有 mock chatId）：视为没有聊天 id。
+  }
+  return '';
 }
 
 /**

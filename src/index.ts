@@ -25,6 +25,7 @@ import {
   stopStore,
 } from './app/store';
 import {
+  getActiveChatId,
   getActiveCharacter,
   isTavernAvailable,
   onTavernEvent,
@@ -160,8 +161,11 @@ async function bootstrap(): Promise<void> {
       const active = getActiveCharacter();
       const activeAvatar = active?.avatar ?? null;
       const currentAvatar = phoneStore.character?.avatar ?? null;
-      if (activeAvatar === currentAvatar) return;
-      void reloadForCharacter(active)
+      const activeChatId = getActiveChatId();
+      const currentChatId = phoneStore.chatId ?? '';
+      // 同一张卡的新聊天：avatar 没变，但 chatId 变了，也必须重新读新聊天的消息。
+      if (activeAvatar === currentAvatar && activeChatId === currentChatId) return;
+      void reloadForCharacter(active, activeChatId)
         .then(() => {
           if (!disposed) void rescanPhoneMessagesV02(readHistoryReadCount());
         })

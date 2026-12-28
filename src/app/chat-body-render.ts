@@ -45,6 +45,7 @@ import {
   canSuppressTavernRegex,
   withTavernRegexSuppressed,
 } from './tavern-regex';
+import { filterEnabledChatBodyBlocks } from './chat-body-rules';
 
 interface ChatBodyMessageLike {
   mes?: unknown;
@@ -73,7 +74,23 @@ interface RenderOptions {
 
 const TRACKED = new Map<HTMLElement, { rawHash: string; originalHtml: string }>();
 /** 渲染/接管失败的 raw 指纹：同一原文不反复重试，避免 DOM 观察器 -> 重渲染死循环。 */
-const FAILED = new WeakMap<HTMLElement, string>();
+let FAILED = new WeakMap<HTMLElement, string>();
+
+/**
+ * 内置正则开关变化后调用：把已接管的正文恢复成酒馆原始渲染并清掉缓存，
+ * 下一次 scanChatBody 会按新规则重新渲染（否则 rawHash 未变会被当成已渲染跳过）。
+ */
+export function invalidateChatBodyRender(): void {
+  for (const [element, state] of Array.from(TRACKED.entries())) {
+    try {
+      if (element.isConnected) element.innerHTML = state.originalHtml;
+    } catch {
+      // 元素可能已经被酒馆移除/替换。
+    }
+  }
+  TRACKED.clear();
+  FAILED = new WeakMap<HTMLElement, string>();
+}
 
 function createEl(doc: Document, tag: string, className?: string): HTMLElement {
   const el = doc.createElement(tag);
@@ -534,7 +551,8 @@ export async function scanChatBody(doc: Document = document): Promise<number> {
       ? await applyTavernDisplayRegex(raw, message, chat, id)
       : { text: raw, applied: false };
     // 第二步：插件自己的手机块正则（最低优先级）。
-    const blocks = parseChatBodyBlocks(regexed.text);
+    // 再按「设置 → 正则管理」里的内置规则开关过滤：关闭的规则不渲染卡片，原文保留。
+    const blocks = filterEnabledChatBodyBlocks(parseChatBodyBlocks(regexed.text));
 
     if (blocks.length === 0) {
       // 原文/酒馆正则处理后已经没有手机块：若之前由插件渲染过卡片，需要恢复成酒馆默认渲染。

@@ -46,31 +46,42 @@ afterEach(() => {
 });
 
 describe('哨兵协议（§8）', () => {
-  it('首次保存不写哨兵；再次保存时被删除的对象键在请求里变成哨兵、内存保持干净值', async () => {
+  it('首次保存不写哨兵；再次保存时被删除的对象键在请求里变成哨兵、内存保持干净值；messages 只走聊天文件', async () => {
     const state = phoneStore.state as CardState;
     // 第一次：带 floors 两个键 + lastDeleted。
-    (state.modules as any)['app-content'] = { processed: [], floors: { 'c\u00011': { chatId: 'c', floor: 1, messageHash: 'x', blocks: [], updatedAt: 1 } } };
+    (state.modules as any)['app-content'] = {
+      processed: [],
+      floors: { 'c\u00011': { chatId: 'c', floor: 1, messageHash: 'x', blocks: [], updatedAt: 1 } },
+      lastDeleted: { at: Date.now(), records: [], ignoredIds: [] },
+    };
     (state.modules as any).messages = { records: [], lastDeleted: { at: Date.now(), records: [], ignoredIds: [] } };
     await saveNow();
     expect(captures).toHaveLength(1);
     const firstPayload = captures[0]!.body as any;
     expect(firstPayload.data.extensions.smallphone.modules['app-content'].floors['c\u00011']).toBeDefined();
+    // 1.6.0：messages 不再写角色卡；第一次保存就用哨兵删掉旧版误存的 key。
+    expect(firstPayload.data.extensions.smallphone.modules.messages).toBe(UNSET_SENTINEL);
+    expect(firstPayload.data.extensions.smallphone.modules.messages.records).toBeUndefined();
     // 内存是干净状态（无哨兵）。
     expect((phoneStore.state!.modules as any)['app-content'].floors['c\u00011']).toBeDefined();
+    expect((phoneStore.state!.modules as any).messages.records).toEqual([]);
 
-    // 第二次：删掉 floors 键与 lastDeleted（普通对象键删除）。
+    // 第二次：删掉 floors 键与 lastDeleted（普通对象键删除；消息里的 lastDeleted 不进角色卡）。
     delete (state.modules as any)['app-content'].floors;
+    delete (state.modules as any)['app-content'].lastDeleted;
     delete (state.modules as any).messages.lastDeleted;
     await saveNow();
     expect(captures).toHaveLength(2);
     const secondPayload = captures[1]!.body as any;
     expect(secondPayload.data.extensions.smallphone.modules['app-content'].floors).toBe(UNSET_SENTINEL);
-    expect(secondPayload.data.extensions.smallphone.modules.messages.lastDeleted).toBe(UNSET_SENTINEL);
+    expect(secondPayload.data.extensions.smallphone.modules['app-content'].lastDeleted).toBe(UNSET_SENTINEL);
+    expect(secondPayload.data.extensions.smallphone.modules.messages).toBe(UNSET_SENTINEL);
     // 内存/live 对象没有哨兵污染。
     expect((phoneStore.state!.modules as any)['app-content'].floors).toBeUndefined();
     expect((phoneStore.state!.modules as any).messages.lastDeleted).toBeUndefined();
     const liveCharacter = phoneStore.character as any;
     expect(liveCharacter.data.extensions.smallphone.modules['app-content'].floors).toBeUndefined();
+    expect(liveCharacter.data.extensions.smallphone.modules.messages).toBeUndefined();
   });
 
   it('数组字段整体替换不写哨兵；嵌套对象键删除在对应路径写哨兵', async () => {
