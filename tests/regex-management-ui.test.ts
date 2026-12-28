@@ -5,6 +5,7 @@ import {
   CHAT_BODY_RULE_IDS,
   CHAT_BODY_RULE_STORAGE_KEY,
 } from '../src/app/chat-body-rules';
+import { CUSTOM_REGEX_STORAGE_KEY } from '../src/app/custom-regex';
 
 async function settle(): Promise<void> {
   await nextTick();
@@ -15,6 +16,14 @@ async function settle(): Promise<void> {
 
 function q(root: ParentNode, hook: string): HTMLElement | null {
   return root.querySelector<HTMLElement>(`[data-sp-test="${hook}"]`);
+}
+
+async function setInput(el: HTMLElement | null, value: string): Promise<void> {
+  if (!el) throw new Error('setInput: element not found');
+  const input = el as HTMLInputElement | HTMLTextAreaElement;
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
 }
 
 beforeEach(() => {
@@ -35,7 +44,7 @@ describe('设置 → 正则管理（1.6.0）', () => {
     expect(q(host, 'settings-title')?.textContent).toBe('正则管理');
     expect(q(host, 'settings-subpage')?.getAttribute('data-settings-page')).toBe('regex');
     expect(q(host, 'regex-count')?.textContent).toContain('关闭 0 条');
-    expect(q(host, 'regex-priority')?.textContent).toContain('酒馆正则 → 小手机内置规则 → 卡片渲染');
+    expect(q(host, 'regex-priority')?.textContent).toContain('酒馆正则 → 小手机自定义正则 → 小手机内置规则 → 卡片渲染');
     expect(q(host, 'regex-legacy-note')?.textContent).toContain('16 条输入规则');
 
     const forumBox = q(host, `regex-rule-${CHAT_BODY_RULE_IDS.forum}`) as HTMLInputElement;
@@ -88,6 +97,116 @@ describe('设置 → 正则管理（1.6.0）', () => {
     expect((q(host, `regex-rule-${CHAT_BODY_RULE_IDS.forum}`) as HTMLInputElement).checked).toBe(true);
     expect((q(host, `regex-rule-${CHAT_BODY_RULE_IDS.email}`) as HTMLInputElement).checked).toBe(false);
 
+    app.unmount();
+    host.remove();
+  });
+});
+
+describe('设置 → 正则管理 → 自定义显示正则（1.7.0）', () => {
+  it('添加规则：填表 → 加入草稿 → 试运行可见 → 保存写 localStorage；重新进入页面仍能读到', async () => {
+    localStorage.clear();
+    let host = document.createElement('div');
+    document.body.append(host);
+    let app = createApp(SettingsApp);
+    app.mount(host);
+    await settle();
+    q(host, 'settings-row-regex')!.click();
+    await settle();
+
+    expect(q(host, 'custom-rules-empty')).not.toBeNull();
+    expect(q(host, 'regex-custom-count')?.textContent).toContain('共 0 条');
+    q(host, 'custom-rule-add')!.click();
+    await nextTick();
+    expect(q(host, 'custom-rule-editor')).not.toBeNull();
+
+    await setInput(q(host, 'custom-rule-name'), '晚霞改字');
+    await setInput(q(host, 'custom-rule-pattern'), '晚霞真好看');
+    await setInput(q(host, 'custom-rule-flags'), 'g');
+    await setInput(q(host, 'custom-rule-replacement'), '[晚霞]');
+    // 试运行：草稿里还没有规则，结果仍是原文
+    expect(q(host, 'regex-test-output')?.textContent).toContain('晚霞真好看');
+    q(host, 'custom-rule-apply')!.click();
+    await nextTick();
+    expect(q(host, 'custom-rule-editor')).toBeNull();
+    expect(q(host, 'custom-rule')?.textContent).toContain('晚霞改字');
+    expect(q(host, 'regex-custom-count')?.textContent).toContain('共 1 条 · 启用 1 条');
+    // 试运行按草稿（未保存）执行：晚霞真好看 → [晚霞]
+    const preview = q(host, 'regex-test-output')?.textContent ?? '';
+    expect(preview).toContain('[晚霞]');
+    expect(preview).not.toContain('晚霞真好看');
+    // 尚未点保存：localStorage 里还没有
+    expect(localStorage.getItem(CUSTOM_REGEX_STORAGE_KEY)).toBeNull();
+
+    q(host, 'regex-save')!.click();
+    await settle();
+    const saved = JSON.parse(localStorage.getItem(CUSTOM_REGEX_STORAGE_KEY) ?? '[]');
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ name: '晚霞改字', pattern: '晚霞真好看', flags: 'g', replacement: '[晚霞]', enabled: true });
+    expect(q(host, 'settings-notice')?.textContent).toContain('自定义规则 1 条');
+    expect(Array.isArray(JSON.parse(localStorage.getItem(CHAT_BODY_RULE_STORAGE_KEY) ?? '[]'))).toBe(true);
+
+    app.unmount();
+    host.remove();
+    // 重新挂载（模拟刷新后进入设置）：草稿从 localStorage 读回
+    host = document.createElement('div');
+    document.body.append(host);
+    app = createApp(SettingsApp);
+    app.mount(host);
+    await settle();
+    q(host, 'settings-row-regex')!.click();
+    await settle();
+    expect(q(host, 'regex-custom-count')?.textContent).toContain('共 1 条 · 启用 1 条');
+    expect(q(host, 'custom-rule')?.textContent).toContain('晚霞改字');
+    expect((q(host, 'custom-rule-toggle-0') as HTMLInputElement).checked).toBe(true);
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('语法错误的自定义规则：编辑器显示错误并禁用「加入草稿」；保存会被拦截', async () => {
+    localStorage.clear();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp(SettingsApp);
+    app.mount(host);
+    await settle();
+    q(host, 'settings-row-regex')!.click();
+    await settle();
+    q(host, 'custom-rule-add')!.click();
+    await nextTick();
+    await setInput(q(host, 'custom-rule-pattern'), '(');
+    expect(q(host, 'custom-rule-editor-error')).not.toBeNull();
+    expect((q(host, 'custom-rule-apply') as HTMLButtonElement).disabled).toBe(true);
+    expect(document.querySelectorAll('[data-sp-test="custom-rule"]').length).toBe(0);
+    expect(localStorage.getItem(CUSTOM_REGEX_STORAGE_KEY)).toBeNull();
+    app.unmount();
+    host.remove();
+  });
+
+  it('保存的坏规则会在列表里直观报错；点删除后再保存可恢复', async () => {
+    localStorage.clear();
+    localStorage.setItem(CUSTOM_REGEX_STORAGE_KEY, JSON.stringify([
+      { id: 'bad', name: '坏规则', pattern: '(', flags: 'g', replacement: '', enabled: true },
+    ]));
+    const host = document.createElement('div');
+    document.body.append(host);
+    const app = createApp(SettingsApp);
+    app.mount(host);
+    await settle();
+    q(host, 'settings-row-regex')!.click();
+    await settle();
+    expect(q(host, 'custom-rules-invalid')?.textContent).toContain('1 条');
+    expect(q(host, 'custom-rule-error')).not.toBeNull();
+    q(host, 'regex-save')!.click();
+    await settle();
+    expect(q(host, 'settings-notice')?.textContent).toContain('未保存');
+
+    q(host, 'custom-rule-delete')!.click();
+    await nextTick();
+    q(host, 'regex-save')!.click();
+    await settle();
+    expect(q(host, 'settings-notice')?.textContent).toContain('已保存');
+    expect(localStorage.getItem(CUSTOM_REGEX_STORAGE_KEY)).toBeNull();
     app.unmount();
     host.remove();
   });

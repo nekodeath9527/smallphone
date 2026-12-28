@@ -55,6 +55,7 @@ interface TestEnv {
   metaByChat: Record<string, Record<string, any>>;
   savedChats: number;
   fetchBodies: any[];
+  failChatSave: boolean;
   eventSource: {
     on: (event: string, listener: (...args: any[]) => void) => void;
     removeListener: (event: string, listener: (...args: any[]) => void) => void;
@@ -112,6 +113,7 @@ beforeEach(() => {
     metaByChat: {},
     savedChats: 0,
     fetchBodies: [],
+    failChatSave: false,
     eventSource: {
       on: (event, listener) => {
         if (!listeners.has(event)) listeners.set(event, new Set());
@@ -140,6 +142,7 @@ beforeEach(() => {
         env.metaByChat[env.chatId] = next;
       },
       saveMetadata: async () => {
+        if (env.failChatSave) throw new Error('模拟聊天文件写入失败');
         env.savedChats += 1;
       },
       eventSource: env.eventSource,
@@ -271,5 +274,29 @@ describe('1.6.0 消息存聊天文件', () => {
     await emitChatChanged();
     expect(phoneStore.chatId).toBe('chat-b');
     expect(phoneStore.state!.modules.messages).toEqual({ records: [] });
+  });
+
+  it('聊天文件保存失败时不继续保存角色卡（不发 messages 哨兵），避免删掉旧消息备份', async () => {
+    await initializeStore();
+    const state = phoneStore.state!;
+    state.modules.messages = { records: [record('rec-a', 'chat-a')] };
+    env.character.data.extensions.smallphone.modules.messages = {
+      records: [record('rec-a', 'chat-a')],
+    };
+    const fetchBefore = env.fetchBodies.length;
+    env.failChatSave = true;
+    await expect(saveNow()).resolves.toBe(false);
+    // 没有发出角色卡保存请求（不会用哨兵删除卡里的旧消息备份）
+    expect(env.fetchBodies.length).toBe(fetchBefore);
+    expect(phoneStore.saveError).toContain('模拟聊天文件写入失败');
+    expect((env.character.data.extensions.smallphone.modules.messages as any).records).toHaveLength(1);
+    expect((phoneStore.state!.modules.messages as any).records).toHaveLength(1);
+
+    // 聊天文件恢复可写后重试成功：聊天文件写消息，角色卡才发哨兵清掉旧 key。
+    env.failChatSave = false;
+    await expect(saveNow()).resolves.toBe(true);
+    expect(idsOf(env.metaByChat['chat-a'])).toEqual(['rec-a']);
+    expect(env.fetchBodies.at(-1).data.extensions.smallphone.modules.messages).toBe('__@@UNSET@@__');
+    expect(env.savedChats).toBe(1);
   });
 });

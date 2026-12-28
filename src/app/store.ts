@@ -349,7 +349,6 @@ export async function saveNow(): Promise<boolean> {
   if (!character || !state) return false;
   phoneStore.saving = true;
   hasPendingChanges = true;
-  let failure: unknown = null;
   try {
     const rawState = toRaw(state) as CardState;
     const liveChatId = getActiveChatId();
@@ -358,20 +357,25 @@ export async function saveNow(): Promise<boolean> {
 
     if (trackedChatId && liveChatId && trackedChatId !== liveChatId) {
       // 聊天已经切走：绝不能把旧聊天的消息写进新聊天文件。
-      failure = new Error('聊天已切换，本次保存已取消。');
-    } else {
-      const chatId = trackedChatId || liveChatId;
-      if (chatId && isMessagesState(messages)) {
-        try {
-          const chatState = readChatScopedState();
-          await saveChatScopedState({
-            schemaVersion: CHAT_STATE_SCHEMA_VERSION,
-            modules: { ...(chatState?.modules ?? {}), messages: toRaw(messages) },
-            updatedAt: Date.now(),
-          });
-        } catch (error) {
-          failure ??= error;
-        }
+      // 这时整个 state 都属于旧聊天，连角色卡也不保存（避免把旧聊天状态写进新聊天上下文）。
+      phoneStore.saveError = '聊天已切换，本次保存已取消。';
+      return false;
+    }
+
+    // 先存聊天文件里的消息总账。聊天文件保存失败时**不继续保存角色卡**：
+    // 尤其不能发 messages 哨兵去删掉角色卡里仍存在的旧消息备份，否则会丢消息。
+    const chatId = trackedChatId || liveChatId;
+    if (chatId && isMessagesState(messages)) {
+      try {
+        const chatState = readChatScopedState();
+        await saveChatScopedState({
+          schemaVersion: CHAT_STATE_SCHEMA_VERSION,
+          modules: { ...(chatState?.modules ?? {}), messages: toRaw(messages) },
+          updatedAt: Date.now(),
+        });
+      } catch (error) {
+        phoneStore.saveError = errorMessage(error);
+        return false;
       }
     }
 
@@ -383,11 +387,7 @@ export async function saveNow(): Promise<boolean> {
         unsetModuleKeys: ['messages'],
       });
     } catch (error) {
-      failure ??= error;
-    }
-
-    if (failure) {
-      phoneStore.saveError = errorMessage(failure);
+      phoneStore.saveError = errorMessage(error);
       return false;
     }
 

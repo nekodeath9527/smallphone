@@ -1,6 +1,22 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`1.6.0`（消息总账改存聊天文件；小手机内置正则管理；插件正则仍最低优先级）
+版本：`1.7.0`（正则管理升级：可添加自己的显示正则 + 试运行；聊天文件保存失败时不删角色卡里的旧消息备份）
+
+> **1.7.0 重点（2026-12-28，用户「继续改」）**
+> - **正则管理升级**：新增 `src/app/custom-regex.ts` + 扩展 `src/modules/settings/ui/RegexPage.vue`。1.6.0 的 22 条内置规则开关不变，新增「自定义显示正则」列表：添加 / 编辑 / 启用停用 / 上移下移 / 删除 / 试运行 / 清空草稿，最后统一「保存并重绘」。
+> - **字段与校验**：`name / pattern（RegExp source，不用首尾 /）/ flags（g i m s u y，默认 g）/ replacement（支持 $1、$& 等）/ enabled`；存本机 localStorage `smallphone_custom_display_regex_v1`，最多 80 条。空匹配、非法语法、非法/重复标志在编辑器和保存处都有可读错误并被拦截；存量坏规则保留在列表里报错、可编辑或删除修复。
+> - **执行顺序（延续 V1.5 最低优先级）**：酒馆展示正则 → 小手机自定义显示正则（按列表顺序）→ 小手机内置规则过滤 → 卡片渲染。自定义规则在 `parseChatBodyBlocks` 之前生效，只影响能解析出小手机正文块的消息显示（也可把普通文本改造成手机块）；普通剧情正文不单独替换。不改楼层原文、消息总账或世界书；不写酒馆 `extensionSettings.regex` / 角色 `regex_scripts`，不调用酒馆正则保存接口。禁用或语法错误的规则跳过；每条消息只读一次规则（一次扫描缓存）。
+> - **重绘**：保存时继续 `invalidateChatBodyRender()` → `scanChatBody`；未保存的规则只在页面草稿和试运行里，不影响正文。
+> - **聊天消息保存更稳**：`app/store.ts::saveNow` 在聊天文件保存失败时立即返回 false、**不再继续保存角色卡**（不会发 `__@@UNSET@@__` 哨兵删掉角色卡里仍存的旧消息备份）；聊天已切走（chatId 不一致）时整次保存取消，连角色卡也不保存（避免旧聊天状态写到新聊天上下文）。
+> - **门禁**：`vue-tsc --noEmit` 0；`vitest run` **131 files / 1757 passed**（V1.6.0 = 130 / 1747；新增 `tests/custom-regex.test.ts` 6、`regex-management-ui` +3、`chat-scoped-messages` +1，共 +1 file / +10 tests）；`npm run build` → `dist/index.js` 2,405,671 B / gzip 591.44 kB，`dist/index.css` 412,785 B / gzip 64.72 kB；335 modules；版本 1.7.0（manifest / package / package-lock / version.ts fallback）。
+> - **真酒馆 QA（18769 + 19269；`_work/qa-v170-regex.mjs`、`_work/qa-v170-chatflow.mjs` 及对应 result.json，截图 `测试截图_1.7.0/` 8 张）**：
+>   - 初始 1.7.0 / 聊天 11 楼 / 19 卡 / 聊天文件 records 8 / 自定义规则空 / 内置关闭列表 `[]` / 酒馆 regex 0。
+>   - 真 UI 添加自定义「QA晚霞改字」（`晚霞真好看` → `[QA自定义晚霞]`，g）：草稿试运行生效、未保存时 storage 为 null；点保存后 localStorage 存 1 条，19 张卡不变，消息 1 卡片文本为改后文字且不再含「晚霞真好看」，楼层原文不变，酒馆 regexCount 仍 0。
+>   - 顺序验证：临时酒馆全局展示正则先把「晚霞真好看」改成「QA酒馆先改文本」，自定义第二条规则再把该文本改成 `[QA自定义在酒馆后]`；卡片最终只显示 `[QA自定义在酒馆后]`（无中间文本，也没有第一条自定义输出），原文不变，19 卡；移除酒馆临时规则后重渲染回到 `[QA自定义晚霞]`、regexCount 0。
+>   - 清空自定义规则并保存：19 卡、恢复「晚霞真好看」、无自定义残留，localStorage custom 为 null、内置关闭列表 `[]`、regexCount 0、disabledExtensions []。
+>   - **新聊天消息闭环**：开新聊天（空态 / 0 卡 / `chatMetadata.smallphone=null`）后注入一条 assistant `phone_message`（私聊:0001，主视角 00，序号 05:新聊天专属消息）→ 插件自动补 20 位编号 `00022612282010000001` 写回楼层；新聊天记录 1 条、`sourceChatId` = 新聊天、`sourceFloor=2`；新聊天 `.jsonl` 头部 smallphone records 1，旧聊天文件仍 8 条；**刷新**后仍在新聊天，records 1 / cards 1，消息页只显新消息、旧文案 0 泄漏；切回旧聊天 records 8 / cards 19 / 不含新聊天消息；删除测试新聊天后 final 仍旧聊天 8 条 / 19 卡 / regex 0。
+>   - 控制台 0 插件 error（仅酒馆自身外部图片 `files.catbox.moe` 的 `ERR_CONNECTION_RESET` 与既有 SecurityError / deprecated / substituteParams warnings）。
+> - **边界**：自定义规则仅正文显示；不支持写酒馆全局/角色/提示词正则，也没有导入/导出；无超时保护（复杂正则有卡顿风险）；纯剧情正文不被普通替换改写（除非规则把它改造成手机块）；仅 localStorage 本机所有角色共用，最多 80 条。
 
 > **1.6.0 重点（2026-12-28，用户要求：新聊天不能读到旧聊天消息、消息保存从角色卡改到聊天文件、小手机里加正则管理）**
 > - **消息总账改存聊天文件**：新增 `src/app/chat-state.ts`，在 `chat_metadata.smallphone.modules.messages` 里保存 `records / ignoredIds / lastDeleted`；写的时候先 `context.updateChatMetadata`，再调用酒馆自己的 `saveMetadata()` / `saveChat()`（落进 `.jsonl` 聊天文件头）。不碰旧 `tavern_helper.variables`。

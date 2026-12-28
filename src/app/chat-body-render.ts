@@ -7,8 +7,9 @@
  * 实现方式（1.5.0 起严格「酒馆正则先、插件正则最低优先级」）：
  * 1. 先调用酒馆自己的正则引擎跑完展示层正则（见 tavern-regex.ts）；插件不向酒馆全局/
  *    角色正则设置导入任何规则；
- * 2. 插件只解析**酒馆正则处理后的文本**：用正则切出 phone_* / 旧 phone_module / chat_history /
- *    纯文本聊天 / 旧短标签 / 尾部追加块（跳过代码围栏）；
+ * 2. 插件只解析**酒馆正则处理后的文本**：1.7.0 先应用用户在「正则管理」里添加的小手机自定义
+ *    显示正则（custom-regex.ts，按列表顺序；仍排在酒馆正则之后），再用内置规则切出
+ *    phone_* / 旧 phone_module / chat_history / 纯文本聊天 / 旧短标签 / 尾部追加块（跳过代码围栏）；
  * 3. 把块替换成带 `data-sp-block-index` 的占位节点（并附一份纯文本兜底），再交给酒馆原生
  *    `messageFormatting` 渲染其余 Markdown（此时临时挂起酒馆正则，避免同一规则重复执行）；
  * 4. 用 `hydrateChatBody` 把占位节点替换成可折叠的手机卡片（全模块通用字段渲染）。
@@ -46,6 +47,7 @@ import {
   withTavernRegexSuppressed,
 } from './tavern-regex';
 import { filterEnabledChatBodyBlocks } from './chat-body-rules';
+import { applyCustomDisplayRegex, readCustomRegexRules } from './custom-regex';
 
 interface ChatBodyMessageLike {
   mes?: unknown;
@@ -525,6 +527,8 @@ export async function scanChatBody(doc: Document = document): Promise<number> {
   const chat = context.chat as ChatBodyMessageLike[];
   const formatting = context.messageFormatting;
   const prefs = readPrefsSafe();
+  // 每条消息都读一次 localStorage 没必要：一次扫描开始读一次自定义规则。
+  const customRules = readCustomRegexRules();
   const elements = Array.from(doc.querySelectorAll<HTMLElement>('#chat > .mes'));
   let rendered = 0;
   for (const mesEl of elements) {
@@ -550,9 +554,17 @@ export async function scanChatBody(doc: Document = document): Promise<number> {
     const regexed = canSuppressTavernRegex(context)
       ? await applyTavernDisplayRegex(raw, message, chat, id)
       : { text: raw, applied: false };
-    // 第二步：插件自己的手机块正则（最低优先级）。
-    // 再按「设置 → 正则管理」里的内置规则开关过滤：关闭的规则不渲染卡片，原文保留。
-    const blocks = filterEnabledChatBodyBlocks(parseChatBodyBlocks(regexed.text));
+    // 第二步：小手机自己的显示规则（最低优先级，都在酒馆正则之后）：
+    //   2a. 用户在「正则管理」里添加的自定义显示正则（按列表顺序）；
+    //   2b. 插件自己的手机块解析 + 内置规则开关过滤（关闭的规则不渲染卡片，原文保留）。
+    const custom = applyCustomDisplayRegex(regexed.text, customRules);
+    if (custom.errors.length > 0) {
+      console.warn(
+        '[小手机] 自定义显示正则被跳过：',
+        custom.errors.map(item => `${item.name}：${item.message}`).join('；'),
+      );
+    }
+    const blocks = filterEnabledChatBodyBlocks(parseChatBodyBlocks(custom.text));
 
     if (blocks.length === 0) {
       // 原文/酒馆正则处理后已经没有手机块：若之前由插件渲染过卡片，需要恢复成酒馆默认渲染。
@@ -574,7 +586,7 @@ export async function scanChatBody(doc: Document = document): Promise<number> {
         const plain = formatThroughTavern(context, regexed.text, message, id, regexed.applied);
         if (plain.html !== null) originalHtml = plain.html;
       }
-      const { text } = renderChatBodyText(regexed.text, blocks);
+      const { text } = renderChatBodyText(custom.text, blocks);
       const formatted = formatThroughTavern(context, text, message, id, regexed.applied);
       const html = formatted.html;
       if (html === null || html === '') continue;
