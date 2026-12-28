@@ -1,6 +1,16 @@
 # 小手机（SillyTavern 原生扩展）
 
-版本：`1.4.0`（V0.2 §6 尾部追加直接写带编号 phone_message + 消息管理显示/删除用户本机消息 + §5 各 App 生成提示词带上一版时间）
+版本：`1.5.0`（插件正则最低优先级：不导入酒馆全局正则；酒馆正则先执行，插件正则后执行）
+
+> **1.5.0 重点（2026-12-28，用户要求：小手机正则不要导入全局、直接由插件完成、插件正则最低优先级）**
+> - **不导入全局**：插件不写酒馆 `extensionSettings.regex`、不写角色 `regex_scripts`、不调用 `saveScriptsByType`；原卡/用户自己的正则原样保留。全部小手机正文处理由插件自己的 `app/chat-body-format.ts` + `chat-body-render.ts` 完成，提示词隐藏由 `app/prompt-stripper.ts` 完成。
+> - **酒馆正则先执行**：新增 `app/tavern-regex.ts`。正文展示先调用酒馆自己的 `scripts/extensions/regex/engine.js` → `getRegexedString(raw, placement, { isMarkdown:true, depth, characterOverride })`，参数与酒馆 `messageFormatting` 的展示阶段一致（AI_OUTPUT / USER_INPUT / narrator 的 SLASH_COMMAND；depth 跳过系统消息计算），让全局 / 角色 / 预设展示正则先跑完。
+> - **插件正则最低优先级**：`scanChatBody` 只解析**酒馆正则处理后的文本**，再切手机块、插占位、调用酒馆 `messageFormatting` 做 Markdown/消毒并 hydrate 卡片。也就是说：酒馆正则先改（包括改 `phone_message` / `phone_forum` 内部文字、删掉块、甚至从普通文本生成手机块），插件再处理；插件不会抢在酒馆前面保护手机块。
+> - **不重复执行酒馆规则**：第二次 `messageFormatting` 只做 Markdown 时，同步临时在 `extensionSettings.disabledExtensions` 里放入 `'regex'`，`finally` 立即还原（不落盘、不改规则列表）。酒馆引擎不可用/旧环境时退回直接解析原文的旧路径，不阻断手机功能。
+> - **提示词仍是插件最后一步**：`app/prompt-stripper.ts` 继续订阅 `GENERATE_AFTER_COMBINE_PROMPTS` 与 `CHAT_COMPLETION_PROMPT_READY`（都在酒馆全部正则之后），在发给 AI 前剥掉 `<phone_*>`；`index.ts` 中它是插件内最后安装的正则相关步骤。
+> - **测试**：新增 `tests/regex-priority.test.ts` 8 条（酒馆先改消息/模块 JSON、删块、造块；不写全局/角色正则；placement/depth 与酒馆一致；临时挂起还原）；`chat-body-render.test.ts` 更新为异步扫描。`vue-tsc --noEmit` 0；`vitest run` **127 files / 1734 passed**（同时把两条依赖真实日期的生成测试固定到 `Date.now` 的测试时钟，避免跨日误报）。
+> - **真酒馆 QA（18769 + 19269）**：重载后现有 11 层 / 19 张卡片正常；临时全局展示正则 `晚霞真好看|图书馆三楼靠窗的座位热不热 → 酒馆正则先改的晚霞与标题` 后重渲染，正文 13 张卡片与周围正文都显示改后文字、楼层原文不变、无 `<phone_` 标签泄漏；`晚霞 → [晚霞]` 只执行一次（无 `[[晚霞]]`）；普通文本经酒馆正则生成 `<phone_message>` 后插件成功渲染卡片；移除临时规则后恢复原样，`extensionSettings.regex` 始终只有测试临时规则、插件没有新增任何规则。详见《验收记录.md》V1.5.0。
+> - **已知边界**：最低优先级依赖酒馆 1.18 的 `extensionSettings.disabledExtensions` 可临时挂起与 `scripts/extensions/regex/engine.js` 可导入；不满足时退回原文解析（旧优先级行为），不会阻断。正文只影响显示 DOM、不改楼层原文；插件正则处理的是酒馆正则的输出，若酒馆规则把手机块改成无法解析的形状，插件按现有错误卡兜底。提示词隐藏的“最后一步”是相对酒馆正则与插件内部步骤而言，不保证其他第三方扩展在之后注册的处理器。
 
 > **1.4.0 重点（2026-12-26，按交接待办 + V0.2 §6/§5）**
 > - **尾部追加改格式（V0.2 §6）**：手机内部生成的聊天回复（AI 回复按钮 / 发消息后自动回复）在开启「聊天追加到最后楼层」时，**直接往最后一楼正文末尾追加一个带 20 位编号的标准 `<phone_message>` 块**；不再生成 `<abphone_tail_7f3c91>` / `<phone_append>` 尾包装，也不再生成 `<chat_history>`。
@@ -71,7 +81,7 @@
 >   - 旧 `<chat_history target type>`（YAML）渲染成聊天气泡卡，`me: true` 我方靠右；
 >   - 旧短标签 `<msg>/<dyn>/<dcm>/<add>/<add_friend>` 也渲染，`<send_message>` 隐藏；
 >   - **尾部追加块** `<abphone_tail_7f3c91>…</abphone_tail_7f3c91>` / `<phone_append>…</phone_append>` 里的块渲染并带「尾部追加」徽标；标记本身不显示；
->   - 代码围栏里的示例不渲染；不改楼层原文（只改 `.mes_text` 显示 DOM，原文 `chat[id].mes` 不变）；不往酒馆全局/角色正则里安装任何规则，不污染用户正则设置；支持折叠偏好 `ab-phone-v4-expand`（旧键沿用）；
+>   - 代码围栏里的示例不渲染；不改楼层原文（只改 `.mes_text` 显示 DOM，原文 `chat[id].mes` 不变）；不往酒馆全局/角色正则里安装任何规则，不污染用户正则设置；支持折叠偏好 `ab-phone-v4-expand`（旧键沿用）；**1.5.0 起先让酒馆正则执行完，插件再解析其结果（最低优先级）**；
 >   - 用 MutationObserver 监听聊天 DOM（切聊天 / 新消息 / 编辑 / 滑动 / 重新渲染都会自动重渲染），卸载时恢复原显示。
 > - **在小手机里发消息 → 自动回复**：聊天页发消息成功后（文本 / 语音 / 图片 / 转账 / 文件 / 位置 / 链接 / 图库 / 一起听邀请都算），约 0.8 秒防抖后自动调用外部 AI 生成对方回复（私聊 / 群聊；群发言人仍走白名单），直接进手机消息总账并带未读；开关「设置 → 自动回复 → 发消息后自动生成回复」存 `state.settings.chatReplyOnSend`，**默认开启**；关闭后仍可用「AI 回复」按钮手动生成；未配置 API 时只提示一次、不发请求。
 > - **尾部追加（旧版兼容）**：当「其他设置 → 聊天追加到最后楼层（AI 回复写进正文尾部并渲染）」开启时，AI 回复/发消息自动回复成功后还会把同一份回复以 `<chat_history>` 包在 `<abphone_tail_7f3c91>` 里追加到最后一楼正文末尾（旧版 `abTail` 语义；已有尾部包装会合并，不重复标签）；随后正文渲染显示成带「尾部追加」徽标的聊天卡。**默认关闭**（只存手机）；开启后才写正文。
@@ -165,7 +175,7 @@ npm run build       # dist/index.js ≈ 2.24 MB（gzip ≈ 547 kB）、dist/inde
 - 旧聊天 DOM 双 class：`.message.received/.message.sent`、`.message-wrapper`、`.message-content`、`.message-time`、`.message-sender-name`、`.quote-card`、`.avatar-wrapper/.avatar`、`.chat-detail .header-left/.header-info/.header-avatar/.header-text/.header-status/.status-dot/.header-icons/.header-icon`、`.input-field/.send-btn/.more-btn/.function-bar/.function-item/.sticker-picker/.emoji-picker-container` 等；保留原 `.msg-*`/`.chat-*` 与 data-sp-test。
 - 会话列表旧类名：`.app-chat-container/.chat-list-view/.nav-bar/.chat-list/.chat-list-item/.chat-avatar/.chat-info/.chat-right/.unread-badge/.bottom-tabs/.bottom-tab(.active)/...`。
 - 旧 12 个 `--chat-*` 变量默认值定义在 `.chat-detail`，气泡/时间/引用按变量消费；旧 `.phone-wrapper .chat-detail .msg-bubble` 验收式仍生效。
-- 原卡 12 条 `regex_scripts` 是酒馆正文/提示词处理（`00` 是正文校园状态面板，不是手机状态栏），**不复制进手机**；旧 `00/02/03/10/11` 是否渲染仍由酒馆负责，本次审计未发现需要改写卡内正则的理由。
+- 原卡 12 条 `regex_scripts` 是酒馆正文/提示词处理（`00` 是正文校园状态面板，不是手机状态栏），**不复制进手机、不导入全局**；旧 `00/02/03/10/11` 是否渲染仍由酒馆负责，1.5.0 起插件的手机正文解析排在它们之后。
 
 ## 消息格式与编号（0.1.1 基线 + 0.2.0 媒体）
 
@@ -272,7 +282,7 @@ node tools/build-delivery.mjs        # 更新交付插件目录、发布仓库�
 - 所有应用均本地离线；没有外部发帖/邮件/直播/地图/音乐/API 调用，演示数据与 AI 内容只在本机角色卡；不迁移旧消息/旧运行数据。
 - 相机是本地模拟拍照/视频（SVG 场景+元数据，无真实相机/视频文件）；电话是模拟通话；直播无真实音视频流/打赏扣款；音乐依赖卡内外链 URL，不可达时明确模拟播放；邮箱发送只写本机已发送；浏览器不联网；人物生成不调 AI、不写世界书；日历/日记的手动新建与 AI ingest 都保留，AI 不会自动刷新生成。
 - “生成最新日记/生成草稿”按本地真实能力实现，UI 明示不调 AI，并提供复制主 AI 提示词入口；没有假 API 调用或空按钮。
-- 旧版边界同 0.1.1：`onlineStyle` 是提示词聊天风格，不是 CSS 状态栏；原卡 12 条正则不属于手机 UI，未复制；旧 `phone_drag_position` 键 0.2.2 起会迁移到新键 `smallphone_phone_drag_position`。
+- 旧版边界同 0.1.1：`onlineStyle` 是提示词聊天风格，不是 CSS 状态栏；原卡 12 条正则不属于手机 UI，未复制、不导入全局（仍由酒馆执行，插件在其后）；旧 `phone_drag_position` 键 0.2.2 起会迁移到新键 `smallphone_phone_drag_position`。
 - 极旧 `phone_module` 块里的某些无结构纯文本字段可能只展示为占位/忽略；未逐条覆盖的旧字段以 `ingest.ts` 容错为准。
 - **重生成对账边界**：
   - 来源按「最后一层」归属：跨楼层再次合并同一帖子/同一房间/同一封邮件/同一首曲目/同一份地图快照时，来源更新为最新块所属楼层；之后重新生成较早楼层不会恢复较早版本，重生成较新楼层会处理该合并后的实体（不按字段拆回）。
