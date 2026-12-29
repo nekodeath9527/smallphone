@@ -302,7 +302,7 @@ describe('ingestPhoneMessagesV02（入库）', () => {
     const issues: string[] = [];
     const raw = [
       '<phone_message>私聊:0001 主视角:00</phone_message>',
-      '<phone_message>私聊:XX 时间:10:00</phone_message>',
+      '<phone_message>私聊:0001 时间:25:99</phone_message>',
     ].join('\n');
     const result = ingestPhoneMessagesV02(raw, { floor: 1, date: '2025-09-05', onIssue: i => issues.push(i.code) });
     expect(result.added).toBe(0);

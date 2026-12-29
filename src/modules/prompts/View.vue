@@ -6,7 +6,7 @@
  * 直接注入提示词，内容与旧世界书条目同一生成函数。本页提供：
  * 1. 注入说明：AI 看不到正文里的 phone_* 块，这段注入内容是它了解手机状态的唯一来源；
  * 2. 注入全文只读预览（与实际注入同一生成函数，随当前聊天状态实时更新）；
- * 3. 指向「设置 → 上下文注入」调整深度/楼层窗口/字数上限/可引用条数。
+ * 3. 指向「设置 → 上下文注入」调整深度/楼层窗口/字数上限/最近消息条数。
  */
 import { computed, ref } from 'vue';
 import { phoneStore } from '../../app/store';
@@ -83,13 +83,14 @@ const primaryButtonStyle = 'border:0;border-radius:10px;padding:9px 12px;backgro
       <div :style="labelStyle">V1.9 · 手机状态由插件直接注入提示词</div>
       <p style="margin:0;font-size:11.5px;line-height:1.7;color:#64748b;" data-sp-test="prompts-v02-note">
         手机提示词不再写进世界书条目（V1.8.x 的「小手机2数据」条目已在升级时自动删除）。
-        插件把「手机消息写法 + 联系人表 + 群聊表 + 各模块摘要 + 可引用编号 + 最后消息时间」的全文，
+        插件把「手机消息写法 + 联系人表 + 群聊表 + 各模块摘要 + 最近消息 + 最后消息时间」的全文，
         经酒馆 setExtensionPrompt 以注入 key「smallphone2_data」直接送进提示词（聊天末尾附近、system 角色），
-        内容只含当前聊天的数据，随保存/生成/切聊天自动刷新。AI 在提示词里看不到正文里的 phone_* 块，
+        内容只含当前聊天的数据，随保存/生成/切聊天自动刷新。注入全文不含任何消息编号：
+        会话和发言人都用名字，AI 无从输出编号。AI 在提示词里看不到正文里的 phone_* 块，
         这段注入内容是它了解手机状态的唯一来源。
       </p>
       <div style="font-size:11px;line-height:1.6;color:#94a3b8;">
-        注入深度 / 楼层窗口 / 字数上限 / 可引用条数 → 在「设置 → 上下文注入」里调整。
+        注入深度 / 楼层窗口 / 字数上限 / 最近消息条数 → 在「设置 → 上下文注入」里调整。
       </div>
     </section>
 

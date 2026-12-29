@@ -4,7 +4,7 @@
  *
  * 覆盖：
  * - 注入 key 固定 smallphone2_data，内容含当前聊天的手机数据；
- * - 切聊天后注入内容跟随新聊天（读不到数据 → 注入空态：可引用编号暂无）；
+ * - 切聊天后注入内容跟随新聊天（读不到数据 → 注入空态：最近消息暂无）；
  * - 内容未变时不重复写入；
  * - 关闭注入开关时清空注入值；
  * - 安装时尽力删除旧版留在角色主世界书的「小手机2数据」条目（一次）。
@@ -102,7 +102,7 @@ describe('V1.9.0 上下文注入（不再写世界书条目）', () => {
     expect(last).toBeDefined();
     expect(last!.key).toBe(CONTEXT_INJECT_KEY);
     expect(last!.value).toContain('A的帖子');
-    expect(last!.value).toContain('【可引用编号】');
+    expect(last!.value).toContain('【最近消息】');
     expect(last!.position).toBe(1); // IN_CHAT
     expect(last!.role).toBe(0); // SYSTEM
     expect(last!.depth).toBe(4); // 默认设置
@@ -121,7 +121,7 @@ describe('V1.9.0 上下文注入（不再写世界书条目）', () => {
     const result = requestContextInject();
     expect(result.ok).toBe(true);
     expect(lastInject()!.value).not.toContain('A的帖子');
-    expect(lastInject()!.value).toContain('【可引用编号】暂无');
+    expect(lastInject()!.value).toContain('【最近消息】暂无');
   });
 
   it('内容未变时不重复写入', () => {

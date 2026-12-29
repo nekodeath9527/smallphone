@@ -4,9 +4,9 @@
  *
  * - 8 个开关（4 个主动发消息应用 + 4 个文中插入手机内容）保存到角色卡
  *   `state.settings.autoReply = { enabledApps, insertApps }`（随角色卡持久化）。
- * - 「同步世界书」按旧版条目名维护：
- *   `[auto_message:…]主动发消息指令` 与 `[phone_insert:…]文中插入手机内容格式`。
- *   文中插入条目只按开启项重命名 / 启用，已有内容保留不改写（不存在时才创建中性默认内容）。
+ * - 「同步世界书」只维护旧版条目 `[auto_message:…]主动发消息指令`；不再往世界书写
+ *   「插入世界书提示词」（`[phone_insert:…]`）条目——该设置页已删除，插入格式由
+ *   上下文注入统一提供。
  * - 默认只读取当前角色主世界书（为空 / 未绑定时不自动切到其他书）；只有用户手动选择
  *   非主世界书时才显示「正在查看非主世界书…保存只写这本」提示。
  */
@@ -17,11 +17,8 @@ import {
   AUTO_REPLY_INSERTS,
   buildAutoMessageContent,
   buildAutoMessageEntryName,
-  buildPhoneInsertEntryName,
-  buildPhoneInsertMainContent,
   defaultAutoReplySettings,
   enabledAutoReplyApps,
-  enabledAutoReplyInserts,
   isAutoMessageEntryName,
   normalizeAutoReplySettings,
   readAutoReplySettings,
@@ -29,7 +26,6 @@ import {
   type AutoReplySettings,
 } from '../auto-reply-settings';
 import {
-  findPromptInsertEntries,
   getCurrentPrimaryWorldbook,
   isWorldbookAvailable,
   listWorldbooks,
@@ -56,8 +52,6 @@ const worldbookName = ref('');
 
 const autoExists = ref(false);
 const autoEntryName = ref('');
-const insertExists = ref(false);
-const insertEntryName = ref('');
 
 /** 默认只选当前角色主世界书；只有用户手动选择非主世界书时才显示提示。 */
 const isNonPrimary = computed(() => !!worldbookName.value && worldbookName.value !== primaryName.value);
@@ -74,7 +68,7 @@ const statusText = computed(() => {
   if (!worldbookName.value) {
     return '当前角色未绑定主世界书，未选择世界书：开关仍可保存；绑定后重新进入，或在上方手动选择世界书后再同步条目。';
   }
-  return `世界书「${worldbookName.value}」：主动发消息条目 ${autoExists.value ? '已添加' : '未添加'}；文中插入条目 ${insertExists.value ? '已添加' : '未添加'}`;
+  return `世界书「${worldbookName.value}」：主动发消息条目 ${autoExists.value ? '已添加' : '未添加'}（文中插入条目不再维护）`;
 });
 
 function setNotice(message: string): void {
@@ -98,11 +92,8 @@ function markDirty(): void {
 
 function applyStatus(entries: WorldbookEntry[]): void {
   const auto = entries.find(entry => isAutoMessageEntryName(entry.name)) ?? null;
-  const found = findPromptInsertEntries(entries);
   autoExists.value = !!auto;
   autoEntryName.value = auto?.name ?? '';
-  insertExists.value = !!found.main;
-  insertEntryName.value = found.main?.name ?? '';
 }
 
 async function loadWorldbookStatus(): Promise<void> {
@@ -115,8 +106,6 @@ async function loadWorldbookStatus(): Promise<void> {
       worldbookName.value = '';
       autoExists.value = false;
       autoEntryName.value = '';
-      insertExists.value = false;
-      insertEntryName.value = '';
       return;
     }
     const [names, primary] = await Promise.all([listWorldbooks(), getCurrentPrimaryWorldbook()]);
@@ -132,8 +121,6 @@ async function loadWorldbookStatus(): Promise<void> {
     if (!target) {
       autoExists.value = false;
       autoEntryName.value = '';
-      insertExists.value = false;
-      insertEntryName.value = '';
       return;
     }
     const result = await readWorldbook(target);
@@ -141,8 +128,6 @@ async function loadWorldbookStatus(): Promise<void> {
       error.value = result.error ?? `读取世界书「${target}」失败。`;
       autoExists.value = false;
       autoEntryName.value = '';
-      insertExists.value = false;
-      insertEntryName.value = '';
       return;
     }
     applyStatus(result.entries);
@@ -183,8 +168,6 @@ async function onSelectWorldbook(event: Event): Promise<void> {
     worldbookName.value = '';
     autoExists.value = false;
     autoEntryName.value = '';
-    insertExists.value = false;
-    insertEntryName.value = '';
     return;
   }
   worldbookName.value = name;
@@ -226,10 +209,8 @@ async function syncWorldbook(): Promise<void> {
     }
     const settings = normalizeAutoReplySettings(draft.value);
     const apps = enabledAutoReplyApps(settings);
-    const inserts = enabledAutoReplyInserts(settings);
 
     const existingAuto = current.entries.find(entry => isAutoMessageEntryName(entry.name)) ?? null;
-    const existingInsert = findPromptInsertEntries(current.entries).main;
 
     const drafts: WorldbookEntryDraft[] = [];
     const removeUids: number[] = [];
@@ -259,42 +240,7 @@ async function syncWorldbook(): Promise<void> {
       summary.push('未开启任何主动发消息应用，跳过主动发消息条目');
     }
 
-    // ---- 文中插入手机内容条目 ----
-    if (inserts.length > 0) {
-      const insertName = buildPhoneInsertEntryName(inserts);
-      if (existingInsert) {
-        drafts.push({
-          uid: existingInsert.uid,
-          name: insertName,
-          enabled: true,
-          strategyType: 'constant',
-          keys: [...existingInsert.keys],
-          // 其余字段不传：保留已有的正文插入内容、位置、角色、深度、顺序。
-        });
-        summary.push(
-          existingInsert.name === insertName
-            ? `文中插入条目已启用（${insertName}，原内容保留）`
-            : `文中插入条目已按开关重命名并启用（${insertName}，原内容保留）`,
-        );
-      } else {
-        drafts.push({
-          uid: -1,
-          name: insertName,
-          content: buildPhoneInsertMainContent(inserts),
-          enabled: true,
-          strategyType: 'constant',
-          positionType: 'after_character_definition',
-          role: 'system',
-          depth: 0,
-          order: 105,
-        });
-        summary.push(`已创建文中插入条目（${insertName}，使用中性默认内容）`);
-      }
-    } else if (existingInsert) {
-      summary.push('未开启任何文中插入应用：文中插入条目保持不变（避免覆盖已有正文提示词）');
-    } else {
-      summary.push('未开启任何文中插入应用，跳过文中插入条目');
-    }
+    // 文中插入条目（[phone_insert:…]）已停用：不再创建 / 改名 / 启用，由上下文注入提供格式。
 
     // ---- 同步时顺带把开关保存到角色卡设置 ----
     let stateSaved = false;
@@ -380,15 +326,13 @@ onMounted(() => {
       data-sp-test="autoreply-status"
       :data-worldbook="worldbookName"
       :data-auto-message="autoExists ? '1' : '0'"
-      :data-phone-insert="insertExists ? '1' : '0'"
       role="status"
     >
       <span>{{ loading ? '正在检查世界书条目…' : statusText }}</span>
       <span v-if="dirty" class="sp-dirty">有未保存修改</span>
     </div>
-    <div v-if="autoExists || insertExists" class="sp-entry-names">
+    <div v-if="autoExists" class="sp-entry-names">
       <div v-if="autoExists" class="sp-entry-name">主动发消息：<code>{{ autoEntryName }}</code></div>
-      <div v-if="insertExists" class="sp-entry-name">文中插入：<code>{{ insertEntryName }}</code></div>
     </div>
     <p v-if="nonPrimaryNotice" class="sp-warn" data-sp-test="autoreply-non-primary" data-non-primary="1">ℹ️ {{ nonPrimaryNotice }}</p>
 
@@ -463,7 +407,7 @@ onMounted(() => {
 
     <p class="settings-tip">
       开关保存到角色卡 <code>state.settings.autoReply</code>（{ enabledApps, insertApps }），随角色卡保存、刷新不丢。「同步世界书」按旧条目名写入当前显示的世界书（默认当前角色主世界书；手选非主世界书时会提示「保存只写这本」）：
-      主动发消息条目按开启的应用重命名并生成指令内容；文中插入条目按开启项重命名并启用，已有内容保留不改写（不存在时才创建中性默认内容）。
+      主动发消息条目按开启的应用重命名并生成指令内容。「插入世界书提示词」已下线：不再往世界书写 [phone_insert:…] 条目，文中插入格式由上下文注入直接提供。
       新版主剧情仍由酒馆当前模型生成；本页「主动发消息」开关用于 1.0.0 起的外部 AI 自动回复（酒馆回复结束约 1 秒后触发，或点「立即生成」）。手机聊天里点「发送」只预发送，点右上角「AI 回复」才请求回复。
       世界书条目是否实际生效取决于提示词注入链路。未绑定 / 接口不可用 / 失败时顶部会明确提示。
     </p>

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * 设置页 · 世界书回流（V0.2）：预览 / 保存参数 / 状态区。
+ * 设置页 · 上下文注入（V1.11：注入全文不含编号）：预览 / 保存参数 / 状态区。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
@@ -77,8 +77,8 @@ describe('设置页 · 世界书回流', () => {
     expect((q<HTMLInputElement>(root, 'wbs-reference-limit')).value).toBe('20');
     const preview = q(root, 'wbs-preview').textContent ?? '';
     expect(preview).toContain('【小手机2 · 手机消息写法】');
-    expect(preview).toContain('01 - 奈奈');
-    expect(preview).toContain('000226122421050001');
+    expect(preview).toContain('奈奈');
+    expect(preview).not.toContain('000226122421050001');
     expect(q(root, 'wbs-status-time').textContent).toBe('尚未注入');
   });
 
@@ -96,7 +96,7 @@ describe('设置页 · 世界书回流', () => {
     expect(saved.maxChars).toBe(3000);
     expect(saved.referenceLimit).toBe(12);
     expect(q(root, 'settings-notice').textContent).toContain('已保存');
-    // 预览随草稿变短（引用条数受 12 限制）。
+    // 预览随草稿变短（最近消息条数受 12 限制）。
     expect(q(root, 'wbs-preview-chars').textContent).toContain('/ 3000');
   });
 

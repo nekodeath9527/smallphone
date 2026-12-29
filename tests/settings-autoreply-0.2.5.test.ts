@@ -343,9 +343,8 @@ describe('自动回复页面 · 开关持久化', () => {
     const status = q(first.host, 'autoreply-status')!;
     expect(status.getAttribute('data-worldbook')).toBe('主世界书');
     expect(status.getAttribute('data-auto-message')).toBe('0');
-    expect(status.getAttribute('data-phone-insert')).toBe('0');
     expect(status.textContent).toContain('主动发消息条目 未添加');
-    expect(status.textContent).toContain('文中插入条目 未添加');
+    expect(status.textContent).toContain('文中插入条目不再维护');
 
     for (const key of AUTO_REPLY_APP_KEYS) expect(q(first.host, `autoreply-toggle-${key}`), key).not.toBeNull();
     for (const key of AUTO_REPLY_INSERT_KEYS) expect(q(first.host, `autoreply-toggle-${key}`), key).not.toBeNull();
@@ -424,11 +423,10 @@ describe('自动回复页面 · 同步世界书', () => {
     let status = q(first.host, 'autoreply-status')!;
     expect(status.getAttribute('data-worldbook')).toBe('主世界书');
     expect(status.getAttribute('data-auto-message')).toBe('0');
-    expect(status.getAttribute('data-phone-insert')).toBe('1');
     expect(status.textContent).toContain('主动发消息条目 未添加');
-    expect(status.textContent).toContain('文中插入条目 已添加');
+    expect(status.textContent).toContain('文中插入条目不再维护');
 
-    // 开启私聊 + 动态；关闭文中消息 + 文中动态。
+    // 开启私聊 + 动态（文中插入开关保留，但不再影响世界书）。
     setChecked(q(first.host, 'autoreply-toggle-private_chat'), true);
     setChecked(q(first.host, 'autoreply-toggle-dynamic'), true);
     setChecked(q(first.host, 'autoreply-toggle-msg'), false);
@@ -465,10 +463,9 @@ describe('自动回复页面 · 同步世界书', () => {
     });
 
     const insertEntry = book['20']!;
-    expect(insertEntry.comment).toBe('[phone_insert:add,apps]文中插入手机内容格式');
-    // 已有正文提示词内容必须保留（不能被自动回复同步覆盖）。
+    // V1.11：phone_insert 条目不再被同步触碰（原样保留）。
+    expect(insertEntry.comment).toBe('[phone_insert:msg,add,dyn,apps]文中插入手机内容格式');
     expect(insertEntry.content).toBe('CUSTOM_BODY_AUTOREPLY_MARK');
-    expect(insertEntry).toMatchObject({ disable: false, constant: true, selective: false, position: 1, role: 0, order: 105 });
     expect(book['21']!.content).toBe('不要动我');
 
     // 同步时顺带保存开关到角色卡。
@@ -479,13 +476,11 @@ describe('自动回复页面 · 同步世界书', () => {
     expect(storeState.saves).toBe(1);
     expect(q(first.host, 'settings-notice')?.textContent).toContain('已同步世界书');
     expect(q(first.host, 'settings-notice')?.textContent).toContain('已创建主动发消息条目');
-    expect(q(first.host, 'settings-notice')?.textContent).toContain('文中插入条目已按开关重命名并启用');
+    expect(q(first.host, 'settings-notice')?.textContent).not.toContain('文中插入');
 
     status = q(first.host, 'autoreply-status')!;
     expect(status.getAttribute('data-auto-message')).toBe('1');
-    expect(status.getAttribute('data-phone-insert')).toBe('1');
     expect(first.host.textContent).toContain('[auto_message:private_chat,dynamic]主动发消息指令');
-    expect(first.host.textContent).toContain('[phone_insert:add,apps]文中插入手机内容格式');
 
     // 关闭所有主动发消息应用 → 再次同步会移除旧的 auto_message 条目，其余不动。
     setChecked(q(first.host, 'autoreply-toggle-private_chat'), false);
@@ -503,28 +498,18 @@ describe('自动回复页面 · 同步世界书', () => {
     expect(q(first.host, 'autoreply-status')!.getAttribute('data-auto-message')).toBe('0');
     expect(q(first.host, 'settings-notice')?.textContent).toContain('已移除旧的主动发消息条目');
 
-    // 关闭所有文中插入项：不覆盖已有正文提示词，也不做无意义写入。
-    setChecked(q(first.host, 'autoreply-toggle-add'), false);
-    setChecked(q(first.host, 'autoreply-toggle-apps'), false);
-    await nextTick();
-    q(first.host, 'autoreply-sync-worldbook')!.click();
-    await settle();
-    expect(saveCalls).toHaveLength(2);
-    expect(fakeBooks['主世界书']!.entries['20']!.content).toBe('CUSTOM_BODY_AUTOREPLY_MARK');
-    expect(q(first.host, 'settings-notice')?.textContent).toContain('保持不变');
-
     // 重载后开关仍为保存值。
     release(first);
     const second = await mountPage();
     expect(isChecked(second.host, 'autoreply-toggle-private_chat')).toBe(false);
-    expect(isChecked(second.host, 'autoreply-toggle-add')).toBe(false);
-    expect(isChecked(second.host, 'autoreply-toggle-apps')).toBe(false);
+    // 文中插入开关不再影响世界书同步（默认值未变）。
+    expect(isChecked(second.host, 'autoreply-toggle-add')).toBe(true);
+    expect(isChecked(second.host, 'autoreply-toggle-apps')).toBe(true);
     expect(q(second.host, 'autoreply-status')!.getAttribute('data-auto-message')).toBe('0');
-    expect(q(second.host, 'autoreply-status')!.getAttribute('data-phone-insert')).toBe('1');
   });
 
   it('主世界书无条目时默认仍是主世界书；手选非主世界书后才显示状态并同步到该书；未绑定 / 无 API 时清晰报错', async () => {
-    // 1) 主世界书为空，测试世界书已有 phone_insert 条目 → 默认仍只显示主世界书（未添加），不自动切到测试书。
+    // 1) 主世界书为空，测试世界书已有 phone_insert 条目（新版不再维护该条目）→ 默认仍只显示主世界书，不自动切到测试书。
     installFakeWorldbook(
       {
         空书: { entries: {} },
@@ -543,10 +528,9 @@ describe('自动回复页面 · 同步世界书', () => {
     let page = await mountPage();
     expect(q(page.host, 'autoreply-status')!.getAttribute('data-worldbook')).toBe('空书');
     expect(q(page.host, 'autoreply-current')?.textContent).toBe('空书');
-    expect(q(page.host, 'autoreply-status')!.getAttribute('data-phone-insert')).toBe('0');
     expect(q(page.host, 'autoreply-status')!.getAttribute('data-auto-message')).toBe('0');
     expect(q(page.host, 'autoreply-non-primary')).toBeNull();
-    expect(q(page.host, 'autoreply-status')?.textContent).toContain('文中插入条目 未添加');
+    expect(q(page.host, 'autoreply-status')?.textContent).toContain('文中插入条目不再维护');
     // 未自动显示测试书里的条目名。
     expect(page.host.textContent).not.toContain('[phone_insert:msg,add,dyn,apps]');
 
@@ -557,8 +541,6 @@ describe('自动回复页面 · 同步世界书', () => {
     setSelect(select, '小手机测试世界书');
     await settle();
     expect(q(page.host, 'autoreply-status')!.getAttribute('data-worldbook')).toBe('小手机测试世界书');
-    expect(q(page.host, 'autoreply-status')!.getAttribute('data-phone-insert')).toBe('1');
-    expect(q(page.host, 'autoreply-status')?.textContent).toContain('文中插入条目 已添加');
     expect(q(page.host, 'autoreply-status')!.getAttribute('data-auto-message')).toBe('0');
     expect(q(page.host, 'autoreply-non-primary')?.textContent).toContain('正在查看非主世界书：小手机测试世界书');
     expect(q(page.host, 'autoreply-non-primary')?.textContent).toContain('非当前角色主世界书，保存只写这本');
@@ -587,7 +569,6 @@ describe('自动回复页面 · 同步世界书', () => {
     );
     page = await mountPage();
     expect(q(page.host, 'autoreply-status')!.getAttribute('data-worldbook')).toBe('');
-    expect(q(page.host, 'autoreply-status')!.getAttribute('data-phone-insert')).toBe('0');
     expect(q(page.host, 'autoreply-status')?.textContent).toContain('未绑定主世界书');
     expect(q(page.host, 'autoreply-non-primary')).toBeNull();
     const unboundSelect = q(page.host, 'autoreply-worldbook-select') as HTMLSelectElement;
@@ -596,8 +577,6 @@ describe('自动回复页面 · 同步世界书', () => {
     setSelect(unboundSelect, '其他书');
     await settle();
     expect(q(page.host, 'autoreply-status')!.getAttribute('data-worldbook')).toBe('其他书');
-    expect(q(page.host, 'autoreply-status')!.getAttribute('data-phone-insert')).toBe('1');
-    expect(q(page.host, 'autoreply-status')?.textContent).toContain('文中插入条目 已添加');
     expect(q(page.host, 'autoreply-non-primary')?.textContent).toContain('正在查看非主世界书：其他书');
     expect(saveCalls).toHaveLength(0);
     release(page);

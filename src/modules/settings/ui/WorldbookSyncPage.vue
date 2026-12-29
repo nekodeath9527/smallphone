@@ -152,8 +152,9 @@ function resetDefaults(): void {
     <div class="settings-detail-subtitle">上下文注入 · key「{{ CONTEXT_INJECT_KEY }}」</div>
     <p class="sp-hint" data-sp-test="wbs-explain">
       V1.9.0 起不再写世界书条目：插件把手机状态（写法说明 / 联系人表 / 群聊表 / 各模块摘要 /
-      可引用编号 / 最后消息时间，只含当前聊天的数据）经酒馆 setExtensionPrompt 直接注入提示词，
-      效果等同一条常驻世界书条目，内容由插件控制。安装时会自动删除旧版写入的「小手机2数据」条目。
+      最近消息 / 最后消息时间，只含当前聊天的数据）经酒馆 setExtensionPrompt 直接注入提示词，
+      效果等同一条常驻世界书条目，内容由插件控制。注入全文不含任何消息编号：会话和发言人都用
+      名字，AI 无从输出编号。安装时会自动删除旧版写入的「小手机2数据」条目。
       AI 看不到正文里的手机块，这段注入内容就是它了解手机状态的唯一来源。
     </p>
 
@@ -175,11 +176,12 @@ function resetDefaults(): void {
       <div class="sp-row">
         <label class="sp-label" for="wbs-maxchars">字数额度上限</label>
         <input id="wbs-maxchars" class="settings-input" type="number" min="500" max="20000" data-sp-test="wbs-max-chars" :value="draft.maxChars" @input="onNumberField('maxChars', ($event.target as HTMLInputElement).value, 500, 20000)" />
-        <span class="sp-hint">超限时按：先砍最旧模块摘要 → 再砍最旧可引用编号 → 再压摘要（默认 {{ DEFAULT_MAX_CHARS }}）</span>
+        <span class="sp-hint">超限时按：先砍最旧模块摘要 → 再砍最旧最近消息 → 再压摘要（默认 {{ DEFAULT_MAX_CHARS }}）</span>
       </div>
       <div class="sp-row">
-        <label class="sp-label" for="wbs-refs">可引用编号条数 N</label>
+        <label class="sp-label" for="wbs-refs">最近消息条数 N</label>
         <input id="wbs-refs" class="settings-input" type="number" min="0" max="100" data-sp-test="wbs-reference-limit" :value="draft.referenceLimit" @input="onNumberField('referenceLimit', ($event.target as HTMLInputElement).value, 0, 100)" />
+        <span class="sp-hint">回忆用的最近消息列表（只含名字与时间），0 = 不给</span>
       </div>
     </div>
 

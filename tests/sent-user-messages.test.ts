@@ -127,20 +127,20 @@ describe('用户预发送消息的本机保存（outgoing-store）', () => {
       avatar: 'char-a.png',
       chatId: 'chat-1',
     });
-    // 与正文输出同格式的 <phone_message> 块。
+    // 与正文输出同格式的 <phone_message> 块（V1.11：头行写会话名，全文无编号）。
     expect(msg.block).toBe([
       '<phone_message>',
-      '私聊:0001 主视角:00 时间:10:30',
-      '00012612261030000001 00:明天一起去书店吧',
+      '私聊:遇露 时间:10:30',
+      '00:明天一起去书店吧',
       '</phone_message>',
     ].join('\n'));
     const parsed = parsePhoneMessageBlock(msg.block.replace(/^<phone_message>\n/, '').replace(/\n<\/phone_message>$/, ''));
     expect(parsed.headerError).toBeNull();
-    expect(parsed.header!.chatCode).toBe('0001');
+    expect(parsed.header!.nameToken).toBe('遇露');
     expect(parsed.header!.time).toBe('10:30');
     expect(parsed.rows[0]!.seq).toBe('00');
     expect(parsed.rows[0]!.text).toBe('明天一起去书店吧');
-    expect(parsed.rows[0]!.fixedId).toBe('00012612261030000001');
+    expect(parsed.rows[0]!.fixedId).toBeNull();
 
     // 幂等：同编号只留一条。
     saveSentUserMessage({ id: msg.id, chatCode: '0001', kind: 'private', conversationName: '遇露', text: '改过了', time: '10:30', dateTime: '2026-12-26 10:30:00', floor: 3, createdAt: 1_700_000_000_000, avatar: 'char-a.png', chatId: 'chat-1' });
@@ -167,9 +167,9 @@ describe('用户预发送消息的本机保存（outgoing-store）', () => {
   });
 
   it('buildSentUserMessageBlock：群聊头行 + 时间截到 HH:mm', () => {
-    const block = buildSentUserMessageBlock({ id: '00012612261030000002', chatCode: '0002', kind: 'group', text: '大家好', time: '10:30:05' });
-    expect(block).toContain('群聊:0002 主视角:00 时间:10:30');
-    expect(block).toContain('00012612261030000002 00:大家好');
+    const block = buildSentUserMessageBlock({ id: '00012612261030000002', chatCode: '0002', kind: 'group', conversationName: '摄影社', text: '大家好', time: '10:30:05' });
+    expect(block).toContain('群聊:摄影社 时间:10:30');
+    expect(block).toContain('00:大家好');
   });
 });
 
@@ -182,7 +182,8 @@ describe('发送后手机自己保存一份（markExpandedBubblesSent + MESSAGE_
     expect(textarea.value).toBe(`(message:${sent.id})`);
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
     expect(textarea.value).toContain('【我发出的手机消息】');
-    expect(textarea.value).toContain(`${sent.id} 00:明天一起去书店吧`);
+    expect(textarea.value).toContain('00:明天一起去书店吧');
+    expect(textarea.value).not.toContain(sent.id!);
     expect(localOutgoingBubbles[0]!.status).toBe('expanded');
 
     // 模拟酒馆把用户楼层放进 chat，并发出 MESSAGE_SENT(下标)。
@@ -199,7 +200,8 @@ describe('发送后手机自己保存一份（markExpandedBubblesSent + MESSAGE_
     expect(saved[0]!.floor).toBe(chat.length);
     expect(saved[0]!.time).toMatch(/^\d{2}:\d{2}(:\d{2})?$/);
     expect(saved[0]!.dateTime).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
-    expect(saved[0]!.block).toContain(`${sent.id} 00:明天一起去书店吧`);
+    expect(saved[0]!.block).toContain('00:明天一起去书店吧');
+    expect(saved[0]!.block).not.toContain(sent.id!);
     expect(saved[0]!.avatar).toBe('char-a.png');
 
     // 不写总账 records（角色卡数据里没有这条用户消息）。
@@ -242,7 +244,7 @@ describe('发送后手机自己保存一份（markExpandedBubblesSent + MESSAGE_
 });
 
 describe('插入提示词里的每条消息都带时间', () => {
-  it('世界书：可引用编号 + 最后消息时间都包含本机保存的用户消息（带时间）', () => {
+  it('世界书：最近消息 + 最后消息时间都包含本机保存的用户消息（带时间、不含编号）', () => {
     const state = phoneStore.state!;
     (state.modules as any).messages = {
       records: [
@@ -254,14 +256,18 @@ describe('插入提示词里的每条消息都带时间', () => {
       text: '刚出门，马上到', time: '10:30', dateTime: '2026-12-26 10:30:00',
     }];
     const refs = referenceLines(state, 20, userMessages);
-    expect(refs.map(item => item.line).join('\n')).toContain('00012612261030000001 00 10:30 刚出门，马上到');
-    // 每条引用行都带时间（第 3 列是 HH:mm 或 HH:mm:ss）。
-    for (const ref of refs) expect(ref.line).toMatch(/^[0-9A-F]{18,20} \S+ \d{2}:\d{2}(:\d{2})? /);
+    expect(refs.join('\n')).toContain('私聊 遇露｜10:30 我：刚出门，马上到');
+    // 每条最近消息行都带时间且不含编号。
+    for (const ref of refs) {
+      expect(ref).toMatch(/\d{2}:\d{2}/);
+      expect(ref).not.toMatch(/[0-9A-F]{18,24}/);
+    }
     const last = lastMessageTimeLines(state, userMessages);
-    expect(last).toContain('私聊 0001 遇露 最后 10:30');
+    expect(last).toContain('私聊 遇露 最后 10:30');
     const content = buildWorldbookEntryContent(state, { chatFloorCount: 2, settings: DEFAULTS, userMessages });
-    expect(content).toContain('00012612261030000001 00 10:30 刚出门，马上到');
-    expect(content).toContain('私聊 0001 遇露 最后 10:30');
+    expect(content).toContain('私聊 遇露｜10:30 我：刚出门，马上到');
+    expect(content).toContain('私聊 遇露 最后 10:30');
+    expect(content).not.toContain('00012612261030000001');
     // 用户消息不进 records。
     expect((state.modules as any).messages.records).toHaveLength(1);
   });

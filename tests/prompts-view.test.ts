@@ -83,7 +83,7 @@ describe('提示词界面（V0.2 · 世界书回流预览）', () => {
     vi.useRealTimers();
   });
 
-  it('页面说明指向插件注入；预览包含注入全文（写法说明 / 联系人 / 可引用编号）', async () => {
+  it('页面说明指向插件注入；预览包含注入全文（写法说明 / 联系人 / 最近消息，无编号）', async () => {
     freshCard();
     const root = await mountView();
     expect(q(root, 'prompts-v02-note').textContent).toContain(CONTEXT_INJECT_KEY);
@@ -92,8 +92,8 @@ describe('提示词界面（V0.2 · 世界书回流预览）', () => {
     const preview = q(root, 'prompts-v02-preview').textContent ?? '';
     expect(preview).toContain('【小手机2 · 手机消息写法】');
     expect(preview).toContain('<phone_message>');
-    expect(preview).toContain('01 - 奈奈');
-    expect(preview).toContain('000226122421050001');
+    expect(preview).toContain('奈奈');
+    expect(preview).not.toContain('000226122421050001');
     // 旧版退役的两个注入 key 不再出现在文案里（V1.9 的 setExtensionPrompt 是正常机制）。
     expect(q(root, 'prompts-v02-note').textContent).not.toContain('smallphone_apps');
     expect(q(root, 'prompts-v02-note').textContent).not.toContain('「smallphone」');

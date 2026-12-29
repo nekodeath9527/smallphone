@@ -4,7 +4,7 @@
  *
  * 问题：`smallphone_sent_user_messages_v1` 只按角色 avatar 归属，不按聊天文件归属；
  * 世界书回流 / 自动回复 / 消息管理把其他聊天文件的本机用户消息混了进来
- * （可引用编号、最后消息时间、最近消息都串聊天）。
+ * （最近消息、最后消息时间都串聊天）。
  *
  * 修复：新增 `getSentUserMessagesForChat(avatar)`——只取当前酒馆 chatId 的本机消息；
  * AI 视野与界面读取全部切到它。本文件覆盖：
@@ -157,10 +157,10 @@ describe('上下文注入端到端：注入内容只带当前聊天的本机用�
     expect(result.ok).toBe(true);
     expect(injectedValues.length).toBeGreaterThan(0);
     const content = injectedValues.at(-1)!;
-    // 当前聊天的用户消息：可引用编号 + 最后消息时间都在。
-    expect(content).toContain(`${MSG_CHAT2} 00 11:00`);
-    expect(content).toContain('私聊 0001 遇露 最后 11:00');
-    // 其他聊天的用户消息：编号与最后时间都不出现。
+    // 当前聊天的用户消息：最近消息（名字+时间）与最后消息时间都在。
+    expect(content).toContain('私聊 遇露｜11:00 我：');
+    expect(content).toContain('私聊 遇露 最后 11:00');
+    // 其他聊天的用户消息：编号与最后时间都不出现（全文也不该有任何编号）。
     expect(content).not.toContain(MSG_CHAT1);
     expect(content).not.toContain('最后 10:30');
   });
@@ -169,6 +169,6 @@ describe('上下文注入端到端：注入内容只带当前聊天的本机用�
     mountSillyTavern();
     const result = await requestContextInject();
     expect(result.ok).toBe(true);
-    expect(injectedValues.at(-1)).toContain('【可引用编号】暂无');
+    expect(injectedValues.at(-1)).toContain('【最近消息】暂无');
   });
 });

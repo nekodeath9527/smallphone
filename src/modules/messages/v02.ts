@@ -35,6 +35,7 @@ import {
 import {
   contactSeqByName,
   findChatEntry,
+  findChatEntryByName,
   nextFreeChatCode,
   normalizeSeq,
   registerNewChat,
@@ -363,6 +364,10 @@ export function ingestPhoneMessagesV02(
       const entry = findChatEntry(state, chatCode);
       return entry?.name ?? null;
     },
+    resolveChatCodeByName: (kind, name) => {
+      const entry = findChatEntryByName(state, kind, name);
+      return entry?.chatCode ?? null;
+    },
     resolveSenderName: seq => {
       const normalized = normalizeSeq(seq);
       if (normalized === null) return null;
@@ -381,6 +386,7 @@ export function ingestPhoneMessagesV02(
       }
       return null;
     },
+    resolveSenderSeqByName: name => contactSeqByName(state, name),
     onIssue: options.onIssue,
   });
 

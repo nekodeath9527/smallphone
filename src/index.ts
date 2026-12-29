@@ -32,12 +32,11 @@ import {
   type TavernUnsubscribe,
 } from './platform/tavern';import { setupPreSendRestore } from './modules/messages/service';
 import { rescanPhoneMessagesV02, setupMessageCaptureV02 } from './modules/messages/v02';
-import { disposePhonePrompt, installPhonePrompt } from './modules/prompts';
+import { disposeLegacyPromptInjection } from './modules/prompts';
 import { installAutoReplyGeneration } from './app/auto-reply';
 import { applyLegacyBeautify, installLegacyBeautify, uninstallLegacyBeautify } from './app/beautify';
 import { readHistoryReadCount } from './app/display-settings';
 import { setupAppContentCapture, teardownAppContentCapture } from './app/app-content-capture';
-import { disposePhoneAppsPrompt, installPhoneAppsPrompt } from './app/app-prompt';
 import { installChatBodyRender } from './app/chat-body-render';
 import { installPhoneBlockStripper } from './app/prompt-stripper';
 import { disposeContextInjection, installContextInjection } from './app/context-inject';
@@ -204,8 +203,7 @@ async function bootstrap(): Promise<void> {
     // 已退役；V1.9.0 起全插件只保留一个注入点（smallphone2_data，context-inject.ts 直接注入）。
     // 启动时清理一次旧实例可能残留的注入值（1.2.0 及以前版本写入的 key）。
     try {
-      disposePhonePrompt();
-      disposePhoneAppsPrompt();
+      disposeLegacyPromptInjection();
     } catch (error) {
       console.warn('[小手机] 清理退役提示词注入失败：', error);
     }
@@ -287,8 +285,7 @@ async function bootstrap(): Promise<void> {
     stopBeautifyWatch?.();
     stopBeautifyWatch = null;
     try {
-      disposePhonePrompt();
-      disposePhoneAppsPrompt();
+      disposeLegacyPromptInjection();
       stopPrompt = null;
     } catch (error) {
       console.warn('[小手机] 卸载提示词注入失败：', error);

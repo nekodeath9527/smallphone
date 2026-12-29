@@ -72,6 +72,10 @@ export interface DerivePhoneBlocksOptions {
     | null;
   /** 聊天编号 -> 会话名（查 chats 注册表）；查不到返回 null。 */
   resolveChatName?: (chatCode: string, kind: 'private' | 'group' | 'peek') => string | null;
+  /** 会话名 -> 聊天编号（查 chats 注册表；查不到返回 null）。V1.11：头行写名字时用。 */
+  resolveChatCodeByName?: (kind: 'private' | 'group', name: string) => string | null;
+  /** 名字 -> 发送者序号（联系人网名/姓名；查不到返回 null）。V1.11：消息行写名字时用。 */
+  resolveSenderSeqByName?: (name: string) => string | null;
   /** 序号 -> 网名解析（角色卡联系人 / 群成员等）；查不到返回 null。 */
   resolveSenderName?: (seq: string) => string | null;
   /** 收集解析问题（无效头行、登记失败、编号重复等）。 */
@@ -172,6 +176,8 @@ export function derivePhoneMessageBlocks(text: string, options: DerivePhoneBlock
     /** `私聊:新` 分配到的角色码：块内非 00 的行都归属这个新人物（AI 不知道新码，写的占位序号要重映射）。 */
     let newContactRoleCode: string | null = null;
 
+    /** 头行写的是名字（`私聊:月月`）：按名字查/登记会话，正文不重写。 */
+    const nameBased = !header.isNew && header.chatCode === '' && header.nameToken !== '';
     if (header.isNew) {
       const newName = header.kind === 'group' ? header.newGroupName : header.newName;
       if (newName === null || newName.trim() === '') {
@@ -206,6 +212,34 @@ export function derivePhoneMessageBlocks(text: string, options: DerivePhoneBlock
       rewriteRaw = block.raw.replace(HEADER_NEW_WORD_RE, (_m, lead: string, word: string, colon: string) => `${lead}${word}${colon}${chatCode}`);
       if (rewriteRaw !== block.raw) result.rewritten += 1;
       else rewriteRaw = null;
+    } else if (nameBased) {
+      const chatName = header.nameToken.trim();
+      const known = options.resolveChatCodeByName?.(header.kind === 'group' ? 'group' : 'private', chatName) ?? null;
+      if (known !== null && known !== '') {
+        chatCode = known;
+        conversationName = options.resolveChatName?.(known, header.kind) ?? chatName;
+      } else {
+        // 名字没注册过：按新聊天登记（登记后不重写正文头行——名字保持名字，编号只进数据库）。
+        const assigned = options.registerNew?.({
+          kind: header.kind === 'group' ? 'group' : 'private',
+          name: chatName,
+          memberSeqs: [],
+        });
+        if (assigned === null || assigned === undefined) {
+          options.onIssue?.({
+            code: 'register-failed',
+            message: `聊天「${chatName}」登记失败（编号分配不可用）`,
+            raw: header.raw,
+          });
+          result.blocks.push(derived);
+          continue;
+        }
+        chatCode = typeof assigned === 'string' ? assigned : assigned.chatCode;
+        if (header.kind === 'private' && typeof assigned === 'object' && typeof assigned.roleCode === 'string' && assigned.roleCode !== '') {
+          newContactRoleCode = assigned.roleCode;
+        }
+      }
+      conversationName = conversationName !== '' ? conversationName : chatName;
     } else if (header.kind === 'peek') {
       const otherSeq = parsed.rows.find(row => row.seq !== header.perspective)?.seq ?? header.perspective;
       conversationName = peekConversationName(header.perspective, otherSeq, seq => options.resolveSenderName?.(seq) ?? null);
@@ -216,12 +250,42 @@ export function derivePhoneMessageBlocks(text: string, options: DerivePhoneBlock
     // ---- 派生每条消息的 20 位编号（同块同分钟按行序顺延秒） ----
     for (let index = 0; index < parsed.rows.length; index += 1) {
       const row = parsed.rows[index]!;
+      // 名字行（`月月:正文` / `20位编号 月月:正文`）：先按名字解析序号；解析不到时
+      // 私聊默认对方（=头行名字），群聊用稳定哈希码（与 service.ts 的 internalSenderSeq 同规则）。
+      let nameSeq: string | null = null;
+      if (row.seq === '' && row.senderName !== null && row.senderName !== '') {
+        const rawName = row.senderName.trim();
+        if (rawName === '我' || rawName === '我的名字') {
+          nameSeq = header.perspective === '00' ? '00' : (options.resolveSenderSeqByName?.(rawName) ?? '00');
+        } else {
+          nameSeq = options.resolveSenderSeqByName?.(rawName) ?? null;
+          if (nameSeq === null) {
+            // 名字不在联系人里：私聊 = 头行对方（新人物则用分配到的角色码）；
+            // 群聊 / 偷看 = 名字哈希到 10–FF（同一名字长期同码）。
+            if (nameBased && header.kind === 'private' && newContactRoleCode !== null && rawName === header.nameToken.trim()) {
+              nameSeq = newContactRoleCode;
+            } else if (!nameBased && header.kind === 'private' && rawName === conversationName) {
+              nameSeq = options.resolveSenderSeqByName?.(conversationName) ?? null;
+            }
+            if (nameSeq === null) {
+              let hash = 0x811c9dc5;
+              for (const char of rawName) {
+                hash ^= char.codePointAt(0) ?? 0;
+                hash = Math.imul(hash, 0x01000193) >>> 0;
+              }
+              nameSeq = (0x10 + (hash % 0xf0)).toString(16).toUpperCase().padStart(2, '0');
+            }
+          }
+        }
+      }
       // 新私聊：AI 不知道新人物会分到哪个角色码 → 块内非 00 的行统一重映射到分配到的角色码，
       // 正文里写的序号也同步改写（写回后自洽，后续扫描序号一致）。
-      let effectiveSeq = row.seq;
+      let effectiveSeq = row.seq !== '' ? row.seq : (nameSeq ?? '00');
+      // 只有「序号行」才需要正文重映射（名字行保持名字，插件内部对号即可）。
+      const seqRowNeedingRemap = row.seq !== '' && newContactRoleCode !== null && row.seq !== '00' && row.seq !== newContactRoleCode;
       if (newContactRoleCode !== null && row.seq !== '00' && row.seq !== newContactRoleCode) {
         effectiveSeq = newContactRoleCode;
-        if (rewriteRaw !== null) {
+        if (rewriteRaw !== null && seqRowNeedingRemap) {
           rewriteRaw = rewriteRaw
             .split('\n')
             .map(line => {
@@ -301,7 +365,7 @@ export function derivePhoneMessageBlocks(text: string, options: DerivePhoneBlock
         kind: header.kind,
         conversationName,
         seq: effectiveSeq,
-        senderName: effectiveSeq === '00' ? null : (options.resolveSenderName?.(effectiveSeq) ?? contactNameBySeq(null, effectiveSeq)),
+        senderName: row.senderName ?? (effectiveSeq === '00' ? null : (options.resolveSenderName?.(effectiveSeq) ?? contactNameBySeq(null, effectiveSeq))),
         text: row.text,
         dateTime,
         time: displayTime,

@@ -32,20 +32,21 @@ const DEFAULTS: WorldbookSyncSettings = {
 };
 
 describe('联系人表 / 群聊表（§4.3）', () => {
-  it('联系人表格式：`序号 - 网名（线上风格）`；00=我', () => {
+  it('联系人表格式：`网名（姓名）｜线上风格`；00=我', () => {
     const state = makeState();
     (state.profile.contacts as any[]).push(
       { id: 'c1', name: '遇露本名', nickname: '遇露', roleCode: 1, avatar: '', chatBg: '', dynamicBg: '', onlineStyle: '短句为主，偶尔发冷幽默' },
       { id: 'c2', name: '老猫', nickname: '老猫', roleCode: 2, avatar: '', chatBg: '', dynamicBg: '' },
     );
     const lines = contactTableLines(state);
-    expect(lines[0]).toBe('00 - 我');
-    expect(lines[1]).toContain('01 - 遇露');
+    expect(lines[0]).toBe('我（我）');
+    expect(lines[1]).toContain('遇露');
+    expect(lines[1]).toContain('遇露本名');
     expect(lines[1]).toContain('短句为主');
-    expect(lines[2]).toBe('02 - 老猫');
+    expect(lines[2]).toBe('老猫');
   });
 
-  it('群聊表格式：`编号 群名（成员:序号,…）`（来自聊天注册表）', () => {
+  it('群聊表格式：`群名（成员:名字,…）`（来自聊天注册表）', () => {
     const state = makeState();
     (state.modules as any).chats = {
       entries: {
@@ -53,9 +54,13 @@ describe('联系人表 / 群聊表（§4.3）', () => {
       '000A': { chatCode: '000A', kind: 'private', name: '遇露', perspective: '00', members: ['00', '01'], createdAt: 2 },
       },
     };
+    (state.profile.contacts as any[]).push(
+      { id: 'c1', name: '遇露', nickname: '遇露', roleCode: 1, avatar: '', chatBg: '', dynamicBg: '' },
+      { id: 'c2', name: '老猫', nickname: '老猫', roleCode: 2, avatar: '', chatBg: '', dynamicBg: '' },
+    );
     const lines = groupTableLines(state);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toBe('0007 摄影社（成员:00,01,02）');
+    expect(lines[0]).toBe('摄影社（成员:遇露、老猫）');
   });
 });
 
@@ -90,7 +95,7 @@ describe('楼层窗口（§4.4）', () => {
 });
 
 describe('条目组装（§4.3）', () => {
-  it('包含写法说明 / 联系人表 / 可引用编号 / 最后消息时间', () => {
+  it('包含写法说明 / 联系人表 / 最近消息 / 最后消息时间；全文不含消息编号', () => {
     const state = makeState();
     (state.profile.contacts as any[]).push(
       { id: 'c1', name: '遇露', nickname: '遇露', roleCode: 1, avatar: '', chatBg: '', dynamicBg: '' },
@@ -104,15 +109,17 @@ describe('条目组装（§4.3）', () => {
     const content = buildWorldbookEntryContent(state, { chatFloorCount: 2, settings: DEFAULTS });
     expect(content).toContain('【小手机2 · 手机消息写法】');
     expect(content).toContain('<phone_message>');
-    expect(content).toContain('01 - 遇露');
-    expect(content).toContain('【可引用编号');
-    expect(content).toContain('00012509052135000001');
-    expect(content).toContain('私聊 0001 遇露 最后 21:35');
+    expect(content).toContain('遇露');
+    expect(content).toContain('【最近消息');
+    expect(content).toContain('私聊 遇露 最后 21:35');
+    // 编号绝不出现（用户要求：不让 AI 输出编号，注入格式里也不给编号）。
+    expect(content).not.toContain('00012509052135000001');
+    expect(content).not.toContain('编号 序号');
     // 群聊表为空时不出该段。
     expect(content).not.toContain('【群聊表');
   });
 
-  it('引用行格式：`编号 序号 时间 摘要`（20 位优先，18 位历史也保留）', () => {
+  it('最近消息行格式：`- 私聊 名｜HH:mm 名字：摘要`（不含编号）', () => {
     const state = makeState();
     (state.modules as any).messages = {
       records: [
@@ -123,18 +130,19 @@ describe('条目组装（§4.3）', () => {
     };
     const lines = referenceLines(state, 20);
     expect(lines).toHaveLength(3);
-    expect(lines[0]!.line).toMatch(/^00012509052134000001 01 21:34/);
-    expect(lines[1]!.line).toMatch(/^000125090521350000AA AA 21:35/);
-    expect(lines[2]!.line).toMatch(/^000125090521360001 01 21:36/);
+    expect(lines[0]).toContain('私聊 遇露｜21:34 遇露：语音消息内容');
+    expect(lines[1]).toContain('群聊 摄影社｜21:35 老猫：群消息');
+    expect(lines[2]).toContain('私聊 旧｜21:36 旧：旧 18 位记录');
+    for (const line of lines) expect(line).not.toMatch(/[0-9A-F]{18,24}/);
   });
 
-  it('referenceLimit=0 时不给引用列表（提示不要写 @编号）', () => {
+  it('referenceLimit=0 时不给最近消息列表', () => {
     const state = makeState();
     (state.modules as any).messages = {
       records: [{ id: '00012509052134000001', kind: 'private', conversationName: '遇露', chatCode: '0001', seq: '01', sender: '遇露', text: '你好', time: '21:34', floor: 1 }],
     };
     const content = buildWorldbookEntryContent(state, { chatFloorCount: 1, settings: { ...DEFAULTS, referenceLimit: 0 } });
-    expect(content).toContain('暂无（本次不要写 @编号）');
+    expect(content).toContain('【最近消息】暂无');
   });
 });
 
@@ -166,7 +174,7 @@ describe('裁剪顺序（§4.6）', () => {
     const content = buildWorldbookEntryContent(state, { chatFloorCount: 60, settings });
     const chars = Array.from(content).length;
     expect(chars).toBeLessThanOrEqual(2501);
-    // 引用是最新的（后写的 id 大）被保留。
+    // 最近消息保留最新的（第 29 条在最后一条记录里）。
     expect(content).toContain('第 29 条');
     // 模块段被砍后剩下的应是较新的段。
     const sectionHeader = content.match(/【各模块最新内容[\s\S]*?(?=\n\n|$)/);
@@ -208,8 +216,8 @@ describe('活跃聊天时间（§4.3）', () => {
       ],
     };
     const lines = lastMessageTimeLines(state);
-    expect(lines).toContain('私聊 0001 遇露 最后 22:00');
-    expect(lines).toContain('群聊 0002 摄影社 最后 21:35');
-    expect(lines).toContain('偷看 000C 老猫,遇露 最后 21:40');
+    expect(lines).toContain('私聊 遇露 最后 22:00');
+    expect(lines).toContain('群聊 摄影社 最后 21:35');
+    expect(lines).toContain('偷看 老猫,遇露 最后 21:40');
   });
 });

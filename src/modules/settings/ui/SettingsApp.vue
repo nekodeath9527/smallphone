@@ -5,8 +5,7 @@
  * 旧版是「菜单（15 项）→ 子页」两层结构；这里照同样结构。
  * 0.2.5 起旧版设置里所有可设置项都落到可编辑子页：
  * - 数据：用户数据 / 角色数据 / 头像背景库 / 音乐库 / 表情包库 / 角色图片库 / 地图数据；
- * - 提示词与生成：API 配置 / 绘图配置 / 预设配置（含自动填充）/ 世界书管理 /
- *   插入世界书提示词 / 自动回复；
+ * - 提示词与生成：API 配置 / 绘图配置 / 预设配置（含自动填充）/ 世界书管理 / 自动回复；
  * - 外观：聊天气泡 / 其他设置（正文卡片 + 显示设置 + 时间变量绑定）；
  * - 应用开关：模块开关。
  *
@@ -52,7 +51,6 @@ import ImageGenPage from './ImageGenPage.vue';
 import PresetPage from './PresetPage.vue';
 import WorldbookPage from './WorldbookPage.vue';
 import WorldbookSyncPage from './WorldbookSyncPage.vue';
-import PromptsInsertPage from './PromptsInsertPage.vue';
 import AutoReplyPage from './AutoReplyPage.vue';
 import RegexPage from './RegexPage.vue';
 
@@ -70,7 +68,6 @@ const PAGE_COMPONENTS: Partial<Record<SettingsPageId, Component>> = {
   preset: PresetPage,
   worldbook: WorldbookPage,
   'worldbook-sync': WorldbookSyncPage,
-  'prompts-insert': PromptsInsertPage,
   'auto-reply': AutoReplyPage,
   regex: RegexPage,
 };
@@ -383,7 +380,7 @@ function setEnabled(id: ModuleId, event: Event): void {
               </button>
             </div>
           </template>
-          <p class="settings-tip">旧版设置里的可设置项都在这里：数据、素材、API / 绘图 / 预设 / 世界书 / 自动回复、聊天气泡与显示设置，均为真实可编辑并保存。</p>
+          <p class="settings-tip">旧版设置里的可设置项都在这里：数据、素材、API / 绘图 / 预设 / 世界书 / 自动回复、聊天气泡与显示设置，均为真实可编辑并保存。「插入世界书提示词」已下线（不再往世界书写条目）。</p>
         </section>
 
         <footer class="settings-footer">

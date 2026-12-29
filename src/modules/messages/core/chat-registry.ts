@@ -358,8 +358,10 @@ export function registerNewChat(
     const memberNames: string[] = [];
     for (const seq of input.memberSeqs ?? []) {
       const normalized = normalizeSeq(seq);
-      if (normalized === null || normalized === '00') continue;
-      const memberName = contactNameBySeq(state, normalized);
+      // V1.11：成员可以是序号（旧格式，反解为网名）或名字（新格式，直接用）。
+      const memberName = normalized !== null && normalized !== '00'
+        ? contactNameBySeq(state, normalized)
+        : (normalized === null ? String(seq).trim() : null);
       if (memberName !== null && !memberNames.includes(memberName)) memberNames.push(memberName);
     }
     const group: UnknownRecord = {

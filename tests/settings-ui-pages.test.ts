@@ -111,7 +111,7 @@ beforeEach(() => {
 });
 
 describe('设置页 · 菜单与子页导航', () => {
-  it('菜单列出 16 项（旧版 15 项 + 模块开关）', async () => {
+  it('菜单列出 15 项（旧版项减去已下线的「插入世界书提示词」+ 模块开关）', async () => {
     const { host, app } = await mount();
     for (const page of SETTINGS_PAGES) {
       expect(q(host, `settings-row-${page.id}`), page.id).not.toBeNull();
@@ -150,16 +150,11 @@ describe('设置页 · 菜单与子页导航', () => {
     app.unmount();
   });
 
-  it('「插入世界书提示词」打开独立可编辑页（不再只跳提示词模块）', async () => {
+  it('「插入世界书提示词」菜单项已下线（不再往世界书写条目）', async () => {
     const { host, app } = await mount();
-    q(host, 'settings-row-prompts-insert')!.click();
-    await nextTick();
-    expect(q(host, 'settings-subpage')?.getAttribute('data-settings-page')).toBe('prompts-insert');
-    // 单测环境没有 SillyTavern 世界书 API：显示如实空态，不伪装已读写。
-    // 真酒馆里的读/写/保存由 settings-worldbook-0.2.5.test.ts 的注入假 API 覆盖。
-    expect(q(host, 'promptinsert-empty')).not.toBeNull();
-    expect(q(host, 'promptinsert-empty')?.textContent).toContain('无法连接酒馆世界书接口');
-    expect(q(host, 'promptinsert-read')).not.toBeNull();
+    expect(q(host, 'settings-row-prompts-insert')).toBeNull();
+    // 说明文案里也标明该页已下线。
+    expect(host.textContent).toContain('「插入世界书提示词」已下线');
     app.unmount();
   });
 });

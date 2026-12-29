@@ -3,7 +3,7 @@
  *
  * 对齐依据：旧版 V6.19 `MainMenu` 的 15 个 `module-card`（用户数据 / 角色数据 /
  * 头像背景库 / 音乐库 / 表情包库 / 角色图片库 / 地图数据 / API 配置 / 绘图配置 /
- * 预设配置 / 世界书管理 / 插入世界书提示词 / 自动回复 / 聊天气泡 / 其他设置），
+ * 预设配置 / 世界书管理 / 自动回复 / 聊天气泡 / 其他设置），
  * 外加新版自己的「模块开关」。
  *
  * `kind` 表示新版实际能做到什么：
@@ -26,7 +26,6 @@ export type SettingsPageId =
   | 'preset'
   | 'worldbook'
   | 'worldbook-sync'
-  | 'prompts-insert'
   | 'auto-reply'
   | 'chat-css'
   | 'regex'
@@ -71,7 +70,6 @@ export const SETTINGS_PAGES: readonly SettingsPageMeta[] = [
   { id: 'preset', title: '预设配置', icon: '🎚️', tone: 'yellow', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'worldbook', title: '世界书管理', icon: '📚', tone: 'green', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'worldbook-sync', title: '上下文注入', icon: '💉', tone: 'blue', kind: 'editable', group: 'prompt', badge: 'V1.9' },
-  { id: 'prompts-insert', title: '插入世界书提示词', icon: '📜', tone: 'cyan', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'auto-reply', title: '自动回复', icon: '🤖', tone: 'purple', kind: 'editable', group: 'prompt', badge: '可编辑' },
   { id: 'chat-css', title: '聊天气泡', icon: '💬', tone: 'blue', kind: 'editable', group: 'display', badge: '可编辑' },
   { id: 'regex', title: '正则管理', icon: '🧩', tone: 'cyan', kind: 'editable', group: 'display', badge: '可编辑' },

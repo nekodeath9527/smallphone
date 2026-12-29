@@ -20,6 +20,8 @@ export type ChatBodyBlockKind = 'module' | 'chat_history' | 'chat' | 'short' | '
 export interface ChatBodyPhoneRow {
   /** 发送者序号（2 位 hex）。 */
   seq: string;
+  /** 发送者名字（V1.11 名字行：`月月:正文`）；序号行为 null。 */
+  senderName?: string | null;
   /** 行首固定下来的 20 位编号（有编号的行；没有为空串）。 */
   id: string;
   /** 正文（含 [标记] / @引用）。 */
@@ -36,6 +38,8 @@ export interface ChatBodyPhoneRow {
 export interface ChatBodyPhoneChat {
   kind: 'private' | 'group' | 'peek';
   chatCode: string;
+  /** 头行写的会话名（V1.11 名字头；写编号的旧块为空串）。 */
+  nameToken?: string;
   isNew: boolean;
   perspective: string;
   time: string;
@@ -574,11 +578,20 @@ export function parseChatBodyBlocks(raw: string): ChatBodyBlock[] {
             hour %= 24;
             time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(index % 60).padStart(2, '0')}`;
           }
-          return { seq: row.seq, id: row.fixedId ?? '', text: row.text, index, me: row.seq === header.perspective, time };
+          return {
+            seq: row.seq,
+            senderName: row.senderName,
+            id: row.fixedId ?? '',
+            text: row.text,
+            index,
+            me: row.seq === header.perspective || row.senderName === '我',
+            time,
+          };
         });
         phoneChat = {
           kind: header.kind,
           chatCode: header.chatCode,
+          nameToken: header.nameToken,
           isNew: header.isNew,
           perspective: header.perspective,
           time: header.time,
@@ -589,7 +602,7 @@ export function parseChatBodyBlocks(raw: string): ChatBodyBlock[] {
         };
         // 同时填一份 messages（供旧渲染路径/摘要兜底使用）。
         messages = rows.map(row => ({
-          sender: row.seq,
+          sender: row.senderName ?? row.seq,
           time: row.time,
           text: row.text,
           me: row.me,
@@ -597,8 +610,8 @@ export function parseChatBodyBlocks(raw: string): ChatBodyBlock[] {
         }));
         type = header.kind === 'group' ? 'group' : header.kind === 'peek' ? 'peek' : 'private';
         target = header.kind === 'group'
-          ? (header.newGroupName ?? header.chatCode)
-          : (header.newName ?? header.chatCode);
+          ? (header.newGroupName ?? (header.nameToken || header.chatCode))
+          : (header.newName ?? (header.nameToken || header.chatCode));
         void total;
       }
     } else if (candidate.kind === 'module') {

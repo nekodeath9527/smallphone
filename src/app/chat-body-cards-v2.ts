@@ -661,6 +661,9 @@ function renderPhoneBubbleContent(doc: Doc, bubble: HTMLElement, raw: string): v
 }
 
 function senderNameOfPhoneRow(row: ChatBodyPhoneRow, chat: ChatBodyPhoneChat, state: StateReader): string {
+  // V1.11 名字行：名字直接来自正文（「我」= 用户本人）。
+  if (row.senderName === '我') return state.userName ?? '我';
+  if (row.senderName) return row.senderName;
   if (row.seq === '00') return state.userName ?? '我';
   const name = state.resolveSeqName?.(row.seq) ?? null;
   if (name !== null && name !== '') return name;
@@ -711,11 +714,11 @@ export function phoneMessageCardSummary(block: ChatBodyBlock, state: StateReader
   }
   let name = '';
   if (chat.kind === 'group') {
-    name = chat.newGroupName ?? state.resolveChat?.(chat.chatCode)?.name ?? '群聊';
+    name = chat.newGroupName ?? (chat.nameToken || state.resolveChat?.(chat.chatCode)?.name || '群聊');
   } else if (chat.kind === 'peek') {
     name = chat.newName ?? '角色对话';
   } else {
-    name = chat.newName ?? state.resolveChat?.(chat.chatCode)?.name ?? '';
+    name = chat.newName ?? (chat.nameToken || state.resolveChat?.(chat.chatCode)?.name || '');
   }
   const head = chat.kind === 'group' ? '群聊' : chat.kind === 'peek' ? '偷看' : '私聊';
   const label = `${head}${name !== '' ? ` · ${name}` : ` · ${chat.chatCode}`}`;

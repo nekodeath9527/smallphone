@@ -183,8 +183,9 @@ describe('phone_message 块解析（§2.2–§2.4）', () => {
 
   it('头行错误：缺时间 / 坏编号 / 0000', () => {
     expect(parsePhoneMessageBlock('私聊:0001 主视角:00').headerError).toContain('时间');
-    expect(parsePhoneMessageBlock('私聊:XX 主视角:00 时间:10:00').headerError).toContain('聊天编号');
-    expect(parsePhoneMessageBlock('私聊:0000 时间:10:00').headerError).toContain('聊天编号');
+    // V1.11：非编号 token 按会话名处理（不再报「聊天编号无效」）；0000 也当名字。
+    expect(parsePhoneMessageBlock('私聊:XX 主视角:00 时间:10:00').header?.nameToken).toBe('XX');
+    expect(parsePhoneMessageBlock('私聊:0000 时间:10:00').header?.nameToken).toBe('0000');
     expect(parsePhoneMessageBlock('时间:10:00 私聊:0001').headerError).not.toBeNull();
   });
 

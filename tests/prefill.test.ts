@@ -77,9 +77,9 @@ describe('phone prefill outbox (multiple chats)', () => {
     const changed = expandOutboxTextareaIfNeeded(textarea);
     expect(changed).toBe(true);
     expect(textarea.value).toBe(
-      '【我发出的手机消息】\n私聊：奈奈\n第一条' +
+      '【我发出的手机消息】\n私聊:奈奈 时间:00:00\n00:第一条' +
         '\n\n' +
-        '【我发出的手机消息】\n群聊：高二(3)班\n我在群里说：第三条',
+        '【我发出的手机消息】\n群聊:高二(3)班 时间:00:00\n00:第三条',
     );
     expect(getOutboxSize()).toBe(0);
     expect(hasOutboxEntry(first.id!) && hasOutboxEntry(second.id!)).toBe(false);
@@ -96,7 +96,7 @@ describe('phone prefill outbox (multiple chats)', () => {
     expect(textarea.value).toBe(`（普通括号）(${ID1}) (HELLO) 后面的话\n(message:${sent.id})`);
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
     expect(textarea.value).toBe(
-      `（普通括号）(${ID1}) (HELLO) 后面的话\n\n【我发出的手机消息】\n私聊：奈奈\n你好`,
+      `（普通括号）(${ID1}) (HELLO) 后面的话\n\n【我发出的手机消息】\n私聊:奈奈 时间:00:00\n00:你好`,
     );
     expect(getOutboxSize()).toBe(0);
   });
@@ -114,7 +114,7 @@ describe('phone prefill outbox (multiple chats)', () => {
     document.querySelector('#send_but')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
     expect(valueSeenByTavern).toBe(
-      '【我发出的手机消息】\n私聊：奈奈\n甲\n\n【我发出的手机消息】\n私聊：林深见露\n乙',
+      '【我发出的手机消息】\n私聊:奈奈 时间:00:00\n00:甲\n\n【我发出的手机消息】\n私聊:林深见露 时间:00:00\n00:乙',
     );
     expect(textarea.value).toBe(valueSeenByTavern);
     expect(getOutboxSize()).toBe(0);
@@ -131,7 +131,7 @@ describe('phone prefill outbox (multiple chats)', () => {
     textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 
     expect(textarea.value).toBe(
-      '【我发出的手机消息】\n私聊：奈奈\n甲\n\n【我发出的手机消息】\n私聊：林深见露\n乙',
+      '【我发出的手机消息】\n私聊:奈奈 时间:00:00\n00:甲\n\n【我发出的手机消息】\n私聊:林深见露 时间:00:00\n00:乙',
     );
     expect(getOutboxSize()).toBe(0);
     expect(first.id).not.toBe(second.id);
@@ -156,7 +156,7 @@ describe('phone prefill outbox (multiple chats)', () => {
     // Simulate Tavern having consumed the first code alone earlier; only the second remains.
     textarea.value = `(${second.id})`;
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
-    expect(textarea.value).toBe('【我发出的手机消息】\n私聊：林深见露\n乙');
+    expect(textarea.value).toBe('【我发出的手机消息】\n私聊:林深见露 时间:00:00\n00:乙');
     expect(hasOutboxEntry(first.id!)).toBe(true);
     expect(hasOutboxEntry(second.id!)).toBe(false);
   });
@@ -180,7 +180,7 @@ describe('phone prefill outbox (multiple chats)', () => {
     expect(localOutgoingBubbles.map(bubble => bubble.status)).toEqual(['pending', 'pending']);
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
     expect(textarea.value).toBe(
-      '【我发出的手机消息】\n私聊：奈奈\n刷新前发的\n\n【我发出的手机消息】\n私聊：林深见露\n刷新前第二条',
+      '【我发出的手机消息】\n私聊:奈奈 时间:00:00\n00:刷新前发的\n\n【我发出的手机消息】\n私聊:林深见露 时间:00:00\n00:刷新前第二条',
     );
     expect(sessionStorage.getItem(OUTBOX_STORAGE_KEY)).toBeNull();
   });
@@ -239,7 +239,7 @@ describe('phone prefill outbox (multiple chats)', () => {
 
     // 剩下的那个仍可正常展开。
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
-    expect(textarea.value).toBe('【我发出的手机消息】\n私聊：林深见露\n这条保留');
+    expect(textarea.value).toBe('【我发出的手机消息】\n私聊:林深见露 时间:00:00\n00:这条保留');
   });
 
   it('recalls the last pending message and cleans the textarea/storage, keeping typed text', () => {

@@ -55,11 +55,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** 构造与正文输出同格式的 `<phone_message>` 块（用户消息：主视角 00，行序号 00）。 */
+/**
+ * 构造用户消息的 `<phone_message>` 块（V1.11：头行写会话名、行 `00:正文`，全文无编号；
+ * 编号只存在手机本机副本里，供对账 / 删除 / AI 视野时间线使用）。
+ */
 export function buildSentUserMessageBlock(input: {
   id: string;
   chatCode: string;
   kind: ConversationKind;
+  conversationName?: string;
   text: string;
   time: string;
 }): string {
@@ -67,8 +71,8 @@ export function buildSentUserMessageBlock(input: {
   const hhmm = input.time.slice(0, 5);
   return [
     '<phone_message>',
-    `${head}:${input.chatCode} 主视角:00 时间:${hhmm}`,
-    `${input.id} 00:${input.text}`,
+    `${head}:${input.conversationName ?? input.chatCode} 时间:${hhmm}`,
+    `00:${input.text}`,
     '</phone_message>',
   ].join('\n');
 }
@@ -108,6 +112,7 @@ function normalizeStored(value: unknown): SentUserMessage | null {
           id: value.id,
           chatCode: value.chatCode,
           kind: value.kind,
+          conversationName: value.conversationName,
           text: value.text,
           time: value.time,
         }),
@@ -171,6 +176,7 @@ export function saveSentUserMessage(input: SaveSentUserMessageInput): SentUserMe
     id: input.id,
     chatCode: input.chatCode,
     kind: input.kind,
+    conversationName: input.conversationName,
     text: input.text,
     time: input.time,
   });

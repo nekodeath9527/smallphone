@@ -9,7 +9,7 @@
  *    - 只认闭合标签；代码围栏（``` / ~~~ / 行内代码）里的标签不处理；
  *    - 未知 `phone_` 标签：捕获忽略、隐藏时照常剥掉、不报错、不猜类型。
  *
- * 2. `<phone_message>` 块行格式：
+ * 2. `<phone_message>` 块行格式（V1.11 起头行/发言人用名字，编号由插件派生；旧编号头仍兼容）：
  *
  *        <phone_message>
  *        私聊:<聊天编号> 主视角:<序号> 时间:HH:mm
@@ -17,12 +17,15 @@
  *        序号:正文
  *        </phone_message>
  *
- *    - 聊天编号：4 位十六进制（0001–FFFF，0000 保留）；一个编号唯一对应一个聊天。
+ *    新写法：头行 `私聊:<对方网名>` / `群聊:<群名>`（新建时 `私聊:新` + `名字:<网名>`），
+ *    消息行 `<发言人名字>:<正文>`（私聊里「我」的行写 `00:正文` / `我:正文` 均可）。
+ *    - 聊天编号：4 位十六进制（0001–FFFF，0000 保留）；一个编号唯一对应一个聊天；
+ *      写名字的块由插件按名字查注册表（没有则登记），编号不暴露给 AI。
  *    - 主视角：这个界面里「我」是谁（决定气泡方向）；默认 00；
  *      主视角非 00 且 00 不在参与者里 = 偷看视角。
  *    - 时间 HH:mm 为块级（多条共用）；消息行 `序号:正文`，序号 2 位十六进制
  *      （00=我，01–FF=联系人）；语音/图片/转账等 `[标记]` 写在正文最前；
- *      引用写 `@20位编号`（只能整段照抄可引用列表）；普通 `@网名` 仍可用。
+ *      引用/提及写 `@网名`（不给编号，AI 无从输出编号）。
  *
  * 3. 20 位消息编号（替代 18 位）：
  *
@@ -502,11 +505,13 @@ export interface ParsedPhoneMessageHeader {
   /** 头行原文写法：'私聊' | '群聊'。 */
   headWord: '私聊' | '群聊';
   /**
-   * 聊天编号：'新'（新建聊天）或 4 位大写十六进制。
+   * 聊天编号：'新'（新建聊天）、4 位大写十六进制或 ''（头行写的是名字，见 nameToken）。
    */
   chatCode: string;
   /** 头行写的是新聊天（`私聊:新` / `群聊:新`）。 */
   isNew: boolean;
+  /** 头行写的会话名（`私聊:月月` 的「月月」）；头行写编号时为空串。 */
+  nameToken: string;
   /** 主视角序号（2 位十六进制字符串，默认 '00'）。 */
   perspective: string;
   /** 头行时间 'HH:mm'（AI 必写）。 */
@@ -515,7 +520,7 @@ export interface ParsedPhoneMessageHeader {
   newName: string | null;
   /** 新建群聊的群名（`群名:<群名>`）；非新建为 null。 */
   newGroupName: string | null;
-  /** 新建群聊的成员序号列表（`成员:<序号,…>`，成员只能是已有序号）；没有则空数组。 */
+  /** 新建群聊的成员列表（`成员:<序号或名字,…>`，名字优先；没有则空数组）。 */
   newMembers: string[];
   /** 头行原始文本。 */
   raw: string;
@@ -523,8 +528,10 @@ export interface ParsedPhoneMessageHeader {
 
 /** phone_message 块里的一条消息行。 */
 export interface ParsedPhoneMessageRow {
-  /** 发送者序号（2 位十六进制字符串）。 */
+  /** 发送者序号（2 位十六进制字符串；名字行解析时为 ''，见 senderName）。 */
   seq: string;
+  /** 发送者名字（`月月:正文` 这类名字行）；序号行为 null。 */
+  senderName: string | null;
   /** 正文（含 `[标记]` 前缀、`@20位编号` 引用与 `@网名`；原样保留）。 */
   text: string;
   /**
@@ -549,14 +556,17 @@ export interface ParsedPhoneMessageBlockData {
   headerError: string | null;
 }
 
-/** 头行：`私聊:<编号|新> 主视角:<序号> 时间:HH:mm`（各键值对顺序不敏感；主视角/时间可省，默认 00）。 */
+/** 头行：`私聊:<对方网名|编号|新> 时间:HH:mm`（各键值对顺序不敏感；主视角/时间可省，默认 00）。 */
 const MESSAGE_HEADER_RE =
   /^(私聊|群聊)\s*[:：]\s*(\S+)(?:\s+(.*))?$/;
 const HEADER_KV_RE = /(主视角|时间|名字|群名|成员)\s*[:：]\s*([^\s]+(?:\s*,\s*[^\s]+)*)/g;
-/** 消息行：`序号:正文`。 */
+/** 消息行：`序号:正文`（2 位十六进制；旧格式兼容）。 */
 const ROW_RE = /^([0-9A-Fa-f]{1,2})\s*[:：]\s*(.*)$/;
+/** 名字消息行：`名字:正文`（名字不含冒号、最长 20 字；在序号行不匹配时兜底）。 */
+const NAME_ROW_RE = /^([^:：]{1,20})\s*[:：]\s*(.*)$/;
 /** 已写回编号的消息行：`20位编号 序号:正文`（编号固定阶段由插件写入正文）。 */
-const FIXED_ROW_RE = /^((?:[0-9A-F]{24}|[0-9A-F]{20}))\s+([0-9A-Fa-f]{1,2})\s*[:：]\s*(.*)$/;
+/** V1.11 起行首编号后也允许写名字（`20位编号 月月:正文`），两处都收。 */
+const FIXED_ROW_RE = /^((?:[0-9A-F]{24}|[0-9A-F]{20}))\s+([^:：]{1,20}?)\s*[:：]\s*(.*)$/;
 
 function normalizeHexToken(value: string, width: number): string | null {
   if (!/^[0-9A-Fa-f]+$/.test(value)) return null;
@@ -600,30 +610,43 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
       continue;
     }
     const fixedMatch = FIXED_ROW_RE.exec(line);
-    const row = fixedMatch !== null ? null : ROW_RE.exec(line);
-    if (row === null && fixedMatch === null) {
-      // 非消息行（剧情混排）忽略；空行已过滤。
-      bodyLineOffset += 1;
-      continue;
-    }
-    bodyLineOffset += 1;
     if (fixedMatch !== null) {
       // 已写回编号的行：编号原样接受（decode 校验），不再重算。
+      // 行首编号后面可能是序号（旧写回）或名字（新写回）；两者都接受。
+      bodyLineOffset += 1;
       const fixedId = fixedMatch[1]!;
       const seq = normalizeHexToken(fixedMatch[2]!, 2);
+      const senderName = seq !== null ? null : (fixedMatch[2] ?? '').trim();
       const text = (fixedMatch[3] ?? '').trim();
-      if (seq === null || text === '' || !isValidMessageId20(fixedId)) continue;
-      result.rows.push({ seq, text, line: bodyLineOffset, raw: line, fixedId });
+      if ((seq === null && senderName === '') || text === '' || !isValidMessageId20(fixedId)) continue;
+      result.rows.push({ seq: seq ?? '', senderName, text, line: bodyLineOffset, raw: line, fixedId });
       continue;
     }
-    const seq = normalizeHexToken(row![1]!, 2);
-    const text = (row![2] ?? '').trim();
-    if (seq === null || text === '') continue;
-    result.rows.push({ seq, text, line: bodyLineOffset, raw: line, fixedId: null });
+    const seqRow = ROW_RE.exec(line);
+    if (seqRow !== null) {
+      // 序号行（旧格式）：`序号:正文`。
+      bodyLineOffset += 1;
+      const seq = normalizeHexToken(seqRow[1]!, 2);
+      const text = (seqRow[2] ?? '').trim();
+      if (seq === null || text === '') continue;
+      result.rows.push({ seq, senderName: null, text, line: bodyLineOffset, raw: line, fixedId: null });
+      continue;
+    }
+    // 名字行（新格式）：`月月:正文`。名字不能是元信息键，也不能是会话头（私聊/群聊/偷看
+    // 开头的行按约定是下一个会话的头行，不当消息行）；空正文跳过。
+    bodyLineOffset += 1;
+    const nameRow = NAME_ROW_RE.exec(line);
+    if (nameRow !== null) {
+      const senderName = nameRow[1]!.trim();
+      const rowText = nameRow[2]!.trim();
+      if (senderName !== '' && !/^(?:时间|名字|群名|成员|主视角|私聊|群聊|偷看)$/.test(senderName) && rowText !== '') {
+        result.rows.push({ seq: '', senderName, text: rowText, line: bodyLineOffset, raw: line, fixedId: null });
+      }
+    }
   }
 
   if (headerRaw === null) {
-    result.headerError = '缺少头行（应为「私聊:编号 主视角:序号 时间:HH:mm」）';
+    result.headerError = '缺少头行（应为「私聊:对方网名 时间:HH:mm」或「私聊:编号 主视角:序号 时间:HH:mm」）';
     return result;
   }
 
@@ -642,6 +665,7 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
     headWord,
     chatCode: chatToken,
     isNew: false,
+    nameToken: '',
     perspective: '00',
     time: '',
     newName: null,
@@ -656,12 +680,14 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
     parsed.chatCode = '新';
   } else {
     const normalized = normalizeHexToken(chatToken, 4);
-    if (normalized === null || parseInt(normalized, 16) === MESSAGE20_RESERVED_CHAT) {
-      result.header = parsed;
-      result.headerError = `聊天编号无效（应为 4 位十六进制 0001–FFFF 或「新」）：${chatToken}`;
-      return result;
+    if (normalized !== null && parseInt(normalized, 16) !== MESSAGE20_RESERVED_CHAT) {
+      parsed.chatCode = normalized;
+    } else {
+      // 不是编号：当作会话名（V1.11 起头行写名字）。名字不能只是 1–4 位纯十六进制
+      // 数字以外的纯数字（如「12345」）也不当编号硬卡——一律按名字处理。
+      parsed.nameToken = chatToken;
+      parsed.chatCode = '';
     }
-    parsed.chatCode = normalized;
   }
 
   let time: string | null = null;
@@ -695,13 +721,13 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
       parsed.newName = value;
     } else if (key === '群名') {
       parsed.newGroupName = value;
-    } else if (key === '成员') {
+  } else if (key === '成员') {
       parsed.newMembers = value
         .split(/[,，]/)
         .map(item => item.trim())
         .filter(item => item !== '')
-        .map(item => normalizeHexToken(item, 2))
-        .filter((item): item is string => item !== null);
+        // 成员可以是序号（旧格式）或名字（新格式）；原样保留，由派生层解析。
+        .map(item => item);
     }
   }
 
@@ -716,8 +742,8 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
         .split(/[,，]/)
         .map(item => item.trim())
         .filter(item => item !== '')
-        .map(item => normalizeHexToken(item, 2))
-        .filter((item): item is string => item !== null);
+        // 成员可以是序号（旧格式）或名字（新格式）；原样保留，由派生层解析。
+        .map(item => item);
     }
   }
 
@@ -728,9 +754,9 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
   }
   parsed.time = time;
 
-  // 偷看视角：主视角不是 00 且 00 不在本块参与者里。
-  const participants = new Set<string>([parsed.perspective, ...result.rows.map(row => row.seq)]);
-  if (parsed.perspective !== '00' && !participants.has('00')) {
+  // 偷看视角：主视角不是 00 且 00 不在本块参与者里（只对序号行判断；名字行不做偷看推断）。
+  const participants = new Set<string>([parsed.perspective, ...result.rows.filter(row => row.seq !== '').map(row => row.seq)]);
+  if (parsed.perspective !== '00' && result.rows.some(row => row.seq !== '') && !participants.has('00')) {
     parsed.kind = 'peek';
   } else if (parsed.kind === 'group') {
     parsed.kind = 'group';

@@ -4,15 +4,17 @@
  * 对应《V0.2-标签协议与世界书注入要求.md》§4（静默回流）：
  * - 一个固定条目（条目名固定「小手机2数据」），constant 常驻；全部内容由插件生成；
  * - 内容 = 手机消息写法说明（精炼版）+ 联系人表 + 群聊表 + 各模块数据摘要（楼层窗口内）
- *   + 可引用编号列表（最近 N 条）+ 每个活跃聊天「最后一条消息时间」；
+ *   + 最近消息列表（最近 N 条，只用名字与时间）+ 每个活跃聊天「最后一条消息时间」；
+ *   **全文不出现任何消息编号**：会话和发言人都用名字（用户要求：不让 AI 输出编号，
+ *   注入格式里也不给编号，AI 无从抄写）；
  * - 楼层窗口：模块数据只收录最近 X 楼来源的数据（X 可配置默认 50；0=不限制）；
  *   没有楼层归属的数据（地图快照、本地手动创建的内容）始终包含；
- * - 兜底字数上限（默认 4000）：先砍最旧的模块摘要 → 再砍最旧的可引用编号 → 再压摘要长度；
+ * - 兜底字数上限（默认 4000）：先砍最旧的模块摘要 → 再砍最旧的最近消息 → 再压摘要长度；
  * - 写作原则（§4.1 硬性）：只写「要什么 + 格式 + 中性占位示例」；禁止项只写 AI 真的会犯
  *   且与格式直接相关的事；绝不出现格式里没有要求过的想象性禁令；不写与手机无关的剧情指令。
  */
 import type { CardState } from '../core/card-state';
-import { findChatEntryByName, listChatEntries } from '../modules/messages/core/chat-registry';
+import { listChatEntries } from '../modules/messages/core/chat-registry';
 import { resolvePhoneUserDisplayName } from '../shared/user-name';
 
 /** 世界书条目名（固定）。 */
@@ -156,14 +158,13 @@ function inFloorWindow(floor: number | null, minFloor: number): boolean {
 export const FORMAT_GUIDE_V02 = [
   '【小手机2 · 手机消息写法】',
   '正文首行必须单独写【时间：YYYY-MM-DD HH时】，填剧情日期和24小时制整点，例如【时间：2026-06-01 15时】。剧情跨小时或跨日时，在变化处先补一行新时间栏，再继续正文和手机模块。',
-  '所有消息编号由插件生成，禁止输出、抄写或引用消息编号。只写会话头和发送者序号、正文。',
   '需要表现手机聊天时，在回复正文里写 <phone_message> 块（可与剧情混排，一次可多块）：',
   '<phone_message>',
-  '私聊:<聊天编号> 主视角:<序号> 时间:HH:mm',
-  '<序号>:<正文>',
+  '私聊:<对方网名> 时间:HH:mm',
+  '<发言人名字>:<正文>',
   '</phone_message>',
-  '- 聊天编号见下面「群聊表」和「联系人表」的编号列（联系人行末尾的 编号:XXXX 就是与该联系人的私聊编号）。对方没有编号列（还没聊过）时写 私聊:新，并在消息行前加一行 名字:<网名>；群聊同理写 群聊:新 + 群名:<群名>，可加 成员:<序号,序号,…>（成员只能是已有序号）。不要自己编 4 位聊天编号。',
-  '- 序号 = 联系人角色码（00=我）；消息编号由插件自动生成。',
+  '- 私聊头行写对方网名（私聊:月月）；群聊头行写 群聊:<群名>，群名必须与下面「群聊表」逐字一致。要开新聊天时写 私聊:新 + 名字:<网名>（或 群聊:新 + 群名:<群名> + 成员:<名字,名字,…>）。',
+  '- 发言人写名字：私聊行开头写发言人名字（我发的消息手机已自动保存，通常不需要写我的行）；群聊每行开头写发言人网名。名字用网名，没有网名用姓名。所有编号都由插件自动生成，格式里不用写任何数字编号。',
   '- 头行时间应与最近时间栏一致。',
   '- 提及他人使用 @网名。',
   '- 语音/图片/转账等标记写在正文最前：[语音 8秒] 文字稿 / [图片：描述] / [转账 12.34] 备注 / [位置 A $ B $ 距离] / [通话 03:21] 备注 等。',
@@ -175,16 +176,12 @@ export const FORMAT_GUIDE_V02 = [
 // 联系人表 / 群聊表
 // ---------------------------------------------------------------------------
 
-/**
- * 联系人行：`序号 - 网名（线上风格）[编号:私聊聊天编号]`。
- * 私聊聊天编号从 chats 注册表按「kind=private + 会话名」查；查不到不写编号列
- * （AI 对没有编号列的联系人写 私聊:新，插件自动对上并分配，不会猜编号）。
- */
+/** 联系人行：第一行是「我」，其余 `网名（姓名）｜线上风格`。编号不给 AI 看；AI 用名字对会话。 */
 export function contactTableLines(state: CardState): string[] {
   const lines: string[] = [];
   const user = state.profile?.user;
   const userName = resolvePhoneUserDisplayName(isRecord(user) ? user as never : null);
-  lines.push(`00 - ${userName}`);
+  lines.push(`我（${userName}）`);
   const contacts: unknown = state.profile?.contacts;
   if (Array.isArray(contacts)) {
     for (const raw of contacts) {
@@ -198,22 +195,26 @@ export function contactTableLines(state: CardState): string[] {
       const display = nickname !== '' ? nickname : name;
       if (display === '') continue;
       const style = asString(raw.onlineStyle);
-      const entry = findChatEntryByName(state, 'private', display);
-      const codeSuffix = entry !== null ? ` 编号:${entry.chatCode}` : '';
       const styleText = style !== '' ? `（${clip(style, 40)}）` : '';
-      lines.push(`${seq} - ${display}${styleText}${codeSuffix}`);
+      // 有网名且和姓名不同时才补姓名，节省字数。
+      const nameSuffix = nickname !== '' && name !== '' && name !== nickname ? `（${name}）` : '';
+      lines.push(`${display}${nameSuffix}${styleText}`);
     }
   }
   return lines;
 }
 
-/** 群聊行：`聊天编号 群名 成员序号列表`。 */
+/** 群聊行：`群名（成员:名字列表）`。 */
 export function groupTableLines(state: CardState): string[] {
   const lines: string[] = [];
   const entries = listChatEntries(state).filter(entry => entry.kind === 'group');
   for (const entry of entries) {
-      const members = entry.members.length > 0 ? entry.members.join(',') : '-';
-    lines.push(`${entry.chatCode} ${entry.name}（成员:${members}）`);
+    const memberNames = entry.members
+      .filter(seq => seq !== '00')
+      .map(seq => seqToName(state, seq))
+      .filter(name => name !== '' && !name.startsWith('序号'));
+    const memberText = memberNames.length > 0 ? memberNames.join('、') : '-';
+    lines.push(`${entry.name}（成员:${memberText}）`);
   }
   return lines;
 }
@@ -410,14 +411,8 @@ export function moduleSummarySections(state: CardState, minFloor: number, maxRow
 }
 
 // ---------------------------------------------------------------------------
-// 可引用编号 + 活跃聊天时间
+// 最近消息上下文 + 活跃聊天时间（不给编号，用名字）
 // ---------------------------------------------------------------------------
-
-export interface ReferencableLine {
-  /** 排序键（编号字符串；越大越新）。 */
-  id: string;
-  line: string;
-}
 
 /** 本机保存的用户预发送消息（结构兼容 SentUserMessage；世界书回流用）。 */
 export interface WorldbookUserMessage {
@@ -431,51 +426,73 @@ export interface WorldbookUserMessage {
 }
 
 /**
- * 从消息总账（+ 手机本机保存的用户预发送消息）里取可引用编号行：
- * `编号 序号 时间 摘要`（按编号升序取最近 N 条）——**每条都带时间**。
+ * 最近消息（按时间取最近 limit 条；每会话最多 2 条，避免单个长会话占满列表）：
+ * `- 私聊 月月｜21:34 月月：正文摘要`——只给名字与时间，不给编号。
  */
 export function referenceLines(
   state: CardState,
   limit: number,
   userMessages: readonly WorldbookUserMessage[] = [],
-): ReferencableLine[] {
+): string[] {
   if (limit <= 0) return [];
   const modules: unknown = state.modules;
   const messages = isRecord(modules) ? modules.messages : undefined;
   const records = isRecord(messages) && Array.isArray(messages.records) ? messages.records : [];
-  const lines: ReferencableLine[] = [];
-  const seen = new Set<string>();
+  interface Line { kind: string; name: string; time: string; sender: string; text: string; dateTime: string; id: string }
+  const all: Line[] = [];
   for (const raw of records) {
     if (!isRecord(raw)) continue;
-    const id = asString(raw.id);
-    if (!/^(?:[0-9A-F]{18,20}|[0-9A-F]{24})$/.test(id) || seen.has(id)) continue;
-    const seq = asString(raw.seq);
-    const roleCode = typeof raw.roleCode === 'number' && Number.isFinite(raw.roleCode)
-      ? Math.max(0, Math.trunc(raw.roleCode)).toString(16).toUpperCase().padStart(2, '0')
-      : '';
-    const seqText = seq !== '' ? seq : roleCode;
     const time = asString(raw.time);
     const text = asString(raw.text);
-    if (time === '' || text === '') continue;
-    seen.add(id);
-    lines.push({ id, line: `${id} ${seqText !== '' ? seqText : '-'} ${time} ${clip(text, 30)}` });
+    const name = asString(raw.conversationName);
+    if (time === '' || text === '' || name === '') continue;
+    all.push({
+      kind: raw.kind === 'group' ? '群聊' : raw.kind === 'peek' ? '偷看' : '私聊',
+      name,
+      time,
+      sender: asString(raw.sender) || (raw.kind === 'group' ? '' : name),
+      text,
+      dateTime: asString(raw.dateTime) || time,
+      id: asString(raw.id),
+    });
   }
-  // 手机本机保存的用户预发送消息（不写总账，但也是对话里的一条消息，带时间可引用）。
+  // 手机本机保存的用户预发送消息（不写总账，但也是对话里的一条消息）。
   for (const msg of userMessages) {
-    const id = asString(msg.id);
-    if (!/^(?:[0-9A-F]{24}|[0-9A-F]{20})$/.test(id) || seen.has(id)) continue;
     const time = asString(msg.time);
     const text = asString(msg.text);
-    if (time === '' || text === '') continue;
-    seen.add(id);
-    lines.push({ id, line: `${id} 00 ${time} ${clip(text, 30)}` });
+    if (time === '' || text === '' || msg.conversationName === '') continue;
+    all.push({
+      kind: msg.kind === 'group' ? '群聊' : '私聊',
+      name: msg.conversationName,
+      time,
+      sender: '我',
+      text,
+      dateTime: msg.dateTime || time,
+      id: msg.id,
+    });
   }
-  lines.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
-  const picked = lines.slice(Math.max(lines.length - limit, 0));
-  return picked;
+  all.sort((left, right) => (left.dateTime < right.dateTime ? -1 : left.dateTime > right.dateTime ? 1 : left.id < right.id ? -1 : 1));
+  // 每个会话最多 2 条：从最新往回取（保最新的），再还原成时间正序。
+  const perChat = new Map<string, number>();
+  const picked: Array<{ kind: string; name: string; time: string; sender: string; text: string }> = [];
+  for (let index = all.length - 1; index >= 0; index -= 1) {
+    const line = all[index]!;
+    const key = `${line.kind}:${line.name}`;
+    const count = perChat.get(key) ?? 0;
+    if (count >= 2) continue;
+    perChat.set(key, count + 1);
+    picked.push(line);
+  }
+  picked.reverse();
+  const lines: string[] = [];
+  for (const line of picked) {
+    const senderText = line.sender !== '' ? `${line.sender}：` : '';
+    lines.push(`- ${line.kind} ${line.name}｜${line.time} ${senderText}${clip(line.text, 30)}`);
+  }
+  return lines.slice(Math.max(lines.length - limit, 0));
 }
 
-/** 每个活跃聊天的最后一条消息时间：`私聊/群聊 编号 会话名 最后 HH:mm`（总账 + 本机保存的用户消息）。 */
+/** 每个活跃聊天的最后一条消息时间：`私聊/群聊 会话名 最后 HH:mm`（总账 + 本机保存的用户消息）。 */
 export function lastMessageTimeLines(
   state: CardState,
   userMessages: readonly WorldbookUserMessage[] = [],
@@ -502,8 +519,7 @@ export function lastMessageTimeLines(
   }
   const lines: string[] = [];
   for (const entry of latest.values()) {
-    const code = entry.chatCode !== '' ? ` ${entry.chatCode}` : '';
-    lines.push(`${entry.kind}${code} ${entry.name} 最后 ${entry.time}`);
+    lines.push(`${entry.kind} ${entry.name} 最后 ${entry.time}`);
   }
   lines.sort((left, right) => left.localeCompare(right, 'zh-Hans-CN'));
   return lines;
@@ -520,6 +536,11 @@ export interface BuildWorldbookEntryOptions {
   /** 手机本机保存的用户预发送消息（不进总账，但也是对话里的消息：带时间进可引用编号/最后时间）。 */
   userMessages?: readonly WorldbookUserMessage[];
 }
+
+/** 群聊表头（正文第一处出现，供 AI 对齐格式）。 */
+const CONTACT_TABLE_HEADER = '【联系人表（网名｜姓名｜线上风格）】';
+/** 群聊表头。 */
+const GROUP_TABLE_HEADER = '【群聊表（群名 成员）】';
 
 /**
  * 生成世界书条目全文（§4.3 结构 + §4.6 裁剪）。
@@ -539,16 +560,16 @@ export function buildWorldbookEntryContent(state: CardState, options: BuildWorld
 
   const compose = (
     sections: ModuleSection[],
-    references: ReferencableLine[],
+    references: string[],
     compress: boolean,
   ): string => {
     const parts: string[] = [header];
     parts.push('');
-    parts.push('【联系人表（序号 网名 线上风格；00=我）】');
+    parts.push(CONTACT_TABLE_HEADER);
     parts.push(...contactLines);
     if (groupLines.length > 0) {
       parts.push('');
-      parts.push('【群聊表（聊天编号 群名 成员）】');
+      parts.push(GROUP_TABLE_HEADER);
       parts.push(...groupLines);
     }
     if (sections.length > 0) {
@@ -563,12 +584,12 @@ export function buildWorldbookEntryContent(state: CardState, options: BuildWorld
     }
     parts.push('');
     if (references.length > 0) {
-      parts.push(`【可引用编号（最近 ${references.length} 条；格式：编号 序号 时间 摘要）】`);
+      parts.push('【最近消息（回忆用；新消息时间必须晚于对应聊天的最后一条）】');
       for (const reference of references) {
-        parts.push(compress ? clip(reference.line, 40) : reference.line);
+        parts.push(compress ? clip(reference, 40) : reference);
       }
     } else {
-      parts.push('【可引用编号】暂无（本次不要写 @编号）。');
+      parts.push('【最近消息】暂无。');
     }
     const lastTimes = lastMessageTimeLines(state, userMessages);
     if (lastTimes.length > 0) {
@@ -579,9 +600,10 @@ export function buildWorldbookEntryContent(state: CardState, options: BuildWorld
     return parts.join('\n');
   };
 
-  // ---- 裁剪（§4.6：先砍最旧的模块摘要 → 再砍最旧的可引用编号 → 再压摘要长度） ----
+  // ---- 裁剪（§4.6：先砍最旧的模块摘要 → 再砍最旧的最近消息 → 再压摘要长度） ----
   let sections = moduleSummarySections(state, minFloor, DEFAULT_MODULE_ROWS);
-  let references = referenceLines(state, settings.referenceLimit, userMessages);
+  const allReferences = referenceLines(state, settings.referenceLimit, userMessages);
+  let references = allReferences;
   let text = compose(sections, references, false);
 
   // 1) 砍最旧的模块段（maxFloor 小的先砍；无楼层归属的视为最旧）。

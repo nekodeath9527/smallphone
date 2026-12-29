@@ -26,15 +26,17 @@ import {
   EXTENSION_PROMPT_TYPES,
   resolveSetExtensionPrompt,
   type SetExtensionPromptFn,
-} from '../modules/prompts/inject';
+} from '../platform/extension-prompt';
 import {
   deleteWorldbookEntries,
   findEntryByName,
+  findPromptInsertEntries,
   getCurrentPrimaryWorldbook,
   isWorldbookAvailable,
   canSaveWorldbook,
   readWorldbook,
 } from '../platform/worldbook';
+import { isAutoMessageEntryName } from '../modules/settings/auto-reply-settings';
 
 /** 注入 key（全插件唯一）。 */
 export const CONTEXT_INJECT_KEY = 'smallphone2_data';
@@ -166,7 +168,11 @@ export function getContextInjectStatus(): ContextInjectStatus {
 }
 
 /**
- * 尽力删除旧版本写入角色主世界书的「小手机2数据」条目（每次会话只尝试一次）。
+ * 尽力清理旧版本写进角色主世界书的插件条目（每次会话只尝试一次）：
+ * - 「小手机2数据」（V1.8.x 的世界书回流条目，V1.9.0 起改为直接注入）；
+ * - 「插入世界书提示词」两条（[phone_insert:…]文中插入手机内容格式 / [phone_insert_note]）
+ *   与 [auto_message:…] 主动发消息指令——V1.11.0 起插件不再往世界书写条目，
+ *   这些旧条目里的旧编号格式还会教坏 AI，一并清掉。
  * 失败静默（console 记录）：不影响注入，也不抛错。
  */
 export async function cleanupLegacyWorldbookEntry(): Promise<void> {
@@ -178,10 +184,19 @@ export async function cleanupLegacyWorldbookEntry(): Promise<void> {
     if (!bookName) return;
     const read = await readWorldbook(bookName);
     if (!read.ok) return;
-    const entry = findEntryByName(read.entries, WORLDBOOK_ENTRY_NAME);
-    if (!entry) return;
-    await deleteWorldbookEntries(bookName, [entry.uid]);
-    console.info('[小手机] 已删除旧版写入的世界书条目「小手机2数据」（V1.9.0 起改为插件直接注入上下文）。');
+    const targets: Array<{ uid: number; name: string }> = [];
+    const dataEntry = findEntryByName(read.entries, WORLDBOOK_ENTRY_NAME);
+    if (dataEntry) targets.push({ uid: dataEntry.uid, name: dataEntry.name });
+    const promptInsert = findPromptInsertEntries(read.entries);
+    if (promptInsert.main) targets.push({ uid: promptInsert.main.uid, name: promptInsert.main.name });
+    if (promptInsert.note) targets.push({ uid: promptInsert.note.uid, name: promptInsert.note.name });
+    const autoMessage = read.entries.find(entry => isAutoMessageEntryName(entry.name));
+    if (autoMessage) targets.push({ uid: autoMessage.uid, name: autoMessage.name });
+    if (targets.length === 0) return;
+    await deleteWorldbookEntries(bookName, targets.map(target => target.uid));
+    console.info(
+      `[小手机] 已清理旧版写进世界书的插件条目（${targets.map(target => `「${target.name}」`).join('、')}）；插件不再往世界书写条目。`,
+    );
   } catch (error) {
     console.warn('[小手机] 清理旧世界书条目失败（不影响注入）：', error);
   }

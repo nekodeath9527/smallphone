@@ -2287,31 +2287,24 @@ export function createOutgoingMessageId(now: Date = new Date(), conversation?: {
 /**
  * 把 outbox 条目展开成给 AI 看的可读「我发出的手机消息」文本。
  *
- * V0.2（§2.6 / §9.4）：预发送展开文本保持**纯文本**（不用标签，不会被提示词隐藏剥掉），
- * 但每条自带 20 位编号（行首 `20位编号 正文`），AI 因此能看到我发了什么，并按
- * 「复述转写（强制）」规则原样转写成 `<phone_message>` 块（头行 + 00:正文 行，沿用原编号）：
+ * V1.11：预发送展开文本保持**纯文本**（不用标签，不会被提示词隐藏剥掉），全文不含编号：
  *
  *   【我发出的手机消息】
- *   私聊:0007 主视角:00 时间:21:34
- *   00022509052134000007 00:正文
+ *   私聊:月月 时间:21:34
+ *   00:正文
  *
- * 旧 18 位编号的挂起条目（升级前遗留）保持旧格式展开。
+ * AI 在回复里不要复述它（手机已保存）；带编号的旧展开文本（升级前遗留楼层）仍按旧格式识别。
  */
 export function formatOutgoingMessage(
   entry: Pick<OutboxEntry, 'id' | 'kind' | 'conversationName' | 'text'> & Partial<Pick<OutboxEntry, 'chatCode' | 'sentTime'>>,
 ): string {
   const header = '【我发出的手机消息】';
-  if (isValidMessageId20(entry.id) && entry.chatCode !== undefined && entry.chatCode !== '') {
-    const time = entry.sentTime ?? '';
-    const head = entry.kind === 'group' ? '群聊' : '私聊';
-    const lines = [header, `${head}:${entry.chatCode} 主视角:00${time !== '' ? ` 时间:${time}` : ''}`];
-    lines.push(`${entry.id} 00:${entry.text}`);
-    return lines.join('\n');
-  }
   if (entry.kind === 'group') {
-    return `${header}\n群聊：${entry.conversationName}\n我在群里说：${entry.text}`;
+    const time = entry.sentTime ?? '';
+    return `${header}\n群聊:${entry.conversationName}${time !== '' ? ` 时间:${time}` : ''}\n00:${entry.text}`;
   }
-  return `${header}\n私聊：${entry.conversationName}\n${entry.text}`;
+  const time = entry.sentTime ?? '';
+  return `${header}\n私聊:${entry.conversationName}${time !== '' ? ` 时间:${time}` : ''}\n00:${entry.text}`;
 }
 
 /** 用原生 setter 写值并派发 input/change，让酒馆的输入状态同步（不清空、不提交）。 */

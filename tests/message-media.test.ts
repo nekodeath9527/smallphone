@@ -461,13 +461,13 @@ describe('语音 / 图片出站预发送（沿用 outbox，V0.2 20 位编号展�
     // 本地气泡的 text 与 outbox 展开文本完全一致（同一份正文）。
     expect(localOutgoingBubbles.map(bubble => bubble.text)).toEqual([voiceText, imageText]);
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
-    // 展开文本：纯文本行格式（头行 + 行首 20 位编号 00:正文），AI 按转写规则沿用编号入库。
+    // 展开文本：纯文本行格式（V1.11：头行写会话名，全文不含编号），手机已自动保存。
     expect(textarea.value).toContain('【我发出的手机消息】');
-    expect(textarea.value).toMatch(/私聊:[0-9A-F]{4} 主视角:00 时间:\d{2}:\d{2}/);
-    expect(textarea.value).toMatch(/群聊:[0-9A-F]{4} 主视角:00 时间:\d{2}:\d{2}/);
-    expect(textarea.value).toContain(`${voice.id} 00:[语音 8秒] 怎么还不睡`);
-    expect(textarea.value).toContain(`${image.id} 00:[图片：海边的夕阳](https://cdn.example.com/a.jpg)`);
-    expect(textarea.value).not.toContain('私聊：奈奈'); // 旧格式不再使用
+    expect(textarea.value).toMatch(/私聊:奈奈 时间:\d{2}:\d{2}/);
+    expect(textarea.value).toMatch(/群聊:高二\(3\)班 时间:\d{2}:\d{2}/);
+    expect(textarea.value).toContain('00:[语音 8秒] 怎么还不睡');
+    expect(textarea.value).toContain('00:[图片：海边的夕阳](https://cdn.example.com/a.jpg)');
+    expect(textarea.value).not.toMatch(/私聊:[0-9A-F]{4} 主视角/); // 编号写法不再使用
     expect(localOutgoingBubbles.map(bubble => bubble.status)).toEqual(['expanded', 'expanded']);
     expect(hasOutboxEntry(voice.id!) || hasOutboxEntry(image.id!)).toBe(false);
   });
@@ -482,7 +482,7 @@ describe('语音 / 图片出站预发送（沿用 outbox，V0.2 20 位编号展�
     expect(saved).toContain('[语音 3秒] 刚录的');
     expect(saved).not.toContain('blob:');
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
-    expect(textarea.value).toContain(`${sent.id} 00:[语音 3秒] 刚录的`);
+    expect(textarea.value).toContain('00:[语音 3秒] 刚录的');
     expect(textarea.value).not.toContain('blob:');
 
     // 刷新恢复：气泡仍是语音正文（没有 blob 音频 → UI 回退为模拟播放条）。
