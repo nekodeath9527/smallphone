@@ -46,9 +46,9 @@ afterEach(() => {
 });
 
 describe('哨兵协议（§8）', () => {
-  it('首次保存不写哨兵；再次保存时被删除的对象键在请求里变成哨兵、内存保持干净值；messages 只走聊天文件', async () => {
+  it('首次保存不写哨兵；再次保存时被删除的对象键在请求里变成哨兵、内存保持干净值；聊天级模块一律哨兵删除', async () => {
     const state = phoneStore.state as CardState;
-    // 第一次：带 floors 两个键 + lastDeleted。
+    // 第一次：带 floors 两个键 + lastDeleted（app-content 属于聊天级模块）。
     (state.modules as any)['app-content'] = {
       processed: [],
       floors: { 'c\u00011': { chatId: 'c', floor: 1, messageHash: 'x', blocks: [], updatedAt: 1 } },
@@ -58,8 +58,8 @@ describe('哨兵协议（§8）', () => {
     await saveNow();
     expect(captures).toHaveLength(1);
     const firstPayload = captures[0]!.body as any;
-    expect(firstPayload.data.extensions.smallphone.modules['app-content'].floors['c\u00011']).toBeDefined();
-    // 1.6.0：messages 不再写角色卡；第一次保存就用哨兵删掉旧版误存的 key。
+    // 1.8.0：app-content 与 messages 一样属于聊天文件——角色卡请求里一律哨兵删除。
+    expect(firstPayload.data.extensions.smallphone.modules['app-content']).toBe(UNSET_SENTINEL);
     expect(firstPayload.data.extensions.smallphone.modules.messages).toBe(UNSET_SENTINEL);
     expect(firstPayload.data.extensions.smallphone.modules.messages.records).toBeUndefined();
     // 内存是干净状态（无哨兵）。
@@ -73,15 +73,24 @@ describe('哨兵协议（§8）', () => {
     await saveNow();
     expect(captures).toHaveLength(2);
     const secondPayload = captures[1]!.body as any;
-    expect(secondPayload.data.extensions.smallphone.modules['app-content'].floors).toBe(UNSET_SENTINEL);
-    expect(secondPayload.data.extensions.smallphone.modules['app-content'].lastDeleted).toBe(UNSET_SENTINEL);
+    expect(secondPayload.data.extensions.smallphone.modules['app-content']).toBe(UNSET_SENTINEL);
     expect(secondPayload.data.extensions.smallphone.modules.messages).toBe(UNSET_SENTINEL);
     // 内存/live 对象没有哨兵污染。
     expect((phoneStore.state!.modules as any)['app-content'].floors).toBeUndefined();
     expect((phoneStore.state!.modules as any).messages.lastDeleted).toBeUndefined();
     const liveCharacter = phoneStore.character as any;
-    expect(liveCharacter.data.extensions.smallphone.modules['app-content'].floors).toBeUndefined();
+    expect(liveCharacter.data.extensions.smallphone.modules['app-content']).toBeUndefined();
     expect(liveCharacter.data.extensions.smallphone.modules.messages).toBeUndefined();
+  });
+
+  it('角色级模块（非聊天级）仍走哨兵 diff：删除的对象键在请求里变成哨兵', async () => {
+    const state = phoneStore.state as CardState;
+    (state.modules as any).demo = { old: { x: 1 } };
+    await saveNow();
+    delete (state.modules as any).demo.old;
+    await saveNow();
+    const payload = captures[1]!.body as any;
+    expect(payload.data.extensions.smallphone.modules.demo.old).toBe(UNSET_SENTINEL);
   });
 
   it('数组字段整体替换不写哨兵；嵌套对象键删除在对应路径写哨兵', async () => {

@@ -36,7 +36,7 @@ import {
   encodeMessageId20,
   isValidMessageId20,
 } from './core/phone-protocol';
-import { saveSentUserMessage } from './outgoing-store';
+import { getSentUserMessagesForChat, saveSentUserMessage } from './outgoing-store';
 import { contactSeqByName, upsertChatEntry } from './core/chat-registry';
 import {
   findConflicts,
@@ -1131,7 +1131,7 @@ export interface CaptureTextOptions {
 }
 
 /** 当前酒馆聊天的 id（用于定位手机消息属于哪个聊天/楼层）；取不到时为空字符串。 */
-function readChatId(): string {
+export function readChatId(): string {
   try {
     const context = getContext() as unknown as { chatId?: unknown; getCurrentChatId?: () => unknown };
     const fromState = context.chatId;
@@ -1282,6 +1282,7 @@ export function captureAssistantMessageText(text: string, options: CaptureTextOp
 }
 
 export interface IngestAutoReplyMessagesOptions {
+  pendingIds?: Set<string>;
   /** 消息只写 HH:mm，日期取这一天的本地墙上日期；缺省用当前时间。 */
   date?: number | string | Date;
   /**
@@ -1488,7 +1489,17 @@ export function ingestAutoReplyMessages(
 
   const rawDate: number | string | Date = options.date ?? new Date();
   const date = typeof rawDate === 'number' ? new Date(rawDate) : rawDate instanceof Date ? rawDate : new Date();
-  const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const latest = new Map<string, string>();
+  const pending = [...(options.pendingIds ?? [])].flatMap(id => {
+    const entry = outbox.get(id);
+    const decoded = isValidMessageId20(id) ? decodeMessageId20(id) : null;
+    return entry && decoded ? [{ ...entry, dateTime: decoded.dateTime }] : [];
+  });
+  for (const item of [...records, ...pending, ...getSentUserMessagesForChat(phoneStore.character?.avatar ?? '')]) {
+    if (!isRecord(item) || typeof item.dateTime !== 'string') continue;
+    const key = String(item.kind) + ':' + String(item.conversationName);
+    if (item.dateTime > (latest.get(key) ?? '')) latest.set(key, item.dateTime);
+  }
   let floor = 1;
   if (typeof options.floor === 'number' && Number.isFinite(options.floor)) {
     floor = Math.min(Math.max(Math.floor(options.floor), 1), 0xffff);
@@ -1520,7 +1531,17 @@ export function ingestAutoReplyMessages(
     const lastMinute = lastMinuteOfConversation(lastByKey, row.kind, row.conversationName);
     let minuteOfDay = Number(row.time.slice(0, 2)) * 60 + Number(row.time.slice(3, 5));
     if (minuteOfDay <= lastMinute) minuteOfDay = lastMinute + 1;
-    let hour = Math.floor(minuteOfDay / 60) % 24;
+    const previous = latest.get(key);
+    const stamp = new Date(date);
+    stamp.setHours(0, minuteOfDay, 0, 0);
+    if (previous) {
+      const min = new Date(previous.replace(' ', 'T'));
+      min.setMinutes(min.getMinutes() + 1, 0, 0);
+      if (stamp < min) stamp.setTime(min.getTime());
+    }
+    const day = [stamp.getFullYear(), String(stamp.getMonth()+1).padStart(2,'0'), String(stamp.getDate()).padStart(2,'0')].join('-');
+    minuteOfDay = stamp.getHours() * 60 + stamp.getMinutes();
+    let hour = stamp.getHours();
     let minute = minuteOfDay % 60;
     let second = 0;
 
@@ -1572,6 +1593,7 @@ export function ingestAutoReplyMessages(
       ...(tailAppended ? { tailAppended: true as const, fixedFromText: true as const } : {}),
     };
     records.push(record);
+    latest.set(key, dateTime);
     lastByKey.set(key, { lastMinute: hour * 60 + minute, lastId: id });
     added += 1;
     addedMessages.push({
@@ -1949,6 +1971,7 @@ export function teardownMessageCapture(): void {
 
 /** 临时预发送队列的一条记录（只在本次页面内存里，不持久化）。 */
 export interface OutboxEntry {
+  chatId?: string;
   id: string;
   kind: ConversationKind;
   conversationName: string;
@@ -1964,6 +1987,7 @@ export interface OutboxEntry {
 
 /** 手机上立即显示的本地气泡（仅内存，不写 phoneStore / 角色卡）。 */
 export interface LocalOutgoingBubble {
+  chatId?: string;
   id: string;
   kind: ConversationKind;
   conversationName: string;
@@ -2033,6 +2057,7 @@ export function restoreTransientMessagesFromStorage(): void {
       if (!isOutboxEntryShape(item)) continue;
       const entry: OutboxEntry = {
         id: item.id,
+        chatId: item.chatId,
         kind: item.kind,
         conversationName: item.conversationName,
         text: item.text,
@@ -2042,6 +2067,7 @@ export function restoreTransientMessagesFromStorage(): void {
       if (!localOutgoingBubbles.some(bubble => bubble.id === entry.id)) {
         localOutgoingBubbles.push({
           id: entry.id,
+          chatId: entry.chatId,
           kind: entry.kind,
           conversationName: entry.conversationName,
           text: entry.text,
@@ -2063,8 +2089,9 @@ export function getLocalOutgoingBubbles(
   kind: ConversationKind,
   conversationName: string,
 ): LocalOutgoingBubble[] {
+  const chatId = readChatId();
   return localOutgoingBubbles.filter(
-    bubble => bubble.kind === kind && bubble.conversationName === conversationName,
+    bubble => (!bubble.chatId || bubble.chatId === chatId) && bubble.kind === kind && bubble.conversationName === conversationName,
   );
 }
 
@@ -2106,20 +2133,20 @@ export function getOutboxSize(): number {
  *
  * @param userFloorIndex 酒馆 MESSAGE_SENT 传的用户楼层下标（0 基）；缺省用当前 chat 长度。
  */
-export function markExpandedBubblesSent(userFloorIndex?: number): number {
+export function markExpandedBubblesSent(userFloorIndex?: number, only?: Set<string>): number {
   let count = 0;
   let chatLength = 0;
   let chatId = '';
   try {
     const context = getContext() as unknown as { chat?: unknown[]; chatId?: string };
     chatLength = Array.isArray(context.chat) ? context.chat.length : 0;
-    chatId = typeof context.chatId === 'string' ? context.chatId : '';
+    chatId = readChatId();
   } catch {
     chatLength = 0;
   }
   const avatar = phoneStore.character?.avatar ?? '';
   for (const bubble of localOutgoingBubbles) {
-    if (bubble.status !== 'expanded') continue;
+    if ((bubble.chatId && bubble.chatId !== chatId) || bubble.status !== 'expanded' || (only && !only.has(bubble.id))) continue;
     bubble.status = 'sent';
     count += 1;
     // 手机自己保存一份：只有 20 位编号（V0.2）才保存；旧 18 位预发送没有副本。
@@ -2148,6 +2175,19 @@ export function markExpandedBubblesSent(userFloorIndex?: number): number {
     }
   }
   return count;
+}
+
+/** 手动回复成功后，仅消费请求开始时选中的编号。 */
+export function finishPhoneBatch(ids: Set<string>): void {
+  const textarea = typeof document === 'undefined' ? null : document.querySelector<HTMLTextAreaElement>('#send_textarea');
+  let draft = textarea?.value ?? '';
+  for (const id of ids) draft = draft.split(formatPrefillCode(id)).join('');
+  if (textarea && draft !== textarea.value) setTextareaValue(textarea, draft.trim() ? draft : '');
+  for (const bubble of localOutgoingBubbles) {
+    if (ids.has(bubble.id) && outbox.delete(bubble.id)) bubble.status = 'expanded';
+  }
+  markExpandedBubblesSent(undefined, ids);
+  persistOutbox();
 }
 
 export interface RecallOutgoingResult {
@@ -2233,6 +2273,16 @@ export function createOutgoingMessageId(now: Date = new Date(), conversation?: {
   let candidateTime = now.getTime();
   let id: string;
   if (chatCodeNum !== null) {
+    if (conversation) {
+      const previous = [
+        ...getConversationRecords(conversation.kind, conversation.name),
+        ...getSentUserMessagesForChat(phoneStore.character?.avatar ?? '').filter(m => m.kind === conversation.kind && m.conversationName === conversation.name),
+      ];
+      for (const message of previous) {
+        const stamp = Date.parse(message.dateTime.replace(' ', 'T'));
+        if (Number.isFinite(stamp)) candidateTime = Math.max(candidateTime, stamp + 1000);
+      }
+    }
     id = encodeMessageId20({ dateTime: new Date(candidateTime), floor, chatCode: chatCodeNum });
     for (let attempt = 0; attempt < 120 && (outbox.has(id) || localOutgoingBubbles.some(bubble => bubble.id === id)); attempt += 1) {
       candidateTime += 1000;
@@ -2390,6 +2440,7 @@ export function sendPhoneMessage(
   const audioUrl = isSafeAudioUrl(options.audioUrl) ? options.audioUrl.trim() : '';
   const chatCode = isValidMessageId20(id) ? decodeMessageId20(id)?.chatHex : undefined;
   outbox.set(id, {
+    chatId: readChatId(),
     id,
     kind,
     conversationName,
@@ -2418,6 +2469,7 @@ export function sendPhoneMessage(
   }
 
   localOutgoingBubbles.push({
+    chatId: readChatId(),
     id,
     kind,
     conversationName,
@@ -2454,7 +2506,7 @@ export function expandOutboxTextareaIfNeeded(
   PREFILL_TOKEN_RE.lastIndex = 0;
   const marked = raw.replace(PREFILL_TOKEN_RE, (whole: string, id: string): string => {
     const entry = outbox.get(id);
-    if (entry === undefined) return whole;
+    if (!entry || (entry.chatId && entry.chatId !== readChatId())) return whole;
     // 同一个编号在输入栏里出现多次也只展开一次；后面的重复保留原样。
     if (expandedEntries.some(item => item.id === id)) return whole;
     expandedEntries.push(entry);

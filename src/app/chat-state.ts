@@ -129,6 +129,9 @@ export function currentChatId(): string {
 
 export const LEGACY_MESSAGE_ARCHIVE_KEY = 'smallphone_legacy_messages_v1';
 
+/** V1.8.0：旧版角色卡内容模块的过渡归档键（内容数据迁聊天文件前防丢备份）。 */
+export const LEGACY_CARD_CONTENT_ARCHIVE_KEY = 'smallphone_legacy_card_content_v1';
+
 interface LegacyMessagesLike {
   records: unknown[];
   ignoredIds?: unknown;
@@ -233,6 +236,80 @@ export function archiveLegacyCardMessages(avatar: string, messages: unknown): vo
   writeArchive(archive);
 }
 
+// ============================================================================
+// V1.8.0：旧版角色卡内容模块（非 messages）的过渡归档
+// ============================================================================
+
+interface LegacyCardContentArchive {
+  version: 1;
+  /** avatar -> { 模块名 -> 该模块最后一次从角色卡里见到的数据 } */
+  byAvatar: Record<string, Record<string, unknown>>;
+}
+
+let memoryCardContentArchive: LegacyCardContentArchive | null = null;
+
+function emptyCardContentArchive(): LegacyCardContentArchive {
+  return { version: 1, byAvatar: {} };
+}
+
+function readCardContentArchive(): LegacyCardContentArchive {
+  const storage = getLocalStorageSafe();
+  if (!storage) return memoryCardContentArchive ?? emptyCardContentArchive();
+  try {
+    const raw = storage.getItem(LEGACY_CARD_CONTENT_ARCHIVE_KEY);
+    if (!raw) return emptyCardContentArchive();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.byAvatar)) {
+      return memoryCardContentArchive ?? emptyCardContentArchive();
+    }
+    return parsed as unknown as LegacyCardContentArchive;
+  } catch {
+    return memoryCardContentArchive ?? emptyCardContentArchive();
+  }
+}
+
+function writeCardContentArchive(archive: LegacyCardContentArchive): void {
+  memoryCardContentArchive = archive;
+  const storage = getLocalStorageSafe();
+  if (!storage) return;
+  try {
+    if (Object.keys(archive.byAvatar).length === 0) {
+      storage.removeItem(LEGACY_CARD_CONTENT_ARCHIVE_KEY);
+    } else {
+      storage.setItem(LEGACY_CARD_CONTENT_ARCHIVE_KEY, JSON.stringify(archive));
+    }
+  } catch {
+    // 存储写满/禁用：保留进程内兜底；不阻塞数据迁移主流程。
+  }
+}
+
+/**
+ * 归档角色卡里残留的旧版内容模块数据（迁聊天文件前的防丢备份；不参与显示）。
+ * 同模块多次归档时以本次传入为准（视为最新）。
+ */
+export function archiveLegacyCardContent(avatar: string, moduleKey: string, value: unknown): void {
+  if (typeof moduleKey !== 'string' || moduleKey === '' || !isRecord(value)) return;
+  const key = archiveKey(avatar);
+  const archive = readCardContentArchive();
+  const entry = isRecord(archive.byAvatar[key]) ? archive.byAvatar[key] : {};
+  entry[moduleKey] = cloneJson(value);
+  archive.byAvatar[key] = entry;
+  writeCardContentArchive(archive);
+}
+
+/** 测试/诊断：读取某个角色归档的内容模块（无则 null）。 */
+export function peekLegacyCardContent(avatar: string, moduleKey: string): unknown {
+  const key = archiveKey(avatar);
+  const archive = readCardContentArchive();
+  const entry = archive.byAvatar[key];
+  return isRecord(entry) ? entry[moduleKey] ?? null : null;
+}
+
+/** 测试/诊断：清掉内容归档的进程内兜底（localStorage 里的归档不受影响）。 */
+export function resetLegacyCardContentArchiveMemory(): void {
+  memoryCardContentArchive = null;
+}
+
 function legacyRecordBelongsToChat(record: unknown, chatId: string, chatText: string): boolean {
   if (!isRecord(record)) return false;
   if (typeof record.sourceChatId === 'string' && record.sourceChatId !== '' && record.sourceChatId === chatId) {
@@ -266,7 +343,15 @@ export function takeLegacyMessagesForChat(
   }
   if (matched.length === 0) return null;
 
-  const result: LegacyMessagesLike = { records: matched.map(record => cloneJson(record)) };
+  // 迁入当前聊天：sourceChatId 一律改写为目标聊天——否则删除/对账会把它当成
+  // 「属于其它聊天文件的历史记录」拒绝处理（只读不可删、楼层重生成清不掉）。
+  const result: LegacyMessagesLike = {
+    records: matched.map(record => {
+      const copy = cloneJson(record) as Record<string, unknown>;
+      copy.sourceChatId = chatId;
+      return copy;
+    }),
+  };
   if (Array.isArray(entry.messages.ignoredIds) && entry.messages.ignoredIds.length > 0) {
     result.ignoredIds = entry.messages.ignoredIds.slice();
   }

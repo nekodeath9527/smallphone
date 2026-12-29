@@ -7,9 +7,13 @@
  * - **不写入消息总账 `records` / 角色卡数据**（用户消息不属于 AI 数据；用户楼层也永不入库）；
  * - 保存在本机 localStorage（按角色 avatar 归属），刷新/重开浏览器后手机里仍能看到自己发过的消息；
  * - 世界书回流的「可引用编号」「最后消息时间」会把它们带上（每条都带时间），AI 才知道最新消息时间；
+ *   带上它们的前提是「属于当前聊天」：消息保存时记录了发送时的酒馆 chatId，AI 视野相关
+ *   （世界书回流 / 自动回复 / 内部 AI 回复）一律走 `getSentUserMessagesForChat` 只取当前聊天的
+ *   本机消息，避免开新聊天后旧聊天的消息混进世界书条目或提示词；
  * - 不需要读取酒馆 user 楼层：手机自己保存的副本就是用户消息的唯一来源。
  */
 import { reactive } from 'vue';
+import { getActiveChatId } from '../../platform/tavern';
 import type { ConversationKind } from '../../shared/types';
 
 /** localStorage 键（本机、非角色卡数据）。 */
@@ -209,6 +213,48 @@ export function getSentUserMessagesForConversation(
 export function getSentUserMessagesForCharacter(avatar: string): SentUserMessage[] {
   if (avatar === '') return sentUserMessages.slice();
   return sentUserMessages.filter(item => item.avatar === avatar);
+}
+
+/** 当前酒馆聊天的 chatId（拿不到时为空串；测试/非酒馆环境用 `setOutgoingChatIdForTest` 固定）。 */
+function currentOutgoingChatId(): string {
+  if (outgoingChatIdForTest !== null) return outgoingChatIdForTest;
+  return getActiveChatId();
+}
+
+/** 测试/诊断用：固定「当前聊天」判断（null = 恢复读真实酒馆 chatId）。 */
+let outgoingChatIdForTest: string | null = null;
+export function setOutgoingChatIdForTest(chatId: string | null): void {
+  outgoingChatIdForTest = chatId;
+}
+
+/**
+ * 当前聊天名下的本机保存用户消息（AI 视野用：世界书回流 / 自动回复 / 内部 AI 回复）。
+ * 当前聊天拿不到 chatId 时退化为全部（不丢本机消息；真实酒馆里 chatId 总是存在的）。
+ */
+export function getSentUserMessagesForChat(avatar: string): SentUserMessage[] {
+  const chatId = currentOutgoingChatId();
+  const scoped = getSentUserMessagesForCharacter(avatar);
+  if (chatId === '') return scoped;
+  return scoped.filter(item => item.chatId === chatId);
+}
+
+/**
+ * 升级补写归属：把没有 chatId 的老副本（1.7.0 及更早保存）按「20 位编号出现在当前
+ * 聊天正文里」归属到当前聊天（与消息总账迁移同一匹配思路）。匹配不到的老副本保持
+ * 无归属（不进 AI 视野，但数据不删）。幂等：补写过的副本 chatId 非空，直接跳过。
+ * 由 store 初始化时调用一次。
+ */
+export function adoptSentUserMessagesForChat(avatar: string, chatId: string, chatText: string): number {
+  if (chatId === '' || avatar === '') return 0;
+  let adopted = 0;
+  for (const item of sentUserMessages) {
+    if (item.avatar !== avatar || item.chatId !== '') continue;
+    if (item.id === '' || !chatText.includes(item.id)) continue;
+    item.chatId = chatId;
+    adopted += 1;
+  }
+  if (adopted > 0) persistSentUserMessages();
+  return adopted;
 }
 
 /** 按编号查一条本机保存的用户消息。 */

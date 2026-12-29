@@ -108,7 +108,13 @@ export function loadDisplaySettings(storage: Storage | null = storageOrNull()): 
   try {
     const raw = storage.getItem(DISPLAY_SETTINGS_KEY);
     if (!raw) return { ...DISPLAY_SETTINGS_DEFAULTS };
-    return normalizeDisplaySettings(JSON.parse(raw));
+    const saved = JSON.parse(raw);
+    const settings = normalizeDisplaySettings(saved);
+    if (saved?.tailPreferenceVersion !== 2) {
+      settings.appendToLastMessage = false;
+      settings.chatAppendToLastMessage = false;
+    }
+    return settings;
   } catch {
     return { ...DISPLAY_SETTINGS_DEFAULTS };
   }
@@ -131,7 +137,7 @@ export function persistDisplaySettings(): boolean {
   const storage = storageOrNull();
   if (!storage) return false;
   try {
-    storage.setItem(DISPLAY_SETTINGS_KEY, JSON.stringify(displaySettings));
+    storage.setItem(DISPLAY_SETTINGS_KEY, JSON.stringify({ ...displaySettings, tailPreferenceVersion: 2 }));
     return true;
   } catch {
     return false;

@@ -79,7 +79,7 @@ describe('设置页 · 世界书回流', () => {
     expect(preview).toContain('【小手机2 · 手机消息写法】');
     expect(preview).toContain('01 - 奈奈');
     expect(preview).toContain('000226122421050001');
-    expect(q(root, 'wbs-status-time').textContent).toBe('尚未同步');
+    expect(q(root, 'wbs-status-time').textContent).toBe('尚未注入');
   });
 
   it('保存设置：写 state.settings.worldbookSync 并触发保存', async () => {

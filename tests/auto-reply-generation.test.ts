@@ -41,6 +41,7 @@ vi.mock('../src/app/store', () => ({
 vi.mock('../src/platform/tavern', () => ({
   onTavernEvent: hoisted.onTavernEventMock,
   getContext: hoisted.getContextMock,
+  getActiveChatId: vi.fn(() => 'chat-auto-1'),
   getTavernEvents: vi.fn(() => ({ GENERATION_ENDED: 'generation_ended' })),
   getTavernEventSource: vi.fn(() => ({ on: () => {}, removeListener: () => {} })),
   isTavernAvailable: vi.fn(() => true),

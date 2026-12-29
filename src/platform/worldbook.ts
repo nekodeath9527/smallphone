@@ -824,3 +824,14 @@ export function applyEntryTag(name: string, tag: EntryTagDraft): string {
   if (!built) return base;
   return `${built}${base}`;
 }
+
+/** 当前角色专用提示词可分布在主书和附加书中。 */
+export async function replyBookNames(): Promise<string[]> {
+  const names = new Set([await getCurrentPrimaryWorldbook()]);
+  try {
+    const helper = getTavernHelper();
+    const books = await helper?.getCharLorebooks?.({ type: 'current' });
+    for (const name of books?.additional ?? []) if (typeof name === 'string') names.add(name);
+  } catch { /* 没有助手时仍可使用酒馆原生扫描和主书。 */ }
+  return [...names].filter(Boolean);
+}

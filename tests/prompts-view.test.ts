@@ -8,7 +8,7 @@ import { createApp, nextTick, type App as VueApp } from 'vue';
 import { phoneStore, stopStore } from '../src/app/store';
 import PromptsView from '../src/modules/prompts/View.vue';
 import type { CardState } from '../src/core/card-state';
-import { WORLDBOOK_ENTRY_NAME } from '../src/app/worldbook-content';
+import { CONTEXT_INJECT_KEY } from '../src/app/context-inject';
 
 let app: VueApp | null = null;
 
@@ -83,18 +83,20 @@ describe('提示词界面（V0.2 · 世界书回流预览）', () => {
     vi.useRealTimers();
   });
 
-  it('页面说明指向世界书条目；预览包含条目全文（写法说明 / 联系人 / 可引用编号）', async () => {
+  it('页面说明指向插件注入；预览包含注入全文（写法说明 / 联系人 / 可引用编号）', async () => {
     freshCard();
     const root = await mountView();
-    expect(q(root, 'prompts-v02-note').textContent).toContain(WORLDBOOK_ENTRY_NAME);
-    expect(q(root, 'prompts-v02-note').textContent).toContain('退役');
+    expect(q(root, 'prompts-v02-note').textContent).toContain(CONTEXT_INJECT_KEY);
+    expect(q(root, 'prompts-v02-note').textContent).toContain('不再写进世界书');
+    expect(q(root, 'prompts-v02-note').textContent).toContain('自动删除');
     const preview = q(root, 'prompts-v02-preview').textContent ?? '';
     expect(preview).toContain('【小手机2 · 手机消息写法】');
     expect(preview).toContain('<phone_message>');
     expect(preview).toContain('01 - 奈奈');
     expect(preview).toContain('000226122421050001');
-    // 旧注入 key 不再出现在文案里。
-    expect(q(root, 'prompts-v02-note').textContent).not.toContain('setExtensionPrompt');
+    // 旧版退役的两个注入 key 不再出现在文案里（V1.9 的 setExtensionPrompt 是正常机制）。
+    expect(q(root, 'prompts-v02-note').textContent).not.toContain('smallphone_apps');
+    expect(q(root, 'prompts-v02-note').textContent).not.toContain('「smallphone」');
   });
 
   it('字数统计显示 / 上限；超限时有裁剪提示', async () => {

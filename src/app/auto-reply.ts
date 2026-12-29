@@ -1,3 +1,4 @@
+import { readReplyBackground } from '../platform/reply-background';
 /**
  * 小手机 2 · 自动回复执行（手机内部生成消息；旧版 V6.19 的「自动消息」能力）
  *
@@ -23,7 +24,7 @@ import { getContext, getTavernEvents, isTavernAvailable, onTavernEvent, type Tav
 import { getPhoneModule } from '../modules/registry';
 import { stableContentHash } from '../core/app-content';
 import { ingestAutoReplyMessages } from '../modules/messages/service';
-import { getSentUserMessagesForCharacter } from '../modules/messages/outgoing-store';
+import { getSentUserMessagesForChat } from '../modules/messages/outgoing-store';
 import { readAutoReplySettings, enabledAutoReplyApps } from '../modules/settings/auto-reply-settings';
 import type { AutoReplyAppKey } from '../modules/settings/auto-reply-settings';
 import type { PhoneAppIngestContext } from '../modules/types';
@@ -213,7 +214,7 @@ function collectLastMessageTimes(): string[] {
     const kindLabel = raw.kind === 'group' ? '群聊' : raw.kind === 'peek' ? '偷看' : '私聊';
     consider(kindLabel, str(raw.conversationName), str(raw.time), str(raw.id), str(raw.dateTime));
   }
-  for (const msg of getSentUserMessagesForCharacter(phoneStore.character?.avatar ?? '')) {
+  for (const msg of getSentUserMessagesForChat(phoneStore.character?.avatar ?? '')) {
     consider(msg.kind === 'group' ? '群聊' : '私聊', msg.conversationName, msg.time.slice(0, 5), msg.id, msg.dateTime);
   }
   return [...latest.values()].map(item => `${item.label} 最后 ${item.time}`);
@@ -245,7 +246,7 @@ function collectRecentMessagesWithTime(): string[] {
       text,
     });
   }
-  for (const msg of getSentUserMessagesForCharacter(phoneStore.character?.avatar ?? '')) {
+  for (const msg of getSentUserMessagesForChat(phoneStore.character?.avatar ?? '')) {
     if (msg.text.trim() === '') continue;
     all.push({
       kindLabel: msg.kind === 'group' ? '群聊' : '私聊',
@@ -574,13 +575,18 @@ export async function runAutoReplyGeneration(options: {
   const result: AutoReplyRunResult = { ran: true, addedMessages: 0, wroteDynamic: false, wroteLive: false };
 
   // 一次调用覆盖所有启用 App（view 决定主/副 API 与格式指导）。
+  const chat = readChatId();
+  const background = await readReplyBackground([]);
+  const chatChanged = () => state !== phoneStore.state || chat !== readChatId();
+  if (chatChanged()) return { ...result, error: '聊天已切换。' };
   const ai = await callExternalAi({
     view,
     user: plan.user,
-    system: plan.system,
+    system: [background, plan.system].filter(Boolean).join('\n\n'),
     timeoutMs: AUTO_REPLY_TIMEOUT_MS,
     fetchImpl: options.fetchImpl,
   });
+  if (chatChanged()) return { ...result, error: '聊天已切换。' };
   if (!ai.ok) {
     result.error = ai.error ?? '外部 AI 请求失败。';
     return result;

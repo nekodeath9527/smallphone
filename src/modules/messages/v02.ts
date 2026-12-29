@@ -17,7 +17,7 @@ import { phoneStore, scheduleSave } from '../../app/store';
 import { getContext, onTavernEvent } from '../../platform/tavern';
 import type { CardState } from '../../core/card-state';
 import { markExpandedBubblesSent } from './service';
-import { requestWorldbookSync } from '../../app/worldbook-sync';
+import { requestContextInject } from '../../app/context-inject';
 import {
   decodeMessageId20,
   extractPhoneBlocks,
@@ -823,8 +823,8 @@ export function setupMessageCaptureV02(): () => void {
     const index = typeof args[0] === 'number' && Number.isFinite(args[0]) ? Math.floor(args[0]) : undefined;
     const saved = markExpandedBubblesSent(index);
     if (saved > 0) {
-      // 用户消息带时间进世界书的「可引用编号 / 最后消息时间」→ 立刻回流一次。
-      void requestWorldbookSync();
+      // 用户消息带时间进注入内容的「可引用编号 / 最后消息时间」→ 立刻刷新一次注入。
+      void requestContextInject();
     }
   });
   subscribe('CHAT_CHANGED', () => {

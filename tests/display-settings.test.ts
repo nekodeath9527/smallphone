@@ -89,3 +89,10 @@ describe('显示设置（旧键 phone_display_settings）', () => {
   });
 
 });
+
+it('升级关闭旧尾部追加，保留其他设置和升级后的手动选择', () => {
+  localStorage.setItem(DISPLAY_SETTINGS_KEY, JSON.stringify({ chatAppendToLastMessage: true, appendToLastMessage: true, historyReadCount: 42 }));
+  expect(reloadDisplaySettings()).toMatchObject({ chatAppendToLastMessage: false, appendToLastMessage: false, historyReadCount: 42 });
+  updateDisplaySetting('chatAppendToLastMessage', true);
+  expect(loadDisplaySettings().chatAppendToLastMessage).toBe(true);
+});

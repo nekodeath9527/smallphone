@@ -40,7 +40,7 @@ import { setupAppContentCapture, teardownAppContentCapture } from './app/app-con
 import { disposePhoneAppsPrompt, installPhoneAppsPrompt } from './app/app-prompt';
 import { installChatBodyRender } from './app/chat-body-render';
 import { installPhoneBlockStripper } from './app/prompt-stripper';
-import { installWorldbookSyncEvents } from './app/worldbook-sync';
+import { disposeContextInjection, installContextInjection } from './app/context-inject';
 
 const HOST_ID = 'smallphone-root';
 const WAIT_INTERVAL_MS = 100;
@@ -139,7 +139,7 @@ async function bootstrap(): Promise<void> {
   let stopPrompt: (() => void) | null = null;
   let stopChatBodyRender: (() => void) | null = null;
   let stopPromptStripper: (() => void) | null = null;
-  let stopWorldbookEvents: (() => void) | null = null;
+  let stopContextInject: (() => void) | null = null;
   let stopBeautifyWatch: WatchStopHandle | null = null;
   const eventUnsubscribers: TavernUnsubscribe[] = [];
 
@@ -201,7 +201,7 @@ async function bootstrap(): Promise<void> {
     }
 
     // 提示词注入：V0.2 §4.7 —— 两个 setExtensionPrompt key（smallphone / smallphone_apps）
-    // 已退役，全插件只剩世界书一个注入点（小手机2数据条目，worldbook-sync.ts 静默回流）。
+    // 已退役；V1.9.0 起全插件只保留一个注入点（smallphone2_data，context-inject.ts 直接注入）。
     // 启动时清理一次旧实例可能残留的注入值（1.2.0 及以前版本写入的 key）。
     try {
       disposePhonePrompt();
@@ -227,12 +227,12 @@ async function bootstrap(): Promise<void> {
       console.warn('[小手机] 安装提示词隐藏失败：', error);
     }
 
-    // V0.2 §4.5：GENERATION_ENDED / CHAT_CHANGED 后也触发一次世界书静默回流
-    // （保存防抖路径已在 saveNow 成功后同步；这里兜底 AI 楼层写入后的数据变化）。
+    // V1.9.0 上下文注入：GENERATION_ENDED / CHAT_CHANGED / 新消息事件兜底刷新
+    // （保存防抖路径已在 saveNow 成功后刷新；这里兜底 AI 楼层写入后的数据变化）。
     try {
-      stopWorldbookEvents = installWorldbookSyncEvents();
+      stopContextInject = installContextInjection();
     } catch (error) {
-      console.warn('[小手机] 安装世界书回流事件失败：', error);
+      console.warn('[小手机] 安装上下文注入失败：', error);
     }
   };
 
@@ -274,8 +274,13 @@ async function bootstrap(): Promise<void> {
     stopChatBodyRender = null;
     stopPromptStripper?.();
     stopPromptStripper = null;
-    stopWorldbookEvents?.();
-    stopWorldbookEvents = null;
+    stopContextInject?.();
+    stopContextInject = null;
+    try {
+      disposeContextInjection();
+    } catch (error) {
+      console.warn('[小手机] 卸载上下文注入失败：', error);
+    }
     teardownAppContentCapture();
     stopPreSend?.();
     stopPreSend = null;

@@ -8,7 +8,7 @@ import {
   deleteStoredMessage,
   deleteStoredMessages,
   getPendingUndo,
-  getSentUserMessagesForCharacter,
+  getSentUserMessagesForChat,
   listMessageConflicts,
   removeSentUserMessage,
   resolveMessageConflict,
@@ -59,8 +59,8 @@ const kindOptions: Array<{ value: 'all' | 'private' | 'group'; label: string }> 
   { value: 'group', label: '群聊' },
 ];
 
-/** 当前角色本机保存的用户预发送消息（localStorage；avatar 为空时取全部，与 worldbook-sync 用法一致）。 */
-const localMessages = computed(() => getSentUserMessagesForCharacter(phoneStore.character?.avatar ?? ''));
+/** 当前聊天本机保存的用户预发送消息（localStorage；只看当前聊天，不串其他聊天/角色）。 */
+const localMessages = computed(() => getSentUserMessagesForChat(phoneStore.character?.avatar ?? ''));
 
 // 读取 state.modules.messages.records + 当前角色本机用户消息；删除本机消息走 removeSentUserMessage。
 const model = computed(() =>

@@ -14,8 +14,10 @@ import {
   type TavernCharacter,
 } from '../platform/tavern';
 import type { ModuleId } from '../shared/types';
+import { adoptSentUserMessagesForChat } from '../modules/messages/outgoing-store';
 import {
   CHAT_STATE_SCHEMA_VERSION,
+  archiveLegacyCardContent,
   archiveLegacyCardMessages,
   readChatScopedState,
   saveChatScopedState,
@@ -74,6 +76,44 @@ function isMessagesState(value: unknown): value is { records: unknown[]; [key: s
   return isRecord(value) && Array.isArray(value.records);
 }
 
+/**
+ * V1.8.0：聊天文件承载全部「内容数据」（随聊天生灭），角色卡只保留角色级数据。
+ * - 聊天级（每个聊天独立、新聊天为空）：消息总账、聊天注册表、论坛/动态/直播/邮箱/
+ *   日历/日记/浏览器/地图/音乐/电话/人物/相机、AI 内容块记账（app-content）；
+ * - 角色级（同一张卡所有聊天共用）：联系人/群登记（profile）、素材库（assets）、
+ *   全部设置（settings，含 API/绘图/预设/自动回复/上下文注入参数/显示设置）。
+ * - V1.9.0：不再写世界书条目（改为 context-inject.ts 直接注入提示词）；旧版留在角色卡
+ *   的 `modules.worldbook-sync` 簿记由保存层哨兵删除。
+ */
+const CHAT_SCOPED_MODULE_KEYS: readonly string[] = [
+  'messages',
+  'chats',
+  'forum',
+  'dynamic',
+  'live',
+  'email',
+  'calendar',
+  'diary',
+  'browser',
+  'map',
+  'music',
+  'phone',
+  'utility',
+  'camera',
+  'app-content',
+];
+
+/** 角色卡持久化时保留的顶层 key（profile/assets/settings + updatedAt 等）。 */
+function isCardLevelModuleKey(key: string): boolean {
+  return !CHAT_SCOPED_MODULE_KEYS.includes(key);
+}
+
+/** 模块值是否携带真实内容（空壳不算，不触发归档/迁移）。 */
+function hasMeaningfulModulePayload(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  return Object.keys(value).length > 0;
+}
+
 function hasLegacyMessagePayload(value: unknown): boolean {
   if (!isMessagesState(value)) return false;
   return (
@@ -101,16 +141,19 @@ function readChatTextForLegacyMigration(): string {
 interface AttachChatMessagesResult {
   /** 从旧版归档迁移了消息进当前聊天。 */
   migrated: boolean;
-  /** 角色卡里还有旧版 messages（需要随后保存角色卡，让哨兵删除它）。 */
+  /** 角色卡里还有旧版聊天级模块（需要随后保存角色卡，用哨兵删除它们）。 */
   archivedLegacy: boolean;
 }
 
 /**
- * 给角色卡状态挂上「当前聊天」的消息模块：
- * 1. 聊天文件头 `chat_metadata.smallphone.messages` 已有 → 直接使用；
- * 2. 没有 → 把角色卡里旧版 messages 归档（过渡备份），再按当前 chatId/正文编号
- *    从归档里取回属于本聊天的记录；没有匹配就初始化空 records（新聊天不读旧聊天）；
- * 3. 角色卡里的 messages 不再保留（保存时由 unsetModuleKeys 哨兵删除）。
+ * V1.9.0：给状态挂上「当前聊天」的内容模块（messages + 全部内容数据）。
+ * 数据与聊天绑死：聊天文件里有什么就用什么，读不到就直接清空（不再把角色卡里的
+ * 旧内容迁给当前聊天——1.8.x 的认领迁移废除）：
+ * 1. 聊天文件头 `chat_metadata.smallphone.modules` 里已有的聊天级模块 → 直接进 state；
+ * 2. 角色卡里残留的旧版聊天级模块（1.8.x 及更早存卡）→ 归档备份后从内存清除，
+ *    保存时由哨兵从角色卡删除；**绝不迁给当前聊天**；
+ * 3. messages 沿用 V1.6 规则：聊天文件里有就用；没有则按 sourceChatId/正文编号从
+ *    归档匹配（新聊天匹配不到 → 空总账）。
  */
 function attachChatMessagesToState(
   state: CardState,
@@ -119,38 +162,54 @@ function attachChatMessagesToState(
 ): AttachChatMessagesResult {
   if (!isRecord(state.modules)) state.modules = {};
   const modules = state.modules as Record<string, unknown>;
-  const legacy = modules.messages;
+  // 1) 角色卡里残留的旧版聊天级模块：归档备份 → 从内存清除（不迁移）。
   let archivedLegacy = false;
-  if (hasLegacyMessagePayload(legacy)) {
-    archiveLegacyCardMessages(avatar, legacy);
+  const chatState = readChatScopedState();
+  const storedModules = chatState && isRecord(chatState.modules) ? chatState.modules : null;
+  for (const key of CHAT_SCOPED_MODULE_KEYS) {
+    if (key === 'messages') continue;
+    const legacy = modules[key];
+    if (!hasMeaningfulModulePayload(legacy)) continue;
+    archiveLegacyCardContent(avatar, key, legacy);
+    archivedLegacy = true;
+    // 数据与聊天绑死：卡内旧副本一律清除（新聊天为空；聊天文件里已有的不受影响）。
+    delete modules[key];
+  }
+
+  // 2) messages：聊天文件里有就用聊天文件的；否则按归档匹配迁移（匹配不到 → 空总账）。
+  const storedMessages = storedModules && isMessagesState(storedModules.messages)
+    ? storedModules.messages
+    : null;
+  const legacyMessages = modules.messages;
+  if (hasLegacyMessagePayload(legacyMessages)) {
+    archiveLegacyCardMessages(avatar, legacyMessages);
     archivedLegacy = true;
   }
-
-  const chatState = readChatScopedState();
-  const stored = chatState && isMessagesState(chatState.modules.messages)
-    ? chatState.modules.messages
-    : null;
-  if (stored) {
-    modules.messages = stored;
-    return { migrated: false, archivedLegacy };
+  if (storedMessages) {
+    modules.messages = storedMessages;
+  } else {
+    const migrated = chatId
+      ? takeLegacyMessagesForChat(avatar, chatId, readChatTextForLegacyMigration())
+      : null;
+    modules.messages = migrated ?? { records: [] };
+    if (migrated) archivedLegacy = true;
   }
 
-  const migrated = chatId
-    ? takeLegacyMessagesForChat(avatar, chatId, readChatTextForLegacyMigration())
-    : null;
-  if (migrated) {
-    modules.messages = migrated;
-    return { migrated: true, archivedLegacy };
+  // 3) 其余内容模块：聊天文件里有 → 进 state；没有 → 保持缺省（各模块自己 normalize 空态）。
+  for (const key of CHAT_SCOPED_MODULE_KEYS) {
+    if (key === 'messages') continue;
+    const stored = storedModules && isRecord(storedModules[key]) ? storedModules[key] : null;
+    if (stored) modules[key] = stored;
   }
-
-  modules.messages = { records: [] };
   return { migrated: false, archivedLegacy };
 }
 
-/** 角色卡持久化快照：排除只属于聊天的 messages 模块（不改内存 state）。 */
+/** 角色卡持久化快照：排除全部聊天级模块（不改内存 state）。 */
 function buildCardPersistState(state: CardState): CardState {
   const modules = isRecord(state.modules) ? { ...state.modules } : {};
-  delete (modules as Record<string, unknown>).messages;
+  for (const key of CHAT_SCOPED_MODULE_KEYS) {
+    delete (modules as Record<string, unknown>)[key];
+  }
   return { ...state, modules };
 }
 
@@ -159,7 +218,10 @@ function buildCardKeepaliveState(state: CardState): CardState {
   const persist = buildCardPersistState(state);
   return {
     ...persist,
-    modules: { ...persist.modules, messages: UNSET_SENTINEL },
+    modules: {
+      ...persist.modules,
+      ...Object.fromEntries(CHAT_SCOPED_MODULE_KEYS.map(key => [key, UNSET_SENTINEL])),
+    },
   };
 }
 
@@ -225,14 +287,19 @@ function handleBeforeUnload(event: BeforeUnloadEvent): void {
         keepalive: true,
       });
     }
-    // 聊天级消息尽力写进当前聊天文件头并调用酒馆保存。
+    // 聊天级内容数据（消息 + 全部内容模块）尽力写进当前聊天文件头并调用酒馆保存。
     try {
-      const rawMessages = (toRaw(state) as CardState | null)?.modules?.messages;
-      if (state && isMessagesState(rawMessages) && getActiveChatId()) {
+      const rawModules = (toRaw(state) as CardState | null)?.modules;
+      if (state && isRecord(rawModules) && getActiveChatId()) {
         const chatState = readChatScopedState();
+        const chatModules: Record<string, unknown> = { ...(chatState?.modules ?? {}) };
+        for (const key of CHAT_SCOPED_MODULE_KEYS) {
+          const value = rawModules[key];
+          if (value !== undefined) chatModules[key] = value;
+        }
         void saveChatScopedState({
           schemaVersion: CHAT_STATE_SCHEMA_VERSION,
-          modules: { ...(chatState?.modules ?? {}), messages: rawMessages },
+          modules: chatModules,
           updatedAt: Date.now(),
         }).catch(() => undefined);
       }
@@ -282,6 +349,12 @@ export async function initializeStore(): Promise<void> {
     }
     const loaded = loadCardState(character);
     const attached = attachChatMessagesToState(loaded.state, chatId, character.avatar ?? '');
+    // 本机用户消息老副本（无 chatId）按「编号出现在当前聊天正文」补写归属。
+    try {
+      adoptSentUserMessagesForChat(character.avatar ?? '', chatId, readChatTextForLegacyMigration());
+    } catch {
+      // 补写失败不影响加载。
+    }
     phoneStore.state = loaded.state;
     phoneStore.savedAt = loaded.state.updatedAt || null;
     phoneStore.error = null;
@@ -321,6 +394,12 @@ export async function reloadForCharacter(
     }
     const loaded = loadCardState(character);
     const attached = attachChatMessagesToState(loaded.state, chatId, character.avatar ?? '');
+    // 本机用户消息老副本（无 chatId）按「编号出现在当前聊天正文」补写归属。
+    try {
+      adoptSentUserMessagesForChat(character.avatar ?? '', chatId, readChatTextForLegacyMigration());
+    } catch {
+      // 补写失败不影响加载。
+    }
     phoneStore.state = loaded.state;
     phoneStore.savedAt = loaded.state.updatedAt || null;
     phoneStore.saveError = null;
@@ -353,7 +432,6 @@ export async function saveNow(): Promise<boolean> {
     const rawState = toRaw(state) as CardState;
     const liveChatId = getActiveChatId();
     const trackedChatId = phoneStore.chatId ?? '';
-    const messages = isRecord(rawState.modules) ? rawState.modules.messages : undefined;
 
     if (trackedChatId && liveChatId && trackedChatId !== liveChatId) {
       // 聊天已经切走：绝不能把旧聊天的消息写进新聊天文件。
@@ -362,15 +440,20 @@ export async function saveNow(): Promise<boolean> {
       return false;
     }
 
-    // 先存聊天文件里的消息总账。聊天文件保存失败时**不继续保存角色卡**：
-    // 尤其不能发 messages 哨兵去删掉角色卡里仍存在的旧消息备份，否则会丢消息。
+    // 先存聊天文件里的内容数据（消息总账 + 全部内容模块）。聊天文件保存失败时
+    // **不继续保存角色卡**：尤其不能发哨兵删掉角色卡里仍未迁移的旧数据备份，否则会丢数据。
     const chatId = trackedChatId || liveChatId;
-    if (chatId && isMessagesState(messages)) {
+    if (chatId && isRecord(rawState.modules)) {
       try {
         const chatState = readChatScopedState();
+        const chatModules: Record<string, unknown> = { ...(chatState?.modules ?? {}) };
+        for (const key of CHAT_SCOPED_MODULE_KEYS) {
+          const value = (rawState.modules as Record<string, unknown>)[key];
+          if (value !== undefined) chatModules[key] = toRaw(value as Record<string, unknown>);
+        }
         await saveChatScopedState({
           schemaVersion: CHAT_STATE_SCHEMA_VERSION,
-          modules: { ...(chatState?.modules ?? {}), messages: toRaw(messages) },
+          modules: chatModules,
           updatedAt: Date.now(),
         });
       } catch (error) {
@@ -380,11 +463,11 @@ export async function saveNow(): Promise<boolean> {
     }
 
     try {
-      // 角色卡只保存 profile/assets/其他模块；旧版误存的 messages 用哨兵删除。
+      // 角色卡只保存 profile/assets/settings；聊天级模块一律哨兵删除（含旧版误存的）。
       const persistState = buildCardPersistState(rawState);
       await saveCardState(toRaw(character) as TavernCharacter, rawState, {
         persistState,
-        unsetModuleKeys: ['messages'],
+      unsetModuleKeys: [...CHAT_SCOPED_MODULE_KEYS, 'worldbook-sync'],
       });
     } catch (error) {
       phoneStore.saveError = errorMessage(error);
@@ -394,11 +477,11 @@ export async function saveNow(): Promise<boolean> {
     phoneStore.savedAt = rawState.updatedAt;
     phoneStore.saveError = null;
     hasPendingChanges = false;
-    // V0.2 §4.5 静默回流：保存成功后（与保存防抖同节奏）同步世界书条目。
-    // 指纹没变时内部直接跳过；失败只记日志，不影响保存主流程。
+    // V1.9.0 上下文注入：保存成功后（与保存防抖同节奏）按当前聊天数据刷新注入。
+    // 内容没变时内部直接跳过；失败只记日志，不影响保存主流程。
     try {
-      const { requestWorldbookSync } = await import('./worldbook-sync');
-      void requestWorldbookSync();
+      const { requestContextInject } = await import('./context-inject');
+      void requestContextInject();
     } catch {
       // 动态加载失败不影响保存。
     }

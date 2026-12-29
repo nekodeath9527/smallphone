@@ -33,7 +33,7 @@ import {
   type StoredMessage,
 } from '../service';
 import { displayMessageText, formatTimeFromTimestamp, quoteLabel } from './helpers';
-import { getSentUserMessagesForConversation, type SentUserMessage } from '../outgoing-store';
+import { getSentUserMessagesForChat, type SentUserMessage } from '../outgoing-store';
 import { generateChatReply } from '../reply-generation';
 import {
   buildGroupSpeakingState,
@@ -43,7 +43,6 @@ import {
 } from './group-view';
 import MessageAvatar from './MessageAvatar.vue';
 import MessageKindCard from './MessageKindCard.vue';
-import { isExternalAiConfigured } from '../../../platform/external-ai';
 
 const props = defineProps<{ conversation: ConversationSummary }>();
 
@@ -215,7 +214,9 @@ const items = computed<ChatItem[]>(() => {
   let imageSeq = 0;
 
   // V0.2：手机自己保存的用户预发送消息（不写总账；刷新后仍在手机里显示）。
-  const sentCopies = getSentUserMessagesForConversation(props.conversation.kind, props.conversation.name);
+  // 只显示当前聊天（chatId）的本机消息：同一联系人开新聊天后不串旧聊天记录。
+  const sentCopies = getSentUserMessagesForChat(phoneStore.character?.avatar ?? '')
+    .filter(msg => msg.kind === props.conversation.kind && msg.conversationName === props.conversation.name);
   const recordIds = new Set(records.value.map(record => record.id));
   type MergedEntry =
     | { kind: 'record'; record: StoredMessage; sortKey: string; sortId: string }
@@ -703,7 +704,6 @@ function handleSendVoice(): void {
   void nextTick(() => {
     scrollToBottom();
   });
-  scheduleAutoReplyAfterSend();
 }
 
 // ---- 图片面板：描述（必填）+ 可选 URL；无 URL / 加载失败显示蓝底占位卡 ----
@@ -748,7 +748,6 @@ function handleSendImage(): void {
   void nextTick(() => {
     scrollToBottom();
   });
-  scheduleAutoReplyAfterSend();
 }
 
 // ---- 转账 / 文件 / 位置 / 链接面板（旧版「更多功能」里的其余发送项） ----
@@ -813,7 +812,6 @@ function sendComposed(
   void nextTick(() => {
     scrollToBottom();
   });
-  scheduleAutoReplyAfterSend();
 }
 
 function handleSendTransfer(): void {
@@ -1039,7 +1037,6 @@ function handleSend(): void {
     scrollToBottom();
     inputRef.value?.focus();
   });
-  scheduleAutoReplyAfterSend();
 }
 
 function handleRecall(id: string): void {
@@ -1120,58 +1117,9 @@ const aiReplyLoading = ref(false);
 const aiReplyNotice = ref<{ kind: 'ok' | 'error'; text: string } | null>(null);
 /** 组件卸载后不再写响应式状态（异步回调的 alive 保护）。 */
 let aiReplyAlive = true;
-/** 1.2.0 · 发消息后自动回复的防抖计时器与「未配置 API」只提醒一次标记。 */
-let autoReplyTimer: number | null = null;
-let autoReplyUnconfiguredNotified = false;
+onBeforeUnmount(() => { aiReplyAlive = false; });
 
-onBeforeUnmount(() => {
-  aiReplyAlive = false;
-  if (autoReplyTimer !== null) {
-    clearTimeout(autoReplyTimer);
-    autoReplyTimer = null;
-  }
-});
-
-/** 是否开启「手机内发消息后自动回复」；缺省开启（单独存 state.settings.chatReplyOnSend）。 */
-function chatReplyOnSendEnabled(): boolean {
-  const state = phoneStore.state as unknown as { settings?: Record<string, unknown> } | null;
-  return state?.settings?.chatReplyOnSend !== false;
-}
-
-/**
- * 1.2.0 · 在小手机里发消息后自动调用外部 AI 生成对方回复。
- * - 防抖 800ms（连续发多条只生成一次）；
- * - 关掉开关 / 未配置 API 时不发请求；未配置时只提示一次；
- * - 与手动「AI 回复」共用 loading / notice / 幂等，不会并发重复生成。
- */
-function scheduleAutoReplyAfterSend(): void {
-  if (typeof window === 'undefined') return;
-  if (autoReplyTimer !== null) window.clearTimeout(autoReplyTimer);
-  autoReplyTimer = window.setTimeout(() => {
-    autoReplyTimer = null;
-    if (!aiReplyAlive || aiReplyLoading.value) return;
-    if (!chatReplyOnSendEnabled()) return;
-    const view = props.conversation.kind === 'group' ? 'groupChat' : 'privateChat';
-    if (!isExternalAiConfigured(view)) {
-      if (!autoReplyUnconfiguredNotified) {
-        autoReplyUnconfiguredNotified = true;
-        aiReplyNotice.value = {
-          kind: 'error',
-          text: '未配置外部 API，未自动生成回复。请到「设置 → API 配置」填写并保存。',
-        };
-      }
-      return;
-    }
-    void handleAiReply(true);
-  }, 800);
-}
-
-async function handleAiReply(auto = false): Promise<void> {
-  // 手动点「AI 回复」时取消尚未触发的「发消息后自动回复」，避免同一轮生成两次。
-  if (!auto && autoReplyTimer !== null) {
-    clearTimeout(autoReplyTimer);
-    autoReplyTimer = null;
-  }
+async function handleAiReply(): Promise<void> {
   if (aiReplyLoading.value) return;
   aiReplyLoading.value = true;
   aiReplyNotice.value = null;
@@ -1184,7 +1132,7 @@ async function handleAiReply(auto = false): Promise<void> {
         : result.tailError
           ? `；未追加到正文：${result.tailError}`
           : '';
-      aiReplyNotice.value = { kind: 'ok', text: `${auto ? '已自动生成' : '已生成'} ${result.added} 条回复${tailNote}` };
+      aiReplyNotice.value = { kind: 'ok', text: `已生成 ${result.added} 条回复${tailNote}` };
       await nextTick();
       if (aiReplyAlive) scrollToBottom();
     } else {

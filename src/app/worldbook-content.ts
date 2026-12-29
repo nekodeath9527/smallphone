@@ -12,7 +12,7 @@
  *   且与格式直接相关的事；绝不出现格式里没有要求过的想象性禁令；不写与手机无关的剧情指令。
  */
 import type { CardState } from '../core/card-state';
-import { listChatEntries } from '../modules/messages/core/chat-registry';
+import { findChatEntryByName, listChatEntries } from '../modules/messages/core/chat-registry';
 import { resolvePhoneUserDisplayName } from '../shared/user-name';
 
 /** 世界书条目名（固定）。 */
@@ -160,7 +160,7 @@ export const FORMAT_GUIDE_V02 = [
   '私聊:<聊天编号> 主视角:<序号> 时间:HH:mm',
   '<序号>:<正文>',
   '</phone_message>',
-  '- 聊天编号见下面「群聊表」；私聊聊天编号见联系人行的编号列。对方不在联系人表时写 私聊:新，并在消息行前加一行 名字:<网名>；群聊同理写 群聊:新 + 群名:<群名>，可加 成员:<序号,序号,…>（成员只能是已有序号）。',
+  '- 聊天编号见下面「群聊表」和「联系人表」的编号列（联系人行末尾的 编号:XXXX 就是与该联系人的私聊编号）。对方没有编号列（还没聊过）时写 私聊:新，并在消息行前加一行 名字:<网名>；群聊同理写 群聊:新 + 群名:<群名>，可加 成员:<序号,序号,…>（成员只能是已有序号）。不要自己编 4 位聊天编号。',
   '- 序号 = 联系人角色码（00=我）；20 位消息编号由插件自动分配并写回正文，不要自己编 20 位编号。',
   '- 头行时间必须晚于对应聊天的「最后一条消息时间」（见下面各聊天的时间）。',
   '- 引用已有消息：把「可引用编号」里的编号整段照抄成 @编号；普通 @网名 也可以用。',
@@ -173,7 +173,11 @@ export const FORMAT_GUIDE_V02 = [
 // 联系人表 / 群聊表
 // ---------------------------------------------------------------------------
 
-/** 联系人行：`序号 编号 网名 线上风格`。 */
+/**
+ * 联系人行：`序号 - 网名（线上风格）[编号:私聊聊天编号]`。
+ * 私聊聊天编号从 chats 注册表按「kind=private + 会话名」查；查不到不写编号列
+ * （AI 对没有编号列的联系人写 私聊:新，插件自动对上并分配，不会猜编号）。
+ */
 export function contactTableLines(state: CardState): string[] {
   const lines: string[] = [];
   const user = state.profile?.user;
@@ -192,7 +196,10 @@ export function contactTableLines(state: CardState): string[] {
       const display = nickname !== '' ? nickname : name;
       if (display === '') continue;
       const style = asString(raw.onlineStyle);
-      lines.push(style !== '' ? `${seq} - ${display}（${clip(style, 40)}）` : `${seq} - ${display}`);
+      const entry = findChatEntryByName(state, 'private', display);
+      const codeSuffix = entry !== null ? ` 编号:${entry.chatCode}` : '';
+      const styleText = style !== '' ? `（${clip(style, 40)}）` : '';
+      lines.push(`${seq} - ${display}${styleText}${codeSuffix}`);
     }
   }
   return lines;

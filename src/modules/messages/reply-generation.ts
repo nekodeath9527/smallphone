@@ -1,3 +1,4 @@
+import { readReplyBackground } from '../../platform/reply-background';
 /**
  * 小手机 1.1.0 · 聊天详情页「AI 回复」（旧版 V6.19 ChatDetail「刷新」按钮的
  * `fetchPrivateChatDataFromAi` / `fetchGroupChatDataFromAi` 的一致实现）。
@@ -31,12 +32,12 @@ import {
 } from '../../platform/external-ai';
 import type { ConversationKind } from '../../shared/types';
 import {
-  getConversationRecords,
+  getConversationRecords, finishPhoneBatch, readChatId,
   getLocalOutgoingBubbles,
   ingestAutoReplyMessages,
   linkAppendedMessagesToFloor,
 } from './service';
-import { getSentUserMessagesForConversation } from './outgoing-store';
+import { getSentUserMessagesForChat } from './outgoing-store';
 
 /** 一次「AI 回复」的结果（成功 / 失败都如实返回，绝不抛未捕获异常）。 */
 export interface ChatReplyResult {
@@ -274,30 +275,22 @@ function readContactStyle(conversationName: string): string {
   return '';
 }
 
-/** 我方待发送/已展开/已发送的本地气泡 + 本机保存的用户预发送消息，按时间升序、最多最近 10 条（每条带 HH:mm 时间）。 */
+/** 只把本轮待发消息标为新发言，旧消息归入历史。 */
 function collectMyBubbles(kind: ConversationKind, conversationName: string): string[] {
-  const byId = new Map<string, { createdAt: number; time: string; text: string }>();
-  for (const bubble of getLocalOutgoingBubbles(kind, conversationName)) {
-    const text = bubble.text.trim();
-    if (text === '') continue;
-    byId.set(bubble.id, { createdAt: bubble.createdAt, time: hhmm(new Date(bubble.createdAt)), text });
-  }
-  for (const msg of getSentUserMessagesForConversation(kind, conversationName)) {
-    const text = msg.text.trim();
-    if (text === '') continue;
-    byId.set(msg.id, { createdAt: msg.createdAt, time: msg.time.slice(0, 5), text });
-  }
-  return [...byId.values()]
-    .sort((left, right) => left.createdAt - right.createdAt)
-    .slice(-10)
-    .map(line => `${line.time} ${line.text}`);
+  return getLocalOutgoingBubbles(kind, conversationName)
+    .filter(b => b.status === 'pending')
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map(b => hhmm(new Date(b.createdAt)) + ' ' + b.text.trim());
 }
 
-/** 最近 8 条已入库消息的上下文（`HH:mm 发言人: 正文`，每条都带时间；群聊带发言人）。 */
 function collectRecentContext(kind: ConversationKind, conversationName: string): string[] {
   const records = getConversationRecords(kind, conversationName);
-  // 格式 `HH:mm 发言人: 正文`（私聊发言人即对方网名；群聊带发言人名字）。
-  return records.slice(-8).map(record => `${record.time} ${record.sender}: ${record.text}`);
+  const ids = new Set(records.map(r => r.id));
+  const sent = getSentUserMessagesForChat(phoneStore.character?.avatar ?? '')
+    .filter(m => m.kind === kind && m.conversationName === conversationName && !ids.has(m.id))
+    .map(m => ({ ...m, sender: '我方' }));
+  return [...records, ...sent].sort((a,b) => a.dateTime.localeCompare(b.dateTime))
+    .slice(-18).map(r => r.time + ' ' + r.sender + ': ' + r.text);
 }
 
 function hhmm(now: Date): string {
@@ -397,7 +390,8 @@ function latestRecordTime(kind: ConversationKind, conversationName: string): str
   for (const record of getConversationRecords(kind, conversationName)) {
     candidates.push({ time: record.time, dateTime: record.dateTime ?? '', id: record.id });
   }
-  for (const msg of getSentUserMessagesForConversation(kind, conversationName)) {
+  for (const msg of getSentUserMessagesForChat(phoneStore.character?.avatar ?? '')
+    .filter(item => item.kind === kind && item.conversationName === conversationName)) {
     candidates.push({ time: msg.time.slice(0, 5), dateTime: msg.dateTime, id: msg.id });
   }
   if (candidates.length === 0) return '';
@@ -429,6 +423,9 @@ export async function generateChatReply(
   const nowMs = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
   const now = new Date(nowMs);
 
+  const state = phoneStore.state;
+  const chat = readChatId();
+  const batch = new Set(getLocalOutgoingBubbles(kind, name).filter(b => b.status === 'pending').map(b => b.id));
   const myLines = collectMyBubbles(kind, name);
   const context = collectRecentContext(kind, name);
 
@@ -439,6 +436,19 @@ export async function generateChatReply(
     ? normalizeGroupMembers(readGroupField(name, 'otherMembers'))
     : [];
 
+  const changed = () => state !== phoneStore.state || chat !== readChatId();
+  const stale = { ok: false, added: 0, error: '聊天已切换或消息已撤回，请重新生成。' };
+  const targets = new Set([name, ...mainMembers, ...otherMembers]);
+  const contacts = readProfile().contacts;
+  if (Array.isArray(contacts)) for (const c of contacts) {
+    if (c && (targets.has(c.name) || targets.has(c.nickname))) {
+      if (c.name) targets.add(c.name);
+      if (c.nickname) targets.add(c.nickname);
+    }
+  }
+  const background = await readReplyBackground([name, ...context, ...myLines],
+    kind === 'private' ? '私聊' : '群聊', [...targets]);
+  if (changed()) return stale;
   const result = await callExternalAi({
     view,
     user: buildUserPrompt({
@@ -450,12 +460,13 @@ export async function generateChatReply(
       otherMembers,
       now,
     }),
-    system: buildSystemPrompt(kind, name),
+    system: [background, buildSystemPrompt(kind, name)].filter(Boolean).join('\n\n'),
     timeoutMs: 45_000,
     fetchImpl: options.fetchImpl,
   });
   if (!result.ok) return { ok: false, added: 0, error: result.error ?? '外部 AI 请求失败。' };
 
+  if (changed() || [...batch].some(id => !getLocalOutgoingBubbles(kind, name).some(b => b.id === id && b.status === 'pending'))) return stale;
   const payload = extractJsonPayload(result.text);
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     return { ok: false, added: 0, error: PARSE_ERROR };
@@ -480,12 +491,14 @@ export async function generateChatReply(
   const tailFloor = tailWanted ? resolveAppendTargetFloor() : null;
   const ingest = ingestAutoReplyMessages(blockLines.join('\n'), {
     date: nowMs,
+    pendingIds: batch,
     ...(tailFloor !== null ? { floor: tailFloor, tailAppended: true } : {}),
   });
   if (ingest.added === 0) {
     return { ok: false, added: 0, error: 'AI 返回的消息没有变化（可能与已有消息重复），未入库。' };
   }
 
+  if (batch.size) finishPhoneBatch(batch);
   // 尾部追加：把同一批已入库消息拼成一个已带 20 位编号的 `<phone_message>` 块，直接追加到最后一楼
   // 正文末尾（不再包 `<abphone_tail_7f3c91>`，也不再用 `<chat_history>`）。不开启则完全不动酒馆聊天。
   let appended = false;

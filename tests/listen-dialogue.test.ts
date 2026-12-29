@@ -34,6 +34,7 @@ vi.mock('../src/app/store', () => ({
 }));
 
 vi.mock('../src/platform/tavern', () => ({
+  getActiveChatId: () => '',
   onTavernEvent: hoisted.onTavernEventMock,
   getContext: hoisted.getContextMock,
   getTavernEvents: vi.fn(() => ({ GENERATION_ENDED: 'generation_ended' })),

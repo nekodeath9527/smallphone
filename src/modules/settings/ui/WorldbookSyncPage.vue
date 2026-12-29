@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * 世界书回流（V0.2 §4）
+ * 上下文注入（V1.9.0）
  *
- * 小手机2的全部手机数据静默写进角色世界书的固定条目「小手机2数据」。
- * 本页让用户配置条目位置/深度、楼层窗口、字数上限、可引用条数，
- * 并可预览插件生成的条目全文、查看上次同步状态、手动立即同步。
+ * V1.9.0 起不再写世界书条目：插件把手机状态（写法说明 + 联系人/群表 + 各模块摘要 +
+ * 可引用编号 + 最后消息时间）经 setExtensionPrompt 直接注入提示词，效果等同一条
+ * 常驻世界书条目，内容由插件控制。本页配置注入开关/深度/楼层窗口/字数上限/可引用
+ * 条数，预览注入全文（与实际注入同源），并显示上次注入状态、手动立即注入。
  */
 import { computed, ref } from 'vue';
 import { phoneStore, scheduleSave } from '../../../app/store';
@@ -15,16 +16,14 @@ import {
   DEFAULT_MAX_CHARS,
   DEFAULT_REFERENCE_LIMIT,
   readWorldbookSyncSettings,
-  WORLDBOOK_BOOK_NAME,
-  WORLDBOOK_ENTRY_NAME,
   type WorldbookSyncSettings,
 } from '../../../app/worldbook-content';
 import {
-  getWorldbookSyncStatus,
-  requestWorldbookSync,
-  uninstallWorldbookSyncEvents,
-} from '../../../app/worldbook-sync';
-import { getSentUserMessagesForCharacter } from '../../messages';
+  CONTEXT_INJECT_KEY,
+  getContextInjectStatus,
+  requestContextInject,
+} from '../../../app/context-inject';
+import { getSentUserMessagesForChat } from '../../messages';
 
 const saving = ref(false);
 const syncing = ref(false);
@@ -59,7 +58,7 @@ const preview = computed<string>(() => {
     return buildWorldbookEntryContent(state, {
       chatFloorCount: chatFloorCount.value,
       settings: draft.value,
-      userMessages: getSentUserMessagesForCharacter(phoneStore.character?.avatar ?? ''),
+      userMessages: getSentUserMessagesForChat(phoneStore.character?.avatar ?? ''),
     });
   } catch (err) {
     return `（预览生成失败：${err instanceof Error ? err.message : String(err)}）`;
@@ -69,14 +68,14 @@ const preview = computed<string>(() => {
 const previewChars = computed<number>(() => Array.from(preview.value).length);
 const previewOver = computed<boolean>(() => previewChars.value > draft.value.maxChars);
 
-const syncStatus = computed(() => {
+const injectStatus = computed(() => {
   void phoneStore.state?.updatedAt;
-  return getWorldbookSyncStatus();
+  return getContextInjectStatus();
 });
 
 const statusTimeText = computed<string>(() => {
-  const at = syncStatus.value.updatedAt;
-  if (typeof at !== 'number' || at <= 0) return '尚未同步';
+  const at = injectStatus.value.lastInjectedAt;
+  if (typeof at !== 'number' || at <= 0) return '尚未注入';
   try {
     return new Date(at).toLocaleString('zh-CN', { hour12: false });
   } catch {
@@ -104,7 +103,7 @@ async function save(): Promise<void> {
     if (!state.settings || typeof state.settings !== 'object') state.settings = { enabledModules: {} };
     (state.settings as Record<string, unknown>).worldbookSync = { ...draft.value };
     scheduleSave(0);
-    notice.value = '已保存世界书回流设置；保存成功后会立即按新设置同步条目。';
+    notice.value = '已保存注入设置；保存成功后会立即按新设置刷新注入。';
   } catch (err) {
     error.value = `保存失败：${err instanceof Error ? err.message : String(err)}`;
   } finally {
@@ -112,21 +111,21 @@ async function save(): Promise<void> {
   }
 }
 
-async function syncNow(): Promise<void> {
+async function injectNow(): Promise<void> {
   syncing.value = true;
   notice.value = '';
   error.value = '';
   try {
-    const result = await requestWorldbookSync();
+    const result = await requestContextInject();
     if (result.ok) {
-      notice.value = result.wrote
-        ? `已同步世界书条目「${WORLDBOOK_ENTRY_NAME}」（写入「${result.bookName ?? ''}」）。`
-        : `条目内容没有变化，无需重写（${result.reason ?? 'ok'}）。`;
+      notice.value = result.injected
+        ? `已按当前聊天内容刷新注入（${result.chars ?? 0} 字，key「${CONTEXT_INJECT_KEY}」）。`
+        : `注入内容没有变化，无需重写（${result.reason ?? 'ok'}）。`;
     } else {
-      error.value = result.error ?? '同步世界书条目失败。';
+      error.value = result.error ?? '刷新上下文注入失败。';
     }
   } catch (err) {
-    error.value = `同步失败：${err instanceof Error ? err.message : String(err)}`;
+    error.value = `注入失败：${err instanceof Error ? err.message : String(err)}`;
   } finally {
     syncing.value = false;
   }
@@ -143,42 +142,30 @@ function resetDefaults(): void {
     referenceLimit: DEFAULT_REFERENCE_LIMIT,
   };
 }
-
-void uninstallWorldbookSyncEvents;
-</script>
+ </script>
 
 <template>
   <section class="settings-section sp-wbs-page" data-sp-test="settings-subpage" data-settings-page="worldbook-sync">
     <div v-if="notice" class="settings-notice" data-sp-test="settings-notice" role="status">✅ {{ notice }}</div>
     <div v-if="error" class="settings-notice settings-notice--error" data-sp-test="settings-notice" role="alert">⚠️ {{ error }}</div>
 
-    <div class="settings-detail-subtitle">世界书回流 · 固定条目「{{ WORLDBOOK_ENTRY_NAME }}」</div>
+    <div class="settings-detail-subtitle">上下文注入 · key「{{ CONTEXT_INJECT_KEY }}」</div>
     <p class="sp-hint" data-sp-test="wbs-explain">
-      手机的全部数据（联系人 / 群聊 / 各模块摘要 / 可引用编号 / 最后消息时间）由插件静默写进角色主世界书的固定条目。
-      没有世界书时会自动创建「{{ WORLDBOOK_BOOK_NAME }}」并绑为该角色主书；已有世界书时只更新这一个条目，其余条目不碰。
-      AI 看不到正文里的手机块，世界书条目就是它了解手机状态的唯一来源。
+      V1.9.0 起不再写世界书条目：插件把手机状态（写法说明 / 联系人表 / 群聊表 / 各模块摘要 /
+      可引用编号 / 最后消息时间，只含当前聊天的数据）经酒馆 setExtensionPrompt 直接注入提示词，
+      效果等同一条常驻世界书条目，内容由插件控制。安装时会自动删除旧版写入的「小手机2数据」条目。
+      AI 看不到正文里的手机块，这段注入内容就是它了解手机状态的唯一来源。
     </p>
 
     <div class="sp-card">
       <div class="sp-row">
-        <label class="sp-label" for="wbs-enabled">启用静默回流</label>
+        <label class="sp-label" for="wbs-enabled">启用上下文注入</label>
         <input id="wbs-enabled" v-model="draft.enabled" type="checkbox" data-sp-test="wbs-enabled" />
       </div>
       <div class="sp-row">
-        <label class="sp-label" for="wbs-position">条目位置</label>
-        <select id="wbs-position" v-model="draft.positionType" class="settings-input" data-sp-test="wbs-position">
-          <option value="at_depth">指定深度（at_depth）</option>
-          <option value="after_character_definition">角色定义后</option>
-          <option value="before_character_definition">角色定义前</option>
-        </select>
-      </div>
-      <div class="sp-row">
-        <label class="sp-label" for="wbs-depth">深度 depth</label>
+        <label class="sp-label" for="wbs-depth">注入深度 depth</label>
         <input id="wbs-depth" class="settings-input" type="number" min="0" max="100" data-sp-test="wbs-depth" :value="draft.depth" @input="onNumberField('depth', ($event.target as HTMLInputElement).value, 0, 100)" />
-      </div>
-      <div class="sp-row">
-        <label class="sp-label" for="wbs-order">顺序 order</label>
-        <input id="wbs-order" class="settings-input" type="number" min="0" max="100000" data-sp-test="wbs-order" :value="draft.order" @input="onNumberField('order', ($event.target as HTMLInputElement).value, 0, 100000)" />
+        <span class="sp-hint">注入在聊天末尾附近（system 角色，固定位置）</span>
       </div>
       <div class="sp-row">
         <label class="sp-label" for="wbs-floor">楼层窗口 X</label>
@@ -200,21 +187,21 @@ void uninstallWorldbookSyncEvents;
       <button type="button" class="settings-btn" data-sp-test="wbs-save" :disabled="saving" @click="save">保存设置</button>
       <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="wbs-reset-draft" @click="resetDefaults">恢复默认草稿</button>
       <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="wbs-reload" @click="reloadDraft">重新读取当前设置</button>
-      <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="wbs-sync-now" :disabled="syncing" @click="syncNow">立即同步世界书</button>
+      <button type="button" class="settings-btn settings-btn--ghost" data-sp-test="wbs-sync-now" :disabled="syncing" @click="injectNow">立即注入</button>
     </div>
 
     <div class="sp-card" data-sp-test="wbs-status">
-      <div class="sp-row"><span class="sp-label">上次同步</span><span data-sp-test="wbs-status-time">{{ statusTimeText }}</span></div>
-      <div class="sp-row"><span class="sp-label">写入世界书</span><span data-sp-test="wbs-status-book">{{ syncStatus.bookName || '（尚未确定）' }}</span></div>
-      <div class="sp-row"><span class="sp-label">内容指纹</span><span data-sp-test="wbs-status-fp">{{ syncStatus.fingerprint || '（空）' }}</span></div>
-      <div v-if="syncStatus.lastError" class="sp-row"><span class="sp-label">上次错误</span><span class="sp-error" data-sp-test="wbs-status-error">{{ syncStatus.lastError }}</span></div>
+      <div class="sp-row"><span class="sp-label">上次注入</span><span data-sp-test="wbs-status-time">{{ statusTimeText }}</span></div>
+      <div class="sp-row"><span class="sp-label">注入字数</span><span data-sp-test="wbs-status-chars">{{ injectStatus.lastInjectedChars ?? '（尚未注入）' }}</span></div>
+      <div class="sp-row"><span class="sp-label">对应聊天</span><span data-sp-test="wbs-status-chat">{{ injectStatus.lastInjectedChatId || '（尚未注入）' }}</span></div>
+      <div v-if="injectStatus.lastError" class="sp-row"><span class="sp-label">上次错误</span><span class="sp-error" data-sp-test="wbs-status-error">{{ injectStatus.lastError }}</span></div>
     </div>
 
     <div class="sp-toolbar">
       <div class="sp-toolbar-head">
-        <span class="settings-detail-subtitle">条目全文预览（实现前先过目；实际写入与此一致）</span>
+        <span class="settings-detail-subtitle">注入全文预览（与实际注入同源）</span>
         <span class="sp-hint" data-sp-test="wbs-preview-chars">当前 {{ previewChars }} / {{ draft.maxChars }} 字 · 当前聊天 {{ chatFloorCount }} 楼</span>
-        <span v-if="previewOver" class="sp-dirty" data-sp-test="wbs-preview-over">预览超过上限（保存后写入时会被裁剪）</span>
+        <span v-if="previewOver" class="sp-dirty" data-sp-test="wbs-preview-over">预览超过上限（注入时会被裁剪）</span>
       </div>
       <pre class="sp-preview" data-sp-test="wbs-preview">{{ preview }}</pre>
     </div>

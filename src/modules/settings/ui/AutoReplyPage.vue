@@ -24,9 +24,7 @@ import {
   enabledAutoReplyInserts,
   isAutoMessageEntryName,
   normalizeAutoReplySettings,
-  readChatReplyOnSend,
   readAutoReplySettings,
-  writeChatReplyOnSend,
   writeAutoReplySettings,
   type AutoReplySettings,
 } from '../auto-reply-settings';
@@ -51,8 +49,6 @@ const notice = ref('');
 const dirty = ref(false);
 
 const draft = ref<AutoReplySettings>(defaultAutoReplySettings());
-/** 1.2.0：小手机内发消息后是否自动调用外部 AI 生成对方回复（单独存 state.settings.chatReplyOnSend）。 */
-const replyOnSend = ref(true);
 
 const worldbooks = ref<string[]>([]);
 const primaryName = ref('');
@@ -158,7 +154,6 @@ async function loadWorldbookStatus(): Promise<void> {
 async function initialLoad(): Promise<void> {
   clearNotices();
   draft.value = readAutoReplySettings(phoneStore.state);
-  replyOnSend.value = readChatReplyOnSend(phoneStore.state);
   dirty.value = false;
   await loadWorldbookStatus();
 }
@@ -208,16 +203,10 @@ function saveSettings(): void {
     setError(result.error ?? '保存自动回复设置失败。');
     return;
   }
-  const replyResult = writeChatReplyOnSend(state, replyOnSend.value);
-  if (!replyResult.ok) {
-    setError(replyResult.error ?? '保存「发消息自动回复」开关失败。');
-    return;
-  }
   draft.value = readAutoReplySettings(state);
-  replyOnSend.value = readChatReplyOnSend(state);
   dirty.value = false;
   scheduleSave();
-  setNotice('已保存自动回复设置到角色卡 state.settings.autoReply 与 state.settings.chatReplyOnSend（随角色卡持久化）；世界书条目需点「同步世界书」才会更新。');
+  setNotice('已保存自动回复设置到角色卡 state.settings.autoReply（随角色卡持久化）；世界书条目需点「同步世界书」才会更新。');
 }
 
 async function syncWorldbook(): Promise<void> {
@@ -312,11 +301,9 @@ async function syncWorldbook(): Promise<void> {
     const state = phoneStore.state;
     if (state) {
       const written = writeAutoReplySettings(state, settings);
-      const replyWritten = writeChatReplyOnSend(state, replyOnSend.value);
-      if (written.ok && replyWritten.ok) {
+      if (written.ok) {
         stateSaved = true;
         draft.value = readAutoReplySettings(state);
-        replyOnSend.value = readChatReplyOnSend(state);
         dirty.value = false;
         scheduleSave();
       }
@@ -474,28 +461,10 @@ onMounted(() => {
       </button>
     </div>
 
-    <div class="settings-detail-subtitle">手机内发消息后自动回复（外部 AI）</div>
-    <div class="settings-card sp-toggles">
-      <label class="sp-toggle-row">
-        <span class="sp-toggle-text">
-          <span class="sp-toggle-name">发消息后自动生成回复 <code>chatReplyOnSend</code></span>
-          <span class="sp-toggle-desc">在小手机里发送消息后，自动调用「设置 → API 配置」的外部 AI 生成对方回复（私聊 / 群聊都支持）；关闭后仍可用聊天页的「AI 回复」按钮手动生成。</span>
-        </span>
-        <input
-          v-model="replyOnSend"
-          type="checkbox"
-          class="sp-checkbox"
-          data-sp-test="autoreply-reply-on-send"
-          aria-label="发消息后自动回复"
-          @change="markDirty"
-        />
-      </label>
-    </div>
-
     <p class="settings-tip">
       开关保存到角色卡 <code>state.settings.autoReply</code>（{ enabledApps, insertApps }），随角色卡保存、刷新不丢。「同步世界书」按旧条目名写入当前显示的世界书（默认当前角色主世界书；手选非主世界书时会提示「保存只写这本」）：
       主动发消息条目按开启的应用重命名并生成指令内容；文中插入条目按开启项重命名并启用，已有内容保留不改写（不存在时才创建中性默认内容）。
-      新版主剧情仍由酒馆当前模型生成；本页「主动发消息」开关用于 1.0.0 起的外部 AI 自动回复（酒馆回复结束约 1 秒后触发，或点「立即生成」），「发消息后自动生成回复」用外部 AI 在手机内发消息后立即生成对方回复（单独存 <code>state.settings.chatReplyOnSend</code>，默认开启，未配置 API 时不发请求）。
+      新版主剧情仍由酒馆当前模型生成；本页「主动发消息」开关用于 1.0.0 起的外部 AI 自动回复（酒馆回复结束约 1 秒后触发，或点「立即生成」）。手机聊天里点「发送」只预发送，点右上角「AI 回复」才请求回复。
       世界书条目是否实际生效取决于提示词注入链路。未绑定 / 接口不可用 / 失败时顶部会明确提示。
     </p>
   </section>

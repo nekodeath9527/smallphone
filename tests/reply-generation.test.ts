@@ -24,6 +24,7 @@ const hoisted = vi.hoisted(() => {
       };
     }),
     getContextMock: vi.fn(() => ({
+      getWorldInfoPrompt: async () => ({ worldInfoString: '角色住在海边', worldInfoDepth: [{ entries: ['邻居是医生'] }] }),
       chatId: 'chat-reply-1',
       chat: [{ mes: '剧情正文，无手机内容', is_user: false }],
       eventSource: { on: () => {}, removeListener: () => {} },
@@ -42,6 +43,7 @@ vi.mock('../src/app/store', () => ({
 vi.mock('../src/platform/tavern', () => ({
   onTavernEvent: hoisted.onTavernEventMock,
   getContext: hoisted.getContextMock,
+  getActiveChatId: vi.fn(() => 'chat-reply-1'),
   getTavernEvents: vi.fn(() => ({ GENERATION_ENDED: 'generation_ended' })),
   getTavernEventSource: vi.fn(() => ({ on: () => {}, removeListener: () => {} })),
   isTavernAvailable: vi.fn(() => true),
@@ -223,6 +225,9 @@ describe('generateChatReply · 私聊', () => {
     expect(user).toContain('最后一条消息时间是 02:10');
     expect(user).toContain('"messages"');
     const system = contentOf(bodyOf(fetchImpl), 'system');
+    expect(system).toContain('剧情正文，无手机内容');
+    expect(system).toContain('角色住在海边');
+    expect(system).toContain('邻居是医生');
     expect(system).toContain('角色设定（奈奈）');
     expect(system).toContain('语气软软的');
     expect(system).toContain('贴合人设与剧情');
@@ -620,8 +625,9 @@ describe('ChatDetail · 1.2.0 发消息后自动回复', () => {
     await nextTick();
   }
 
-  it('在手机里发消息后自动调用外部 AI，并提示「已自动生成 N 条回复」', async () => {
+  it('旧开关开启时仍只预发送，手动回复后按发送先后显示', async () => {
     const state = uiState();
+    (state.settings as Record<string, unknown>).chatReplyOnSend = true;
     phoneStore.state = state;
     ui.contacts.push({ id: 'c1', name: '沐遇露', nickname: '奈奈', avatar: '', roleCode: 1, chatBg: '', dynamicBg: '' });
     ensureSendTextarea();
@@ -636,11 +642,20 @@ describe('ChatDetail · 1.2.0 发消息后自动回复', () => {
     const { root, app } = await mountChat(privateConversation());
     try {
       await typeAndSend(root, '在吗？');
-      // 防抖 800ms 后才自动生成
+      await typeAndSend(root, '第二条');
       await new Promise(resolve => setTimeout(resolve, 1200));
       await nextTick();
-      const notice = q(root, 'chat-ai-reply-notice');
-      expect(notice?.textContent).toContain('已自动生成 1 条回复');
+      expect(fetchSpy).not.toHaveBeenCalled();
+      const draft = document.querySelector<HTMLTextAreaElement>('#send_textarea')!;
+      expect(draft.value).toMatch(/\([0-9A-F]{20}\)/);
+      draft.value += '保留草稿';
+      q(root, 'chat-ai-reply')!.click();
+      await flushMicrotasks();
+      expect(draft.value.trim()).toBe('保留草稿');
+      const text = root.textContent ?? '';
+      expect(text.indexOf('在吗？')).toBeGreaterThanOrEqual(0);
+      expect(text.indexOf('第二条')).toBeGreaterThan(text.indexOf('在吗？'));
+      expect(text.indexOf('收到啦')).toBeGreaterThan(text.indexOf('第二条'));
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       const records = getConversationRecords('private', '奈奈');
       expect(records.some(record => record.text === '收到啦')).toBe(true);
