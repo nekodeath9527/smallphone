@@ -29,17 +29,17 @@ function mountTextarea(value = ''): HTMLTextAreaElement {
 
 describe('prefill code formatting', () => {
   it('wraps one code in parentheses', () => {
-    expect(formatPrefillCode(ID1)).toBe(`(${ID1})`);
+    expect(formatPrefillCode(ID1)).toBe(`(message:${ID1})`);
   });
 
   it('appends multiple codes back to back', () => {
-    expect(appendPrefillCode('', ID1)).toBe(`(${ID1})`);
-    expect(appendPrefillCode(`(${ID1})`, ID2)).toBe(`(${ID1})(${ID2})`);
-    expect(appendPrefillCode(`(${ID1})(${ID2})`, ID1)).toBe(`(${ID1})(${ID2})(${ID1})`);
+    expect(appendPrefillCode('', ID1)).toBe(`(message:${ID1})`);
+    expect(appendPrefillCode(`(message:${ID1})`, ID2)).toBe(`(message:${ID1})(message:${ID2})`);
+    expect(appendPrefillCode(`(message:${ID1})(message:${ID2})`, ID1)).toBe(`(message:${ID1})(message:${ID2})(message:${ID1})`);
   });
 
   it('keeps typed text and appends the code on a new line', () => {
-    expect(appendPrefillCode('我自己写的', ID1)).toBe(`我自己写的\n(${ID1})`);
+    expect(appendPrefillCode('我自己写的', ID1)).toBe(`我自己写的\n(message:${ID1})`);
   });
 });
 
@@ -60,7 +60,7 @@ describe('phone prefill outbox (multiple chats)', () => {
     expect(first.ok && second.ok && third.ok).toBe(true);
     expect(first.id).not.toBe(second.id);
     expect(second.id).not.toBe(third.id);
-    expect(textarea.value).toBe(`(${first.id})(${second.id})(${third.id})`);
+    expect(textarea.value).toBe(`(message:${first.id})(message:${second.id})(message:${third.id})`);
     expect(getOutboxSize()).toBe(3);
     expect(localOutgoingBubbles.map(bubble => bubble.status)).toEqual(['pending', 'pending', 'pending']);
   });
@@ -69,7 +69,7 @@ describe('phone prefill outbox (multiple chats)', () => {
     const textarea = mountTextarea();
     const first = sendPhoneMessage('private', '奈奈', '第一条');
     const second = sendPhoneMessage('group', '高二(3)班', '第三条');
-    expect(textarea.value).toBe(`(${first.id})(${second.id})`);
+    expect(textarea.value).toBe(`(message:${first.id})(message:${second.id})`);
 
     const inputEvents: string[] = [];
     textarea.addEventListener('input', () => inputEvents.push(textarea.value));
@@ -93,7 +93,7 @@ describe('phone prefill outbox (multiple chats)', () => {
     expect(textarea.value).toBe(`（普通括号）(${ID1}) (HELLO) 后面的话`);
 
     const sent = sendPhoneMessage('private', '奈奈', '你好');
-    expect(textarea.value).toBe(`（普通括号）(${ID1}) (HELLO) 后面的话\n(${sent.id})`);
+    expect(textarea.value).toBe(`（普通括号）(${ID1}) (HELLO) 后面的话\n(message:${sent.id})`);
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
     expect(textarea.value).toBe(
       `（普通括号）(${ID1}) (HELLO) 后面的话\n\n【我发出的手机消息】\n私聊：奈奈\n你好`,
@@ -226,11 +226,11 @@ describe('phone prefill outbox (multiple chats)', () => {
     const textarea = mountTextarea();
     const first = sendPhoneMessage('private', '奈奈', '发错了');
     const second = sendPhoneMessage('private', '林深见露', '这条保留');
-    expect(textarea.value).toBe(`(${first.id})(${second.id})`);
+    expect(textarea.value).toBe(`(message:${first.id})(message:${second.id})`);
 
     const result = recallOutgoingMessage(first.id!);
     expect(result.ok).toBe(true);
-    expect(textarea.value).toBe(`(${second.id})`);
+    expect(textarea.value).toBe(`(message:${second.id})`);
     expect(getOutboxSize()).toBe(1);
     expect(hasOutboxEntry(first.id!)).toBe(false);
     expect(localOutgoingBubbles.map(bubble => bubble.id)).toEqual([second.id]);
@@ -245,7 +245,7 @@ describe('phone prefill outbox (multiple chats)', () => {
   it('recalls the last pending message and cleans the textarea/storage, keeping typed text', () => {
     const textarea = mountTextarea('我自己先写的');
     const only = sendPhoneMessage('private', '奈奈', '点错了');
-    expect(textarea.value).toBe(`我自己先写的\n(${only.id})`);
+    expect(textarea.value).toBe(`我自己先写的\n(message:${only.id})`);
     expect(recallOutgoingMessage(only.id!).ok).toBe(true);
     expect(textarea.value).toBe('我自己先写的');
     expect(getOutboxSize()).toBe(0);
@@ -253,7 +253,7 @@ describe('phone prefill outbox (multiple chats)', () => {
     expect(sessionStorage.getItem(OUTBOX_STORAGE_KEY)).toBeNull();
 
     const again = sendPhoneMessage('private', '奈奈', '唯一一条');
-    expect(textarea.value).toBe(`我自己先写的\n(${again.id})`);
+    expect(textarea.value).toBe(`我自己先写的\n(message:${again.id})`);
     // 先把前面手打的文字去掉，只留编号时撤回 → 输入栏应清空而不是留空行。
     textarea.value = `(${again.id})`;
     expect(recallOutgoingMessage(again.id!).ok).toBe(true);

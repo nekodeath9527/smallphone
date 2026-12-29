@@ -15,6 +15,7 @@
  */
 import {
   blockTimeWithSequence,
+  encodePhoneId,
   decodeMessageId20,
   encodeMessageId20,
   extractPhoneBlocks,
@@ -57,6 +58,7 @@ export interface DerivedMessage20 {
 
 export interface DerivePhoneBlocksOptions {
   /** 这段文本所在的酒馆楼层（1 开始）。 */
+  clock?: (offset: number) => Date | undefined;
   floor: number;
   /** 楼层日期（'YYYY-MM-DD' / Date；编号时间 = 头行时间 + 该日期）。 */
   date: string | Date;
@@ -147,6 +149,8 @@ export function derivePhoneMessageBlocks(text: string, options: DerivePhoneBlock
   const blocks = extractPhoneBlocks(source).filter(block => block.tag === 'phone_message');
   const usedIds = new Set<string>();
 
+  let lastStamp = -Infinity;
+  let lastHour: number | undefined;
   for (const block of blocks) {
     const parsed = parsePhoneMessageBlock(block.body);
     const derived: DerivedPhoneBlock = { block, parsed, messages: [], rewrittenRaw: null };
@@ -243,7 +247,7 @@ export function derivePhoneMessageBlocks(text: string, options: DerivePhoneBlock
           id = decoded.id;
           dateTime = decoded.dateTime;
           displayTime = decoded.time;
-          messageChatCode = decoded.chatHex;
+          messageChatCode = decoded.chatHex || chatCode;
         }
       }
       if (id === '') {
@@ -263,7 +267,14 @@ export function derivePhoneMessageBlocks(text: string, options: DerivePhoneBlock
         dateTime = `${dateOnly} ${clock}`;
         displayTime = parts.second === 0 ? `${pad2(parts.hour)}:${pad2(parts.minute)}` : clock;
         try {
-          id = encodeMessageId20({ dateTime, floor: options.floor, chatCode: parseInt(chatCode, 16) });
+          const clock = options.clock?.(block.start);
+          if (clock && lastHour !== undefined && clock.getTime() < lastHour) lastStamp = -Infinity;
+          lastHour = clock?.getTime();
+          const stamp = new Date(Math.max(clock?.getTime() ?? Date.parse(dateTime.replace(' ', 'T')), lastStamp + 1000));
+          id = encodePhoneId(stamp, options.floor, parseInt(effectiveSeq,16));
+          const decoded = decodeMessageId20(id)!;
+          dateTime = decoded.dateTime;
+          displayTime = decoded.time;
         } catch (error) {
           options.onIssue?.({
             code: 'id-encode-failed',
@@ -281,6 +292,7 @@ export function derivePhoneMessageBlocks(text: string, options: DerivePhoneBlock
         });
         continue;
       }
+      lastStamp = Date.parse(dateTime.replace(' ', 'T'));
       usedIds.add(id);
 
       derived.messages.push({

@@ -45,6 +45,7 @@ export type ExternalAiFetch = (input: string, init?: { method?: string; headers?
 }>;
 
 export interface ExternalAiCallOptions {
+  signal?: AbortSignal;
   /** 旧版视图 key（data / plotCharacters / privateChat / groupChat / forum / live / email / map / diary / calendar / camera / browser …）。 */
   view: string;
   /** 用户提示（包含要生成的说明与数据上下文）。 */
@@ -225,6 +226,9 @@ export async function callExternalAi(options: ExternalAiCallOptions): Promise<Ex
     : chosen.temperature;
   const timeoutMs = typeof options.timeoutMs === 'number' && options.timeoutMs > 0 ? options.timeoutMs : 60_000;
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const abort = () => controller?.abort();
+  options.signal?.addEventListener("abort", abort, { once: true });
+  if (options.signal?.aborted) abort();
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     let response: Awaited<ReturnType<ExternalAiFetch>>;
@@ -265,6 +269,7 @@ export async function callExternalAi(options: ExternalAiCallOptions): Promise<Ex
     const aborted = typeof (error as { name?: string })?.name === 'string' && (error as { name?: string }).name === 'AbortError';
     return fail(aborted ? `外部 AI 请求超时（${Math.round(timeoutMs / 1000)} 秒）。` : `外部 AI 请求失败：${error instanceof Error ? error.message : String(error)}`);
   } finally {
+    options.signal?.removeEventListener("abort", abort);
     if (timer) clearTimeout(timer);
   }
 }

@@ -256,7 +256,7 @@ describe('generateChatReply · 私聊', () => {
     expect(user).not.toContain('（我方）发送：');
     // 9:5 规范成 09:05
     const stored = getConversationRecords('private', '奈奈');
-    expect(stored[0]!.time).toBe('09:05');
+    expect(stored[0]!.time).toBe('09:00');
   });
 
   it('AI 返回坏 JSON → 固定可读错误，不写状态、不保存', async () => {
@@ -647,7 +647,7 @@ describe('ChatDetail · 1.2.0 发消息后自动回复', () => {
       await nextTick();
       expect(fetchSpy).not.toHaveBeenCalled();
       const draft = document.querySelector<HTMLTextAreaElement>('#send_textarea')!;
-      expect(draft.value).toMatch(/\([0-9A-F]{20}\)/);
+      expect(draft.value).toMatch(/\(message:[0-9A-F]{24}\)/);
       draft.value += '保留草稿';
       q(root, 'chat-ai-reply')!.click();
       await flushMicrotasks();
@@ -803,4 +803,22 @@ describe('generateChatReply · V0.2 §6 尾部追加直接写带编号的 phone_
     expect(added[0]!.tailAppended).toBeUndefined();
     expect('sourceFloor' in added[0]!).toBe(false);
   });
+});
+
+it('中止会取消网络请求，即使模型迟到返回也不入库', async () => {
+  const state = makeState({contacts:[{ name:'沐遇露',nickname:'奈奈',roleCode:1 }]});
+  phoneStore.state = state;
+  records = recordsOf(state);
+  installApiConfig('privateChat');
+  const request = new AbortController();
+  let aborted = false;
+  const mock = makeAiFetch({messages:[{t:'text',c:'迟到的消息',time:'10:00'}]});
+  const result = await generateChatReply('private','奈奈',{signal:request.signal, fetchImpl:async (url,init)=>{
+    request.abort();
+    aborted = !!init?.signal?.aborted;
+    return mock(url,init);
+  }});
+  expect(aborted).toBe(true);
+  expect(result.added).toBe(0);
+  expect(getConversationRecords('private','奈奈')).toHaveLength(0);
 });

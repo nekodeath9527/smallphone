@@ -121,9 +121,9 @@ describe('编号派生 derivePhoneMessageBlocks（§2.2–§2.5）', () => {
     ].join('\n');
     const result = derivePhoneMessageBlocks(text, { floor: 3, date: '2025-09-05' });
     expect(result.messages).toHaveLength(3);
-    expect(result.messages[0]!.id).toBe('00032509052134000007');
-    expect(result.messages[1]!.id).toBe('00032509052134010007');
-    expect(result.messages[2]!.id).toBe('00032509052134020007');
+    expect(result.messages[0]!.id).toBe('000320250905213400000001');
+    expect(result.messages[1]!.id).toBe('000320250905213401000000');
+    expect(result.messages[2]!.id).toBe('000320250905213402000001');
     expect(result.messages[0]!.time).toBe('21:34');
     expect(result.messages[1]!.time).toBe('21:34:01');
     expect(result.messages[0]!.kind).toBe('private');
@@ -147,7 +147,7 @@ describe('编号派生 derivePhoneMessageBlocks（§2.2–§2.5）', () => {
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0]!.chatCode).toBe('001A');
     expect(result.messages[0]!.conversationName).toBe('遇露');
-    expect(result.messages[0]!.id).toBe('0002260102120000001A');
+    expect(result.messages[0]!.id).toBe('000220260102120000000001');
     expect(result.blocks[0]!.rewrittenRaw).toContain('私聊:001A');
     expect(result.blocks[0]!.rewrittenRaw).toContain('名字:遇露');
   });
@@ -166,7 +166,7 @@ describe('编号派生 derivePhoneMessageBlocks（§2.2–§2.5）', () => {
     });
     expect(result.messages[0]!.conversationName).toBe('摄影社');
     expect(result.messages[0]!.kind).toBe('group');
-    expect(result.messages[0]!.id).toBe('0005260102080500000F');
+    expect(result.messages[0]!.id).toBe('000520260102080500000001');
     expect(result.blocks[0]!.rewrittenRaw).toContain('群聊:000F');
   });
 
@@ -206,7 +206,7 @@ describe('编号派生 derivePhoneMessageBlocks（§2.2–§2.5）', () => {
     expect(result.messages[0]!.kind).toBe('peek');
     expect(result.messages[0]!.conversationName).toBe('老猫,遇露');
     // 23:59 首行秒 0。
-    expect(result.messages[0]!.id).toBe('0009250905235900000C');
+    expect(result.messages[0]!.id).toBe('000920250905235900000001');
   });
 
   it('无效块：缺时间 / 坏编号 / 新聊天缺名字 → onIssue、不入库', () => {
@@ -266,7 +266,7 @@ describe('编号派生 derivePhoneMessageBlocks（§2.2–§2.5）', () => {
     expect(result.messages[0]!.seq).toBe('00');
     expect(result.messages[0]!.senderName).toBeNull();
     // 新回复行按头行时间 + 楼层 + 聊天编号派生（同分钟秒 +1）。
-    expect(result.messages[1]!.id).toBe('00042612262150010001');
+    expect(result.messages[1]!.id).toBe('000420261226215001000005');
     expect(result.messages[1]!.seq).toBe('05');
     expect(result.messages[1]!.senderName).toBe('遇露');
   });

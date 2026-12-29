@@ -76,7 +76,7 @@ export function buildSentUserMessageBlock(input: {
 function isSentUserMessageShape(value: unknown): value is SentUserMessage {
   if (!isRecord(value)) return false;
   return (
-    typeof value.id === 'string' && /^[0-9A-F]{20}$/.test(value.id) &&
+    typeof value.id === 'string' && /^(?:[0-9A-F]{24}|[0-9A-F]{20})$/.test(value.id) &&
     typeof value.chatCode === 'string' &&
     (value.kind === 'private' || value.kind === 'group') &&
     typeof value.conversationName === 'string' && value.conversationName !== '' &&
@@ -272,6 +272,16 @@ export function removeSentUserMessage(id: string): boolean {
 }
 
 /** 测试用：清空（含 localStorage）。 */
+export function reconcileSentFloors(chatId: string, avatar: string, move: (floor:number)=>number | undefined) {
+  for (const msg of [...sentUserMessages]) {
+    if (msg.chatId !== chatId || msg.avatar !== avatar) continue;
+    const floor = move(msg.floor);
+    if (floor === undefined) sentUserMessages.splice(sentUserMessages.indexOf(msg),1);
+    else msg.floor = floor;
+  }
+  persistSentUserMessages();
+}
+
 export function resetSentUserMessages(): void {
   sentUserMessages.splice(0, sentUserMessages.length);
   try {

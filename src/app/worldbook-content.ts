@@ -155,15 +155,17 @@ function inFloorWindow(floor: number | null, minFloor: number): boolean {
 
 export const FORMAT_GUIDE_V02 = [
   '【小手机2 · 手机消息写法】',
+  '正文首行必须单独写【时间：YYYY-MM-DD HH时】，填剧情日期和24小时制整点，例如【时间：2026-06-01 15时】。剧情跨小时或跨日时，在变化处先补一行新时间栏，再继续正文和手机模块。',
+  '所有消息编号由插件生成，禁止输出、抄写或引用消息编号。只写会话头和发送者序号、正文。',
   '需要表现手机聊天时，在回复正文里写 <phone_message> 块（可与剧情混排，一次可多块）：',
   '<phone_message>',
   '私聊:<聊天编号> 主视角:<序号> 时间:HH:mm',
   '<序号>:<正文>',
   '</phone_message>',
   '- 聊天编号见下面「群聊表」和「联系人表」的编号列（联系人行末尾的 编号:XXXX 就是与该联系人的私聊编号）。对方没有编号列（还没聊过）时写 私聊:新，并在消息行前加一行 名字:<网名>；群聊同理写 群聊:新 + 群名:<群名>，可加 成员:<序号,序号,…>（成员只能是已有序号）。不要自己编 4 位聊天编号。',
-  '- 序号 = 联系人角色码（00=我）；20 位消息编号由插件自动分配并写回正文，不要自己编 20 位编号。',
-  '- 头行时间必须晚于对应聊天的「最后一条消息时间」（见下面各聊天的时间）。',
-  '- 引用已有消息：把「可引用编号」里的编号整段照抄成 @编号；普通 @网名 也可以用。',
+  '- 序号 = 联系人角色码（00=我）；消息编号由插件自动生成。',
+  '- 头行时间应与最近时间栏一致。',
+  '- 提及他人使用 @网名。',
   '- 语音/图片/转账等标记写在正文最前：[语音 8秒] 文字稿 / [图片：描述] / [转账 12.34] 备注 / [位置 A $ B $ 距离] / [通话 03:21] 备注 等。',
   '- 转写规则：用户楼层里「【我发出的手机消息】」下面的行是用户自己发的，手机已自动保存，不要在回复里重复输出成 <phone_message> 块。',
   '- 其它手机应用内容按 JSON 写进对应标签（内容只写本次新增，不复述旧内容）：<phone_forum> 论坛、<phone_dynamic> 动态、<phone_live_list> 直播广场、<phone_live> 直播间、<phone_calendar> 日程、<phone_diary> 日记、<phone_email> 邮件、<phone_browser> 搜索、<phone_map> 地图快照、<phone_plot_characters> 人物、<phone_music> 音乐、<phone_call> 通话、<phone_listen_together> 一起听。',
@@ -446,7 +448,7 @@ export function referenceLines(
   for (const raw of records) {
     if (!isRecord(raw)) continue;
     const id = asString(raw.id);
-    if (!/^[0-9A-F]{18,20}$/.test(id) || seen.has(id)) continue;
+    if (!/^(?:[0-9A-F]{18,20}|[0-9A-F]{24})$/.test(id) || seen.has(id)) continue;
     const seq = asString(raw.seq);
     const roleCode = typeof raw.roleCode === 'number' && Number.isFinite(raw.roleCode)
       ? Math.max(0, Math.trunc(raw.roleCode)).toString(16).toUpperCase().padStart(2, '0')
@@ -461,7 +463,7 @@ export function referenceLines(
   // 手机本机保存的用户预发送消息（不写总账，但也是对话里的一条消息，带时间可引用）。
   for (const msg of userMessages) {
     const id = asString(msg.id);
-    if (!/^[0-9A-F]{20}$/.test(id) || seen.has(id)) continue;
+    if (!/^(?:[0-9A-F]{24}|[0-9A-F]{20})$/.test(id) || seen.has(id)) continue;
     const time = asString(msg.time);
     const text = asString(msg.text);
     if (time === '' || text === '') continue;

@@ -178,8 +178,8 @@ describe('发送后手机自己保存一份（markExpandedBubblesSent + MESSAGE_
     const textarea = mountTextarea();
     const sent = sendPhoneMessage('private', '遇露', '明天一起去书店吧');
     expect(sent.ok).toBe(true);
-    expect(sent.id).toMatch(/^[0-9A-F]{20}$/);
-    expect(textarea.value).toBe(`(${sent.id})`);
+    expect(sent.id).toMatch(/^[0-9A-F]{24}$/);
+    expect(textarea.value).toBe(`(message:${sent.id})`);
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
     expect(textarea.value).toContain('【我发出的手机消息】');
     expect(textarea.value).toContain(`${sent.id} 00:明天一起去书店吧`);

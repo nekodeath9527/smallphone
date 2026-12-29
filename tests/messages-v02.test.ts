@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  setupMessageCaptureV02,
   buildNumberedFloorText,
   deleteMessageV02,
   finishDeleteV02,
@@ -64,8 +65,8 @@ describe('buildNumberedFloorText（编号写回正文）', () => {
     const next = result.nextFloorText!;
     expect(next).toContain('私聊:0001');
     expect(next).not.toContain('私聊:新');
-    expect(next).toMatch(/00022509052134000001 01:你好/);
-    expect(next).toMatch(/00022509052134010001 00:这是我发的/);
+    expect(next).toMatch(/000220250905213400000001 01:你好/);
+    expect(next).toMatch(/000220250905213401000000 00:这是我发的/);
     expect(next).toContain('剧情开头。');
     expect(next).toContain('剧情结尾。');
     expect(next).toContain('名字:遇露');
@@ -115,7 +116,7 @@ describe('ingestPhoneMessagesV02（入库）', () => {
     const records = recordsOf(phoneStore.state);
     expect(records).toHaveLength(2);
     const first = records[0] as any;
-    expect(first.id).toBe('00012509052134000001');
+    expect(first.id).toBe('000120250905213400000001');
     expect(first.v20).toBe(true);
     expect(first.chatCode).toBe('0001');
     expect(first.seq).toBe('01');
@@ -365,4 +366,24 @@ describe('删除 = 直接删楼层正文（§2.7）', () => {
     expect(deleteMessageV02('zzz').ok).toBe(false);
     expect(deleteMessageV02('00012509052134000001').ok).toBe(false); // 没有楼层
   });
+});
+
+it('时间栏按位置生效，同小时顺延一秒，删除中间层保留后续记录', () => {
+  const handlers = new Map<string, () => void>();
+  Object.assign(mock, { eventSource: { on: (key:string, fn:()=>void) => handlers.set(key, fn), off() {} },
+    eventTypes: { MESSAGE_DELETED: 'deleted' } });
+  const block = (body:string) => '<phone_message>\n私聊:0001 主视角:00 时间:18:55\n01:' + body + '\n</phone_message>';
+  mock.chat.push({mes:'开场'}, {mes:'【时间：2026-02-03 03时】'+block('a')+block('b')+'【时间：2026-02-03 05时】'+block('c')}, {mes:block('d')});
+  const stop = setupMessageCaptureV02();
+  try {
+    ingestPhoneMessagesV02(mock.chat[1]!.mes, {floor:2});
+    ingestPhoneMessagesV02(mock.chat[2]!.mes, {floor:3});
+    expect(recordsOf(phoneStore.state).map(r=>r.time)).toEqual(['03:00','03:00:01','05:00','05:00:01']);
+    mock.chat.splice(1,1);
+    handlers.get('deleted')!();
+    expect(recordsOf(phoneStore.state)).toMatchObject([{text:'d',floor:2,sourceFloor:2}]);
+    mock.chat.pop();
+    handlers.get('deleted')!();
+    expect(recordsOf(phoneStore.state)).toHaveLength(0);
+  } finally { stop(); }
 });

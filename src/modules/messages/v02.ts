@@ -16,7 +16,11 @@
 import { phoneStore, scheduleSave } from '../../app/store';
 import { getContext, onTavernEvent } from '../../platform/tavern';
 import type { CardState } from '../../core/card-state';
-import { markExpandedBubblesSent } from './service';
+import { previousHour, storyHour } from '../../app/story-clock';
+import { displaySettings } from '../../app/display-settings';
+import { ingestPhoneAppContentFromText } from '../../app/app-content-capture';
+import { reconcileSentFloors } from './outgoing-store';
+import { markExpandedBubblesSent, pruneDeletedBubbles } from './service';
 import { requestContextInject } from '../../app/context-inject';
 import {
   decodeMessageId20,
@@ -203,7 +207,7 @@ function rewriteBlockRowsWithIds(blockRaw: string, messages: Array<{ rowLine: nu
     const index = headerLineIndex + offset;
     const line = lines[index] ?? '';
     if (line.trim() === '') continue;
-    if (/^[0-9A-F]{20}\s+/.test(line.trim())) continue; // 已带编号：不再写。
+    if (/^(?:[0-9A-F]{24}|[0-9A-F]{20})\s+/.test(line.trim())) continue; // 已带编号：不再写。
     lines[index] = `${id} ${line.trimStart()}`;
   }
   return lines.join('\n');
@@ -324,7 +328,22 @@ export function ingestPhoneMessagesV02(
   const hasPhoneBlock = text.includes('<phone_message');
   if (!hasPhoneBlock && sourceChatId === '') return empty;
 
+  const previous = previousHour(floor-1);
+  const existingRows = state ? readMessagesModule(state)?.records : [];
+  let lastTime = -Infinity;
+  if (Array.isArray(existingRows)) for (const row of existingRows) {
+    if (!isRecord(row) || typeof row.floor !== 'number' || row.floor >= floor ||
+        typeof row.dateTime !== 'string' || (row.sourceChatId && row.sourceChatId !== sourceChatId)) continue;
+    const value = Date.parse(row.dateTime.replace(' ', 'T'));
+    if (Number.isFinite(value)) lastTime = Math.max(lastTime, value);
+  }
   const derived = derivePhoneMessageBlocks(text, {
+    clock: offset => {
+      if (displaySettings.useRealTime) return new Date();
+      const hour = storyHour(text.slice(0, offset)) ?? previous;
+      if (hour && lastTime >= hour.getTime() && lastTime < hour.getTime()+3600000) return new Date(lastTime+1000);
+      return hour;
+    },
     floor,
     date,
     registerNew: options.dryRun
@@ -813,6 +832,50 @@ export function setupMessageCaptureV02(): () => void {
       console.warn(`[小手机] 无法订阅酒馆事件 ${eventName}（V0.2）：`, error);
     }
   };
+
+  // MESSAGE_DELETED 通常只给新长度。按存活的楼层对象定位中间删除，批量截断也适用。
+  let previous = readChat().slice();
+  let owner = readChatId();
+  const snapshot = () => { previous = readChat().slice(); owner = readChatId(); };
+  for (const event of ['CHAT_CHANGED','MESSAGE_RECEIVED','MESSAGE_SENT','GENERATION_ENDED','MESSAGE_UPDATED']) subscribe(event, snapshot);
+  subscribe('MESSAGE_DELETED', () => {
+    const chat = readChat();
+    const state = phoneStore.state;
+    if (!state || !owner || owner !== readChatId() || previous.length <= chat.length) { snapshot(); return; }
+    const live = new Set(chat);
+    const deleted = new Set<number>();
+    previous.forEach((row,i) => { if (!live.has(row)) deleted.add(i+1); });
+    if (deleted.size !== previous.length - chat.length) {
+      deleted.clear();
+      for (let i = chat.length+1; i <= previous.length; i++) deleted.add(i);
+    }
+    const move = (n:number) => deleted.has(n) ? undefined : n - [...deleted].filter(d => d < n).length;
+    const first = Math.min(...deleted);
+    const end = previous.length;
+    snapshot();
+    const messages = readMessagesModule(state);
+    if (messages && Array.isArray(messages.records)) {
+      messages.records = messages.records.filter(row => {
+        if (!isRecord(row) || (row.sourceChatId && row.sourceChatId !== owner)) return true;
+        const n = row.sourceFloor ?? row.floor;
+        if (typeof n !== 'number') return true;
+        const next = move(n);
+        if (next === undefined) return false;
+        if (typeof row.sourceFloor === 'number') row.sourceFloor = next;
+        row.floor = next;
+        return true;
+      });
+    }
+    reconcileSentFloors(owner, phoneStore.character?.avatar ?? '', move);
+    pruneDeletedBubbles(owner, deleted);
+    for (let floor = end; floor >= first; floor--) ingestPhoneAppContentFromText('', { floor });
+    for (let floor = first; floor <= chat.length; floor++) {
+      const row = chat[floor-1];
+      if (isAssistantMessage(row)) ingestPhoneAppContentFromText(row.mes, { floor });
+    }
+    scheduleSave();
+    void requestContextInject();
+  });
 
   for (const eventName of ['MESSAGE_RECEIVED', 'GENERATION_ENDED', 'CHARACTER_MESSAGE_RENDERED']) {
     subscribe(eventName, (...args: unknown[]) => captureFromEventArgsV02(args));

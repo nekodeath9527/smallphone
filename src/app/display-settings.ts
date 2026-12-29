@@ -30,6 +30,7 @@ export interface DisplaySettings {
   showOnInit: boolean;
   showFloatingButton: boolean;
   appendToLastMessage: boolean;
+  useRealTime: boolean;
   chatAppendToLastMessage: boolean;
   historyReadCount: number;
   emitGenerationEnded: boolean;
@@ -48,6 +49,7 @@ export const DISPLAY_SETTINGS_DEFAULTS: Readonly<DisplaySettings> = {
   showOnInit: true,
   showFloatingButton: true,
   appendToLastMessage: false,
+  useRealTime: false,
   chatAppendToLastMessage: false,
   historyReadCount: 100,
   emitGenerationEnded: false,
@@ -92,6 +94,7 @@ export function normalizeDisplaySettings(raw: unknown): DisplaySettings {
     showOnInit: bool(record.showOnInit, DISPLAY_SETTINGS_DEFAULTS.showOnInit),
     showFloatingButton: bool(record.showFloatingButton, DISPLAY_SETTINGS_DEFAULTS.showFloatingButton),
     appendToLastMessage: bool(record.appendToLastMessage, DISPLAY_SETTINGS_DEFAULTS.appendToLastMessage),
+    useRealTime: bool(record.useRealTime, false),
     chatAppendToLastMessage: bool(record.chatAppendToLastMessage, DISPLAY_SETTINGS_DEFAULTS.chatAppendToLastMessage),
     historyReadCount,
     emitGenerationEnded: bool(record.emitGenerationEnded, DISPLAY_SETTINGS_DEFAULTS.emitGenerationEnded),

@@ -162,7 +162,7 @@ const deleteError = ref<string | null>(null);
 
 /** V0.2 二十位编号消息：删除 = 直接删楼层正文（先正文成功再同步总账）。 */
 function isV02MessageId(id: string): boolean {
-  return /^[0-9A-F]{20}$/.test(id);
+  return /^(?:[0-9A-F]{24}|[0-9A-F]{20})$/.test(id);
 }
 
 /** 两步确认：第一次点「删除」变成「确认删除」，再点一次才真正删除。 */

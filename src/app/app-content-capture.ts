@@ -12,6 +12,9 @@
  *   3. 再把当前正文里的全部有效块重新 ingest。
  * 这样重新生成后的 App 数据只对应最新版本，不会残留旧版本帖子 / 邮件 / 曲目等。
  */
+import { encodePhoneId } from '../modules/messages/core/phone-protocol';
+import { previousHour, storyHour } from './story-clock';
+import { displaySettings } from './display-settings';
 import { phoneStore, scheduleSave } from './store';
 import { readHistoryReadCount } from './display-settings';
 import { parsePhoneAppBlocks, stableContentHash } from '../core/app-content';
@@ -24,6 +27,8 @@ type UnknownRecord = Record<string, unknown>;
 
 /** 楼层账本里记录的一个已消费内容块。 */
 export interface AppContentBlockRef {
+  timestamp?: number;
+  id?: string;
   type: string;
   hash: string;
 }
@@ -95,7 +100,7 @@ function normalizeFloorRecord(raw: unknown): AppContentFloorRecord | null {
   const record = raw as UnknownRecord;
   if (typeof record.chatId !== 'string' || typeof record.floor !== 'number' || !Number.isFinite(record.floor)) return null;
   if (typeof record.messageHash !== 'string') return null;
-  const blocks = Array.isArray(record.blocks) ? record.blocks.filter(isBlockRef).map(block => ({ type: block.type, hash: block.hash })) : [];
+  const blocks = Array.isArray(record.blocks) ? record.blocks.filter(isBlockRef).map(block => ({ type: block.type, hash: block.hash, ...(typeof block.timestamp === "number" ? {timestamp:block.timestamp, id:block.id} : {}) })) : [];
   return {
     chatId: record.chatId,
     floor: Math.floor(record.floor),
@@ -326,6 +331,14 @@ export function ingestPhoneAppContentFromText(
     return result;
   }
 
+  let offset = 0;
+  let hour = previousHour(floor == null ? Infinity : floor - 1);
+  const times = new Map<string, number>();
+  for (const record of Object.values(floors)) {
+    if (record.chatId !== chatId || floor === null || record.floor >= floor) continue;
+    for (const ref of record.blocks) if (ref.timestamp !== undefined)
+      times.set(ref.type, Math.max(times.get(ref.type) ?? -Infinity, ref.timestamp));
+  }
   let lastType: string | undefined;
   for (const block of blocks) {
     if (!block.data) {
@@ -338,12 +351,18 @@ export function ingestPhoneAppContentFromText(
       if (block.error) result.errors.push(`${block.type || '?'}: ${block.error}`);
       continue;
     }
+    const start = text.indexOf(block.raw, offset);
+    hour = storyHour(text.slice(offset, start)) ?? hour;
+    offset = start + block.raw.length;
+    const base = displaySettings.useRealTime ? Date.now() : hour?.getTime() ?? new Date(2000,0,1).getTime();
+    const priorTime = times.get(block.type) ?? -Infinity;
+    const timestamp = hour && base + 3600000 <= priorTime ? base : Math.max(base, priorTime + 1000);
+    times.set(block.type, timestamp);
     const fingerprint = blockFingerprint(chatId, floor, block.type, block.hash);
     if (processed.has(fingerprint)) {
       result.skipped += 1;
       continue;
     }
-    const timestampAttr = Number(block.attrs.timestamp);
     const context = {
       type: block.type,
       attrs: block.attrs,
@@ -351,7 +370,7 @@ export function ingestPhoneAppContentFromText(
       floor,
       messageHash,
       blockHash: block.hash,
-      timestamp: Number.isFinite(timestampAttr) && timestampAttr > 1_000_000_000_000 ? timestampAttr : Date.now(),
+      timestamp,
     };
     let accepted = false;
     for (const module of phoneModules) {
@@ -370,7 +389,11 @@ export function ingestPhoneAppContentFromText(
     }
     result.applied += 1;
     appliedTypes.push(block.type);
-    appliedBlocks.push({ type: block.type, hash: block.hash });
+    const role = Number(block.data.roleCode);
+    const id = floor && floor > 0 && floor <= 65535
+      ? encodePhoneId(new Date(timestamp), floor, Number.isInteger(role) && role >= 0 && role <= 65535 ? role : 0)
+      : undefined;
+    appliedBlocks.push({ type: block.type, hash: block.hash, timestamp, id });
     processed.add(fingerprint);
     changed = true;
     ledgerChanged = true;

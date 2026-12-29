@@ -451,13 +451,13 @@ describe('语音 / 图片出站预发送（沿用 outbox，V0.2 20 位编号展�
     const voice = sendPhoneMessage('private', '奈奈', voiceText);
     const image = sendPhoneMessage('group', '高二(3)班', imageText);
     expect(voice.ok && image.ok).toBe(true);
-    expect(textarea.value).toBe(`(${voice.id})(${image.id})`);
+    expect(textarea.value).toBe(`(message:${voice.id})(message:${image.id})`);
     expect(getUnreadCount('private', '奈奈')).toBe(0);
     expect(getTotalUnreadCount()).toBe(0);
 
     // V0.2：编号为 20 位（楼层 + 时间 + 聊天编号）。
-    expect(voice.id).toMatch(/^[0-9A-F]{20}$/);
-    expect(image.id).toMatch(/^[0-9A-F]{20}$/);
+    expect(voice.id).toMatch(/^[0-9A-F]{24}$/);
+    expect(image.id).toMatch(/^[0-9A-F]{24}$/);
     // 本地气泡的 text 与 outbox 展开文本完全一致（同一份正文）。
     expect(localOutgoingBubbles.map(bubble => bubble.text)).toEqual([voiceText, imageText]);
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);

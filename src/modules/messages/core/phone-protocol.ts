@@ -214,6 +214,7 @@ export interface EncodeMessage20Input {
 
 /** `decodeMessageId20` 的解析结果。 */
 export interface DecodedMessageId20 {
+  roleCode?: number;
   /** 规范化后的 20 位编号（与输入完全一致，全大写）。 */
   id: string;
   /** 楼层号（十进制数值）。 */
@@ -291,8 +292,21 @@ export function encodeMessageId20(
  * 解析并校验 20 位消息编号。非法编号（长度不对、含小写、楼层 0000、聊天编号 0000、
  * 日期/时间不存在等）一律返回 null，不抛错。
  */
+// 新消息使用 YYYYMMDDHHmmssSS，SS 为百分秒。会话编号独立保存在记录及块头。
+export function encodePhoneId(date: Date, floor: number, role: number): string {
+  assertIntegerInRange('role', role, 0, 0xffff);
+  const base = encodeMessageId20(date, floor, 1);
+  return base.slice(0,4) + '20' + base.slice(4,16) +
+    String(Math.floor(date.getMilliseconds()/10)).padStart(2,'0') +
+    role.toString(16).toUpperCase().padStart(4,'0');
+}
+
 export function decodeMessageId20(id: string): DecodedMessageId20 | null {
   if (typeof id !== 'string') return null;
+  if (/^[0-9A-F]{4}20[0-9]{14}[0-9A-F]{4}$/.test(id)) {
+    const parsed = decodeMessageId20(id.slice(0,4) + id.slice(6,18) + '0001');
+    return parsed && { ...parsed, id, chatHex: '', chatCode: 0, roleCode: parseInt(id.slice(-4),16) };
+  }
   const match = MESSAGE20_RE.exec(id);
   if (!match) return null;
 
@@ -542,7 +556,7 @@ const HEADER_KV_RE = /(主视角|时间|名字|群名|成员)\s*[:：]\s*([^\s]+
 /** 消息行：`序号:正文`。 */
 const ROW_RE = /^([0-9A-Fa-f]{1,2})\s*[:：]\s*(.*)$/;
 /** 已写回编号的消息行：`20位编号 序号:正文`（编号固定阶段由插件写入正文）。 */
-const FIXED_ROW_RE = /^([0-9A-F]{20})\s+([0-9A-Fa-f]{1,2})\s*[:：]\s*(.*)$/;
+const FIXED_ROW_RE = /^((?:[0-9A-F]{24}|[0-9A-F]{20}))\s+([0-9A-Fa-f]{1,2})\s*[:：]\s*(.*)$/;
 
 function normalizeHexToken(value: string, width: number): string | null {
   if (!/^[0-9A-Fa-f]+$/.test(value)) return null;

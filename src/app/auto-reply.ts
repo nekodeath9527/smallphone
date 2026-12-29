@@ -1,3 +1,4 @@
+import { phoneNow } from './story-clock';
 import { readReplyBackground } from '../platform/reply-background';
 /**
  * 小手机 2 · 自动回复执行（手机内部生成消息；旧版 V6.19 的「自动消息」能力）
@@ -533,11 +534,11 @@ function buildIngestContext(type: string, payload: UnknownRecord): PhoneAppInges
   return {
     type,
     attrs: {},
-    chatId: '',
-    floor: null,
+    chatId: readChatId(),
+    floor: readChat().length || null,
     messageHash: '',
     blockHash: stableContentHash(JSON.stringify(payload)),
-    timestamp: Date.now(),
+    timestamp: phoneNow().getTime(),
   };
 }
 
@@ -598,7 +599,7 @@ export async function runAutoReplyGeneration(options: {
     return result;
   }
 
-  const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
+  const now = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : phoneNow().getTime();
   const clock = new Date(now).toTimeString().slice(0, 5);
   const buckets = bucketItems(items, keys);
   const privateNames = knownPrivateNames();

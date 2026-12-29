@@ -23,6 +23,7 @@
 /** 已核对的事件 key -> 酒馆原始事件名（当 eventTypes 缺失时作为兜底）。 */
 export const TAVERN_EVENT_NAMES = {
   CHAT_CHANGED: 'chat_id_changed',
+  MESSAGE_DELETED: 'message_deleted',
   CHARACTER_EDITED: 'character_edited',
   CHARACTER_DELETED: 'characterDeleted',
   CHARACTER_RENAMED: 'character_renamed',

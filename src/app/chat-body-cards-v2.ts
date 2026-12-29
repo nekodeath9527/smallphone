@@ -612,7 +612,7 @@ export function appendModuleBodyCustom(doc: Doc, parent: HTMLElement, block: Cha
 /** 从正文里拆出 `@20位编号` 引用与普通 @网名（引用 token 从正文里拿掉，单独渲染成小条）。 */
 function splitQuotes(textValue: string): { body: string; quotes: string[] } {
   const quotes: string[] = [];
-  const body = textValue.replace(/@([0-9A-F]{20})(?![0-9A-F])/g, (_whole, id: string) => {
+  const body = textValue.replace(/@((?:[0-9A-F]{24}|[0-9A-F]{20}))(?![0-9A-F])/g, (_whole, id: string) => {
     if (!quotes.includes(id)) quotes.push(id);
     return '';
   }).replace(/\s+/g, ' ').trim();

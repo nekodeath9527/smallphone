@@ -221,10 +221,10 @@ describe('runAutoReplyGeneration', () => {
     expect('sourceChatId' in first).toBe(false);
     expect('sourceFloor' in first).toBe(false);
     // 同一分钟的两条私聊编号不同（秒位顺延）且有序。V0.2 编号 = 楼层(4) + 时间(12) + 聊天编号(4)，共 20 位。
-    expect(second.id).toHaveLength(20);
-    expect(second.id).toMatch(/^[0-9A-F]{20}$/);
+    expect(second.id).toHaveLength(24);
+    expect(second.id).toMatch(/^[0-9A-F]{24}$/);
     expect(second.id.slice(0, 4)).toBe(first.id.slice(0, 4));
-    expect(second.id.slice(16, 20)).toBe(first.id.slice(16, 20));
+    expect(second.id.slice(-4)).toBe(first.id.slice(-4));
     expect(records.map(record => record.id)).toEqual([...records.map(record => record.id)].sort());
     const group = byText.get('周末去书店吗')!;
     expect(group).toMatchObject({ kind: 'group', conversationName: '高二(3)班', sender: '张鹏', unread: true });
@@ -357,12 +357,12 @@ describe('ingestAutoReplyMessages（消息模块内部导出）', () => {
     expect(result.messages.map(item => item.sender)).toEqual(['露露', '张鹏', '露露']);
     expect(result.messages.map(item => item.type)).toEqual(['private', 'group', 'private']);
     for (const item of result.messages) {
-      expect(item.id).toMatch(/^[0-9A-F]{20}$/);
+      expect(item.id).toMatch(/^[0-9A-F]{24}$/);
       expect(item.chatCode).toMatch(/^[0-9A-F]{4}$/);
       expect(item.text).not.toBe('');
     }
     const records = recordsOf(phoneStore.state!);
-    expect(records.map(record => record.time)).toEqual(['20:00', '20:01', '20:02']);
+    expect(records.map(record => record.time)).toEqual(['20:00', '20:00', '20:00:01']);
     expect(records.every(record => record.unread === true)).toBe(true);
     expect(records.every(record => !('sourceChatId' in record) && !('sourceFloor' in record))).toBe(true);
     // V0.2：内部生成的联系人消息必须用发送者自己的角色码（不能是 00=我），否则聊天详情会当「我」靠右显示。

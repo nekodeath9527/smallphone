@@ -115,14 +115,14 @@ describe('app content capture', () => {
     expect(missing).toMatchObject({ applied: 0, blocks: 0 });
   });
 
-  it('V0.2：新协议标签不带属性，timestamp 回退到当前时间', () => {
+  it('V0.2：新协议标签使用上方剧情时间栏', () => {
     ingestPhoneAppContentFromText(
-      '<phone_forum>{"title":"带属性"}</phone_forum>',
+      '【时间：2025-10-01 03时】<phone_forum>{"title":"带属性"}</phone_forum>',
       { chatId: 'x', floor: 9 },
     );
     expect(calls).toHaveLength(1);
     expect(calls[0]!.attrs).toEqual({});
-    expect(calls[0]!.timestamp).toBeGreaterThan(1_600_000_000_000);
+    expect(calls[0]!.timestamp).toBe(new Date(2025,9,1,3).getTime());
     expect(calls[0]!.floor).toBe(9);
   });
 });

@@ -1,3 +1,4 @@
+import { phoneNow } from '../../app/story-clock';
 import { readReplyBackground } from '../../platform/reply-background';
 /**
  * 小手机 1.1.0 · 聊天详情页「AI 回复」（旧版 V6.19 ChatDetail「刷新」按钮的
@@ -55,6 +56,7 @@ export interface ChatReplyResult {
 }
 
 export interface ChatReplyOptions {
+  signal?: AbortSignal;
   /** 注入 fetch（测试用）；缺省 globalThis.fetch。 */
   fetchImpl?: ExternalAiFetch;
   /** 当前时间（毫秒时间戳）；缺省 Date.now()。 */
@@ -122,6 +124,7 @@ function normalizeReplyItem(raw: unknown): ParsedReply | null {
   const type = asTrimmedText(record.t).toLowerCase();
   if (type !== '' && !REPLY_TYPES.has(type)) return null;
   let text = asTrimmedText(record.c);
+  if (type === 'sticker' && text && !/^[【[]/.test(text)) text = '[表情：' + text + ']';
   if (text === '') return null;
   // 单条消息只能占一行：换行压成空格（与消息总账的“一行消息”规则一致）。
   text = text.replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').replace(/\s+/g, ' ').trim();
@@ -375,7 +378,8 @@ function buildUserPrompt(input: {
   lines.push([
     '输出要求：只输出一个 JSON 对象，不要输出解释、Markdown 围栏以外的任何多余文本。',
     'JSON 结构：{"messages":[{"t":"text","c":"正文","time":"HH:mm"},…],"emotion":"可选","state":"可选"}。',
-    'messages 为 1 到 3 条；禁止输出我方（用户）发出的消息；每条的 time 用两位 HH:mm，且必须比已有消息晚。',
+    '禁止输出消息编号，由插件自动生成。messages 为 1 到 3 条；禁止输出我方（用户）发出的消息；每条的 time 用两位 HH:mm，且必须比已有消息晚。',
+    '可用表情包名称：' + (phoneStore.state?.assets?.stickers ?? []).map(s => s.name).slice(0,100).join('、'),
     `t 允许：text / voice / sticker / image / poke / transfer / file / location / link / news / call-ended；写法与手机正文一致：voice 用 c="…[语音 8秒] 转写"（或直接把标记写进 c），sticker 用 c="[表情：名称]"，image 用 c="[图片：描述]"，其余类型把对应标记直接写进 c。`,
     kind === 'group'
       ? '群聊每条还要写 "sender":"发言人网名"（必须是名单里的成员）。'
@@ -420,7 +424,7 @@ export async function generateChatReply(
   const name = typeof conversationName === 'string' ? conversationName.trim() : '';
   if (name === '') return { ok: false, added: 0, error: '当前会话无效，请返回聊天列表重新进入。' };
 
-  const nowMs = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now();
+  const nowMs = typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : phoneNow().getTime();
   const now = new Date(nowMs);
 
   const state = phoneStore.state;
@@ -448,7 +452,7 @@ export async function generateChatReply(
   }
   const background = await readReplyBackground([name, ...context, ...myLines],
     kind === 'private' ? '私聊' : '群聊', [...targets]);
-  if (changed()) return stale;
+  if (changed() || options.signal?.aborted) return stale;
   const result = await callExternalAi({
     view,
     user: buildUserPrompt({
@@ -462,8 +466,10 @@ export async function generateChatReply(
     }),
     system: [background, buildSystemPrompt(kind, name)].filter(Boolean).join('\n\n'),
     timeoutMs: 45_000,
+    signal: options.signal,
     fetchImpl: options.fetchImpl,
   });
+  if (options.signal?.aborted) return stale;
   if (!result.ok) return { ok: false, added: 0, error: result.error ?? '外部 AI 请求失败。' };
 
   if (changed() || [...batch].some(id => !getLocalOutgoingBubbles(kind, name).some(b => b.id === id && b.status === 'pending'))) return stale;

@@ -33,11 +33,12 @@ import {
 } from './core';
 import {
   decodeMessageId20,
-  encodeMessageId20,
+  encodePhoneId,
   isValidMessageId20,
 } from './core/phone-protocol';
 import { getSentUserMessagesForChat, saveSentUserMessage } from './outgoing-store';
-import { contactSeqByName, upsertChatEntry } from './core/chat-registry';
+import { phoneNow } from '../../app/story-clock';
+import { findChatEntryByName, contactSeqByName, upsertChatEntry } from './core/chat-registry';
 import {
   findConflicts,
   planConflictResolution,
@@ -174,6 +175,8 @@ function stringArray(value: unknown): string[] {
 }
 
 function compareById(left: StoredMessage, right: StoredMessage): number {
+  if (left.floor !== right.floor) return left.floor - right.floor;
+  if (left.dateTime !== right.dateTime) return left.dateTime.localeCompare(right.dateTime);
   if (left.id < right.id) return -1;
   if (left.id > right.id) return 1;
   return 0;
@@ -1484,7 +1487,7 @@ export function ingestAutoReplyMessages(
     if (existing === undefined || id > existing.lastId) {
       lastByKey.set(key, { lastMinute: Number.isFinite(minute) ? minute : -1, lastId: id });
     }
-    if (id.length === 20) usedIds.add(id);
+    if (isValidMessageId20(id)) usedIds.add(id);
   }
 
   const rawDate: number | string | Date = options.date ?? new Date();
@@ -1506,7 +1509,7 @@ export function ingestAutoReplyMessages(
   } else {
     try {
       const context = getContext();
-      floor = Math.min(Math.max(Array.isArray(context.chat) ? context.chat.length + 1 : 1, 1), 0xffff);
+      floor = Math.min(Math.max(Array.isArray(context.chat) ? context.chat.length : 1, 1), 0xffff);
     } catch {
       floor = 1;
     }
@@ -1526,50 +1529,20 @@ export function ingestAutoReplyMessages(
     if (!upsert.ok || !upsert.entry) continue;
     const chatCode = upsert.entry.chatCode;
 
-    // 时间顺延：必须晚于会话最后一条（含本批已入库的）。
-    const key = `${row.kind}:${row.conversationName}`;
-    const lastMinute = lastMinuteOfConversation(lastByKey, row.kind, row.conversationName);
-    let minuteOfDay = Number(row.time.slice(0, 2)) * 60 + Number(row.time.slice(3, 5));
-    if (minuteOfDay <= lastMinute) minuteOfDay = lastMinute + 1;
+    const key = row.kind + ':' + row.conversationName;
     const previous = latest.get(key);
     const stamp = new Date(date);
-    stamp.setHours(0, minuteOfDay, 0, 0);
-    if (previous) {
-      const min = new Date(previous.replace(' ', 'T'));
-      min.setMinutes(min.getMinutes() + 1, 0, 0);
-      if (stamp < min) stamp.setTime(min.getTime());
-    }
-    const day = [stamp.getFullYear(), String(stamp.getMonth()+1).padStart(2,'0'), String(stamp.getDate()).padStart(2,'0')].join('-');
-    minuteOfDay = stamp.getHours() * 60 + stamp.getMinutes();
-    let hour = stamp.getHours();
-    let minute = minuteOfDay % 60;
-    let second = 0;
-
-    // 编号冲突：秒 +1（满 60 顺延下一分钟）。
-    let id = '';
-    for (let attempt = 0; attempt < 180; attempt += 1) {
-      const timeText = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
-      try {
-        id = encodeMessageId20({ dateTime: `${day} ${timeText}`, floor, chatCode: parseInt(chatCode, 16) });
-      } catch {
-        break;
-      }
-      if (!usedIds.has(id)) break;
-      second += 1;
-      if (second >= 60) { second = 0; minute += 1; if (minute >= 60) { minute = 0; hour = (hour + 1) % 24; } }
-    }
-    if (id === '' || usedIds.has(id)) continue;
-    usedIds.add(id);
-
-    const displayTime = second === 0
-      ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
-      : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
-    const dateTime = `${day} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
-    // V0.2：发送者序号 = 发言人自己的角色码（00=我）。联系人/群成员的消息不能用 00，
-    // 否则聊天详情按「seq 00 = 我」把它显示到我方右侧气泡里。
+    if (previous) stamp.setTime(Math.max(stamp.getTime(), Date.parse(previous.replace(' ', 'T')) + 1000));
     const seq = internalSenderSeq(state, row.sender);
     const roleCode = parseInt(seq, 16);
-
+    let id = encodePhoneId(stamp, floor, roleCode);
+    while (usedIds.has(id)) {
+      stamp.setSeconds(stamp.getSeconds()+1);
+      id = encodePhoneId(stamp, floor, roleCode);
+    }
+    usedIds.add(id);
+    const { time: displayTime, dateTime } = decodeMessageId20(id)!;
+    const hour = stamp.getHours(), minute = stamp.getMinutes();
     const record: Record<string, unknown> = {
       id,
       kind: row.kind,
@@ -1611,6 +1584,7 @@ export function ingestAutoReplyMessages(
   if (added > 0) {
     // 记录按编号升序（20 位在前的旧 18 位记录保持稳定）。
     records.sort((left, right) => {
+      if (isRecord(left) && isRecord(right) && typeof left.dateTime === 'string' && typeof right.dateTime === 'string' && left.dateTime !== right.dateTime) return left.dateTime.localeCompare(right.dateTime);
       const l = isRecord(left) && typeof left.id === 'string' ? left.id : '';
       const r = isRecord(right) && typeof right.id === 'string' ? right.id : '';
       return l < r ? -1 : l > r ? 1 : 0;
@@ -1987,6 +1961,7 @@ export interface OutboxEntry {
 
 /** 手机上立即显示的本地气泡（仅内存，不写 phoneStore / 角色卡）。 */
 export interface LocalOutgoingBubble {
+  floor?: number;
   chatId?: string;
   id: string;
   kind: ConversationKind;
@@ -2058,6 +2033,7 @@ export function restoreTransientMessagesFromStorage(): void {
       const entry: OutboxEntry = {
         id: item.id,
         chatId: item.chatId,
+        chatCode: item.chatCode, sentTime: item.sentTime,
         kind: item.kind,
         conversationName: item.conversationName,
         text: item.text,
@@ -2156,10 +2132,11 @@ export function markExpandedBubblesSent(userFloorIndex?: number, only?: Set<stri
     const floor = typeof userFloorIndex === 'number' && Number.isFinite(userFloorIndex) && userFloorIndex >= 0
       ? Math.floor(userFloorIndex) + 1
       : Math.max(chatLength, decoded.floor);
+    bubble.floor = floor;
     try {
       saveSentUserMessage({
         id: bubble.id,
-        chatCode: decoded.chatHex,
+        chatCode: decoded.chatHex || findChatEntryByName(phoneStore.state, bubble.kind === 'group' ? 'group' : 'private', bubble.conversationName)?.chatCode || '',
         kind: bubble.kind,
         conversationName: bubble.conversationName,
         text: bubble.text,
@@ -2181,7 +2158,7 @@ export function markExpandedBubblesSent(userFloorIndex?: number, only?: Set<stri
 export function finishPhoneBatch(ids: Set<string>): void {
   const textarea = typeof document === 'undefined' ? null : document.querySelector<HTMLTextAreaElement>('#send_textarea');
   let draft = textarea?.value ?? '';
-  for (const id of ids) draft = draft.split(formatPrefillCode(id)).join('');
+  for (const id of ids) draft = draft.split(formatPrefillCode(id)).join('').split('(' + id + ')').join('');
   if (textarea && draft !== textarea.value) setTextareaValue(textarea, draft.trim() ? draft : '');
   for (const bubble of localOutgoingBubbles) {
     if (ids.has(bubble.id) && outbox.delete(bubble.id)) bubble.status = 'expanded';
@@ -2216,8 +2193,8 @@ export function recallOutgoingMessage(id: string): RecallOutgoingResult {
   try {
     if (typeof document !== 'undefined') {
       const textarea = document.querySelector<HTMLTextAreaElement>('#send_textarea');
-      if (textarea && typeof textarea.value === 'string' && textarea.value.includes(formatPrefillCode(id))) {
-        let next = textarea.value.split(formatPrefillCode(id)).join('');
+      if (textarea && typeof textarea.value === 'string' && (textarea.value.includes(formatPrefillCode(id)) || textarea.value.includes('(' + id + ')'))) {
+        let next = textarea.value.split(formatPrefillCode(id)).join('').split('(' + id + ')').join('');
         next = next.trim() === '' ? '' : next.replace(/\s+$/, '');
         setTextareaValue(textarea, next);
       }
@@ -2254,7 +2231,7 @@ export function createOutgoingMessageId(now: Date = new Date(), conversation?: {
     chatLength = 0;
   }
   const maxFloor = 0xffff;
-  const floor = Math.min(Math.max(Math.floor(chatLength) + 1, 1), maxFloor);
+  const floor = Math.min(Math.max(Math.floor(chatLength), 1), maxFloor);
 
   // 会话聊天编号：注册表分配（只登记编号映射，不新建联系人/群）。
   let chatCodeNum: number | null = null;
@@ -2283,10 +2260,15 @@ export function createOutgoingMessageId(now: Date = new Date(), conversation?: {
         if (Number.isFinite(stamp)) candidateTime = Math.max(candidateTime, stamp + 1000);
       }
     }
-    id = encodeMessageId20({ dateTime: new Date(candidateTime), floor, chatCode: chatCodeNum });
-    for (let attempt = 0; attempt < 120 && (outbox.has(id) || localOutgoingBubbles.some(bubble => bubble.id === id)); attempt += 1) {
+    id = encodePhoneId(new Date(candidateTime), floor, 0);
+    const occupied = new Set([
+      ...outbox.keys(), ...localOutgoingBubbles.map(b => b.id),
+      ...getSentUserMessagesForChat(phoneStore.character?.avatar ?? '').map(b => b.id),
+      ...getMessageRecords().map(b => b.id),
+    ]);
+    while (occupied.has(id)) {
       candidateTime += 1000;
-      id = encodeMessageId20({ dateTime: new Date(candidateTime), floor, chatCode: chatCodeNum });
+      id = encodePhoneId(new Date(candidateTime), floor, 0);
     }
     return id;
   }
@@ -2371,13 +2353,26 @@ export interface SendPhoneMessageOptions {
 }
 
 /** 预发送编码在酒馆输入栏里的写法：一个 20 位（或旧 18 位）编号包在一对圆括号里，可连续多个。 */
+export function pruneDeletedBubbles(chatId: string, deleted: Set<number>) {
+  for (const bubble of [...localOutgoingBubbles]) {
+    if (bubble.chatId !== chatId) continue;
+    const floor = bubble.floor ?? decodeMessageId20(bubble.id)?.floor;
+    if (!floor) continue;
+    if (deleted.has(floor)) {
+      recallOutgoingMessage(bubble.id);
+      const index = localOutgoingBubbles.indexOf(bubble);
+      if (index >= 0) localOutgoingBubbles.splice(index, 1);
+    } else bubble.floor = floor - [...deleted].filter(n => n < floor).length;
+  }
+}
+
 export function formatPrefillCode(id: string): string {
-  return `(${id})`;
+  return '(message:' + id + ')';
 }
 
 /** 只包含一个或多个预发送编码的输入栏文本？ */
 function isOnlyPrefillCodes(value: string): boolean {
-  return /^\s*(?:\([0-9A-F]{20}\)\s*|\([0-9A-F]{18}\)\s*)+$/.test(value);
+  return /^\s*(?:\((?:message:)?(?:[0-9A-F]{24}|[0-9A-F]{20})\)\s*|\((?:message:)?[0-9A-F]{18}\)\s*)+$/.test(value);
 }
 
 /**
@@ -2425,7 +2420,7 @@ export function sendPhoneMessage(
   let id: string;
   let sentTime = '';
   try {
-    const now = new Date();
+    const now = phoneNow();
     sentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     id = createOutgoingMessageId(now, { kind, name: conversationName });
   } catch (error) {
@@ -2434,11 +2429,13 @@ export function sendPhoneMessage(
 
   // 同一个编号在一秒内理论上可能重复（连续快速发送）。
   // Map 会覆盖旧条目，界面上以最后一次为准；这里仍然保留旧条目对应的本地气泡。
-  const createdAt = Date.now();
+  const sent = decodeMessageId20(id);
+  const createdAt = sent ? Date.parse(sent.dateTime.replace(' ', 'T')) : Date.now();
   // 语音/图片的正文就是规范化标记文本（`[语音 N秒] 转写` / `[图片：描述](url)`），
   // 本地气泡与展开到酒馆的文案共用同一份 text；audioUrl 只给本地气泡回放用。
   const audioUrl = isSafeAudioUrl(options.audioUrl) ? options.audioUrl.trim() : '';
-  const chatCode = isValidMessageId20(id) ? decodeMessageId20(id)?.chatHex : undefined;
+  const chatCode = findChatEntryByName(phoneStore.state, kind === 'group' ? 'group' : 'private', conversationName)?.chatCode;
+  sentTime = decodeMessageId20(id)?.time ?? sentTime;
   outbox.set(id, {
     chatId: readChatId(),
     id,
@@ -2482,7 +2479,7 @@ export function sendPhoneMessage(
   return { ok: true, id };
 }
 
-const PREFILL_TOKEN_RE = /\(([0-9A-F]{20}|[0-9A-F]{18})\)/g;
+const PREFILL_TOKEN_RE = /\((?:message:)?((?:[0-9A-F]{24}|[0-9A-F]{20})|[0-9A-F]{18})\)/g;
 
 /**
  * 把酒馆输入栏里的每个 `(18位编号)` 就地替换成对应的可读消息文本。

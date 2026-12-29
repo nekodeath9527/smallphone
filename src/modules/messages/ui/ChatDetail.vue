@@ -143,7 +143,7 @@ type MessageSegment = { kind: 'text'; value: string } | { kind: 'sticker'; name:
 
 function stickerUrlFor(name: string): string {
   const stickers = phoneStore.state?.assets.stickers ?? [];
-  const found = stickers.find(item => item.name === name);
+  const found = stickers.find(item => item.name.trim().replace(/\.(png|jpe?g|gif|webp)$/i, '') === name.replace(/\.(png|jpe?g|gif|webp)$/i, ''));
   return found?.url ?? '';
 }
 
@@ -151,7 +151,7 @@ function stickerUrlFor(name: string): string {
 function segmentsOf(text: string, forDisplay: boolean): MessageSegment[] {
   const source = forDisplay ? displayMessageText(text) : text;
   const segments: MessageSegment[] = [];
-  const re = /\[表情[：:]([^\]\n]+)\]/g;
+  const re = /[\[【]\s*表情(?:包)?\s*[：:]\s*([^\]】\n]+)[\]】]/g;
   let last = 0;
   let match: RegExpExecArray | null;
   while ((match = re.exec(source)) !== null) {
@@ -1117,14 +1117,22 @@ const aiReplyLoading = ref(false);
 const aiReplyNotice = ref<{ kind: 'ok' | 'error'; text: string } | null>(null);
 /** 组件卸载后不再写响应式状态（异步回调的 alive 保护）。 */
 let aiReplyAlive = true;
+let activeReply: AbortController | undefined;
 onBeforeUnmount(() => { aiReplyAlive = false; });
 
 async function handleAiReply(): Promise<void> {
-  if (aiReplyLoading.value) return;
+  if (aiReplyLoading.value) {
+    activeReply?.abort();
+    activeReply = undefined;
+    aiReplyLoading.value = false;
+    return;
+  }
+  const request = activeReply = new AbortController();
   aiReplyLoading.value = true;
   aiReplyNotice.value = null;
   try {
-    const result = await generateChatReply(props.conversation.kind, props.conversation.name);
+    const result = await generateChatReply(props.conversation.kind, props.conversation.name, { signal: request.signal });
+    if (request.signal.aborted) return;
     if (!aiReplyAlive) return;
     if (result.ok) {
       const tailNote = result.appended
@@ -1139,11 +1147,11 @@ async function handleAiReply(): Promise<void> {
       aiReplyNotice.value = { kind: 'error', text: result.error ?? result.skipped ?? '生成失败，请稍后重试。' };
     }
   } catch (error) {
-    if (aiReplyAlive) {
+    if (aiReplyAlive && !request.signal.aborted) {
       aiReplyNotice.value = { kind: 'error', text: `生成失败：${error instanceof Error && error.message ? error.message : String(error)}` };
     }
   } finally {
-    if (aiReplyAlive) aiReplyLoading.value = false;
+    if (activeReply === request) { activeReply = undefined; aiReplyLoading.value = false; }
   }
 }
 </script>
@@ -1188,10 +1196,10 @@ async function handleAiReply(): Promise<void> {
         type="button"
         class="chat-ai-reply"
         data-sp-test="chat-ai-reply"
-        :disabled="aiReplyLoading"
-        :title="aiReplyLoading ? '正在请求外部 AI 生成回复…' : '让 AI 生成这个会话的下一条回复（写入手机总账，不写酒馆楼层）'"
+        :aria-label="aiReplyLoading ? '中止回复' : 'AI 回复'"
+        :title="aiReplyLoading ? '中止回复' : '让 AI 生成这个会话的下一条回复（写入手机总账，不写酒馆楼层）'"
     @click="handleAiReply()"
-      >{{ aiReplyLoading ? '生成中…' : 'AI 回复' }}</button>
+      >{{ aiReplyLoading ? '■' : 'AI 回复' }}</button>
     </header>
     <div
       v-if="aiReplyNotice"
@@ -1365,7 +1373,7 @@ async function handleAiReply(): Promise<void> {
               </template>
 
               <!-- 普通文本 -->
-              <template v-else-if="item.extra.kind !== 'text'">
+              <template v-else-if="item.extra.kind !== 'text' && item.extra.kind !== 'sticker'">
                 <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="isOwnRecord(item.record)" />
               </template>
 
@@ -1542,7 +1550,7 @@ async function handleAiReply(): Promise<void> {
               </template>
 
               <!-- 普通文本（我发出的） -->
-              <template v-else-if="item.extra.kind !== 'text'">
+              <template v-else-if="item.extra.kind !== 'text' && item.extra.kind !== 'sticker'">
                 <MessageKindCard :extra="item.extra" :content="item.extra.content" :outgoing="true" />
               </template>
 
