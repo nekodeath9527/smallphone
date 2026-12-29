@@ -158,17 +158,16 @@ function inFloorWindow(floor: number | null, minFloor: number): boolean {
 export const FORMAT_GUIDE_V02 = [
   '【小手机2 · 手机消息写法】',
   '正文首行必须单独写【时间：YYYY-MM-DD HH时】，填剧情日期和24小时制整点，例如【时间：2026-06-01 15时】。剧情跨小时或跨日时，在变化处先补一行新时间栏，再继续正文和手机模块。',
-  '需要表现手机聊天时，在回复正文里写 <phone_message> 块（可与剧情混排，一次可多块）：',
+  '需要表现手机聊天时，在回复正文里写 <phone_message> 块（可与剧情混排，一次可多块，每个会话一块）：',
   '<phone_message>',
-  '私聊:<对方网名> 时间:HH:mm',
-  '<发言人名字>:<正文>',
+  '私聊:<对方网名>',
+  '<发言人名字>:[YYYY-MM-DD HH:mm:ss]<正文>',
   '</phone_message>',
-  '- 私聊头行写对方网名（私聊:月月）；群聊头行写 群聊:<群名>，群名必须与下面「群聊表」逐字一致。要开新聊天时写 私聊:新 + 名字:<网名>（或 群聊:新 + 群名:<群名> + 成员:<名字,名字,…>）。',
-  '- 发言人写名字：私聊行开头写发言人名字（我发的消息手机已自动保存，通常不需要写我的行）；群聊每行开头写发言人网名。名字用网名，没有网名用姓名。所有编号都由插件自动生成，格式里不用写任何数字编号。',
-  '- 头行时间应与最近时间栏一致。',
+  '- 头行写 私聊:<对方网名> 或 群聊:<群名>（群名必须与下面「群聊表」逐字一致）。联系人表、群聊表里没有的名字直接写，插件会自动登记为新联系人 / 新群。',
+  '- 每条消息一行，格式：<发言人名字>:[YYYY-MM-DD HH:mm:ss]<正文>。时间精确到秒、按剧情先后递增，日期填剧情日期。用户本人（00 号）发出的消息行以 00 开头；群聊每行开头写发言人网名。名字用网名，没有网名用姓名。',
+  '- 转写规则（必须执行）：用户楼层里「【用户发出的手机消息】」下面的内容是用户发出的手机消息，必须原样转写成 <phone_message> 块——头行与消息行逐字照抄（含行首编号与 00 行首），禁止改写、增删内容。',
   '- 提及他人使用 @网名。',
   '- 语音/图片/转账等标记写在正文最前：[语音 8秒] 文字稿 / [图片：描述] / [转账 12.34] 备注 / [位置 A $ B $ 距离] / [通话 03:21] 备注 等。',
-  '- 转写规则：用户楼层里「【我发出的手机消息】」下面的行是用户自己发的，手机已自动保存，不要在回复里重复输出成 <phone_message> 块。',
   '- 其它手机应用内容按 JSON 写进对应标签（内容只写本次新增，不复述旧内容）：<phone_forum> 论坛、<phone_dynamic> 动态、<phone_live_list> 直播广场、<phone_live> 直播间、<phone_calendar> 日程、<phone_diary> 日记、<phone_email> 邮件、<phone_browser> 搜索、<phone_map> 地图快照、<phone_plot_characters> 人物、<phone_music> 音乐、<phone_call> 通话、<phone_listen_together> 一起听。',
 ].join('\n');
 
@@ -176,12 +175,12 @@ export const FORMAT_GUIDE_V02 = [
 // 联系人表 / 群聊表
 // ---------------------------------------------------------------------------
 
-/** 联系人行：第一行是「我」，其余 `网名（姓名）｜线上风格`。编号不给 AI 看；AI 用名字对会话。 */
+/** 联系人行：第一行是用户本人（00），其余 `网名（姓名）｜线上风格`。编号不给 AI 看；AI 用名字对会话。 */
 export function contactTableLines(state: CardState): string[] {
   const lines: string[] = [];
   const user = state.profile?.user;
   const userName = resolvePhoneUserDisplayName(isRecord(user) ? user as never : null);
-  lines.push(`我（${userName}）`);
+  lines.push(`00 - ${userName}（用户本人）`);
   const contacts: unknown = state.profile?.contacts;
   if (Array.isArray(contacts)) {
     for (const raw of contacts) {
@@ -456,7 +455,8 @@ export function referenceLines(
       id: asString(raw.id),
     });
   }
-  // 手机本机保存的用户预发送消息（不写总账，但也是对话里的一条消息）。
+  // 本机旧版保存的用户预发送消息（1.12 起不再新增；仍在的按用户本人名字展示）。
+  const userName = resolvePhoneUserDisplayName(isRecord(state.profile?.user) ? state.profile?.user as never : null);
   for (const msg of userMessages) {
     const time = asString(msg.time);
     const text = asString(msg.text);
@@ -465,7 +465,7 @@ export function referenceLines(
       kind: msg.kind === 'group' ? '群聊' : '私聊',
       name: msg.conversationName,
       time,
-      sender: '我',
+      sender: userName,
       text,
       dateTime: msg.dateTime || time,
       id: msg.id,
@@ -538,7 +538,7 @@ export interface BuildWorldbookEntryOptions {
 }
 
 /** 群聊表头（正文第一处出现，供 AI 对齐格式）。 */
-const CONTACT_TABLE_HEADER = '【联系人表（网名｜姓名｜线上风格）】';
+const CONTACT_TABLE_HEADER = '【联系人表（00=用户本人；网名｜姓名｜线上风格）】';
 /** 群聊表头。 */
 const GROUP_TABLE_HEADER = '【群聊表（群名 成员）】';
 

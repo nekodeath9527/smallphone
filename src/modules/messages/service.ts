@@ -4,7 +4,7 @@
  * 职责：
  * 1. 持久数据：`phoneStore.state.modules.messages = { records: StoredMessage[] }`
  *    - 只收录 AI 楼层按新格式写出的手机消息；按 18 位编号去重、按 id 稳定排序。
- *    - 用户楼层（包括“我发出的手机消息”展开文本）永远不进总账。
+ *    - 用户楼层（包括「用户发出的手机消息」展开文本）永远不进总账。
  * 2. 捕获：`captureAssistantMessageText()` 由入口在 AI 消息完成/渲染事件里调用；
  *    启动/切换聊天时可回扫最近 N 条非 user 消息恢复。
  * 3. 预发送：手机发送按钮 -> outbox（仅内存）+ 酒馆输入栏填 18 位编号；
@@ -36,7 +36,7 @@ import {
   encodePhoneId,
   isValidMessageId20,
 } from './core/phone-protocol';
-import { getSentUserMessagesForChat, saveSentUserMessage } from './outgoing-store';
+import { getSentUserMessagesForChat } from './outgoing-store';
 import { phoneNow } from '../../app/story-clock';
 import { findChatEntryByName, contactSeqByName, upsertChatEntry } from './core/chat-registry';
 import {
@@ -2102,9 +2102,9 @@ export function getOutboxSize(): number {
 
 /**
  * 酒馆真正发出用户楼层（MESSAGE_SENT 事件）时调用：
- * - 把所有已展开的本地气泡标成已发送；
- * - **手机自己保存一份用户预发送消息**（20 位编号 + 与正文 `<phone_message>` 块同格式的副本；
- *   不写入消息总账 records / 角色卡数据，只存本机 localStorage，见 outgoing-store.ts）；
+ * - 把所有已展开的本地气泡标成已发送（V1.12 起**不再保存本机副本**：用户消息只认
+ *   AI 楼层里按「转写规则」复述的内容——手机总账只看正文里有的东西；小手机内的
+ *   预发送气泡本身保留，因为发送后酒馆不会替手机保存）；
  * - 待发送（输入栏还挂着编号）的气泡不受影响；返回本次标记的数量。
  *
  * @param userFloorIndex 酒馆 MESSAGE_SENT 传的用户楼层下标（0 基）；缺省用当前 chat 长度。
@@ -2120,36 +2120,16 @@ export function markExpandedBubblesSent(userFloorIndex?: number, only?: Set<stri
   } catch {
     chatLength = 0;
   }
-  const avatar = phoneStore.character?.avatar ?? '';
   for (const bubble of localOutgoingBubbles) {
     if ((bubble.chatId && bubble.chatId !== chatId) || bubble.status !== 'expanded' || (only && !only.has(bubble.id))) continue;
     bubble.status = 'sent';
     count += 1;
-    // 手机自己保存一份：只有 20 位编号（V0.2）才保存；旧 18 位预发送没有副本。
-    if (!isValidMessageId20(bubble.id)) continue;
     const decoded = decodeMessageId20(bubble.id);
     if (decoded === null) continue;
     const floor = typeof userFloorIndex === 'number' && Number.isFinite(userFloorIndex) && userFloorIndex >= 0
       ? Math.floor(userFloorIndex) + 1
       : Math.max(chatLength, decoded.floor);
     bubble.floor = floor;
-    try {
-      saveSentUserMessage({
-        id: bubble.id,
-        chatCode: decoded.chatHex || findChatEntryByName(phoneStore.state, bubble.kind === 'group' ? 'group' : 'private', bubble.conversationName)?.chatCode || '',
-        kind: bubble.kind,
-        conversationName: bubble.conversationName,
-        text: bubble.text,
-        time: decoded.time,
-        dateTime: decoded.dateTime,
-        floor,
-        createdAt: bubble.createdAt,
-        avatar,
-        chatId,
-      });
-    } catch (error) {
-      console.warn('[小手机] 保存用户预发送消息副本失败：', error);
-    }
   }
   return count;
 }
@@ -2285,26 +2265,33 @@ export function createOutgoingMessageId(now: Date = new Date(), conversation?: {
 }
 
 /**
- * 把 outbox 条目展开成给 AI 看的可读「我发出的手机消息」文本。
+ * 把 outbox 条目展开成给 AI 看的可读「用户发出的手机消息」文本。
  *
- * V1.11：预发送展开文本保持**纯文本**（不用标签，不会被提示词隐藏剥掉），全文不含编号：
+ * V1.12：预发送展开文本保持**纯文本**（不用标签，不会被提示词隐藏剥掉），每条自带
+ * 20 位编号（行首 `20位编号 00:正文`）。AI 必须把它原样转写成 <phone_message> 块
+ * （头行与消息行逐字照抄、编号沿用、禁止改写内容）——这是用户消息进入手机总账的唯一途径：
  *
- *   【我发出的手机消息】
+ *   【用户发出的手机消息】
  *   私聊:月月 时间:21:34
- *   00:正文
+ *   000225090521340000A3 00:正文
  *
- * AI 在回复里不要复述它（手机已保存）；带编号的旧展开文本（升级前遗留楼层）仍按旧格式识别。
+ * 旧 18 位编号的挂起条目（升级前遗留）保持旧格式展开。
  */
 export function formatOutgoingMessage(
   entry: Pick<OutboxEntry, 'id' | 'kind' | 'conversationName' | 'text'> & Partial<Pick<OutboxEntry, 'chatCode' | 'sentTime'>>,
 ): string {
-  const header = '【我发出的手机消息】';
-  if (entry.kind === 'group') {
+  const header = '【用户发出的手机消息】';
+  if (isValidMessageId20(entry.id)) {
     const time = entry.sentTime ?? '';
-    return `${header}\n群聊:${entry.conversationName}${time !== '' ? ` 时间:${time}` : ''}\n00:${entry.text}`;
+    const head = entry.kind === 'group' ? '群聊' : '私聊';
+    const lines = [header, `${head}:${entry.conversationName}${time !== '' ? ` 时间:${time}` : ''}`];
+    lines.push(`${entry.id} 00:${entry.text}`);
+    return lines.join('\n');
   }
-  const time = entry.sentTime ?? '';
-  return `${header}\n私聊:${entry.conversationName}${time !== '' ? ` 时间:${time}` : ''}\n00:${entry.text}`;
+  if (entry.kind === 'group') {
+    return `${header}\n群聊：${entry.conversationName}\n00:${entry.text}`;
+  }
+  return `${header}\n私聊：${entry.conversationName}\n00:${entry.text}`;
 }
 
 /** 用原生 setter 写值并派发 input/change，让酒馆的输入状态同步（不清空、不提交）。 */

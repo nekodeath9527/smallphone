@@ -532,6 +532,11 @@ export interface ParsedPhoneMessageRow {
   seq: string;
   /** 发送者名字（`月月:正文` 这类名字行）；序号行为 null。 */
   senderName: string | null;
+  /**
+   * 行内自带的时间（V1.12：`月月:[2026-06-01 15:02:31]正文`），规范化为
+   * 'YYYY-MM-DD HH:mm:ss'；行内没写时间（旧格式）为 null（用头行时间 + 行序顺延）。
+   */
+  datetime: string | null;
   /** 正文（含 `[标记]` 前缀、`@20位编号` 引用与 `@网名`；原样保留）。 */
   text: string;
   /**
@@ -564,6 +569,35 @@ const HEADER_KV_RE = /(主视角|时间|名字|群名|成员)\s*[:：]\s*([^\s]+
 const ROW_RE = /^([0-9A-Fa-f]{1,2})\s*[:：]\s*(.*)$/;
 /** 名字消息行：`名字:正文`（名字不含冒号、最长 20 字；在序号行不匹配时兜底）。 */
 const NAME_ROW_RE = /^([^:：]{1,20})\s*[:：]\s*(.*)$/;
+/**
+ * 行首时间（V1.12）：`[2026-06-01 15:02:31]` / `[2026-06-01 15:02]`（方括号必须成对，
+ * 日期可选（缺省用头行/楼层日期）；从正文开头摘掉后剩余部分才是正文）。
+ */
+const ROW_TIME_RE = /^\[\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*\]\s*/;
+
+/**
+ * 从正文开头摘掉行内时间（V1.12）：`[2026-06-01 15:02:31]正文` →
+ * `{ datetime: 'YYYY-MM-DD HH:mm:ss', text }`；行首没有合法的方括号时间时
+ * 返回 `{ datetime: null, text: 原文 }`。
+ */
+function extractRowTime(rawText: string): { datetime: string | null; text: string } {
+  const match = ROW_TIME_RE.exec(rawText);
+  if (match === null) return { datetime: null, text: rawText };
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = match[4] !== undefined ? Number(match[4]) : 0;
+  const minute = match[5] !== undefined ? Number(match[5]) : 0;
+  const second = match[6] !== undefined ? Number(match[6]) : 0;
+  if (
+    month < 1 || month > 12 || day < 1 || day > 31 ||
+    hour > 23 || minute > 59 || second > 59
+  ) return { datetime: null, text: rawText };
+  const datetime =
+    `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} ` +
+    `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`;
+  return { datetime, text: rawText.slice(match[0].length).trim() };
+}
 /** 已写回编号的消息行：`20位编号 序号:正文`（编号固定阶段由插件写入正文）。 */
 /** V1.11 起行首编号后也允许写名字（`20位编号 月月:正文`），两处都收。 */
 const FIXED_ROW_RE = /^((?:[0-9A-F]{24}|[0-9A-F]{20}))\s+([^:：]{1,20}?)\s*[:：]\s*(.*)$/;
@@ -617,9 +651,10 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
       const fixedId = fixedMatch[1]!;
       const seq = normalizeHexToken(fixedMatch[2]!, 2);
       const senderName = seq !== null ? null : (fixedMatch[2] ?? '').trim();
-      const text = (fixedMatch[3] ?? '').trim();
+      const timed = extractRowTime((fixedMatch[3] ?? '').trim());
+      const text = timed.text;
       if ((seq === null && senderName === '') || text === '' || !isValidMessageId20(fixedId)) continue;
-      result.rows.push({ seq: seq ?? '', senderName, text, line: bodyLineOffset, raw: line, fixedId });
+      result.rows.push({ seq: seq ?? '', senderName, datetime: timed.datetime, text, line: bodyLineOffset, raw: line, fixedId });
       continue;
     }
     const seqRow = ROW_RE.exec(line);
@@ -627,9 +662,10 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
       // 序号行（旧格式）：`序号:正文`。
       bodyLineOffset += 1;
       const seq = normalizeHexToken(seqRow[1]!, 2);
-      const text = (seqRow[2] ?? '').trim();
+      const timed = extractRowTime((seqRow[2] ?? '').trim());
+      const text = timed.text;
       if (seq === null || text === '') continue;
-      result.rows.push({ seq, senderName: null, text, line: bodyLineOffset, raw: line, fixedId: null });
+      result.rows.push({ seq, senderName: null, datetime: timed.datetime, text, line: bodyLineOffset, raw: line, fixedId: null });
       continue;
     }
     // 名字行（新格式）：`月月:正文`。名字不能是元信息键，也不能是会话头（私聊/群聊/偷看
@@ -638,9 +674,10 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
     const nameRow = NAME_ROW_RE.exec(line);
     if (nameRow !== null) {
       const senderName = nameRow[1]!.trim();
-      const rowText = nameRow[2]!.trim();
+      const timed = extractRowTime(nameRow[2]!.trim());
+      const rowText = timed.text;
       if (senderName !== '' && !/^(?:时间|名字|群名|成员|主视角|私聊|群聊|偷看)$/.test(senderName) && rowText !== '') {
-        result.rows.push({ seq: '', senderName, text: rowText, line: bodyLineOffset, raw: line, fixedId: null });
+        result.rows.push({ seq: '', senderName, datetime: timed.datetime, text: rowText, line: bodyLineOffset, raw: line, fixedId: null });
       }
     }
   }
@@ -747,12 +784,13 @@ export function parsePhoneMessageBlock(body: string): ParsedPhoneMessageBlockDat
     }
   }
 
-  if (time === null) {
+  // V1.12：头行时间可省——每条消息行自带 [YYYY-MM-DD HH:mm:ss] 时即可；两处都没有才报错。
+  if (time === null && !result.rows.some(row => row.datetime !== null)) {
     result.header = parsed;
-    result.headerError = '头行缺少时间（时间:HH:mm）';
+    result.headerError = '头行缺少时间（时间:HH:mm），且消息行没有行内时间（[YYYY-MM-DD HH:mm:ss]）';
     return result;
   }
-  parsed.time = time;
+  parsed.time = time ?? '';
 
   // 偷看视角：主视角不是 00 且 00 不在本块参与者里（只对序号行判断；名字行不做偷看推断）。
   const participants = new Set<string>([parsed.perspective, ...result.rows.filter(row => row.seq !== '').map(row => row.seq)]);

@@ -27,6 +27,7 @@ import { stableContentHash } from '../core/app-content';
 import { ingestAutoReplyMessages } from '../modules/messages/service';
 import { getSentUserMessagesForChat } from '../modules/messages/outgoing-store';
 import { readAutoReplySettings, enabledAutoReplyApps } from '../modules/settings/auto-reply-settings';
+import { resolvePhoneUserDisplayName } from '../shared/user-name';
 import type { AutoReplyAppKey } from '../modules/settings/auto-reply-settings';
 import type { PhoneAppIngestContext } from '../modules/types';
 
@@ -247,6 +248,10 @@ function collectRecentMessagesWithTime(): string[] {
       text,
     });
   }
+  // 用户本人消息的发送者展示名（不用第一人称自称；没有登记用户时退回「00」）。
+  const userSelfLabel = resolvePhoneUserDisplayName(
+    isRecord(phoneStore.state?.profile?.user) ? (phoneStore.state!.profile!.user as never) : null,
+  ) || '00';
   for (const msg of getSentUserMessagesForChat(phoneStore.character?.avatar ?? '')) {
     if (msg.text.trim() === '') continue;
     all.push({
@@ -255,7 +260,7 @@ function collectRecentMessagesWithTime(): string[] {
       dateTime: msg.dateTime,
       id: msg.id,
       time: msg.time.slice(0, 5),
-      sender: '我',
+      sender: userSelfLabel,
       text: msg.text,
     });
   }

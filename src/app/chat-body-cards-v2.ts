@@ -51,6 +51,19 @@ function firstText(record: Record<string, unknown>, keys: string[]): string {
   return '';
 }
 
+/** 内容字段的候选键（AI 常用中文键名 / 复数形式，取第一个非空）。 */
+const CONTENT_KEYS = ['content', 'c', 'text', '正文', '内容', 'body'];
+const AUTHOR_KEYS = ['author', 'name', '作者', 'sender', 'nickname'];
+const TIME_KEYS = ['time', 'date', '时间', '日期'];
+
+function firstList(record: Record<string, unknown>, keys: string[]): Record<string, unknown>[] {
+  for (const key of keys) {
+    const items = list(record[key]);
+    if (items.length > 0) return items;
+  }
+  return [];
+}
+
 function list(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
@@ -93,9 +106,9 @@ function appendComments(doc: Doc, parent: HTMLElement, comments: unknown, max = 
   const box = el(doc, 'div', 'sp-chat-comments');
   for (const comment of items.slice(0, max)) {
     const row = el(doc, 'div', 'sp-chat-comment');
-    const name = firstText(comment, ['name', 'author', 'sender']);
-    const content = firstText(comment, ['c', 'content', 'text', 'comment']);
-    const time = firstText(comment, ['time']);
+    const name = firstText(comment, AUTHOR_KEYS);
+    const content = firstText(comment, [...CONTENT_KEYS, 'comment']);
+    const time = firstText(comment, TIME_KEYS);
     const head = el(doc, 'span', 'sp-chat-comment-name', name || '匿名');
     row.append(head);
     if (time !== '') row.append(el(doc, 'span', 'sp-chat-comment-time', time));
@@ -121,25 +134,26 @@ function appendComments(doc: Doc, parent: HTMLElement, comments: unknown, max = 
 function appendForumPost(doc: Doc, parent: HTMLElement, post: Record<string, unknown>): void {
   const item = el(doc, 'div', 'sp-chat-item sp-chat-post');
   const titleRow = el(doc, 'div', 'sp-chat-post-title-row');
-  const title = firstText(post, ['title', 'name']);
+  const title = firstText(post, ['title', 'name', '标题']);
   titleRow.append(el(doc, 'span', 'sp-chat-post-title', title !== '' ? title : '（无标题）'));
   const category = firstText(post, ['category', 'board']);
   if (category !== '') titleRow.append(el(doc, 'span', 'sp-chat-chip', category));
   item.append(titleRow);
-  const meta = metaLine(doc, [firstText(post, ['author', 'name']), firstText(post, ['time', 'date'])]);
+  const meta = metaLine(doc, [firstText(post, AUTHOR_KEYS), firstText(post, TIME_KEYS)]);
   if (meta) item.append(meta);
-  const content = firstText(post, ['content', 'c', 'text']);
+  const content = firstText(post, CONTENT_KEYS);
   if (content !== '') item.append(el(doc, 'div', 'sp-chat-post-content', content));
   const stats = el(doc, 'div', 'sp-chat-stats');
+  const forumComments = Array.isArray(post.comments) ? post.comments : (Array.isArray(post.replies) ? post.replies : post.评论);
   for (const chip of [
     statChip(doc, '👍', post.likes),
     statChip(doc, '👁', post.views),
-    statChip(doc, '💬', Array.isArray(post.comments) ? post.comments.length : post.commentCount),
+    statChip(doc, '💬', Array.isArray(forumComments) ? forumComments.length : post.commentCount),
   ]) {
     if (chip) stats.append(chip);
   }
   if (stats.childElementCount > 0) item.append(stats);
-  appendComments(doc, item, post.comments);
+  appendComments(doc, item, forumComments);
   parent.append(item);
 }
 
@@ -164,7 +178,7 @@ function appendForumPostBlock(doc: Doc, parent: HTMLElement, data: Record<string
     : isRecord(data.forumPost) ? data.forumPost
       : isRecord(data.forum_post) ? data.forum_post
         : data;
-  if (firstText(post, ['title', 'content', 'c']) === '') return false;
+  if (firstText(post, ['title', '标题', ...CONTENT_KEYS]) === '') return false;
   appendForumPost(doc, parent, post);
   return true;
 }
@@ -188,31 +202,52 @@ function appendForumComment(doc: Doc, parent: HTMLElement, data: Record<string, 
 function appendDynamicPost(doc: Doc, parent: HTMLElement, post: Record<string, unknown>): void {
   const item = el(doc, 'div', 'sp-chat-item sp-chat-dynamic');
   const head = el(doc, 'div', 'sp-chat-author-row');
-  const name = firstText(post, ['name', 'author', 'sender']);
+  const name = firstText(post, AUTHOR_KEYS);
   head.append(avatar(doc, name), el(doc, 'span', 'sp-chat-author', name || '匿名'));
-  const time = firstText(post, ['time', 'date']);
+  const time = firstText(post, TIME_KEYS);
   if (time !== '') head.append(el(doc, 'span', 'sp-chat-meta-inline', time));
   item.append(head);
-  const content = firstText(post, ['content', 'c', 'text']);
+  const content = firstText(post, CONTENT_KEYS);
   if (content !== '') item.append(el(doc, 'div', 'sp-chat-post-content', content));
-  const image = post.image;
-  if (isRecord(image)) {
-    const desc = firstText(image, ['desc', 'description', 'alt']);
-    if (desc !== '') item.append(el(doc, 'div', 'sp-chat-image-desc', `🖼 ${desc}`));
-  } else if (typeof image === 'string' && image.trim() !== '') {
-    item.append(el(doc, 'div', 'sp-chat-image-desc', `🖼 ${image.trim()}`));
+  // 配图：字符串 / 字符串数组 / {desc} 对象 / images 数组都收。
+  const rawImage = post.image ?? post.images ?? post.配图 ?? post.图片;
+  const imageDescs: string[] = [];
+  if (isRecord(rawImage)) {
+    const desc = firstText(rawImage, ['desc', 'description', 'alt', ...CONTENT_KEYS]);
+    if (desc !== '') imageDescs.push(desc);
+  } else if (typeof rawImage === 'string' && rawImage.trim() !== '') {
+    imageDescs.push(rawImage.trim());
+  } else if (Array.isArray(rawImage)) {
+    for (const item of rawImage) {
+      if (isRecord(item)) {
+        const desc = firstText(item, ['desc', 'description', 'alt', ...CONTENT_KEYS]);
+        if (desc !== '') imageDescs.push(desc);
+      } else if (typeof item === 'string' && item.trim() !== '') {
+        imageDescs.push(item.trim());
+      }
+    }
   }
+  for (const desc of imageDescs.slice(0, 4)) item.append(el(doc, 'div', 'sp-chat-image-desc', `🖼 ${desc}`));
   const stats = el(doc, 'div', 'sp-chat-stats');
-  for (const chip of [statChip(doc, '❤️', post.likes), statChip(doc, '💬', Array.isArray(post.comments) ? post.comments.length : post.commentCount)]) {
+  const dynamicComments = Array.isArray(post.comments) ? post.comments : (Array.isArray(post.replies) ? post.replies : post.评论);
+  const commentCount = Array.isArray(dynamicComments) ? dynamicComments.length : post.commentCount;
+  for (const chip of [statChip(doc, '❤️', post.likes ?? post.点赞), statChip(doc, '💬', commentCount)]) {
     if (chip) stats.append(chip);
   }
   if (stats.childElementCount > 0) item.append(stats);
-  appendComments(doc, item, post.comments, 3);
+  appendComments(doc, item, dynamicComments, 3);
   parent.append(item);
 }
 
 function appendDynamic(doc: Doc, parent: HTMLElement, data: Record<string, unknown>): boolean {
-  const posts = list(data.posts);
+  const posts = list(data.posts).length > 0
+    ? list(data.posts)
+    : (isRecord(data.dynamic) ? list(data.dynamic.posts) : []);
+  // AI 有时直接给单条动态（没有 posts 数组）：识别成单条渲染。
+  if (posts.length === 0 && firstText(data, CONTENT_KEYS) !== '') {
+    appendDynamicPost(doc, parent, data);
+    return true;
+  }
   if (posts.length === 0) return false;
   for (const post of posts.slice(0, 6)) appendDynamicPost(doc, parent, post);
   return true;

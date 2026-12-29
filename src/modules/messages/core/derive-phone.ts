@@ -315,26 +315,50 @@ export function derivePhoneMessageBlocks(text: string, options: DerivePhoneBlock
         }
       }
       if (id === '') {
-        let parts;
-        try {
-          parts = blockTimeWithSequence(header.time, index, options.date);
-        } catch (error) {
-          options.onIssue?.({
-            code: 'invalid-time',
-            message: error instanceof Error ? error.message : String(error),
-            raw: row.raw,
-          });
-          continue;
+        // V1.12：行内自带 [YYYY-MM-DD HH:mm:ss] 的行直接用行内时间编码（精确到秒，
+        // 与显示一致）；没有行内时间的行回退「头行时间 + 行序顺延秒」+ 故事时钟。
+        let stampMs: number | null = null;
+        if (row.datetime !== null) {
+          const parsed = Date.parse(row.datetime.replace(' ', 'T'));
+          if (Number.isFinite(parsed)) stampMs = parsed;
         }
-        const dateOnly = dateOnlyOf(parts);
-        const clock = `${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`;
-        dateTime = `${dateOnly} ${clock}`;
-        displayTime = parts.second === 0 ? `${pad2(parts.hour)}:${pad2(parts.minute)}` : clock;
-        try {
+        if (stampMs === null) {
+          let parts;
+          try {
+            parts = blockTimeWithSequence(header.time, index, options.date);
+          } catch (error) {
+            options.onIssue?.({
+              code: 'invalid-time',
+              message: error instanceof Error ? error.message : String(error),
+              raw: row.raw,
+            });
+            continue;
+          }
+          const dateOnly = dateOnlyOf(parts);
+          const clock = `${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`;
+          dateTime = `${dateOnly} ${clock}`;
+          displayTime = parts.second === 0 ? `${pad2(parts.hour)}:${pad2(parts.minute)}` : clock;
+          try {
+            const clock = options.clock?.(block.start);
+            if (clock && lastHour !== undefined && clock.getTime() < lastHour) lastStamp = -Infinity;
+            lastHour = clock?.getTime();
+            stampMs = Math.max(clock?.getTime() ?? Date.parse(dateTime.replace(' ', 'T')), lastStamp + 1000);
+          } catch (error) {
+            options.onIssue?.({
+              code: 'invalid-time',
+              message: error instanceof Error ? error.message : String(error),
+              raw: row.raw,
+            });
+            continue;
+          }
+        } else {
+          // 行内时间也保持同楼层单调递增（同一秒撞号顺延 1 秒）。
           const clock = options.clock?.(block.start);
           if (clock && lastHour !== undefined && clock.getTime() < lastHour) lastStamp = -Infinity;
           lastHour = clock?.getTime();
-          const stamp = new Date(Math.max(clock?.getTime() ?? Date.parse(dateTime.replace(' ', 'T')), lastStamp + 1000));
+        }
+        try {
+          const stamp = new Date(Math.max(stampMs, lastStamp + 1000));
           id = encodePhoneId(stamp, options.floor, parseInt(effectiveSeq,16));
           const decoded = decodeMessageId20(id)!;
           dateTime = decoded.dateTime;

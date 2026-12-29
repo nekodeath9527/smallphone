@@ -355,7 +355,7 @@ export function messageKindLabel(kind: PhoneMessageKind | string): string {
 }
 
 // ---------------------------------------------------------------------------
-// 出站（我发出的手机消息）写法
+// 出站（用户发出的手机消息）写法
 // ---------------------------------------------------------------------------
 
 export interface ComposeTransferInput {

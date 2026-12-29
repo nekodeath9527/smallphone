@@ -19,6 +19,7 @@ import {
   type PhoneMessageType,
   type VoiceMedia,
 } from '../core';
+import { decodeMessageId20 } from '../core/phone-protocol';
 import {
   editStoredMessage,
   getConversationRecords,
@@ -220,14 +221,27 @@ const items = computed<ChatItem[]>(() => {
   const recordIds = new Set(records.value.map(record => record.id));
   type MergedEntry =
     | { kind: 'record'; record: StoredMessage; sortKey: string; sortId: string }
-    | { kind: 'sent'; msg: SentUserMessage; sortKey: string; sortId: string };
+    | { kind: 'sent'; msg: SentUserMessage; sortKey: string; sortId: string }
+    | { kind: 'bubble'; bubble: LocalOutgoingBubble; sortKey: string; sortId: string };
+  // V1.12：本机副本只来自旧版存量；发送后未转写的气泡也按编号时间并入排序（保证消息先后顺序）。
   const merged: MergedEntry[] = [
     ...records.value.map(record => ({ kind: 'record' as const, record, sortKey: record.dateTime, sortId: record.id })),
     // 若 records 里已有同编号（AI 复述转写了用户消息），以 records 为准，避免重复显示。
     ...sentCopies.filter(msg => !recordIds.has(msg.id)).map(msg => ({ kind: 'sent' as const, msg, sortKey: msg.dateTime, sortId: msg.id })),
+    ...bubbles.value.filter(bubble => !recordIds.has(bubble.id)).map(bubble => ({
+      kind: 'bubble' as const,
+      bubble,
+      sortKey: decodeMessageId20(bubble.id)?.dateTime ?? '',
+      sortId: bubble.id,
+    })),
   ];
   merged.sort((left, right) => {
-    if (left.sortKey !== right.sortKey) return left.sortKey < right.sortKey ? -1 : 1;
+    if (left.sortKey !== right.sortKey && left.sortKey !== '' && right.sortKey !== '') return left.sortKey < right.sortKey ? -1 : 1;
+    if (left.sortKey === '' || right.sortKey === '') {
+      // 没有时间键的条目排到最后（按 id 稳定排序）。
+      if (left.sortKey === '' && right.sortKey !== '') return 1;
+      if (right.sortKey === '' && left.sortKey !== '') return -1;
+    }
     return left.sortId < right.sortId ? -1 : left.sortId > right.sortId ? 1 : 0;
   });
 
@@ -273,7 +287,8 @@ const items = computed<ChatItem[]>(() => {
       });
       continue;
     }
-    // 手机本机保存的用户预发送消息：按本地气泡（右侧）渲染，persisted=true。
+    // 手机本机保存的用户预发送消息（1.11 及更早的存量副本）：按本地气泡（右侧）渲染，persisted=true。
+    if (entry.kind === 'sent') {
     const msg = entry.msg;
     const bubble: LocalOutgoingBubble = {
       id: msg.id,
@@ -305,33 +320,34 @@ const items = computed<ChatItem[]>(() => {
       content: parsed.content,
       extra: parseMessageKind(msg.text),
     });
+    continue;
   }
-
-  const sentIds = new Set(sentCopies.map(msg => msg.id));
-  for (const bubble of bubbles.value) {
-    // 已由本机保存副本渲染过的（status sent 且已落本机）不重复显示。
-    if (sentIds.has(bubble.id)) continue;
-    const parsed = parseMediaBody(bubble.text);
-    const messageType: PhoneMessageType = parsed.messageType;
-    const voice = parsed.media !== null && parsed.media.type === 'voice' ? parsed.media : null;
-    const image = parsed.media !== null && parsed.media.type === 'image' ? parsed.media : null;
-    const mediaIndex = messageType === 'voice' ? voiceSeq++ : messageType === 'image' ? imageSeq++ : -1;
-    const dateLabel = dateLabelOfTimestamp(bubble.createdAt);
-    const showDate = dateLabel !== lastDate;
-    if (dateLabel !== '') lastDate = dateLabel;
-    list.push({
-      type: 'local',
-      key: 'l-' + bubble.id,
-      bubble,
-      dateLabel,
-      showDate,
-      messageType,
-      mediaIndex,
-      voice,
-      image,
-      content: parsed.content,
-      extra: parseMessageKind(bubble.text),
-    });
+    // 发送后未转写的本地气泡（不再保存本机副本）：按编号时间插入排序位置。
+    if (entry.kind === 'bubble') {
+      const bubble = entry.bubble;
+      const parsed = parseMediaBody(bubble.text);
+      const messageType: PhoneMessageType = parsed.messageType;
+      const voice = parsed.media !== null && parsed.media.type === 'voice' ? parsed.media : null;
+      const image = parsed.media !== null && parsed.media.type === 'image' ? parsed.media : null;
+      const mediaIndex = messageType === 'voice' ? voiceSeq++ : messageType === 'image' ? imageSeq++ : -1;
+      const decoded = decodeMessageId20(bubble.id);
+      const dateLabel = decoded !== null ? dateLabelOfRecord({ dateTime: decoded.dateTime } as StoredMessage) : dateLabelOfTimestamp(bubble.createdAt);
+      const showDate = dateLabel !== lastDate;
+      if (dateLabel !== '') lastDate = dateLabel;
+      list.push({
+        type: 'local',
+        key: 'l-' + bubble.id,
+        bubble,
+        dateLabel,
+        showDate,
+        messageType,
+        mediaIndex,
+        voice,
+        image,
+        content: parsed.content,
+        extra: parseMessageKind(bubble.text),
+      });
+    }
   }
   return list;
 });

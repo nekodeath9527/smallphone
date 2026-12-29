@@ -2096,6 +2096,14 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.sp-chat-body-line {
+  padding: 3px 0;
+  color: #24384e;
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .sp-chat-section {
   margin: 8px 0 0;
 }
@@ -2365,6 +2373,7 @@
   .sp-chat-card > .sp-chat-body { border-top-color: #2e3e50; }
   .sp-chat-row .sp-chat-value { color: #e2eaf3; }
   .sp-chat-label { color: #93a6b9; }
+  .sp-chat-body-line { color: #d9e4ef; }
   .sp-chat-item { background: rgba(255, 255, 255, 0.04); border-color: #33465a; }
   .sp-chat-pre { background: #151d26 !important; color: #cdd9e6 !important; }
   .sp-chat-bubble { background: #26323f; border-color: #3a4c60; color: #e8eff7; }

@@ -70,3 +70,62 @@ describe('V1.11 名字格式（无编号）', () => {
     expect(old.rows[0]!.seq).toBe('01');
   });
 });
+
+describe('V1.12 行内时间（[YYYY-MM-DD HH:mm:ss]，精确到秒）', () => {
+  it('头行可省时间：行内时间被摘出（datetime 规范化），正文不含时间括号', () => {
+    const parsed = parsePhoneMessageBlock([
+      '私聊:月月',
+      '月月:[2026-06-01 15:02:31]今晚一起去书店吗？',
+      '00:[2026-06-01 15:03:02]好呀，等我收拾一下',
+    ].join('\n'));
+    expect(parsed.headerError).toBeNull();
+    expect(parsed.header!.time).toBe('');
+    expect(parsed.rows.map(row => row.datetime)).toEqual(['2026-06-01 15:02:31', '2026-06-01 15:03:02']);
+    expect(parsed.rows.map(row => row.text)).toEqual(['今晚一起去书店吗？', '好呀，等我收拾一下']);
+    expect(parsed.rows.map(row => row.senderName ?? row.seq)).toEqual(['月月', '00']);
+  });
+
+  it('派生：编号时间 = 行内时间（精确到秒，显示时间含秒）', () => {
+    const raw = '<phone_message>\n私聊:月月\n月月:[2026-06-01 15:02:31]今晚一起去书店吗？\n</phone_message>';
+    const derived = derivePhoneMessageBlocks(raw, {
+      floor: 9,
+      date: '2026-06-01',
+      registerNew: input => ({ chatCode: '0001', roleCode: '01' }),
+      resolveChatCodeByName: () => null,
+      resolveSenderSeqByName: name => (name === '月月' ? '01' : null),
+    });
+    expect(derived.messages.length).toBe(1);
+    const message = derived.messages[0]!;
+    expect(message.dateTime).toBe('2026-06-01 15:02:31');
+    expect(message.time).toBe('15:02:31');
+  });
+
+  it('AI 歪打正着的旧形状（私聊:新 + 名字:1 + 01:[日期 时间] 行）现在也能入库', () => {
+    const raw = [
+      '<phone_message>',
+      '私聊:新',
+      '名字:1',
+      '01:[2026-06-01 15:02] 在吗，测试一下新手机的各项功能',
+      '00:[2026-06-01 15:03:30] 在的',
+      '</phone_message>',
+    ].join('\n');
+    const derived = derivePhoneMessageBlocks(raw, {
+      floor: 2,
+      date: '2026-06-01',
+      registerNew: input => ({ chatCode: '0001', roleCode: '05' }),
+      resolveSenderSeqByName: name => (name === '1' ? '05' : null),
+    });
+    expect(derived.messages.length).toBe(2);
+    expect(derived.messages[0]!.conversationName).toBe('1');
+    expect(derived.messages[0]!.seq).toBe('05');
+    expect(derived.messages[0]!.dateTime).toBe('2026-06-01 15:02:00');
+    expect(derived.messages[1]!.seq).toBe('00');
+    expect(derived.messages[1]!.dateTime).toBe('2026-06-01 15:03:30');
+  });
+
+  it('行内时间缺日期时（[HH:mm:ss]）不误摘，走头行时间 + 行序顺延', () => {
+    const parsed = parsePhoneMessageBlock('私聊:月月 时间:21:34\n月月:[21:35:10]这种不是日期时间括号');
+    expect(parsed.rows[0]!.datetime).toBeNull();
+    expect(parsed.rows[0]!.text).toBe('[21:35:10]这种不是日期时间括号');
+  });
+});

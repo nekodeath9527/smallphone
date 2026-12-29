@@ -386,7 +386,7 @@ function setEnabled(id: ModuleId, event: Event): void {
         <footer class="settings-footer">
           <p class="sp-version" data-sp-test="version" :data-version="SMALLPHONE_VERSION">小手机 {{ SMALLPHONE_VERSION }}</p>
           <p class="settings-foot-note">
-            只有 AI 楼层写出的手机消息会入库；我发出的手机消息只在预发送时展开，不进入消息总账。
+            只有 AI 楼层写出的手机消息会入库；用户发出的手机消息按「转写规则」复述后入库，预发送时只在输入栏展开。
           </p>
         </footer>
       </template>

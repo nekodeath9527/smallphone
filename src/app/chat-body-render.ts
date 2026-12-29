@@ -127,10 +127,41 @@ function appendScalarRow(doc: Document, parent: HTMLElement, label: string, valu
   parent.append(row);
 }
 
+/** 内容类键：通用渲染里不写「正文：」标签，直接作为正文段落展示。 */
+const GENERIC_BODY_KEYS = new Set(['content', 'c', 'text', '正文', '内容', 'body']);
+/** 时间类键：渲染成小字元信息，不带标签。 */
+const GENERIC_META_KEYS = new Set(['time', 'date', '时间', '日期']);
+
+function appendBodyRow(doc: Document, parent: HTMLElement, value: unknown): void {
+  const text = scalarText(value);
+  if (text === '') return;
+  const node = createEl(doc, 'div', 'sp-chat-body-line');
+  node.textContent = text;
+  parent.append(node);
+}
+
+function appendMetaLine(doc: Document, parent: HTMLElement, value: unknown): void {
+  const text = scalarText(value);
+  if (text === '') return;
+  const node = createEl(doc, 'div', 'sp-chat-meta-inline');
+  node.textContent = text;
+  parent.append(node);
+}
+
 function appendGenericFields(doc: Document, parent: HTMLElement, data: Record<string, unknown>, depth: number): void {
   for (const [key, value] of Object.entries(data)) {
     if (isEmptyValue(value)) continue;
     const label = CHAT_BODY_FIELD_LABELS[key] ?? key;
+    // 内容类键：整段正文直接展示（去掉「正文 / 内容」标签）。
+    if (GENERIC_BODY_KEYS.has(key) && (typeof value === 'string' || typeof value === 'number')) {
+      appendBodyRow(doc, parent, value);
+      continue;
+    }
+    // 时间类键：渲染成不带标签的小字元信息。
+    if (GENERIC_META_KEYS.has(key) && (typeof value === 'string' || typeof value === 'number')) {
+      appendMetaLine(doc, parent, value);
+      continue;
+    }
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
       appendScalarRow(doc, parent, label, value);
       continue;

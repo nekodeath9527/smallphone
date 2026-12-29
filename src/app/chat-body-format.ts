@@ -183,6 +183,8 @@ export const CHAT_BODY_FIELD_LABELS: Readonly<Record<string, string>> = {
   preview: '预览',
   body: '正文',
   comments: '评论',
+  replies: '评论',
+  images: '配图',
   reply: '回复',
   likes: '点赞',
   views: '浏览',
@@ -566,11 +568,14 @@ export function parseChatBodyBlocks(raw: string): ChatBodyBlock[] {
         const total = parsed.rows.length;
         const rows: ChatBodyPhoneRow[] = parsed.rows.map((row, index) => {
           let time = header.time;
-          if (row.fixedId !== null) {
+          if (row.datetime !== null) {
+            // V1.12：行内自带 [YYYY-MM-DD HH:mm:ss] 的行直接按行内时间展示（精确到秒）。
+            time = row.datetime.slice(11);
+          } else if (row.fixedId !== null) {
             // 已固定编号的行：展示时间以编号里的墙上时间为准（尾部追加块里可能跨分钟/含秒）。
             const decoded = decodeMessageId20(row.fixedId);
             if (decoded !== null) time = decoded.time;
-          } else if (index > 0) {
+          } else if (index > 0 && header.time !== '') {
             // 同块同分钟：第 n 条秒 +n（满 60 顺延下一分钟）——纯展示。
             let minute = Number(header.time.slice(3, 5)) + Math.floor(index / 60);
             let hour = Number(header.time.slice(0, 2)) + Math.floor(minute / 60);

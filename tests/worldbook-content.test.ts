@@ -39,7 +39,7 @@ describe('联系人表 / 群聊表（§4.3）', () => {
       { id: 'c2', name: '老猫', nickname: '老猫', roleCode: 2, avatar: '', chatBg: '', dynamicBg: '' },
     );
     const lines = contactTableLines(state);
-    expect(lines[0]).toBe('我（我）');
+    expect(lines[0]).toBe('00 - 我（用户本人）');
     expect(lines[1]).toContain('遇露');
     expect(lines[1]).toContain('遇露本名');
     expect(lines[1]).toContain('短句为主');

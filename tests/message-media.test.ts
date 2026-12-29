@@ -462,7 +462,7 @@ describe('语音 / 图片出站预发送（沿用 outbox，V0.2 20 位编号展�
     expect(localOutgoingBubbles.map(bubble => bubble.text)).toEqual([voiceText, imageText]);
     expect(expandOutboxTextareaIfNeeded(textarea)).toBe(true);
     // 展开文本：纯文本行格式（V1.11：头行写会话名，全文不含编号），手机已自动保存。
-    expect(textarea.value).toContain('【我发出的手机消息】');
+    expect(textarea.value).toContain('【用户发出的手机消息】');
     expect(textarea.value).toMatch(/私聊:奈奈 时间:\d{2}:\d{2}/);
     expect(textarea.value).toMatch(/群聊:高二\(3\)班 时间:\d{2}:\d{2}/);
     expect(textarea.value).toContain('00:[语音 8秒] 怎么还不睡');
